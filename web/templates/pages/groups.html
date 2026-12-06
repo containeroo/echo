@@ -1,0 +1,149 @@
+{{define "content"}}
+  <div class="page-heading">
+    <div>
+      <h1>Groups</h1>
+    </div>
+    <button
+      class="primary-action"
+      type="button"
+      data-open-dialog="create-group"
+      aria-haspopup="dialog"
+    >{{template "ui-plus"}} New group</button>
+  </div>
+  <section class="panel">
+    <div data-management-table="groups">
+      {{template "table-search" "groups"}}
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Group</th>
+              <th class="action-column">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{range .ManagedGroups}}
+              <tr data-table-search-value="{{.Name}}">
+                <td>
+                  <a
+                    class="signal-name"
+                    href="{{$.Prefix}}/groups/{{.ID}}/signals"
+                  >{{.Name}}</a>
+                </td>
+                <td class="action-column">
+                  <div class="table-actions">
+                    <a
+                      class="row-link"
+                      href="{{$.Prefix}}/groups/{{.ID}}/signals"
+                    >{{template "icon-arrow-up"}} Open</a>
+                    <a
+                      class="row-link"
+                      href="{{$.Prefix}}/groups/{{.ID}}/settings"
+                    >{{template "ui-settings"}} Settings</a>
+                    <button
+                      type="button"
+                      class="
+                        row-link
+                        danger-link
+                      "
+                      data-open-dialog="delete-group-{{.ID}}"
+                      aria-haspopup="dialog"
+                    >{{template "ui-trash"}} Delete</button>
+                  </div>
+                </td>
+              </tr>
+            {{else}}
+              <tr>
+                <td
+                  colspan="2"
+                  class="empty"
+                >
+                  <strong>No groups yet</strong>
+                  <p>Create your first group to organize signals and delegate access.</p>
+                </td>
+              </tr>
+            {{end}}
+            <tr
+              data-table-no-results
+              hidden
+            >
+              <td
+                colspan="2"
+                class="empty"
+              >No matching groups.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      {{template "pagination" "groups"}}
+    </div>
+  </section>
+  <dialog
+    class="compact-dialog"
+    id="create-group"
+    aria-labelledby="create-group-heading"
+  >
+    <h2 id="create-group-heading">Create group</h2>
+    <form
+      method="post"
+      action="{{.Prefix}}/admin/groups"
+    >
+      <input
+        type="hidden"
+        name="operation"
+        value="create"
+      />
+      <label>Name
+        <input
+          name="name"
+          maxlength="128"
+          placeholder="Infrastructure"
+          required
+          autofocus
+        />
+      </label>
+      <div class="dialog-actions">
+        {{template "cancel-dialog" .}}
+        <button
+          class="primary-action"
+          type="submit"
+        >{{template "ui-plus"}} Create group</button>
+      </div>
+    </form>
+  </dialog>
+  {{range .ManagedGroups}}
+    <dialog
+      class="compact-dialog"
+      id="delete-group-{{.ID}}"
+      aria-labelledby="delete-group-heading-{{.ID}}"
+    >
+      <h2 id="delete-group-heading-{{.ID}}">Delete {{.Name}}?</h2>
+      <p class="muted">
+        All signals, group receivers, history and memberships will be permanently
+        deleted. Global receivers are not deleted.
+      </p>
+      <form
+        method="post"
+        action="{{$.Prefix}}/admin/groups"
+      >
+        <input
+          type="hidden"
+          name="operation"
+          value="delete"
+        />
+        <input
+          type="hidden"
+          name="group"
+          value="{{.ID}}"
+        />
+        <input
+          type="hidden"
+          name="confirm"
+          value="yes"
+        />
+        {{template
+        "confirmation-actions" "Delete group"}}
+      </form>
+    </dialog>
+  {{end}}
+{{end}}

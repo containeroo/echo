@@ -1,0 +1,21 @@
+---
+name: Gotify
+description: Gotify message endpoint with application token.
+vars:
+  status_label_missing:
+    label: Missing label
+    default: Missing
+    order: 30
+  status_label_restored:
+    label: Restored label
+    default: Signal restored
+    order: 40
+  title_prefix:
+    label: Title prefix
+    default: '[ECHO]'
+    order: 80
+    placeholder: Optional
+webhook:
+  method: POST
+  headers:
+    Content-Type: application/json

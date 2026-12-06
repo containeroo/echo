@@ -1,0 +1,39 @@
+/* Standalone reference chrome avoids leaking Echo's application styles into Scalar. */
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+}
+.reference-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+  padding: 0.85rem 1.25rem;
+  color: #f3f4f6;
+  background: #172b40;
+  font-size: 0.875rem;
+}
+.reference-header span {
+  flex: 1;
+  font-weight: 600;
+}
+.reference-header a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.reference-notice {
+  padding: 0.7rem 1.25rem;
+  background: #eef2f7;
+  color: #24364a;
+  font-size: 0.875rem;
+}
+#api-reference > p {
+  padding: 1.25rem;
+}
+@media (prefers-color-scheme: dark) {
+  .reference-notice {
+    background: #263647;
+    color: #e0e7ef;
+  }
+}

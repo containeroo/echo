@@ -1,0 +1,9 @@
+.dev-receiver-key*
+
+.git
+node_modules
+web/static/js
+playwright-report
+test-results
+docs/site
+.envrc

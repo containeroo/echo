@@ -1,0 +1,66 @@
+package server
+
+import (
+	"context"
+	"io/fs"
+	"log/slog"
+	"net/http"
+
+	"github.com/containeroo/echo/internal/apitoken"
+	"github.com/containeroo/echo/internal/group"
+	"github.com/containeroo/echo/internal/http/auth"
+	"github.com/containeroo/echo/internal/http/endpoint"
+	"github.com/containeroo/echo/internal/maintenance"
+	"github.com/containeroo/echo/internal/secret"
+	"github.com/containeroo/echo/internal/signal"
+)
+
+// Metrics supplies optional exposition and application request instrumentation.
+type Metrics interface {
+	// Metrics returns the management exposition handler.
+	Metrics() http.Handler
+	// InstrumentHTTP wraps the completed HTTP application.
+	InstrumentHTTP(http.Handler) http.Handler
+}
+
+// Config composes application, authentication and HTTP infrastructure dependencies.
+type Config struct {
+	// RoutePrefix is applied only to application routes.
+	RoutePrefix string
+	// PublicURL is the browser-visible address used for same-origin validation.
+	PublicURL string
+	// Static contains the embedded CSS files.
+	Static fs.FS
+	// Pages renders escaped HTML responses.
+	Pages *endpoint.Pages
+	// Logger records server errors and optional HTTP access logs.
+	Logger *slog.Logger
+	// AccessLog enables shared HTTPkit request logging.
+	AccessLog bool
+	// Ready probes the Web UI credential/session storage by querying PostgreSQL.
+	Ready func(context.Context) error
+	// MetricsEnabled exposes Prometheus metrics and enables request instrumentation.
+	MetricsEnabled bool
+	// Metrics supplies Prometheus exposition and HTTP request instrumentation when enabled.
+	Metrics Metrics
+
+	// Authentication boundary.
+	// Identity handles Appkit local, OIDC, or trusted-proxy authentication.
+	Identity *auth.Service
+
+	// Application operations.
+	// Tokens provides opaque API credential management and authentication.
+	Tokens apitoken.Repository
+	// Secrets provides authorized named credential management.
+	Secrets secret.Repository
+	// Groups provides group administration and current permission checks.
+	Groups group.Repository
+	// Signals provides administrative and ingestion operations.
+	Signals signal.Operations
+	// ReceiverIcons reads authorized receiver-owned image bytes.
+	ReceiverIcons endpoint.ReceiverIconReader
+	// TestReceiver sends one test notification using a saved receiver.
+	TestReceiver func(context.Context, string, signal.EventKind) error
+	// Maintenance provides access to database housekeeping operations.
+	Maintenance maintenance.Store
+}

@@ -1,0 +1,43 @@
+# Secrets
+
+Secrets let you reuse credentials and rotate them without editing receivers. Literal receiver settings are also supported.
+
+Create reusable credentials under a group's **Secrets** page or **Administration → Global secrets**. Use `${slack-token}` or `Bearer ${slack-token}` in webhook URLs, HTTP header values, SMTP usernames/passwords and custom webhook signing keys. The receiver editor offers inline secret chips, a key-button picker and autocomplete when typing `${`. Password and signing-key inputs keep native masked editing for literal values. Notification body and subject templates do not resolve secrets.
+
+Secrets belong to exactly one scope: group-owned receivers can reference only their own group's secrets; global receivers can reference only global secrets. Group members and managers can create, reveal, edit and delete encrypted credentials within their group. Only instance administrators can configure, reveal or change deployment bindings. A receiver editor can send a referenced credential to an arbitrary destination, so only delegate this permission to trusted users. Global receivers remain centrally managed and do not expose their settings or secrets to other groups.
+
+Encrypted values and deployment binding names are stored with authenticated encryption using the instance receiver encryption key and separate associated data. The UI lists names, sources and usage counts only. Use Edit and Show current value to explicitly reveal and edit a saved encrypted credential. Administrators can reveal and edit the binding name for environment and file sources, not the external credential itself. The reveal response is not cached, and the editor clears its value when closed. Secret values are resolved at delivery time, including retries, and are not interpolated recursively. Missing references are rejected when saving a receiver; missing external values fail delivery and retry. Rotation replaces a value without changing its name or source; remove receiver references before deleting a secret. An already in-flight notification may use the previous value.
+
+Supported sources:
+
+- **Encrypted value**: provide the credential directly; authorized editors can reveal or replace it later.
+- **Environment variable**: provision a dedicated `ECHO_SECRET_*` variable on every replica, for example `ECHO_SECRET_SLACK_TOKEN`, and register that name as the binding. Restart replicas when changing environment variables.
+- **Mounted file**: mount a dedicated read-only directory at `/run/echo-secrets` and register a filename (not an arbitrary path), for example `slack-token`. Files are read for each delivery, with trailing CR/LF removed; symlinks cannot escape the mount. Do not mount other application credentials in this directory.
+
+Example Kubernetes configuration (inside the Echo container):
+
+```yaml
+env:
+  - name: ECHO_SECRET_SLACK_TOKEN
+    valueFrom:
+      secretKeyRef:
+        name: echo-notifications
+        key: slack-token
+volumeMounts:
+  - name: notification-secrets
+    mountPath: /run/echo-secrets
+    readOnly: true
+```
+
+Add the corresponding pod volume:
+
+```yaml
+volumes:
+  - name: notification-secrets
+    secret:
+      secretName: echo-notifications
+```
+
+Register the binding as `slack-token`, then set the receiver's `Authorization` header to `Bearer ${slack-token}`. Direct `${env:...}` and `${file:...}` references are not accepted in receiver fields. Literal values remain supported; `${...}` in supported fields is reserved for named secret references. When introducing secrets, replace previously saved raw credentials with references and rotate them if they were exposed elsewhere. Resolved webhook signing keys must satisfy the same 32–256 URL-safe character policy as literal keys.
+
+Global secrets are intentionally not shown in group secret lists or pickers. Groups consume the global receiver rather than its private credentials.

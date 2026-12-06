@@ -1,0 +1,518 @@
+package postgres
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/containeroo/echo/internal/apitoken"
+	"github.com/containeroo/echo/internal/group"
+	"github.com/containeroo/echo/internal/signal"
+)
+
+const (
+	// historyAttemptPreviewLimit bounds the attempt list embedded in one history entry.
+	historyAttemptPreviewLimit = 20
+	// availabilityWindow limits the signal overview to thirty days of covered monitoring.
+	availabilityWindow = 30 * 24 * time.Hour
+	// availabilityBucketCount is the number of rolling daily history buckets.
+	availabilityBucketCount = 30
+)
+
+// History reads a combined signal and notification timeline under current group permissions.
+func (s *Store) History(ctx context.Context, q signal.HistoryQuery) (signal.HistoryPage, error) {
+	if err := q.Validate(); err != nil {
+		return signal.HistoryPage{}, err
+	}
+	scope := group.FromContext(ctx)
+	if scope.Global || apitoken.FromContext(ctx).TokenID != "" {
+		return signal.HistoryPage{}, group.ErrForbidden
+	}
+	if scope.GroupID != "" {
+		if err := requireGroup(ctx, s.db, scope.Actor, scope.GroupID, group.Viewer); err != nil {
+			return signal.HistoryPage{}, err
+		}
+	}
+	_, where, args, err := signalReadScope(ctx, scope)
+	if err != nil {
+		return signal.HistoryPage{}, err
+	}
+	var before *time.Time // nil disables the exclusive cursor predicate on the first page
+	if !q.Before.At.IsZero() {
+		before = &q.Before.At
+	}
+	// Use (timestamp, source, ID) as a total ordering: IDs from the two event tables can overlap.
+	query := historyTimelineSQLPrefix + where + historyTimelineSQLSuffix
+	rows, err := s.db.Query(ctx, query, append(args,
+		q.SignalID,
+		q.Search,
+		before,
+		q.Before.Source,
+		q.Before.ID,
+		q.Kind,
+		signal.HistoryPageSize+1,
+		historyAttemptPreviewLimit,
+	)...)
+	if err != nil {
+		return signal.HistoryPage{}, err
+	}
+	entries, err := pgx.CollectRows(rows, scanHistoryEntry)
+	if err != nil {
+		return signal.HistoryPage{}, err
+	}
+
+	result := signal.HistoryPage{Entries: entries}
+	// Use the extra fetched entry to determine whether another page exists.
+	if len(entries) > signal.HistoryPageSize {
+		result.Entries = entries[:signal.HistoryPageSize]            // discard the lookahead entry
+		result.Next = result.Entries[len(result.Entries)-1].Encode() // encode the last returned entry as the next cursor
+	}
+
+	return result, nil
+}
+
+// Availability computes observed time outside persisted outages within retained coverage.
+func (s *Store) Availability(ctx context.Context, id string) (signal.Availability, error) {
+	scope := group.FromContext(ctx)
+	if !isBrowserGroupHistoryScope(ctx, scope) {
+		return signal.Availability{}, group.ErrForbidden
+	}
+	if err := requireGroup(ctx, s.db, scope.Actor, scope.GroupID, group.Viewer); err != nil {
+		return signal.Availability{}, err
+	}
+	_, where, args, err := signalReadScope(ctx, scope)
+	if err != nil {
+		return signal.Availability{}, err
+	}
+	// Clip outages and daily buckets to the measured window; unobserved time must not count as uptime.
+	query := availabilitySQLPrefix + where + availabilitySQLSuffix
+	var result signal.Availability
+	err = s.db.QueryRow(ctx, query, append(args,
+		id,
+		min(availabilityWindow, s.maintenancePolicy.HistoryRetention).Microseconds(),
+		availabilityBucketCount,
+	)...).Scan(
+		&result.From,
+		&result.Until,
+		&result.Percent,
+		&result.Incidents,
+		&result.Days,
+	)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return signal.Availability{}, signal.ErrUnknown
+	}
+	return result, err
+}
+
+// RetryDelivery admits an exhausted delivery only if its receiver remains assigned and in scope.
+func (s *Store) RetryDelivery(ctx context.Context, id int64) error {
+	scope := group.FromContext(ctx)
+	if !isBrowserGroupHistoryScope(ctx, scope) {
+		return group.ErrForbidden
+	}
+	return s.organizationWrite(ctx, scope.Actor, func(tx pgx.Tx) error {
+		return retryDelivery(ctx, tx, scope, id)
+	})
+}
+
+// retryDelivery authorizes and requeues an exhausted delivery in the organization transaction.
+func retryDelivery(ctx context.Context, tx pgx.Tx, scope group.Scope, id int64) error {
+	if err := requireGroup(ctx, tx, scope.Actor, scope.GroupID, group.Manager); err != nil {
+		return err
+	}
+	target, err := loadExhaustedDelivery(ctx, tx, scope.GroupID, id)
+	if err != nil {
+		return err
+	}
+
+	// Lock the signal before its assigned receiver to preserve the existing mutation lock order.
+	if err := lockSignal(ctx, tx, scope.GroupID, target.signalID); err != nil {
+		return err
+	}
+	if err := lockAssignedReceiver(ctx, tx, scope.GroupID, target); err != nil {
+		return err
+	}
+	if err := resetDeliveryBudget(ctx, tx, id); err != nil {
+		return err
+	}
+	return enqueueRetriedDelivery(ctx, tx, target)
+}
+
+// deliveryRetryTarget identifies the original event and receiver of an exhausted delivery.
+type deliveryRetryTarget struct {
+	// signalID identifies the signal whose group governs authorization.
+	signalID string
+	// receiverID identifies the original receiver.
+	receiverID string
+	// eventID identifies the original notification event.
+	eventID int64
+}
+
+// loadExhaustedDelivery selects an exhausted delivery within the requested group.
+func loadExhaustedDelivery(ctx context.Context, tx pgx.Tx, groupID string, id int64) (deliveryRetryTarget, error) {
+	var target deliveryRetryTarget
+	err := tx.QueryRow(ctx, `
+SELECT e.signal_id, h.receiver_id, h.event_id
+FROM notification_deliveries h
+JOIN signal_events e ON e.id = h.event_id
+JOIN signals m ON m.id = e.signal_id
+WHERE h.id = $1
+    AND m.group_id = $2
+    AND h.status = 'exhausted'
+`, id, groupID).Scan(
+		&target.signalID,
+		&target.receiverID,
+		&target.eventID,
+	)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return deliveryRetryTarget{}, signal.ErrRetryUnavailable
+	}
+	return target, err
+}
+
+// lockAssignedReceiver locks the original receiver only if its assignment is still enabled and in scope.
+func lockAssignedReceiver(ctx context.Context, tx pgx.Tx, groupID string, target deliveryRetryTarget) error {
+	var receiver string
+	err := tx.QueryRow(ctx, `
+SELECT r.id
+FROM receivers r
+JOIN signal_receivers sr ON sr.receiver_id = r.id
+WHERE r.id = $1
+    AND sr.signal_id = $2 AND sr.enabled
+    AND (r.group_id IS NULL OR r.group_id = $3)
+FOR SHARE OF r
+`, target.receiverID, target.signalID, groupID).Scan(&receiver)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return signal.ErrRetryUnavailable
+	}
+	return err
+}
+
+// resetDeliveryBudget resets retry counters while preserving the delivery identity and lifetime attempts.
+func resetDeliveryBudget(ctx context.Context, tx pgx.Tx, id int64) error {
+	tag, err := tx.Exec(ctx, `
+UPDATE notification_deliveries
+SET status = 'pending',
+    budget_used = 0,
+    finished_at = NULL,
+    updated_at = clock_timestamp(),
+    last_error = ''
+WHERE id = $1 AND status = 'exhausted'
+`, id)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() != 1 {
+		return signal.ErrRetryUnavailable
+	}
+	return nil
+}
+
+// enqueueRetriedDelivery restores pending work for the original event and receiver.
+func enqueueRetriedDelivery(ctx context.Context, tx pgx.Tx, target deliveryRetryTarget) error {
+	_, err := tx.Exec(ctx, `
+INSERT INTO deliveries (event_id, receiver_id)
+VALUES ($1, $2)
+`, target.eventID, target.receiverID)
+	return err
+}
+
+// isBrowserGroupHistoryScope restricts browser-only history operations to a concrete group and human principal.
+func isBrowserGroupHistoryScope(ctx context.Context, scope group.Scope) bool {
+	return !scope.Global && scope.GroupID != "" && apitoken.FromContext(ctx).TokenID == ""
+}
+
+// historyTimelineSQLPrefix selects the input rows before applying the authorized scope.
+const historyTimelineSQLPrefix = `
+WITH visible AS (
+    SELECT
+        m.id,
+        m.group_id,
+        m.title,
+        g.name AS group_name,
+        (u.is_admin OR coalesce(gm.role = 'manager', false)) AS can_manage
+    FROM signals m
+    JOIN groups g ON g.id = m.group_id
+`
+
+// historyTimelineSQLSuffix computes the scoped timeline page.
+const historyTimelineSQLSuffix = `
+    AND ($3 = '' OR m.id = $3)
+), timeline AS (
+    SELECT
+        e.occurred_at AS at,
+        0 AS source,
+        e.id,
+        m.id AS signal_id,
+        m.group_id,
+        m.group_name,
+        m.title,
+        e.kind,
+        e.reason,
+        e.outage_start,
+        '' AS receiver,
+        '' AS trigger_kind,
+        '' AS status,
+        NULL::timestamptz AS queued_at,
+        NULL::timestamptz AS next_attempt,
+        0 AS attempts,
+        false AS can_retry,
+        false AS show_attempts
+    FROM signal_events e
+    JOIN visible m ON m.id = e.signal_id
+    WHERE $8 = 'all'
+        OR ($8 = 'significant' AND e.kind <> 'ping')
+        OR ($8 = 'ping' AND e.kind = 'ping')
+        OR ($8 = 'lifecycle' AND e.kind <> 'ping')
+    UNION ALL
+    SELECT
+        h.updated_at,
+        1,
+        h.id,
+        m.id,
+        m.group_id,
+        m.group_name,
+        m.title,
+        'notification',
+        CASE
+            WHEN h.receiver_group_id IS NULL OR h.receiver_group_id = m.group_id
+                THEN h.last_error
+            ELSE ''
+        END,
+        NULL::timestamptz,
+        CASE
+            WHEN h.receiver_group_id IS NULL OR h.receiver_group_id = m.group_id
+                THEN h.receiver_name
+            ELSE 'Previous group receiver'
+        END,
+        e.kind,
+        h.status,
+        h.queued_at,
+        d.next_attempt,
+        CASE
+            WHEN h.receiver_group_id IS NULL OR h.receiver_group_id = m.group_id
+                THEN h.attempts
+            ELSE 0
+        END,
+        (
+            m.can_manage
+            AND h.status = 'exhausted'
+            AND EXISTS (
+                SELECT 1
+                FROM receivers r
+                JOIN signal_receivers sr ON sr.receiver_id = r.id
+                WHERE r.id = h.receiver_id
+                    AND sr.signal_id = m.id AND sr.enabled
+                    AND (r.group_id IS NULL OR r.group_id = m.group_id)
+            )
+        ),
+        (h.receiver_group_id IS NULL OR h.receiver_group_id = m.group_id)
+    FROM notification_deliveries h
+    JOIN signal_events e ON e.id = h.event_id
+    JOIN visible m ON m.id = e.signal_id
+    LEFT JOIN deliveries d ON d.event_id = h.event_id
+        AND d.receiver_id = h.receiver_id
+    WHERE $8 IN ('all', 'significant', 'notification')
+), page AS (
+    SELECT *
+    FROM timeline t
+    WHERE (
+        $4 = ''
+        OR strpos(
+            lower(concat_ws(' ', title, group_name, kind, reason, receiver, trigger_kind, status)),
+            lower($4)
+        ) > 0
+    )
+        AND ($5::timestamptz IS NULL OR (t.at, t.source, t.id) < ($5, $6, $7))
+    ORDER BY at DESC, source DESC, id DESC
+    LIMIT $9
+)
+SELECT
+    at,
+    source,
+    id,
+    signal_id,
+    group_id,
+    group_name,
+    title,
+    kind,
+    reason,
+    outage_start,
+    receiver,
+    trigger_kind,
+    status,
+    queued_at,
+    next_attempt,
+    attempts,
+    can_retry,
+    CASE
+        WHEN show_attempts THEN coalesce((
+            SELECT jsonb_agg(
+                jsonb_build_object(
+                    'number', a.number,
+                    'at', a.finished_at,
+                    'duration_ms', a.duration_ms,
+                    'outcome', a.outcome,
+                    'error', a.error,
+                    'next_attempt', a.next_attempt
+                ) ORDER BY a.number DESC
+            )
+            FROM (
+                SELECT *
+                FROM delivery_attempts
+                WHERE delivery_id = page.id
+                ORDER BY number DESC
+                LIMIT $10
+            ) a
+        ), '[]'::jsonb)
+        ELSE '[]'::jsonb
+    END
+FROM page
+ORDER BY at DESC, source DESC, id DESC
+`
+
+// availabilitySQLPrefix selects the input rows before applying the authorized scope.
+const availabilitySQLPrefix = `
+WITH coverage AS (
+    SELECT
+        m.id,
+        now() AS measured_until,
+        CASE
+            WHEN history_since IS NOT NULL THEN greatest(
+                history_since,
+                now() - $4::bigint * interval '1 microsecond'
+            )
+        END AS since,
+        CASE
+            WHEN alerting THEN missing_since
+            WHEN (` + signalDeadline + `) <= now() THEN (` + signalDeadline + `)
+        END AS open_outage
+    FROM signals m
+    JOIN groups g ON g.id = m.group_id
+`
+
+// availabilitySQLSuffix computes the scoped availability aggregates.
+const availabilitySQLSuffix = `
+    AND m.id = $3
+), outages AS (
+    SELECT
+        greatest(e.outage_start, c.since) AS outage_from,
+        least(e.occurred_at, c.measured_until) AS outage_until
+    FROM coverage c
+    JOIN signal_events e ON e.signal_id = c.id
+    WHERE e.kind = 'restored'
+        AND e.outage_start IS NOT NULL
+        AND e.occurred_at > c.since
+        AND e.outage_start < c.measured_until
+        AND e.occurred_at > e.outage_start
+    UNION ALL
+    SELECT
+        greatest(c.open_outage, c.since),
+        c.measured_until
+    FROM coverage c
+    WHERE c.open_outage IS NOT NULL
+        AND c.open_outage < c.measured_until
+        AND c.since IS NOT NULL
+), measured AS (
+    SELECT
+        c.*,
+        extract(epoch FROM (c.measured_until - c.since)) AS covered,
+        coalesce((
+            SELECT sum(extract(epoch FROM (outage_until - outage_from)))
+            FROM outages
+        ), 0) AS downtime,
+        (
+            SELECT count(*)
+            FROM signal_events e
+            WHERE e.signal_id = c.id
+                AND e.kind = 'missing'
+                AND e.occurred_at >= c.since
+                AND e.occurred_at <= c.measured_until
+        ) AS incidents
+    FROM coverage c
+), buckets AS (
+    SELECT
+        c.since,
+        c.measured_until - n * interval '24 hours' AS bucket_until,
+        c.measured_until - (n + 1) * interval '24 hours' AS bucket_from
+    FROM coverage c
+    CROSS JOIN generate_series(0, $5::integer - 1) AS n
+), daily AS (
+    SELECT
+        bucket_from,
+        bucket_until,
+        CASE
+            WHEN since < bucket_until THEN greatest(bucket_from, since)
+        END AS measured_from,
+        CASE
+            WHEN since < bucket_until THEN greatest(
+                0,
+                least(
+                    100,
+                    100 * (1 - coalesce((
+                        SELECT sum(greatest(
+                            0,
+                            extract(epoch FROM (
+                                least(o.outage_until, b.bucket_until)
+                                - greatest(o.outage_from, b.bucket_from, b.since)
+                            ))
+                        ))
+                        FROM outages o
+                    ), 0) / extract(epoch FROM (bucket_until - greatest(bucket_from, since))))
+                )
+            )::float8
+        END AS percent
+    FROM buckets b
+)
+SELECT
+    since,
+    measured_until,
+    CASE
+        WHEN covered > 0 THEN greatest(0, least(100, 100 * (covered - downtime) / covered))::float8
+        ELSE 0
+    END,
+    incidents,
+    (
+        SELECT coalesce(
+            jsonb_agg(
+                jsonb_build_object(
+                    'from', bucket_from,
+                    'until', bucket_until,
+                    'measured_from', measured_from,
+                    'percent', percent
+                ) ORDER BY bucket_from
+            ),
+            '[]'::jsonb
+        )
+        FROM daily
+    )
+FROM measured
+`
+
+// scanHistoryEntry maps the timeline projection to a history entry.
+func scanHistoryEntry(row pgx.CollectableRow) (signal.HistoryEntry, error) {
+	var e signal.HistoryEntry
+	err := row.Scan(
+		&e.At,
+		&e.Source,
+		&e.ID,
+		&e.SignalID,
+		&e.GroupID,
+		&e.GroupName,
+		&e.Title,
+		&e.Kind,
+		&e.Reason,
+		&e.OutageStart,
+		&e.Receiver,
+		&e.Trigger,
+		&e.Status,
+		&e.QueuedAt,
+		&e.NextAttempt,
+		&e.AttemptCount,
+		&e.CanRetry,
+		&e.Attempts,
+	)
+	return e, err
+}

@@ -1,0 +1,102 @@
+package bootstrap
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+
+	"github.com/containeroo/echo/internal/cli"
+	"github.com/containeroo/echo/internal/icon"
+	"github.com/containeroo/echo/internal/metrics"
+	"github.com/containeroo/echo/internal/notification"
+	"github.com/containeroo/echo/internal/postgres"
+	"github.com/containeroo/echo/internal/signal"
+)
+
+// Infrastructure owns the PostgreSQL connection and worker dependencies.
+type Infrastructure struct {
+	// store persists all application state in PostgreSQL.
+	store *postgres.Store
+	// icons holds the immutable startup-loaded receiver artwork.
+	icons *icon.Catalog
+	// metrics owns optional application and worker instrumentation.
+	metrics *metrics.Registry
+	// deliveryWorkers bounds concurrent queued sends.
+	deliveryWorkers int
+	// notifications delivers both queued events and manual receiver tests.
+	notifications *notification.Sender
+}
+
+// NewInfrastructure opens and migrates the configured PostgreSQL database.
+func NewInfrastructure(ctx context.Context, cfg cli.Flags, logger *slog.Logger, version string) (*Infrastructure, error) {
+	catalog, err := icon.Load(cfg.IconDirectory)
+	if err != nil {
+		return nil, fmt.Errorf("load receiver icons: %w", err)
+	}
+	store, err := postgres.Open(
+		ctx,
+		cfg.Database.URL,
+		cfg.ReceiverEncryptionKey,
+		cfg.Database.MaxConns,
+		cfg.Database.MinIdleConns,
+		logger,
+		catalog,
+		cfg.Housekeeping,
+		cfg.Retry,
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	sender := notification.NewSender(version)
+	sender.SetPublicURL(cfg.Server.PublicURL, cfg.Server.RoutePrefix)
+
+	workers := store.DeliveryWorkerLimit(cfg.DeliveryWorkers)
+	if workers != cfg.DeliveryWorkers {
+		logger.Warn("delivery worker count limited by database pool",
+			"requested", cfg.DeliveryWorkers,
+			"effective", workers,
+		)
+	}
+
+	return &Infrastructure{
+		deliveryWorkers: workers,
+		store:           store,
+		icons:           catalog,
+		metrics:         metrics.NewRegistry(cfg.Metrics, version, store.Counts),
+		notifications:   sender,
+	}, nil
+}
+
+// Close releases the infrastructure's database connections.
+func (i *Infrastructure) Close() { i.store.Close() }
+
+// Workers owns the background signal and notification loops.
+type Workers struct {
+	// cancel requests that the worker goroutines stop.
+	cancel context.CancelFunc
+	// done closes when all worker goroutines have stopped.
+	done <-chan struct{}
+}
+
+// Close cancels the loops and waits for their database work to finish.
+func (w *Workers) Close() {
+	w.cancel()
+	<-w.done
+}
+
+// RunWorker starts monitoring and notification delivery under the application context.
+func (i *Infrastructure) RunWorker(ctx context.Context, logger *slog.Logger) *Workers {
+	workerCtx, cancel := context.WithCancel(ctx)
+	done := make(chan struct{})
+
+	go func() {
+		defer close(done)
+		signal.Run(workerCtx, i.metrics.InstrumentQueue(i.store), i.metrics.InstrumentSender(i.notifications.Send), logger, i.deliveryWorkers)
+	}()
+
+	return &Workers{
+		cancel: cancel,
+		done:   done,
+	}
+}

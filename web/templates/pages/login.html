@@ -1,0 +1,47 @@
+{{define "content"}}
+  <section
+    class="
+      panel
+      auth-card
+    "
+  >
+    <h1>Sign in to Echo</h1>
+    {{if .Error}}
+      <p
+        class="notice"
+        role="alert"
+      >{{.Error}}</p>
+    {{end}}
+    <form
+      method="post"
+      action="{{.Prefix}}/login"
+    >
+      <label>
+        Username
+        <input
+          name="username"
+          required
+          autocomplete="username"
+          autofocus
+        />
+      </label>
+      <div class="password-control">
+        <label for="login-password">Password</label>
+        <div class="password-field">
+          <input
+            id="login-password"
+            name="password"
+            type="password"
+            required
+            autocomplete="current-password"
+          />
+          {{template "password-visibility" "password"}}
+        </div>
+      </div>
+      <button
+        class="primary-action"
+        type="submit"
+      >Sign in</button>
+    </form>
+  </section>
+{{end}}

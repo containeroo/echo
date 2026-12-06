@@ -1,0 +1,88 @@
+{{define "content"}}
+  <h1>{{.Title}}</h1>
+  {{with .Maintenance}}
+    <section
+      class="
+        panel
+        maintenance-card
+      "
+    >
+      <header class="panel-heading">
+        <h2>Housekeeping schedule</h2>
+        <span class="receiver-tag">{{.State}}</span>
+      </header>
+      <div class="maintenance-body">
+        <dl>
+          <dt>Next run</dt>
+          <dd>
+            {{fmtTime .Next}}
+          </dd>
+        </dl>
+        <p class="muted">
+          Runs every {{.Policy.Interval}}. Retains signal events for
+          {{.Policy.HistoryRetention}} and completed notifications for
+          {{.Policy.NotificationRetention}}. Pending deliveries and their source
+          events are preserved. Expired sessions are removed and affected tables are
+          vacuumed.
+        </p>
+        <form
+          method="post"
+          action="{{$.Prefix}}/maintenance"
+        >
+          <button class="primary-action">{{template "ui-wrench"}} Run maintenance now</button>
+        </form>
+      </div>
+    </section>
+    <section
+      class="
+        panel
+        maintenance-card
+      "
+    >
+      <header class="panel-heading">
+        <h2>Last run</h2>
+      </header>
+      {{if .Started}}
+        <dl class="run-results">
+          <div>
+            <dt>Started</dt>
+            <dd>
+              {{fmtTime .Started}}
+            </dd>
+          </div>
+          <div>
+            <dt>Finished</dt>
+            <dd>
+              {{fmtTime .Finished}}
+            </dd>
+          </div>
+          <div>
+            <dt>Events removed</dt>
+            <dd>
+              {{.Events}}
+            </dd>
+          </div>
+          <div>
+            <dt>Notifications removed (including attempts)</dt>
+            <dd>
+              {{.Deliveries}}
+            </dd>
+          </div>
+          <div>
+            <dt>Sessions removed</dt>
+            <dd>
+              {{.Sessions}}
+            </dd>
+          </div>
+        </dl>
+      {{else}}
+        <p
+          class="
+            maintenance-body
+            muted
+          "
+        >Maintenance has not run yet.</p>
+      {{end}}
+    </section>
+  {{end}}
+{{end}}

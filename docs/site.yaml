@@ -1,0 +1,46 @@
+---
+site_name: Echo
+site_url: https://containeroo.github.io/echo/
+source_dir: docs/content
+output_dir: docs/site
+language: en
+navigation_style: sidebar
+navigation_density: compact
+sidebar_width: 300
+footer: Echo · Documentation built with Kumbuka
+
+assets_dir: assets
+logo: assets/logo.svg
+favicon: assets/echo.svg
+
+nav:
+  - Overview: index.md
+  - Getting started: getting-started.md
+  - User guide:
+      - Signals: signals.md
+      - Receivers: receivers.md
+      - Notification templates: notification-templates.md
+      - History and availability: history.md
+      - Groups and permissions: groups.md
+      - Secrets: secrets.md
+      - API tokens: api-tokens.md
+  - Administration:
+      - Configuration: configuration.md
+      - Authentication: authentication.md
+      - Deployment: deployment.md
+      - Operations: operations.md
+      - Monitoring and metrics: monitoring.md
+      - Maintenance: maintenance.md
+      - Upgrading: upgrading.md
+      - Troubleshooting: troubleshooting.md
+  - Reference:
+      - REST API: api.md
+      - Architecture: architecture.md
+      - Development: development.md
+
+external_links:
+  - label: Repository
+    url: https://github.com/containeroo/echo
+    icon: github-simple
+    description: GitHub
+    hover_text: "{{label}} | {{description}}"

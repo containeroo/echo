@@ -1,0 +1,299 @@
+{{define "content"}}
+  <div class="page-heading">
+    <div>
+      <h1>API tokens</h1>
+      <p class="muted">{{if eq .TokenKind "user"}}Personal tokens inherit your current permissions.{{else if eq .TokenKind "group"}}Group tokens are limited to this group.{{else}}Instance tokens can access all groups and global resources.{{end}}</p>
+      <p><a
+          class="row-link"
+          href="{{.Prefix}}/api/docs"
+        >{{template "icon-file"}} API documentation</a>
+      </p>
+    </div>
+    {{if not .NewAPIToken}}
+      <button
+        class="primary-action"
+        type="button"
+        data-open-dialog="new-api-token"
+      >
+        {{template "ui-plus"}} New token
+      </button>
+    {{end}}
+  </div>
+  {{if .NewAPIToken}}
+    <section
+      class="
+        panel
+        editor
+      "
+    >
+      <h2>Token created · {{.TokenName}}</h2>
+      <p>
+        Copy the token now. Echo stores only its hash, and the value cannot be
+        displayed again.
+      </p>
+      <label>
+        API token
+        <input
+          readonly
+          value="{{.NewAPIToken}}"
+          autocomplete="off"
+          spellcheck="false"
+        />
+      </label>
+      <div class="dialog-actions">
+        <button
+          class="secondary-action"
+          type="button"
+          data-copy="{{.NewAPIToken}}"
+          data-copy-title="Copy API token"
+        >
+          {{template "ui-copy"}}
+          <span
+            class="copy-feedback"
+            aria-live="polite"
+          >Copy</span>
+        </button>
+        <a
+          class="primary-action"
+          href="{{.Prefix}}{{.TokenPath}}"
+        >Done</a>
+      </div>
+    </section>
+  {{else}}
+    <section class="panel">
+      <div data-management-table="api-tokens">
+        {{template "table-search" "API tokens"}}
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Name</th>
+                {{if eq .TokenKind ""}}
+                  <th>Owner</th>
+                {{end}}
+                <th>Permission</th>
+                <th>Last used</th>
+                <th>Expires</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {{range .APITokens}}
+                <tr
+                  data-table-search-value="{{.Name}} {{.Description}} {{.CreatedBy}} {{.Username}} {{.GroupName}} {{.Kind}} {{if .ReadOnly}}Read only{{else}}Read write{{end}} {{if .Expired}}Expired{{end}}"
+                >
+                  <td>
+                    <strong>{{.Name}}</strong>
+                    {{if .Description}}
+                      <div class="muted">{{.Description}}</div>
+                    {{end}}
+                    <div class="muted">
+                      Created by {{if .CreatedBy}}{{.CreatedBy}}{{else}}deleted
+                      user{{end}}
+                    </div>
+                    {{if eq .Kind "user"}}
+                      <div class="muted">
+                        {{if .AllGroups}}All accessible groups{{else}}{{len .GroupIDs}}
+                        selected groups{{end}}
+                      </div>
+                    {{end}}
+                  </td>
+                  {{if eq $.TokenKind ""}}
+                    <td>
+                      {{if eq .Kind "user"}}User · {{.Username}}{{else if eq .Kind
+"group"}}Group · {{.GroupName}}{{else}}Instance{{end}}
+                    </td>
+                  {{end}}
+                  <td>{{if .ReadOnly}}Read only{{else}}Read / Write{{end}}</td>
+                  <td>{{if .LastUsedAt}}{{fmtTime .LastUsedAt}}{{else}}Never{{end}}</td>
+                  <td>
+                    {{if .ExpiresAt}}{{fmtTime .ExpiresAt}}{{if .Expired}}
+                        <span class="muted">(Expired)</span>
+                      {{end}}
+                    {{else}}Never{{end}}
+                  </td>
+                  <td>
+                    <button
+                      class="
+                        row-link
+                        danger-link
+                      "
+                      type="button"
+                      data-open-dialog="revoke-{{.ID}}"
+                    >{{template "ui-trash"}} Revoke</button>
+                  </td>
+                </tr>
+              {{else}}
+                <tr>
+                  <td
+                    colspan="{{if eq .TokenKind ""}}6{{else}}5{{end}}"
+                    class="empty"
+                  >No API tokens yet.</td>
+                </tr>
+              {{end}}
+              <tr
+                data-table-no-results
+                hidden
+              >
+                <td
+                  colspan="{{if eq .TokenKind ""}}6{{else}}5{{end}}"
+                  class="empty"
+                >No matching API tokens.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        {{template "pagination" "api-tokens"}}
+      </div>
+    </section>
+    <dialog
+      id="new-api-token"
+      class="compact-dialog"
+      aria-labelledby="new-api-token-heading"
+    >
+      <h2 id="new-api-token-heading">New {{if eq .TokenKind ""}}instance {{end}}API token</h2>
+      <form
+        method="post"
+        action="{{.Prefix}}{{.TokenPath}}"
+      >
+        <input
+          type="hidden"
+          name="operation"
+          value="create"
+        />
+        <label>
+          Name
+          <input
+            name="name"
+            required
+            maxlength="128"
+            placeholder="Terraform"
+          />
+        </label>
+        <label>
+          Description
+          <input
+            name="description"
+            maxlength="512"
+            placeholder="Optional"
+          />
+        </label>
+        <label>
+          Permission
+          <select name="permission">
+            <option value="read">Read only</option>
+            <option value="write">Read / Write</option>
+          </select>
+        </label>
+        {{if eq .TokenKind "user"}}
+          <label>Scope
+            <select
+              name="scope"
+              data-token-scope
+            >
+              <option value="selected">Selected groups</option>
+              <option value="all">All accessible groups</option>
+            </select>
+          </label>
+          <fieldset data-token-groups>
+            <legend>Selected groups</legend>
+            {{range .Groups}}
+              <label class="check-line">
+                <input
+                  type="checkbox"
+                  name="group"
+                  value="{{.ID}}"
+                />
+                {{.Name}}</label>
+            {{else}}
+              <p class="muted">No groups assigned.</p>
+            {{end}}
+          </fieldset>
+          <p class="muted">
+            All accessible groups ignores the selected group list and follows future
+            memberships.
+          </p>
+        {{end}}
+        <label>
+          Expiration
+          <select name="expiry">
+            <option value="30">30 days</option>
+            <option
+              value="90"
+              selected
+            >90 days</option>
+            <option value="365">1 year</option>
+            <option value="never">Never</option>
+          </select>
+        </label>
+        {{if eq .TokenKind "group"}}
+          <p class="muted">This token remains valid if its creator leaves the group.</p>
+        {{else if eq .TokenKind ""}}
+          <p class="muted">Instance tokens can access all groups and global resources.</p>
+        {{end}}
+        <div class="dialog-actions">
+          {{template "cancel-dialog" .}}
+          <button
+            class="primary-action"
+            type="submit"
+          >{{template "ui-plus"}} Create token</button>
+        </div>
+      </form>
+    </dialog>
+    {{range .APITokens}}
+      <dialog
+        id="revoke-{{.ID}}"
+        class="compact-dialog"
+        aria-label="Revoke API token"
+      >
+        <h2>Revoke {{.Name}}?</h2>
+        <p>Requests using this token will no longer authenticate.</p>
+        <form
+          method="post"
+          action="{{$.Prefix}}{{$.TokenPath}}"
+        >
+          <input
+            type="hidden"
+            name="operation"
+            value="revoke"
+          />
+          <input
+            type="hidden"
+            name="id"
+            value="{{.ID}}"
+          />
+          <input
+            type="hidden"
+            name="confirm"
+            value="yes"
+          />
+          <div class="dialog-actions">
+            {{template "cancel-dialog" $}}
+            <button
+              class="danger-action"
+              type="submit"
+            >{{template "ui-trash"}} Revoke token</button>
+          </div>
+        </form>
+      </dialog>
+    {{end}}
+  {{end}}
+  <details
+    class="
+      panel
+      api-token-guide
+    "
+  >
+    <summary>Using your API token</summary>
+    <div class="advanced-content">
+      <p class="muted">Set ECHO_API_TOKEN in your environment, then send it as a bearer credential. Your token permissions and scope apply to every request.</p>
+      <pre><code>curl --fail-with-body '{{.PingBase}}/api/v1/groups' \
+  -H "Authorization: Bearer $ECHO_API_TOKEN"</code></pre>
+      <a
+        class="row-link"
+        href="{{.Prefix}}/api/openapi.yaml"
+        download="echo-openapi.yaml"
+      >{{template "ui-download"}} Download OpenAPI specification</a>
+    </div>
+  </details>
+{{end}}

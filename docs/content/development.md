@@ -1,0 +1,117 @@
+# Development
+
+The binary is named `echo`; use `./echo` (or its absolute path) to avoid invoking the shell’s built-in `echo` command.
+
+```sh
+make test
+make frontend
+go run ./cmd/echo --help
+```
+
+Set `ECHO_TEST_DATABASE_URL` to exercise the PostgreSQL integration tests. CI supplies a disposable PostgreSQL instance.
+
+## Common targets
+
+```sh
+make run          # Start PostgreSQL and Echo on assigned local ports
+make test         # Go tests and TypeScript checks
+make test-reliability # Race-enabled tests with disposable PostgreSQL
+make lint         # Go lint and frontend type checking
+make fmt          # Format Go and frontend source
+make build        # Build the embedded application binary
+```
+
+`make run` uses the shared `deploy/docker-compose.yaml`, starts only the `echo-db` service, and runs Echo from source on the host. The Makefile supplies development-only credentials and dynamically assigned loopback ports. Compose requires the application credentials during configuration interpolation even when starting only PostgreSQL; the Makefile supplies them using the same persisted encryption key as the local Go process. `make postgres` starts just the database; `make serve` runs Echo against the already running database.
+
+The development database persists in the `echo-db` named volume when the Compose project name is unchanged. Do not remove the volume or `.dev-receiver-key`. The standalone deployment uses the published image and requires explicit credentials; see [Deployment](deployment.md#docker-compose).
+
+The current `go.mod` specifies Go 1.27. Node.js 24 and npm are required to build from source. Use the version required by your checkout. Local development persists its receiver encryption key in `.dev-receiver-key`; do not commit that file.
+
+## Reliability tests
+
+Run the race-enabled worker, notification and PostgreSQL suites:
+
+```sh
+make test-reliability
+```
+
+Docker must be running. The target starts a uniquely named PostgreSQL 18 container on a Docker-assigned loopback port, waits for the database to accept TCP connections, and removes the container and its anonymous volume on completion, including test failures and ordinary interruptions. It does not start Echo or use its development database or volume. The Go race detector requires CGO and a C compiler.
+
+To reuse an explicitly supplied disposable database instead, set its connection URL:
+
+```sh
+ECHO_TEST_DATABASE_URL='postgres://postgres:test@127.0.0.1:5432/postgres?sslmode=disable' \
+  make test-reliability
+```
+
+With a nonempty `ECHO_TEST_DATABASE_URL`, the target does not invoke Docker or manage the supplied database. The tests create and drop isolated schemas. CI uses this override with its PostgreSQL service. Never point the tests at a production database. Coverage includes delivery contention, ordering, retry recovery, cancellation, muting, concurrent reports and leader election. Deterministic HTTP fixtures simulate slow and fast destinations without relying on an external network service.
+
+For an optional signed webhook interoperability test, use [Hookglass](https://github.com/gi8lino/hookglass) with support for the `{method}` and `{request-target}` HMAC placeholders. Echo provides the matching configuration in `test/hookglass.yaml`.
+
+From the Echo checkout, generate a disposable signing key and print the configuration path:
+
+```sh
+export WEBHOOK_SECRET="$(openssl rand -hex 32)"
+printf '%s\n' "$(pwd)/test/hookglass.yaml"
+```
+
+Start Hookglass in its checkout in another terminal. Set `WEBHOOK_SECRET` there to the same disposable key and replace the configuration path with the printed absolute path:
+
+```sh
+make run HOOKGLASS_ASSIGNED_PORT=8080 CONFIG=/absolute/path/to/echo/test/hookglass.yaml
+```
+
+Back in the Echo checkout, run the reliability suite with Hookglass enabled:
+
+```sh
+ECHO_TEST_HOOKGLASS_URL='http://127.0.0.1:8080/hmac?channel=ops%2Ftest&source=echo' \
+  ECHO_TEST_HOOKGLASS_SIGNING_KEY="$WEBHOOK_SECRET" \
+  make test-reliability
+```
+
+The test first requires HTTP 401 for an unsigned request. It then sends signed Missing and Restored notifications through the actual PostgreSQL queue and sender, checks that both deliveries succeed and verifies that no pending delivery remains eligible. Hookglass verifies the timestamp, method, escaped request target (including query) and raw body, and should log two accepted synthetic payloads. Use only a local development instance and disposable credentials; Hookglass's `/echo` endpoint remains unauthenticated. Deterministic signing and failure tests remain part of the ordinary suite.
+
+## Frontend
+
+The root `package.json` and `package-lock.json` pin frontend and Playwright dependencies. TypeScript sources live in `web/src/`. `make frontend` checks them and bundles them with esbuild to `web/static/js/app.js`. The build also copies the pinned Scalar standalone browser bundle and compiles the separate API reference entry point into `web/static/js/`. These generated assets are ignored by Git and embedded in the Go binary at compilation time. `make build`, `make run`, `make test` and the release pipeline build it automatically. A direct `go build`, `go run` or `go test` from a clean checkout requires `make frontend` first.
+
+```sh
+make frontend
+make frontend-watch  # Rebuild on edits; restart Echo to re-embed changes
+make typecheck       # Frontend and Playwright strict TypeScript checking
+make test-e2e        # Browser integration tests in isolated Compose stacks
+make test-e2e-ui     # Interactive Playwright runner
+```
+
+Docker builds the frontend in a separate Node.js stage. The final runtime image and release binaries need no Node.js installation. Playwright is not part of the runtime.
+
+## Authentication E2E tests
+
+Run `make test-e2e-auth` to exercise trusted proxy and OIDC authentication using the same isolated Playwright stacks as the other browser tests. `make test-e2e` includes these tests as well. CI runs the authentication subset in a separate job.
+
+Each test creates a fresh PostgreSQL volume and allocates loopback ports. The proxy fixture uses synthetic Basic credentials, strips caller-supplied identity headers, and injects verified test identities from a loopback connection to Echo. Tests also attempt direct access to Echo with forged headers, verify exact allowed-group matching and exercise manual approval and account disabling. This ingress is only for tests; do not deploy it.
+
+OIDC uses Keycloak 26.8.2 with an imported disposable realm, an exact redirect URI, a generated confidential client secret and a group claim mapper. Keycloak shares Echo's network namespace so both browser and server use the same issuer URL. The tests exercise the real login form, PKCE, invalid callbacks, rejected groups, local recovery and server-side logout. No external identity provider, Snitch extension or Warden instance is required. The fixture removes containers, volumes and temporary realm files on completion.
+
+## Documentation
+
+The documentation is built by the Kumbuka CLI from `docs/site.yaml`, with Markdown in `docs/content` and site assets in `docs/assets`. Run these commands from the repository root:
+
+```sh
+make build-docs
+make serve-docs
+```
+
+The Makefile installs a pinned CLI using the existing dev-tools release installer. The preview command watches sources and automatically rebuilds. Open the local URL printed by the CLI. The output directory, `docs/site`, is generated and ignored by Git.
+
+The Pages workflow builds documentation on pull requests and deploys it from the `master` branch using GitHub Actions. In repository Settings → Pages, choose GitHub Actions as the source. If the repository owner, name or default branch changes, update the site URL and workflow branch accordingly.
+
+Keep `docs/openapi.yaml` synchronized with the actual REST routes and schemas. The route coverage test records the real API registrations and compares them with the specification in both directions. The same YAML is embedded in Echo and served at `/api/openapi.yaml` with the deployment-specific server URL. Update documentation when a change alters behaviour, flags, permissions or deployment requirements.
+
+## Screenshots
+
+Run `make screenshots` from the repository root to regenerate documentation screenshots in `docs/assets/`. The dashboard image is used by the root README. It requires Node.js, npm, and Docker Compose. Playwright installs its own Chromium browser; the screenshot target does not require a separately running Echo instance.
+
+The TypeScript Playwright fixtures under `test/playwright/` build the current application in a uniquely named Compose project with its own PostgreSQL volume and loopback port. It creates a temporary administrator, seeds example groups, receivers and signals via the actual API, and sends success and failure pings. Playwright captures the real dashboard, signal overview and configuration, receiver configuration, a rendered notification preview, expanded delivery history and maintenance after the relevant controls and assets load. The preview does not send a notification. Example receiver destinations point to the isolated application's own health endpoint; no external notification services are contacted. The fixture removes its containers and database volume when finished, leaving the development database untouched.
+
+The generated files are `dashboard.png`, `signal-overview.png`, `signal-configuration.png`, `receiver-configuration.png`, `notification-preview.png`, `history.png` and `maintenance.png`. Review the images before committing them. Each existing image is replaced only after its capture succeeds.

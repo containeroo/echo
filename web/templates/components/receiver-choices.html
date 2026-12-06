@@ -1,0 +1,40 @@
+{{define "receiver-choices"}}
+  <fieldset class="receiver-choices">
+    <legend class="sr-only">Available receivers</legend>
+    {{range .Receivers}}
+      <div class="receiver-choice-row">
+        <label class="check">
+          <span
+            class="receiver-display-icon"
+            aria-hidden="true"
+          >{{template "receiver-image" (receiverImageURL .Icon .ID $.Prefix (receiverFallback .Kind))}}</span>
+          <span
+            class="receiver-label"
+            {{if .Description}}title="{{.Description}}"{{end}}
+          >{{.Name}}</span>
+          {{if not .GroupID}}
+            <small class="receiver-choice-scope">Global</small>
+          {{end}}
+          <input
+            name="receiver"
+            type="checkbox"
+            value="{{.ID}}"
+            {{if and $.SignalEdit (contains $.SignalEdit.Receivers .ID)}}checked{{end}}
+          />
+        </label>
+        {{if eq $.Page "signal-form"}}
+          <label class="receiver-mute-choice">
+            <input
+              type="checkbox"
+              name="disabled_receiver"
+              value="{{.ID}}"
+              aria-label="Mute {{.Name}}"
+              {{if and $.SignalEdit (contains $.SignalEdit.DisabledReceivers .ID)}}checked{{end}}
+            />
+            <span>Mute</span>
+          </label>
+        {{end}}
+      </div>
+    {{end}}
+  </fieldset>
+{{end}}

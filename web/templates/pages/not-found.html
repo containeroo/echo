@@ -1,0 +1,23 @@
+{{define "content"}}
+  <section
+    class="
+      panel
+      editor
+    "
+  >
+    <p class="error-code">404</p>
+    <p
+      class="
+        muted
+        section-description
+      "
+    >This page does not exist or is no longer available.</p>
+    <a
+      href="{{.Prefix}}/"
+      class="
+        secondary-action
+        back-action
+      "
+    >{{template "icon-arrow-left"}}Back to Echo</a>
+  </section>
+{{end}}

@@ -1,0 +1,211 @@
+package endpoint
+
+import (
+	appkitauth "github.com/containeroo/appkit/auth"
+	themes "github.com/containeroo/themekit"
+
+	"github.com/containeroo/echo/internal/accounts"
+	"github.com/containeroo/echo/internal/apitoken"
+	"github.com/containeroo/echo/internal/group"
+	"github.com/containeroo/echo/internal/maintenance"
+	"github.com/containeroo/echo/internal/secret"
+	"github.com/containeroo/echo/internal/signal"
+	presets "github.com/containeroo/echo/templates"
+)
+
+// pageView gives the renderer access to shared layout fields without unrelated page data.
+type pageView interface {
+	// layout returns the shared layout to be populated before rendering.
+	layout() *layoutData
+}
+
+// layoutData contains the shared page shell, scope, navigation and appearance.
+type layoutData struct {
+	// PingBase is the absolute or prefix-relative base URL for public pings.
+	PingBase string
+	// Groups lists the groups visible to the current account.
+	Groups []group.Group
+	// GroupID identifies the selected group, if any.
+	GroupID string
+	// GroupName is the selected group's display label.
+	GroupName string
+	// ScopePath is the prefix-free resource path for the selected scope.
+	ScopePath string
+	// Admin reports instance-wide administration privileges.
+	Admin bool
+	// CanWrite reports whether the current scope permits signal or receiver edits.
+	CanWrite bool
+	// CanManage reports whether the current actor may manage the selected group.
+	CanManage bool
+	// Global identifies global receiver management.
+	Global bool
+	// Version identifies the running Web UI build.
+	Version string
+	// Theme identifies the palette applied to this page.
+	Theme themes.Theme
+	// Prefix is the application path prefix used by template links and forms.
+	Prefix string
+	// Title is the browser and page heading.
+	Title string
+	// Page selects one named template view in the renderer.
+	Page string
+	// ActiveNav identifies the selected workspace navigation item.
+	ActiveNav string
+	// WorkspaceContext describes the current administrative scope.
+	WorkspaceContext string
+	// User is the authenticated administrator's display label.
+	User string
+	// Mode is the configured browser authentication mechanism.
+	Mode appkitauth.Mode
+	// Notice is a server-controlled success message.
+	Notice string
+	// Error is a safe operator-facing error message.
+	Error string
+	// LocalUser permits local account actions only for local sessions.
+	LocalUser bool
+}
+
+// layout returns the shared data populated by the renderer.
+func (d *layoutData) layout() *layoutData { return d }
+
+// dashboardData contains data for the signal dashboard.
+type dashboardData struct {
+	// layoutData provides the shared page shell and scope.
+	layoutData
+	// Signals lists the signal records displayed by a page.
+	Signals []signal.Record
+}
+
+// receiversData contains data for the receiver list and editor.
+type receiversData struct {
+	// layoutData provides the shared page shell and scope.
+	layoutData
+	// Receivers lists the receiver definitions displayed by a page.
+	Receivers []signal.ReceiverMetadata
+	// ReceiverEdit holds the selected receiver and its settings, if any.
+	ReceiverEdit *signal.Receiver
+	// Secrets contains only scope-local credential metadata, never resolved values.
+	Secrets []secret.Entry
+	// Presets lists available receiver template presets.
+	Presets presets.Catalog
+}
+
+// signalFormData contains data for the signal editor.
+type signalFormData struct {
+	// layoutData provides the shared page shell and scope.
+	layoutData
+	// Receivers lists the receiver definitions displayed by a page.
+	Receivers []signal.ReceiverMetadata
+	// SignalEdit holds the signal selected for editing, if any.
+	SignalEdit *signal.Record
+	// MoveGroups lists groups eligible for signal transfer.
+	MoveGroups []group.Group
+}
+
+// historyData contains data for the history and signal overview.
+type historyData struct {
+	// layoutData provides the shared page shell and scope.
+	layoutData
+	// Signals lists the signal records displayed by a page.
+	Signals []signal.Record
+	// HistorySignal identifies a selected or detailed signal.
+	HistorySignal *signal.Record
+	// HistoryQuery preserves the current filters.
+	HistoryQuery signal.HistoryQuery
+	// Timeline contains the selected page of operational history.
+	Timeline signal.HistoryPage
+	// HistoryNewest links to the latest matching entries.
+	HistoryNewest string
+	// HistoryOlder links to the next page of matching entries.
+	HistoryOlder string
+	// Availability contains observed monitoring coverage for the signal overview.
+	Availability signal.Availability
+}
+
+// secretsData contains data for the secret management.
+type secretsData struct {
+	// layoutData provides the shared page shell and scope.
+	layoutData
+	// Secrets contains only scope-local credential metadata, never resolved values.
+	Secrets []secret.Entry
+}
+
+// groupsData contains data for the instance group management.
+type groupsData struct {
+	// layoutData provides the shared page shell and scope.
+	layoutData
+	// ManagedGroups lists the groups shown in instance administration.
+	ManagedGroups []group.Group
+}
+
+// groupSettingsData contains data for the group membership settings.
+type groupSettingsData struct {
+	// layoutData provides the shared page shell and scope.
+	layoutData
+	// Members lists the selected group's memberships.
+	Members []group.Membership
+}
+
+// usersData contains data for the account administration.
+type usersData struct {
+	// layoutData provides the shared page shell and scope.
+	layoutData
+	// Users lists administrator accounts on the administration page.
+	Users []accounts.LocalUser
+	// Links shows the verified identities assigned to accounts.
+	Links []accounts.IdentityLink
+	// Pending contains verified subjects awaiting a local account assignment.
+	Pending []string
+	// LocalLoginEnabled permits creation of local password accounts.
+	LocalLoginEnabled bool
+	// RegistrationEnabled indicates whether external accounts are automatically provisioned.
+	RegistrationEnabled bool
+}
+
+// maintenanceData contains data for the maintenance status.
+type maintenanceData struct {
+	// layoutData provides the shared page shell and scope.
+	layoutData
+	// Maintenance contains persisted database housekeeping status.
+	Maintenance maintenance.Status
+}
+
+// tokenData contains data for the API token management.
+type tokenData struct {
+	// layoutData provides the shared page shell and scope.
+	layoutData
+	// APITokens contains safe machine credential metadata.
+	APITokens []apitoken.Entry
+	// TokenKind selects the browser management scope; empty means instance oversight.
+	TokenKind apitoken.Kind
+	// TokenPath identifies the browser management route.
+	TokenPath string
+	// NewAPIToken contains a newly generated credential for one response only.
+	NewAPIToken string
+	// TokenName displays the newly created credential label.
+	TokenName string
+}
+
+// pingTokenData contains data for the one-time ping token display.
+type pingTokenData struct {
+	// layoutData provides the shared page shell and scope.
+	layoutData
+	// PingToken is displayed only in the response to a successful token creation or rotation.
+	PingToken string
+}
+
+// preferencesData contains data for the account preferences.
+type preferencesData struct {
+	// layoutData provides the shared page shell and scope.
+	layoutData
+	// Themes lists choices for the preferences form.
+	Themes []themes.Theme
+}
+
+// prepareMoveGroups populates transfer destinations after the shared scope is resolved.
+func (d *signalFormData) prepareMoveGroups() {
+	if d.SignalEdit == nil || !d.CanManage {
+		return
+	}
+	d.MoveGroups = moveDestinations(d.Groups, d.GroupID)
+}

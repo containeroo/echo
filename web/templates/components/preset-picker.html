@@ -1,0 +1,361 @@
+{{define "preset-picker"}}
+  <div class="preset-controls">
+    <label>
+      Preset
+      <select data-preset>
+        <option value="">Choose a preset…</option>
+        {{range .}}
+          <option
+            value="{{.ID}}"
+            data-preset-config="{{.JSON}}"
+          >{{.Name}}</option>
+        {{end}}
+      </select>
+    </label>
+    <button
+      type="button"
+      class="secondary-action"
+      data-apply-preset
+    >Apply preset</button>
+  </div>
+  <p
+    class="muted"
+    data-preset-description
+  ></p>
+{{end}}
+{{define "webhook-notification-preset"}}
+{{template "preset-state" .}}
+{{template "preset-picker" (index .Presets "webhook")}}
+{{end}}
+{{define "email-notification-preset"}}
+{{template "preset-state" .}}
+{{template "preset-picker" (index .Presets "email")}}
+{{end}}
+{{define "preset-state"}}
+  <input
+    type="hidden"
+    name="preset"
+    value="{{with .ReceiverEdit}}{{.Settings.Preset}}{{end}}"
+  />
+  <input
+    type="hidden"
+    name="preset_metadata"
+    value="{{with .ReceiverEdit}}{{with .Settings.PresetMetadata}}{{.JSON}}{{end}}{{end}}"
+  />
+  <p
+    class="
+      preset-applied
+      muted
+    "
+    data-applied-preset
+    hidden
+  ></p>
+{{end}}
+
+{{define "notification-variables"}}
+  <details
+    class="notification-section"
+    data-variable-section
+    open
+  >
+    <summary>
+      <span>Template variables</span>
+      <span
+        class="notification-summary"
+        data-variable-summary
+      ></span>
+    </summary>
+    <div
+      class="advanced-content"
+      data-vars
+    >
+      <p class="muted">String values available through .Vars. Do not include credentials.</p>
+      <div
+        class="preset-variable-grid"
+        data-preset-fields
+      ></div>
+      <p
+        class="muted"
+        data-no-preset-fields
+        hidden
+      >No predefined variables. Add custom variables below if needed.</p>
+      <details
+        class="custom-variable-section"
+        data-custom-variables
+      >
+        <summary>
+          <span>Custom variables</span>
+          <span
+            class="notification-summary"
+            data-custom-summary
+          ></span>
+        </summary>
+        <div
+          class="
+            advanced-content
+            pair-settings
+          "
+        >
+          <template data-var-template>
+            <div
+              class="
+                header-row
+                pair-row
+              "
+            >
+              <label>
+                <span class="pair-field-label">Variable name</span>
+                <input
+                  name="var_name"
+                  spellcheck="false"
+                />
+              </label>
+              <label>
+                <span class="pair-field-label">Variable value</span>
+                <input
+                  name="var_value"
+                  autocomplete="off"
+                />
+              </label>
+              <button
+                type="button"
+                class="
+                  secondary-action
+                  pair-remove
+                "
+                data-remove-var
+                aria-label="Remove variable"
+              >{{template "ui-close"}}</button>
+            </div>
+          </template>
+          <div class="pair-table">
+            <div
+              class="pair-columns"
+              aria-hidden="true"
+            >
+              <span>Name</span>
+              <span>Value</span>
+              <span></span>
+            </div>
+            <div data-var-rows>
+              {{with .ReceiverEdit}}
+                {{range $name, $value := .Settings.Vars}}
+                  <div
+                    class="
+                      header-row
+                      pair-row
+                    "
+                  >
+                    <label>
+                      <span class="pair-field-label">Variable name</span>
+                      <input
+                        name="var_name"
+                        value="{{$name}}"
+                        spellcheck="false"
+                      />
+                    </label>
+                    <label>
+                      <span class="pair-field-label">Variable value</span>
+                      <input
+                        name="var_value"
+                        value="{{$value}}"
+                        autocomplete="off"
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      class="
+                        secondary-action
+                        pair-remove
+                      "
+                      data-remove-var
+                      aria-label="Remove variable"
+                    >{{template "ui-close"}}</button>
+                  </div>
+                {{end}}
+              {{end}}
+            </div>
+          </div>
+          <button
+            type="button"
+            class="text-action"
+            data-add-var
+          >{{template "ui-plus"}} Add variable</button>
+        </div>
+      </details>
+    </div>
+  </details>
+{{end}}
+
+{{define "notification-templates"}}
+  <details
+    class="notification-section"
+    data-template-section
+  >
+    <summary>
+      <span>Title and body templates</span>
+      <span
+        class="notification-summary"
+        data-template-summary
+      ></span>
+    </summary>
+    <div class="advanced-content">
+      <label>
+        <span class="webhook-title-label">Title template (optional)</span><span class="email-subject-label">Subject template (optional)</span>
+        <textarea
+          name="title"
+          rows="2"
+          spellcheck="false"
+        >{{with .ReceiverEdit}}{{.Settings.Title}}{{end}}</textarea>
+      </label>
+      <label>
+        Body template (optional)
+        <textarea
+          name="body"
+          rows="6"
+          spellcheck="false"
+        >{{with .ReceiverEdit}}{{.Settings.Body}}{{end}}</textarea>
+      </label>
+    </div>
+  </details>
+{{end}}
+
+{{define "notification-preview"}}
+  <details class="notification-section">
+    <summary>
+      <span>Preview</span>
+      <span class="notification-summary">Render a sample notification</span>
+    </summary>
+    <div
+      class="advanced-content"
+      data-template-preview="{{.Prefix}}{{.ScopePath}}/receivers/preview"
+    >
+      <div class="preview-controls">
+        <label>
+          Event
+          <select data-preview-event>
+            <option value="missing">Missing</option>
+            <option value="restored">Signal restored</option>
+          </select>
+        </label>
+        <button
+          type="button"
+          class="secondary-action"
+          data-preview-render
+        >Render preview</button>
+      </div>
+      <p
+        class="muted"
+        data-preview-result
+        role="status"
+      ></p>
+      <div
+        data-preview-output
+        hidden
+      >
+        <label>
+          Rendered title
+          <textarea
+            data-preview-title
+            readonly
+            rows="2"
+          ></textarea>
+        </label>
+        <label>
+          Rendered body
+          <textarea
+            data-preview-body
+            readonly
+            rows="6"
+          ></textarea>
+        </label>
+      </div>
+    </div>
+  </details>
+{{end}}
+
+{{define "response-validation"}}
+  <details
+    class="notification-section"
+    data-response-validation
+  >
+    <summary>
+      <span>Response validation</span>
+      <span
+        class="notification-summary"
+        data-response-summary
+      ></span>
+    </summary>
+    <div class="advanced-content">
+      <label>
+        Accepted HTTP status codes
+        <input
+          name="response_codes"
+          placeholder="Any 2xx status"
+          value="{{with .ReceiverEdit}}{{.Settings.Response.Codes}}{{end}}"
+        />
+      </label>
+      <label>
+        Response body validation
+        <select name="response_mode">
+          <option value="none">None</option>
+          <option
+            value="text"
+            {{if and .ReceiverEdit (eq .ReceiverEdit.Settings.Response.Mode "text")}}selected{{end}}
+          >Text</option>
+          <option
+            value="json"
+            {{if and .ReceiverEdit (eq .ReceiverEdit.Settings.Response.Mode "json")}}selected{{end}}
+          >JSON</option>
+        </select>
+      </label>
+      <div data-response-fields="text">
+        <label>
+          Match type
+          <select name="response_operator">
+            <option value="equals">Equals</option>
+            <option
+              value="contains"
+              {{with .ReceiverEdit}}{{with .Settings.Response.Text}}{{if eq .Operator "contains"}}selected{{end}}{{end}}{{end}}
+            >Contains</option>
+          </select>
+        </label>
+        <label>
+          Expected text
+          <input
+            name="response_text"
+            value="{{with .ReceiverEdit}}{{with .Settings.Response.Text}}{{.Value}}{{end}}{{end}}"
+          />
+        </label>
+      </div>
+      <div data-response-fields="json">
+        <label>
+          JSON pointer
+          <input
+            name="response_pointer"
+            placeholder="/ok"
+            value="{{with .ReceiverEdit}}{{with .Settings.Response.JSON}}{{.Pointer}}{{end}}{{end}}"
+          />
+        </label>
+        <label>
+          Expected JSON value
+          <input
+            name="response_equals"
+            placeholder="true"
+            value="{{with .ReceiverEdit}}{{with .Settings.Response.JSON}}{{.Expected}}{{end}}{{end}}"
+          />
+        </label>
+        <p class="muted">Use JSON syntax: true, 42, or a quoted string. An empty pointer selects the root.</p>
+        <label>
+          Error pointer (optional)
+          <input
+            name="response_error_pointer"
+            placeholder="/error"
+            value="{{with .ReceiverEdit}}{{with .Settings.Response.JSON}}{{.ErrorPointer}}{{end}}{{end}}"
+          />
+        </label>
+      </div>
+      <p class="muted">The HTTP status and selected body matcher must both pass. Response bodies are not shown or logged by Echo. An optional JSON error pointer can supply a short error code for manual tests.</p>
+    </div>
+  </details>
+{{end}}

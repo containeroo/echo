@@ -1,0 +1,28 @@
+---
+name: ntfy
+description: ntfy JSON publishing endpoint (server root).
+vars:
+  topic:
+    label: Topic
+    default: echo
+    order: 20
+    required: true
+    description: Topic to publish notifications to.
+  status_label_missing:
+    label: Missing label
+    default: Missing
+    order: 30
+  status_label_restored:
+    label: Restored label
+    default: Signal restored
+    order: 40
+  title_prefix:
+    label: Title prefix
+    default: '[ECHO]'
+    order: 80
+    placeholder: Optional
+icon: ntfy
+webhook:
+  method: POST
+  headers:
+    Content-Type: application/json

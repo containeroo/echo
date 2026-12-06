@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="404.5 109.5 475 475" role="img" aria-labelledby="title">
+  <title id="title">Echo</title>
+  <style>
+    .ripple { fill: #027A79; }
+    .ripple [stroke] { stroke: #027A79; }
+    @media (prefers-color-scheme: dark) {
+      .ripple { fill: #2DD4BF; }
+      .ripple [stroke] { stroke: #2DD4BF; }
+    }
+  </style>
+  <g class="ripple" fill="#027A79">
+    <!-- Outer ripple. -->
+    <path d="M805 198 C770 164 728 143 683 143 C570 143 479 235 479 348 C479 461 570 551 683 551 C730 551 773 532 805 500" fill="none" stroke="#027A79" stroke-width="42" stroke-linecap="round"/>
+    <!-- Inner ripple and integrated lowercase e. -->
+    <path d="M761 444 C739 464 710 475 680 475 C611 475 555 419 555 350 C555 281 611 225 680 225 C748 225 798 278 800 343 C802 365 793 379 776 379 H740" fill="none" stroke="#027A79" stroke-width="42" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M613 339 C619 305 647 280 682 280 C717 280 745 305 752 339 Z"/>
+    <path d="M613 364 H778 C778 383 765 395 742 395 C727 411 706 421 682 421 C648 421 619 398 613 364 Z"/>
+  </g>
+</svg>
+

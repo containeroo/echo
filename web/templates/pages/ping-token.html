@@ -1,0 +1,25 @@
+{{define "content"}}
+  <section
+    class="
+      panel
+      editor
+      padded
+    "
+  >
+    <h1>Copy your new ping token</h1>
+    <p class="muted">This token is only shown once. Store it securely before continuing.</p>
+    <label>
+      Ping token
+      <input
+        readonly
+        value="{{.PingToken}}"
+        autocomplete="off"
+      />
+    </label>
+    <p>Send it using the Authorization: Bearer header.</p>
+    <a
+      class="primary-action"
+      href="{{.Prefix}}{{if .GroupID}}{{.ScopePath}}/signals{{else}}/{{end}}"
+    >Continue</a>
+  </section>
+{{end}}

@@ -1,0 +1,58 @@
+package server
+
+import (
+	"context"
+	"log/slog"
+	"testing"
+
+	appkitauth "github.com/containeroo/appkit/auth"
+	"github.com/containeroo/echo/internal/group"
+	"github.com/containeroo/echo/internal/http/endpoint"
+	"github.com/containeroo/echo/internal/icon"
+	"github.com/containeroo/echo/internal/secret"
+	"github.com/containeroo/echo/templates"
+	"github.com/containeroo/echo/web"
+	themes "github.com/containeroo/themekit"
+	"github.com/stretchr/testify/require"
+)
+
+func testIconCatalog(t *testing.T) *icon.Catalog {
+	t.Helper()
+	catalog, err := icon.Load("")
+	require.NoError(t, err)
+	return catalog
+}
+
+func testPagesConfig(t *testing.T, prefix string, logger *slog.Logger, publicURL string) endpoint.PagesConfig {
+	t.Helper()
+	palettes, err := themes.Load(themes.Files, "")
+	require.NoError(t, err)
+	presets, err := templates.Load(nil)
+	require.NoError(t, err)
+	return endpoint.PagesConfig{
+		Assets:    web.Assets,
+		Prefix:    prefix,
+		PublicURL: publicURL,
+		Mode:      appkitauth.ModeLocal,
+		Logger:    logger,
+		Store:     pageResources{},
+		Groups:    pageResources{},
+		Secrets:   pageResources{},
+		Themes:    palettes,
+		Presets:   presets,
+		Icons:     testIconCatalog(t),
+		Version:   "test",
+	}
+}
+
+// pageResources supplies an empty, explicit preference and resource directory for template tests.
+type pageResources struct{}
+
+func (pageResources) Theme(context.Context, string) (string, error)         { return "", nil }
+func (pageResources) SaveTheme(context.Context, string, string) error       { return nil }
+func (pageResources) Groups(context.Context, string) ([]group.Group, error) { return nil, nil }
+func (pageResources) IsAdministrator(context.Context, string) (bool, error) { return false, nil }
+func (pageResources) Secrets(context.Context) ([]secret.Entry, error)       { return nil, nil }
+func (pageResources) SecretMetadata(context.Context, string) (secret.Entry, error) {
+	return secret.Entry{}, secret.ErrUnavailable
+}

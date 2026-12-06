@@ -1,0 +1,143 @@
+package postgres
+
+import (
+	"context"
+	"crypto/cipher"
+	"errors"
+	"fmt"
+	"log/slog"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/containeroo/echo/internal/icon"
+	"github.com/containeroo/echo/internal/maintenance"
+	"github.com/containeroo/echo/internal/signal"
+)
+
+// Store persists Echo application data.
+type Store struct {
+	// db owns the connection pool.
+	db *pgxpool.Pool
+	// icons validates installed icon selections.
+	icons *icon.Catalog
+	// cipher encrypts and authenticates receiver settings at rest.
+	cipher cipher.AEAD
+	// maintenancePolicy controls housekeeping schedules and retention.
+	maintenancePolicy maintenance.Policy
+	// retryPolicy controls queued notification retry budgets.
+	retryPolicy signal.RetryPolicy
+}
+
+// New creates a PostgreSQL store using policies already validated by the caller.
+func New(
+	db *pgxpool.Pool,
+	key string,
+	catalog *icon.Catalog,
+	housekeeping maintenance.Policy,
+	retry signal.RetryPolicy,
+) (*Store, error) {
+	aead, err := receiverCipher(key)
+	if err != nil {
+		return nil, err
+	}
+
+	return &Store{
+		db:                db,
+		icons:             catalog,
+		cipher:            aead,
+		maintenancePolicy: housekeeping,
+		retryPolicy:       retry,
+	}, nil
+}
+
+// Open connects to PostgreSQL, applies migrations and initializes maintenance scheduling.
+func Open(
+	ctx context.Context,
+	url, key string,
+	maxConns, minIdleConns int32,
+	logger *slog.Logger,
+	catalog *icon.Catalog,
+	housekeeping maintenance.Policy,
+	retry signal.RetryPolicy,
+) (*Store, error) {
+	if logger == nil {
+		return nil, errors.New("database logger is required")
+	}
+
+	config, err := databasePoolConfig(url, maxConns, minIdleConns)
+	if err != nil {
+		return nil, err
+	}
+
+	pool, err := pgxpool.NewWithConfig(ctx, config)
+	if err != nil {
+		return nil, fmt.Errorf("open database: %w", err)
+	}
+
+	store, err := New(pool, key, catalog, housekeeping, retry)
+	if err != nil {
+		pool.Close()
+		return nil, err
+	}
+
+	if err := store.initialize(ctx, logger); err != nil {
+		store.Close()
+		return nil, err
+	}
+
+	return store, nil
+}
+
+// databasePoolConfig applies explicit pool limits to the parsed connection configuration.
+func databasePoolConfig(url string, maxConns, minIdleConns int32) (*pgxpool.Config, error) {
+	if maxConns < 0 || minIdleConns < 0 {
+		return nil, errors.New("database connection limits cannot be negative")
+	}
+
+	config, err := pgxpool.ParseConfig(url)
+	if err != nil {
+		return nil, errors.New("invalid database configuration")
+	}
+
+	if maxConns > 0 {
+		config.MaxConns = maxConns
+	}
+
+	if minIdleConns > 0 {
+		config.MinIdleConns = minIdleConns
+	}
+
+	if config.MinIdleConns > config.MaxConns {
+		return nil, errors.New("database minimum idle connections exceed maximum connections")
+	}
+
+	return config, nil
+}
+
+// initialize checks connectivity, applies migrations and restores the maintenance schedule.
+func (s *Store) initialize(ctx context.Context, logger *slog.Logger) error {
+	if err := s.PingDatabase(ctx); err != nil {
+		return fmt.Errorf("connect database: %w", err)
+	}
+
+	if err := s.Migrate(ctx, logger); err != nil {
+		return fmt.Errorf("migrate database: %w", err)
+	}
+
+	if err := s.rescheduleMaintenance(ctx); err != nil {
+		return fmt.Errorf("initialize maintenance schedule: %w", err)
+	}
+
+	return nil
+}
+
+// PingDatabase checks database connectivity.
+func (s *Store) PingDatabase(ctx context.Context) error { return s.db.Ping(ctx) }
+
+// Close releases database connections.
+func (s *Store) Close() { s.db.Close() }
+
+// DeliveryWorkerLimit reserves pooled connections for scheduling and HTTP operations where possible.
+func (s *Store) DeliveryWorkerLimit(requested int) int {
+	return min(requested, max(1, int(s.db.Config().MaxConns)-2))
+}

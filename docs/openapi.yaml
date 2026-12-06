@@ -1,0 +1,1805 @@
+openapi: 3.0.3
+info:
+  title: Echo API
+  version: 1.0.0
+  description: Versioned API for Echo. Token scopes and current group permissions are enforced on every request.
+    Receiver settings and secret values are write-only. Token and account management are browser-only.
+    Personal tokens inherit current group permissions. Group tokens are limited to one group.
+    Instance tokens can manage instance resources. Read-only tokens cannot modify resources.
+    Use a separate signal credential for ping endpoints.
+servers:
+- url: /api/v1
+  description: Prepend the configured application route prefix when deployed below a subpath.
+security:
+- bearerAuth: []
+tags:
+- name: Groups
+- name: Signals
+- name: History
+- name: Receivers
+- name: Secrets
+- name: Administration
+paths:
+  /groups:
+    get:
+      tags: [Groups]
+      operationId: listGroups
+      summary: List accessible groups
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Group'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+  /groups/{group}:
+    get:
+      tags: [Groups]
+      operationId: getGroup
+      summary: Get accessible group
+      parameters:
+      - name: group
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Group'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+  /groups/{group}/signals:
+    get:
+      tags: [Signals]
+      operationId: listSignals
+      summary: List signals
+      parameters:
+      - name: group
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Signal'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+    post:
+      tags: [Signals]
+      operationId: createSignal
+      summary: Create signal
+      parameters:
+      - name: group
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignalInput'
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavedSignal'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+  /groups/{group}/signals/{id}:
+    get:
+      tags: [Signals]
+      operationId: getSignal
+      summary: Get signal
+      parameters:
+      - name: group
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Signal'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+    put:
+      tags: [Signals]
+      operationId: replaceSignal
+      summary: Replace signal configuration
+      description: Full configuration replacement. Omitted ping_token preserves the current token when secure remains
+        true. New secure signals require a supplied token.
+      parameters:
+      - name: group
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignalInput'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavedSignal'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+    delete:
+      tags: [Signals]
+      operationId: deleteSignal
+      summary: Delete signal
+      parameters:
+      - name: group
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: Success (no content)
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+  /groups/{group}/signals/{id}/receivers/{receiver}:
+    put:
+      tags: [Signals]
+      operationId: setSignalReceiverEnabled
+      summary: Enable or mute an assigned receiver for one signal
+      description: Muting cancels pending deliveries for this assignment. Unmuting does not replay past events.
+      parameters:
+      - name: group
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: receiver
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [enabled]
+              properties:
+                enabled:
+                  type: boolean
+      responses:
+        '204':
+          description: Assignment updated
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /groups/{group}/signals/{id}/history:
+    get:
+      tags: [History]
+      operationId: signalHistory
+      summary: Recent signal history
+      description: Up to 100 events, newest first.
+      parameters:
+      - name: group
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Event'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+  /groups/{group}/history:
+    get:
+      tags: [History]
+      operationId: groupHistory
+      summary: Recent group history
+      description: Up to 100 events, newest first.
+      parameters:
+      - name: group
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Event'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+  /groups/{group}/receivers:
+    get:
+      tags: [Receivers]
+      operationId: listGroupReceivers
+      summary: List receiver metadata
+      parameters:
+      - name: group
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Receiver'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+    post:
+      tags: [Receivers]
+      operationId: createGroupReceiver
+      summary: Create receiver
+      parameters:
+      - name: group
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReceiverInput'
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ID'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+  /groups/{group}/receivers/{id}:
+    get:
+      tags: [Receivers]
+      operationId: getGroupReceiver
+      summary: Get receiver metadata
+      parameters:
+      - name: group
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Receiver'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+    put:
+      tags: [Receivers]
+      operationId: replaceGroupReceiver
+      summary: Replace receiver configuration
+      description: Full replacement; settings are write-only. keep_signing_key retains the previous signing key
+        when true.
+      parameters:
+      - name: group
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReceiverInput'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ID'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+    delete:
+      tags: [Receivers]
+      operationId: deleteGroupReceiver
+      summary: Delete receiver
+      parameters:
+      - name: group
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: Success (no content)
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+  /groups/{group}/secrets:
+    get:
+      tags: [Secrets]
+      operationId: listGroupSecrets
+      summary: List secret metadata
+      parameters:
+      - name: group
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Secret'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+    post:
+      tags: [Secrets]
+      operationId: createGroupSecret
+      summary: Create secret
+      parameters:
+      - name: group
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SecretInput'
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SecretName'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+  /groups/{group}/secrets/{name}:
+    get:
+      tags: [Secrets]
+      operationId: getGroupSecret
+      summary: Get secret metadata
+      parameters:
+      - name: group
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Secret'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+    put:
+      tags: [Secrets]
+      operationId: replaceGroupSecret
+      summary: Replace secret value
+      parameters:
+      - name: group
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SecretReplacement'
+      responses:
+        '204':
+          description: Success (no content)
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+    delete:
+      tags: [Secrets]
+      operationId: deleteGroupSecret
+      summary: Delete unused secret
+      parameters:
+      - name: group
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: Success (no content)
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+  /admin/receivers:
+    get:
+      tags: [Administration]
+      operationId: listGlobalReceivers
+      summary: List receiver metadata
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Receiver'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+    post:
+      tags: [Administration]
+      operationId: createGlobalReceiver
+      summary: Create receiver
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReceiverInput'
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ID'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+  /admin/receivers/{id}:
+    get:
+      tags: [Administration]
+      operationId: getGlobalReceiver
+      summary: Get receiver metadata
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Receiver'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+    put:
+      tags: [Administration]
+      operationId: replaceGlobalReceiver
+      summary: Replace receiver configuration
+      description: Full replacement; settings are write-only. keep_signing_key retains the previous signing key
+        when true.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReceiverInput'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ID'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+    delete:
+      tags: [Administration]
+      operationId: deleteGlobalReceiver
+      summary: Delete receiver
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: Success (no content)
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+  /admin/secrets:
+    get:
+      tags: [Administration]
+      operationId: listGlobalSecrets
+      summary: List secret metadata
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Secret'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+    post:
+      tags: [Administration]
+      operationId: createGlobalSecret
+      summary: Create secret
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SecretInput'
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SecretName'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+  /admin/secrets/{name}:
+    get:
+      tags: [Administration]
+      operationId: getGlobalSecret
+      summary: Get secret metadata
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Secret'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+    put:
+      tags: [Administration]
+      operationId: replaceGlobalSecret
+      summary: Replace secret value
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SecretReplacement'
+      responses:
+        '204':
+          description: Success (no content)
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+    delete:
+      tags: [Administration]
+      operationId: deleteGlobalSecret
+      summary: Delete unused secret
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: Success (no content)
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+  /admin/groups:
+    get:
+      tags: [Administration]
+      operationId: listInstanceGroups
+      summary: List all groups
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Group'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+    post:
+      tags: [Administration]
+      operationId: createGroup
+      summary: Create group
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GroupInput'
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ID'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+  /admin/groups/{group}:
+    put:
+      tags: [Administration]
+      operationId: renameGroup
+      summary: Rename group
+      parameters:
+      - name: group
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GroupInput'
+      responses:
+        '204':
+          description: Success (no content)
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+    delete:
+      tags: [Administration]
+      operationId: deleteGroup
+      summary: Delete group and its resources
+      parameters:
+      - name: group
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: Success (no content)
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+  /admin/users:
+    get:
+      tags: [Administration]
+      operationId: listUsers
+      summary: List account metadata
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: Opaque Echo API token
+  schemas:
+    Problem:
+      type: object
+      properties:
+        error:
+          type: string
+        problems:
+          type: object
+          additionalProperties:
+            type: string
+      required:
+      - error
+      - problems
+    ID:
+      type: object
+      properties:
+        id:
+          type: string
+      required:
+      - id
+    GroupInput:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 128
+      required:
+      - name
+      additionalProperties: false
+    Group:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        role:
+          type: string
+          enum:
+          - viewer
+          - member
+          - manager
+      required:
+      - id
+      - name
+      - role
+    SignalInput:
+      type: object
+      properties:
+        title:
+          type: string
+          maxLength: 256
+        description:
+          type: string
+          maxLength: 2048
+          description: Optional signal description.
+        labels:
+          type: object
+          maxProperties: 32
+          description: Case-sensitive classification metadata. Keys use 1–64 ASCII letters, digits, underscores, hyphens or dots. Values contain at most 256 characters and no control characters.
+          additionalProperties:
+            type: string
+            maxLength: 256
+        ping_alias:
+          type: string
+          maxLength: 32
+        every:
+          type: string
+          description: Go duration, for example 24h. Omit for cron.
+        cron:
+          type: string
+          description: Five-field cron expression.
+        timezone:
+          type: string
+          description: IANA timezone for cron.
+        grace_period:
+          type: string
+          description: Go duration, defaults to 0s.
+        start_immediately:
+          type: boolean
+        secure:
+          type: boolean
+        ping_token:
+          type: string
+          writeOnly: true
+        receiver_ids:
+          type: array
+          items:
+            type: string
+        disabled_receiver_ids:
+          type: array
+          description: Subset of assigned receiver IDs muted for this signal only. Omit or use an empty list to enable all assignments.
+          items:
+            type: string
+      required:
+      - title
+      additionalProperties: false
+    Signal:
+      type: object
+      properties:
+        id:
+          type: string
+        group_id:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+          maxLength: 2048
+          description: Optional signal description.
+        labels:
+          type: object
+          maxProperties: 32
+          description: Case-sensitive classification metadata. Keys use 1–64 ASCII letters, digits, underscores, hyphens or dots. Values contain at most 256 characters and no control characters.
+          additionalProperties:
+            type: string
+            maxLength: 256
+        ping_alias:
+          type: string
+        ping_path:
+          type: string
+        permanent_ping_path:
+          type: string
+        every:
+          type: string
+        cron:
+          type: string
+        timezone:
+          type: string
+        grace_period:
+          type: string
+        last_ping:
+          type: string
+          format: date-time
+          nullable: true
+        status:
+          type: string
+          enum:
+          - waiting
+          - active
+          - missing
+        secure:
+          type: boolean
+        receiver_ids:
+          type: array
+          items:
+            type: string
+        disabled_receiver_ids:
+          type: array
+          description: Assigned receiver IDs currently muted for this signal.
+          items:
+            type: string
+      required:
+      - id
+      - group_id
+      - title
+      - status
+      - ping_path
+      - permanent_ping_path
+      - secure
+    SavedSignal:
+      type: object
+      properties:
+        id:
+          type: string
+        ping_path:
+          type: string
+        permanent_ping_path:
+          type: string
+      required:
+      - id
+      - ping_path
+      - permanent_ping_path
+    Event:
+      type: object
+      properties:
+        signal_id:
+          type: string
+        kind:
+          type: string
+          enum:
+          - ping
+          - missing
+          - restored
+        at:
+          type: string
+          format: date-time
+        title:
+          type: string
+      required:
+      - signal_id
+      - kind
+      - at
+      - title
+    ReceiverSettings:
+      type: object
+      properties:
+        url:
+          type: string
+          writeOnly: true
+        method:
+          type: string
+          enum:
+          - GET
+          - POST
+          - PUT
+          - PATCH
+          - DELETE
+        signing_key:
+          type: string
+          writeOnly: true
+        headers:
+          type: object
+          additionalProperties:
+            type: string
+          writeOnly: true
+        host:
+          type: string
+        port:
+          type: integer
+        user:
+          type: string
+          writeOnly: true
+        password:
+          type: string
+          writeOnly: true
+        from:
+          type: string
+        to:
+          type: array
+          items:
+            type: string
+        tls:
+          type: string
+        title:
+          type: string
+          description: Notification title template (email subject).
+        body:
+          type: string
+        vars:
+          type: object
+          additionalProperties:
+            type: string
+        preset:
+          type: string
+          description: Copied preset ID for editor metadata only.
+        preset_metadata:
+          $ref: '#/components/schemas/ReceiverPresetMetadata'
+        response:
+          $ref: '#/components/schemas/ReceiverResponseRule'
+      additionalProperties: false
+    ReceiverPresetMetadata:
+      type: object
+      description: Copied variable-editor schema; independent of the installed preset catalog.
+      writeOnly: true
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        vars:
+          type: object
+          maxProperties: 64
+          additionalProperties:
+            $ref: '#/components/schemas/ReceiverVariableDefinition'
+      additionalProperties: false
+    ReceiverVariableDefinition:
+      type: object
+      properties:
+        label:
+          type: string
+        description:
+          type: string
+        default:
+          type: string
+        type:
+          type: string
+          enum: [text, color, textarea, select, boolean, number, '']
+        required:
+          type: boolean
+        placeholder:
+          type: string
+        order:
+          type: integer
+          minimum: 0
+          maximum: 10000
+        options:
+          type: array
+          maxItems: 64
+          items:
+            type: object
+            properties:
+              value:
+                type: string
+              label:
+                type: string
+            required: [value]
+            additionalProperties: false
+      additionalProperties: false
+    ReceiverResponseRule:
+      type: object
+      description: Webhook acceptance criteria. Defaults to HTTP 2xx; text and JSON are mutually exclusive.
+      properties:
+        status_codes:
+          type: array
+          items:
+            type: integer
+            minimum: 100
+            maximum: 599
+        text:
+          type: object
+          description: Choose exactly one text matcher.
+          properties:
+            equals:
+              type: string
+            contains:
+              type: string
+              minLength: 1
+          oneOf:
+          - required: [equals]
+          - required: [contains]
+          additionalProperties: false
+        json:
+          type: object
+          properties:
+            pointer:
+              type: string
+              description: RFC 6901 JSON Pointer; empty selects root.
+            equals:
+              description: Typed JSON value to match (including null).
+            error_pointer:
+              type: string
+              description: Optional JSON pointer for NotifyKit error extraction; Echo suppresses remote error text.
+          required: [equals]
+          additionalProperties: false
+      not:
+        required: [text, json]
+      additionalProperties: false
+    ReceiverInput:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 128
+        description:
+          type: string
+          maxLength: 512
+        kind:
+          type: string
+          enum:
+          - webhook
+          - email
+        icon:
+          type: string
+          description: Catalog identifier, empty for default, or custom for a receiver-owned upload.
+        icon_data:
+          type: string
+          format: byte
+          description: Optional base64 SVG, PNG or JPEG bytes (maximum 1 MiB; SVG 256 KiB). Requires icon=custom. Omit to retain an existing custom image; a non-custom selection removes it.
+        skip_missing:
+          type: boolean
+        skip_restored:
+          type: boolean
+        keep_signing_key:
+          type: boolean
+        settings:
+          $ref: '#/components/schemas/ReceiverSettings'
+      required:
+      - name
+      - kind
+      - settings
+      additionalProperties: false
+    Receiver:
+      type: object
+      properties:
+        id:
+          type: string
+        group_id:
+          type: string
+        global:
+          type: boolean
+        name:
+          type: string
+        description:
+          type: string
+        kind:
+          type: string
+          enum:
+          - webhook
+          - email
+        icon:
+          type: string
+          description: Catalog identifier, empty for default, or custom for a receiver-owned upload. Image bytes are not included.
+        skip_missing:
+          type: boolean
+        skip_restored:
+          type: boolean
+      required:
+      - id
+      - group_id
+      - global
+      - name
+      - kind
+    SecretInput:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 64
+        source:
+          type: string
+          enum:
+          - encrypted
+          - env
+          - file
+        value:
+          type: string
+          writeOnly: true
+      required:
+      - name
+      - source
+      - value
+      additionalProperties: false
+    SecretReplacement:
+      type: object
+      properties:
+        value:
+          type: string
+          writeOnly: true
+      required:
+      - value
+      additionalProperties: false
+    Secret:
+      type: object
+      properties:
+        name:
+          type: string
+        source:
+          type: string
+          enum:
+          - encrypted
+          - env
+          - file
+        used_by:
+          type: integer
+      required:
+      - name
+      - source
+      - used_by
+    SecretName:
+      type: object
+      properties:
+        name:
+          type: string
+      required:
+      - name
+    User:
+      type: object
+      properties:
+        username:
+          type: string
+        enabled:
+          type: boolean
+        admin:
+          type: boolean
+        founder:
+          type: boolean
+        has_local_credentials:
+          type: boolean
+        has_external_identity:
+          type: boolean
+      required:
+      - username
+      - enabled
+      - admin
+  responses:
+    Error400:
+      description: Invalid request or configuration
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Error401:
+      description: Missing, invalid, expired or revoked authentication
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Error403:
+      description: Insufficient permission
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Error404:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Error409:
+      description: Secret conflict
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Error415:
+      description: Unsupported media type
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Error500:
+      description: Operation unavailable
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Error503:
+      description: Authorization unavailable
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Problem'

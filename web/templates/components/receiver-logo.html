@@ -1,0 +1,89 @@
+{{define "receiver-logo"}}
+  <div
+    class="receiver-icon-field"
+    data-receiver-icon
+  >
+    <input
+      type="hidden"
+      name="icon"
+      value="{{with .ReceiverEdit}}{{.Icon}}{{end}}"
+      data-icon-value
+    />
+    <input type="hidden" name="icon_data" data-icon-data />
+    <button
+      type="button"
+      class="
+        secondary-action
+        receiver-icon-trigger
+      "
+      data-icon-toggle
+      aria-label="Choose service logo"
+      aria-expanded="false"
+    >
+      <span
+        class="receiver-icon-preview"
+        aria-hidden="true"
+        data-icon-preview
+      >{{if .ReceiverEdit}}{{template "receiver-image" (receiverImageURL .ReceiverEdit.Icon .ReceiverEdit.ID $.Prefix (receiverFallback .ReceiverEdit.Kind))}}{{else}}{{template "receiver-image" (receiverImageURL "webhook" "" $.Prefix "")}}{{end}}</span>
+      <span
+        class="sr-only"
+        data-icon-label
+      >{{if and .ReceiverEdit .ReceiverEdit.Icon}}{{receiverIconLabel
+      .ReceiverEdit.Icon}}{{else}}Default icon{{end}}</span>
+      <span class="logo-change">Change</span>
+    </button>
+    <div
+      class="receiver-icon-picker"
+      data-icon-panel
+      hidden
+    >
+      <label class="search-field">
+        {{template "ui-search"}}
+        <input
+          type="search"
+          placeholder="Search services…"
+          aria-label="Search receiver logos"
+          autocomplete="off"
+          data-icon-search
+        />
+      </label>
+      <div
+        class="receiver-icon-grid"
+        data-icon-grid
+      >
+        <button
+          type="button"
+          data-icon-choice=""
+          aria-pressed="{{if and .ReceiverEdit .ReceiverEdit.Icon}}false{{else}}true{{end}}"
+        >
+          <span data-icon-image>{{template "receiver-image" (receiverImageURL "webhook" "" $.Prefix "")}}</span>Default
+        </button>
+        {{range receiverIcons}}
+          <button
+            type="button"
+            data-icon-choice="{{.ID}}"
+            data-icon-name="{{.Name}}"
+            aria-pressed="{{if and $.ReceiverEdit (eq $.ReceiverEdit.Icon .ID)}}true{{else}}false{{end}}"
+          >
+            <span data-icon-image>{{template "receiver-image" (receiverImageURL .ID "" $.Prefix "")}}</span>
+            <span>{{.Name}}</span>
+          </button>
+        {{end}}
+      </div>
+      <p
+        class="muted"
+        data-icon-empty
+        hidden
+      >No matching services.</p>
+      <div class="receiver-icon-upload">
+        <label>Upload custom icon
+          <input type="file" accept=".svg,.png,.jpg,.jpeg,.webp,image/svg+xml,image/png,image/jpeg,image/webp" data-icon-upload aria-label="Upload custom icon" />
+        </label>
+        <small>SVG, PNG, JPEG or WebP · Max. 1 MiB (SVG 256 KiB)</small>
+        <p data-icon-upload-status role="status" class="muted"></p>
+      </div>
+    </div>
+    <template data-icon-default-webhook>{{template "receiver-image" (receiverImageURL "webhook" "" $.Prefix "")}}</template>
+    <template data-icon-default-email>{{template "receiver-image" (receiverImageURL "mail" "" $.Prefix "")}}</template>
+  </div>
+{{end}}

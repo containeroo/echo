@@ -1,0 +1,25 @@
+# Upgrading
+
+## Before upgrading
+
+- Review the release notes and pin the target image version.
+- Back up PostgreSQL, the receiver encryption key and deployment credentials; test restoration.
+- Review schema compatibility before starting the new version. Do not assume an older binary can read a migrated database.
+
+## Database migrations
+
+Back up PostgreSQL and the original encryption key separately. Store deployment credentials securely. Test restoring both together before relying on the backup. Echo applies its PostgreSQL migrations at startup. New installations use `001_baseline.sql` followed by `002_receiver_enabled.sql` and `003_receiver_icons.sql`. Existing baseline databases gain the assignment mute state automatically; all existing assignments remain enabled. Stop old replicas before upgrading to the receiver-muting release, because older binaries do not honor the mute state.
+
+Databases created with the earlier development migrations (`001_initial.sql` through `009_notification_context.sql`) are not automatically upgraded to this baseline. Echo rejects the old migration history at startup. Use a fresh database for disposable development data, or plan and validate a manual migration if existing data must be retained. Never delete a populated production database or edit its migration records simply to bypass this check. Back up and review migration changes before deploying a new release.
+
+
+## Docker Compose volumes
+
+The `echo-db` named volume preserves the original development volume name within the same Compose project. If you already deployed the earlier example with a `postgres-data` volume, keep that stack configuration until you have backed up and migrated its data; switching to the new volume name without migration would initialize an empty database.
+
+## Notification template compatibility
+
+The previous flat `.tmpl` / `.subject.tmpl` layout is no longer used. Convert custom presets to the directory layout and replace old `.Subject` references with `.Title` in body templates and `.SignalTitle` for the original signal name. Existing encrypted receiver bodies are not rewritten; reapply presets or edit and save existing configurations. The old `subject` settings field is replaced by `title`.
+
+
+Receivers saved using temporary development-only provider-specific template functions must be updated before sending or previewing; those functions are no longer registered. Reapply the desired preset or edit and save its templates. Remove any previously saved custom values for managed webhook headers (`User-Agent`, `Idempotency-Key`, `X-Echo-Test`, `X-Echo-Timestamp`, `X-Echo-Signature`) before saving again. Delivery ignores legacy values.

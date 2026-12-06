@@ -1,0 +1,348 @@
+{{define "content"}}
+  <div class="page-heading">
+    <div>
+      <h1>Signals</h1>
+    </div>
+    {{if .CanWrite}}
+      <a
+        class="primary-action"
+        href="{{.Prefix}}{{.ScopePath}}/signals/configure"
+      >{{template "ui-plus"}} New signal</a>
+    {{else if .Admin}}
+      {{if not .GroupID}}
+        <a
+          class="secondary-action"
+          href="{{.Prefix}}/admin/groups"
+        >{{template "ui-users"}} Manage groups</a>
+      {{end}}
+    {{end}}
+  </div>
+  <div id="signal-overview">
+    <div
+      class="overview"
+      aria-label="Filter signals by status"
+    >
+      <button
+        class="stat"
+        type="button"
+        data-filter="all"
+        aria-pressed="true"
+      >
+        <span>Total signals</span>
+        <strong data-count="total">{{len .Signals}}</strong>
+      </button>
+      <button
+        class="stat"
+        type="button"
+        data-filter="active"
+        aria-pressed="false"
+      >
+        <span><i
+            class="
+              dot
+              active
+            "
+          ></i> Active</span>
+        <strong data-count="active">—</strong>
+      </button>
+      <button
+        class="stat"
+        type="button"
+        data-filter="missing"
+        aria-pressed="false"
+      >
+        <span><i
+            class="
+              dot
+              missing
+            "
+          ></i> Missing</span>
+        <strong data-count="missing">—</strong>
+      </button>
+      <button
+        class="stat"
+        type="button"
+        data-filter="waiting"
+        aria-pressed="false"
+      >
+        <span><i
+            class="
+              dot
+              waiting
+            "
+          ></i> Waiting</span>
+        <strong data-count="waiting">—</strong>
+      </button>
+    </div>
+    <section class="panel">
+      <div class="list-toolbar">
+        <label class="search-field">
+          {{template "ui-search"}}
+          <input
+            type="search"
+            id="signal-search"
+            placeholder="Search signals…"
+            aria-label="Search signals by name, description, label, group or receiver"
+            autocomplete="off"
+          >
+        </label>
+        <select
+          id="signal-label-filter"
+          aria-label="Filter by label"
+          hidden
+        >
+          <option value="">All labels</option>
+        </select>
+        <span
+          class="
+            results-count
+            muted
+          "
+          data-results
+        ></span>
+        <span
+          class="live-label"
+          data-live
+        ><i></i> Live · 10s</span>
+      </div>
+      <div class="table-scroll">
+        <table
+          id="signal-status"
+          class="signal-table"
+        >
+          <thead>
+            <tr>
+              <th scope="col">Signal</th>
+              {{if not .GroupID}}
+                <th scope="col">Group</th>
+              {{end}}
+              <th scope="col">Status</th>
+              <th scope="col">Last ping</th>
+              <th scope="col">Schedule</th>
+              <th scope="col">Receivers</th>
+              <th
+                scope="col"
+                class="action-column"
+              >Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{range .Signals}}
+              <tr
+                data-status="{{.Status}}"
+                data-signal="{{.ID}}"
+                data-search="{{.Title}} {{.GroupName}} {{range .ReceiverBadges}}{{.Name}} {{end}} {{.Description}} {{range $key, $value := .Labels}}{{$key}}={{$value}} {{end}}"
+              >
+                <td data-label="Signal">
+                  <div class="signal-title">
+                    <a
+                      class="signal-name"
+                      href="{{$.Prefix}}/groups/{{.GroupID}}/signals/{{.ID}}"
+                    >{{.Title}}</a>
+                    {{if .Secure}}
+                      <span
+                        class="secure-indicator"
+                        title="Bearer token required"
+                        aria-label="Bearer token required"
+                      >{{template "ui-lock"}}
+                      </span>
+                    {{end}}
+                  </div>
+                  {{if .Description}}
+                    <p
+                      class="signal-description"
+                      title="{{.Description}}"
+                    >{{.Description}}</p>
+                  {{end}}
+                  {{if .Labels}}
+                    <div
+                      class="signal-labels"
+                      aria-label="Signal labels"
+                    >
+                      {{range $key, $value := .Labels}}
+                        <button
+                          type="button"
+                          class="signal-label"
+                          data-label-key="{{$key}}"
+                          data-label-value="{{$value}}"
+                          title="Filter by {{$key}}={{$value}}"
+                        >{{$key}}={{$value}}</button>
+                      {{end}}
+                    </div>
+                  {{end}}
+                </td>
+                {{if not $.GroupID}}
+                  <td data-label="Group">
+                    <a
+                      class="table-group"
+                      href="{{$.Prefix}}/groups/{{.GroupID}}/signals"
+                    >{{.GroupName}}</a>
+                  </td>
+                {{end}}
+                <td data-label="Status">
+                  <span
+                    class="
+                      status
+                      status-{{.Status}}
+                    "
+                  ><i
+                      class="
+                        dot
+                        {{.Status}}
+                      "
+                    ></i>{{.Status.Label}}</span>
+                </td>
+                <td
+                  data-label="Last ping"
+                  class="numeric"
+                >
+                  {{if .LastPing}}
+                    <time
+                      data-relative
+                      datetime="{{.LastPing.UTC.Format "2006-01-02T15:04:05Z07:00"}}"
+                      title="{{fmtTime .LastPing}}"
+                    >{{fmtTime .LastPing}}</time>
+                  {{else}}
+                    <span class="muted">Never</span>
+                  {{end}}
+                </td>
+                <td
+                  data-label="Schedule"
+                  class="schedule-cell"
+                >
+                  {{if .Cron}}
+                    <code>{{.Cron}}</code>
+                    <small>{{.Timezone}}</small>
+                  {{else}}
+                    <span>Every <span data-compact-duration>{{.ExpectedEvery}}</span>
+                    </span>
+                  {{end}}
+                  <small>Grace: <span data-compact-duration>{{.GracePeriod}}</span>
+                  </small>
+                </td>
+                <td data-label="Receivers">
+                  <div class="receiver-list">
+                    {{$signal := .}}
+                    {{range .ReceiverBadges}}
+                      {{$state := "Enabled"}}
+                      {{if .Disabled}}{{$state = "Muted"}}{{end}}
+                      {{if and $signal.CanEdit .ID}}
+                        <button
+                          type="button"
+                          class="
+                            receiver-display-icon
+                            receiver-toggle
+                          "
+                          aria-label="{{.Name}} · {{$state}}"
+                          aria-haspopup="dialog"
+                          aria-expanded="false"
+                          data-tooltip="{{.Name}} · {{$state}}"
+                          data-receiver-name="{{.Name}}"
+                          data-receiver-enabled="{{not .Disabled}}"
+                          data-receiver-url="{{$.Prefix}}/api/v1/groups/{{$signal.GroupID}}/signals/{{$signal.ID}}/receivers/{{.ID}}"
+                        >{{template "receiver-image" (receiverImageURL .Icon .ID $.Prefix (receiverFallback .Kind))}}</button>
+                      {{else}}
+                        <span
+                          class="receiver-display-icon"
+                          role="img"
+                          aria-label="{{.Name}} · {{$state}}"
+                          data-tooltip="{{.Name}} · {{$state}}"
+                          data-receiver-enabled="{{not .Disabled}}"
+                          tabindex="0"
+                        >{{template "receiver-image" (receiverImageURL .Icon .ID $.Prefix (receiverFallback .Kind))}}</span>
+                      {{end}}
+                    {{else}}
+                      <span
+                        class="muted"
+                        aria-label="No receivers"
+                      >—</span>
+                    {{end}}
+                  </div>
+                </td>
+                <td
+                  class="row-actions"
+                  data-label="Actions"
+                >
+                  <div class="table-actions">
+                    <button
+                      type="button"
+                      class="
+                        row-link
+                        signal-copy
+                      "
+                      data-copy="{{$.PingBase}}{{.PingPath}}"
+                      data-copy-label="Copy"
+                      aria-label="Copy ping URL for {{.Title}}"
+                      title="Copy ping URL"
+                    >{{template "ui-copy"}}
+                      <span
+                        class="
+                          copy-feedback
+                          sr-only
+                        "
+                        role="status"
+                      >Copy</span>
+                    </button>
+                    {{if .CanEdit}}
+                      <a
+                        class="row-link"
+                        href="{{$.Prefix}}/groups/{{.GroupID}}/signals/configure?edit={{.ID}}"
+                        aria-label="Edit signal {{.Title}}"
+                        title="Edit signal"
+                      >{{template "ui-edit"}}
+                      </a>
+                    {{end}}
+                  </div>
+                </td>
+              </tr>
+            {{else}}
+              <tr>
+                <td
+                  colspan="{{if $.GroupID}}6{{else}}7{{end}}"
+                  class="empty"
+                >
+                  <div class="empty-icon">
+                    {{template "ui-activity"}}
+                  </div>
+                  <strong>No signals yet</strong>
+                  <p>{{if $.GroupID}}Create a signal to monitor your first job.{{else}}Choose a group to get started.{{end}}</p>
+                  {{if $.CanWrite}}
+                    <a
+                      class="primary-action"
+                      href="{{$.Prefix}}{{$.ScopePath}}/signals/configure"
+                    >{{template "ui-plus"}} New signal</a>
+                  {{else if $.Admin}}
+                    {{if not $.GroupID}}
+                      <a
+                        class="secondary-action"
+                        href="{{$.Prefix}}/admin/groups"
+                      >{{template "ui-users"}} Manage groups</a>
+                    {{end}}
+                  {{end}}
+                </td>
+              </tr>
+            {{end}}
+            <tr
+              data-no-results
+              hidden
+            >
+              <td
+                colspan="{{if $.GroupID}}6{{else}}7{{end}}"
+                class="empty"
+              >
+                <strong>No matching signals</strong>
+                <p>Try another search or status.</p>
+                <button
+                  class="secondary-action"
+                  type="button"
+                  data-clear-filters
+                >Clear filters</button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      {{template "pagination" "signals"}}
+    </section>
+  </div>
+{{end}}

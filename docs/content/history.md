@@ -1,0 +1,17 @@
+# History and availability
+
+## Explore the timeline
+
+The History page defaults to significant activity, hiding ordinary pings. Filter by event type, signal or literal search; filters apply automatically and search covers retained history rather than only the visible page. History initially loads 20 entries. Select **Load more** to append the next 20 older entries, using the existing exclusive cursor. Individual signal pages omit the redundant Signal column; the Group column appears only in All groups history. Changing filters or refreshing returns to the newest matching entries. Each notification has one timeline row showing its latest state and an expandable list of the most recent 20 attempts; all completed attempts are retained until the delivery expires. A response accepted by the receiver is not proof that a person read the notification. Only safe diagnostic categories and HTTP status codes are retained, not response bodies or credentials.
+
+Failed deliveries retry with capped exponential backoff. Exhausted deliveries leave the pending queue; a group manager or instance administrator can retry one if its receiver is still assigned, enabled and accessible. A retry uses the original event and current receiver settings, which may no longer reflect the signal's current state. It starts a new budget without resetting lifetime attempt numbers. Test notifications do not enter operational history. Muting or removing an assignment cancels its pending work and preserves delivery history; deleting a signal or group also removes its associated history. Receiver information from previous groups is redacted when viewing a moved signal.
+
+Availability coverage begins when monitoring starts and is limited by retained history. If the beginning of an ongoing outage is no longer retained, its displayed duration is a lower bound. See [Maintenance](maintenance.md) for retention settings.
+
+## Availability
+
+Open a signal overview to see up to 30 days of measured availability. The daily bars represent rolling 24-hour intervals: green indicates no recorded downtime in the measured portion, red indicates downtime, and gray indicates no coverage. Time before monitoring starts or outside retained history is excluded. See [Signals](signals.md#signal-overview-and-history) for the overview and [Operations](operations.md) for delivery retry policy.
+
+## Resource tables
+
+Signals, groups, users, memberships, linked identities, pending sign-ins, receivers, secrets and API tokens use shared client-side search and pagination. Search covers all records already loaded for the authorized resource list. The default is 25 rows per page; the selector offers 10, 25, 50 and 100. The browser remembers the selected size across tables and the current page per route and table in the current tab. Changing filters or page size returns to the first page; the current page is clamped if records are removed. Controls are hidden when at most ten records match. With JavaScript disabled, all resource rows remain visible. History uses separate server-side cursor pagination and ignores the resource page-size preference.

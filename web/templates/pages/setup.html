@@ -1,0 +1,82 @@
+{{define "content"}}
+  <section
+    class="
+      panel
+      auth-card
+    "
+  >
+    <h1>Welcome to Echo</h1>
+    <p class="muted">
+      Create the initial instance administrator using the setup token from your
+      server configuration.
+    </p>
+    {{if .Error}}
+      <p
+        class="notice"
+        role="alert"
+      >{{.Error}}</p>
+    {{end}}
+    <form
+      method="post"
+      action="{{.Prefix}}/setup"
+    >
+      <div class="password-control">
+        <label for="setup-token">Setup token</label>
+        <div class="password-field">
+          <input
+            id="setup-token"
+            name="setupToken"
+            type="password"
+            required
+            autocomplete="off"
+          />
+          {{template "password-visibility" "setup token"}}
+        </div>
+      </div>
+      <label>
+        Username
+        <input
+          name="username"
+          required
+          maxlength="64"
+          autocomplete="username"
+        />
+      </label>
+      <div class="password-control">
+        <label for="setup-password">Password</label>
+        <div class="password-field">
+          <input
+            id="setup-password"
+            name="password"
+            type="password"
+            minlength="12"
+            maxlength="72"
+            required
+            autocomplete="new-password"
+          />
+          {{template "password-visibility" "password"}}
+        </div>
+        <small>12–72 characters. Accented letters and emoji may reduce the maximum length.</small>
+      </div>
+      <div class="password-control">
+        <label for="setup-confirm-password">Confirm password</label>
+        <div class="password-field">
+          <input
+            id="setup-confirm-password"
+            name="confirmPassword"
+            type="password"
+            minlength="12"
+            maxlength="72"
+            required
+            autocomplete="new-password"
+          />
+          {{template "password-visibility" "confirm password"}}
+        </div>
+      </div>
+      <button
+        class="primary-action"
+        type="submit"
+      >{{template "ui-plus"}} Create administrator</button>
+    </form>
+  </section>
+{{end}}

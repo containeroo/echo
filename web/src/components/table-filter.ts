@@ -1,0 +1,39 @@
+import { required } from "../lib/dom";
+import { createPagination } from "./pagination";
+
+// Initialize search and pagination for explicitly marked management tables.
+export function initManagementTables(): void {
+  for (const root of document.querySelectorAll<HTMLElement>("[data-management-table]")) {
+    initManagementTable(root);
+  }
+}
+
+// Filter only public metadata explicitly provided by the server-rendered rows.
+function initManagementTable(root: HTMLElement): void {
+  const table = required(root, "table", HTMLTableElement);
+  const toolbar = required(root, "[data-table-search-toolbar]", HTMLElement);
+  const search = required(toolbar, "[data-table-search]", HTMLInputElement);
+  const count = required(toolbar, "[data-table-count]", HTMLElement);
+  const footer = required(root, "[data-pagination]", HTMLElement);
+  const empty = required(table, "[data-table-no-results]", HTMLTableRowElement);
+  const rows = [...table.querySelectorAll<HTMLTableRowElement>("tbody tr[data-table-search-value]")];
+  const pagination = createPagination(footer);
+
+  // Apply the search to all records before selecting the visible page.
+  function filter(reset = false): void {
+    const query = search.value.trim().toLowerCase();
+    const matches = rows.filter((row) => {
+      const value = row.dataset.tableSearchValue ?? "";
+      const match = value.toLowerCase().includes(query);
+      row.hidden = !match;
+      return match;
+    });
+    count.textContent = `${matches.length} of ${rows.length}`;
+    empty.hidden = rows.length === 0 || matches.length !== 0;
+    pagination.update(matches, reset);
+  }
+
+  toolbar.hidden = rows.length === 0;
+  search.addEventListener("input", () => filter(true));
+  filter();
+}

@@ -1,0 +1,11 @@
+{
+  "title": {{ .Title | json }},
+  "signal": {{ .SignalTitle | json }},
+  "group": {{ .GroupName | json }},
+  "status": {{ .Status | json }},
+  "event": {{ .EventLabel | json }},
+  "since": {{ .Since | formatDuration | json }},
+  "test": {{ .Test | json }},
+  "timestamp": {{ .Timestamp | json }},
+  "signal_id": {{ .SignalID | json }}
+}

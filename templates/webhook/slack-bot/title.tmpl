@@ -1,0 +1,8 @@
+{{- $label := .EventLabel -}}
+{{- if eq .Status "missing" -}}
+  {{- $label = .Vars.status_label_missing | default "Missing" -}}
+{{- else if eq .Status "restored" -}}
+  {{- $label = .Vars.status_label_restored | default "Restored" -}}
+{{- end -}}
+{{- with .Vars.title_prefix }}{{ . }} {{ end -}}
+{{- .SignalTitle }}: {{ $label -}}

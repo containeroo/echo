@@ -1,0 +1,214 @@
+package endpoint
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/containeroo/echo/internal/group"
+	"github.com/containeroo/echo/internal/secret"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func TestSecretForms(t *testing.T) {
+	t.Parallel()
+
+	t.Run("group member sees references but cannot create external bindings", func(t *testing.T) {
+		t.Parallel()
+
+		p, err := NewPages(testPagesConfig(t, "/echo", slog.Default(), ""))
+		require.NoError(t, err)
+
+		var body bytes.Buffer
+		data := secretsData{
+			Prefix:    "/echo",
+			ScopePath: "/groups/group",
+			CanWrite:  true,
+			Secrets: []secret.Entry{
+				{
+					Name:   "token",
+					Source: secret.Encrypted,
+					UsedBy: 1,
+				},
+				{
+					Name:   "external",
+					Source: secret.Environment,
+				},
+			},
+		}
+		renderErr := p.templates["secrets"].ExecuteTemplate(&body, "content", data)
+		require.NoError(t, renderErr)
+
+		root := parseRenderedHTML(t, body.String())
+
+		assert.Contains(t, body.String(), `${token}`)
+
+		requireElement(
+			t,
+			root,
+			"input",
+			map[string]string{
+				"name":  "source",
+				"value": "encrypted",
+				"type":  "hidden",
+			},
+		)
+		actual := findElement(root, "dialog", map[string]string{"id": "edit-secret-external"})
+		assert.Nil(t, actual)
+
+		actual2 := findElement(root, "dialog", map[string]string{"id": "delete-secret-token"})
+		assert.Nil(t, actual2)
+		assert.Contains(t, body.String(), `Managed by administrator`)
+
+		editor := requireElement(
+			t,
+			root,
+			"dialog",
+			map[string]string{"id": "edit-secret-token"},
+		)
+		requireElement(t, editor, "button", map[string]string{"data-secret-load": ""})
+		fields := requireElement(
+			t,
+			editor,
+			"div",
+			map[string]string{"data-secret-edit-fields": ""},
+		)
+
+		assert.True(t, hasAttribute(fields, "hidden"))
+	})
+
+	t.Run("administrator can choose all credential sources", func(t *testing.T) {
+		t.Parallel()
+
+		p, err := NewPages(testPagesConfig(t, "/echo", slog.Default(), ""))
+		require.NoError(t, err)
+
+		var body bytes.Buffer
+		renderErr := p.templates["secrets"].ExecuteTemplate(
+			&body,
+			"content",
+			secretsData{
+				Admin:     true,
+				Global:    true,
+				CanWrite:  true,
+				ScopePath: "/admin",
+			},
+		)
+		require.NoError(t, renderErr)
+
+		root := parseRenderedHTML(t, body.String())
+
+		assert.Contains(t, body.String(), `Global secrets`)
+
+		source := requireElement(t, root, "select", map[string]string{"name": "source"})
+		requireElement(t, source, "option", map[string]string{"value": "env"})
+		requireElement(t, source, "option", map[string]string{"value": "file"})
+		requireElement(
+			t,
+			root,
+			"input",
+			map[string]string{"name": "value", "type": "password"},
+		)
+	})
+}
+
+// revealRepository supplies a credential result without accessing PostgreSQL.
+type revealRepository struct {
+	secret.Repository
+	// read handles the explicit value request.
+	read func(context.Context, string) (string, error)
+}
+
+// SecretValue delegates the read to the test callback.
+func (r revealRepository) SecretValue(ctx context.Context, name string) (string, error) {
+	return r.read(ctx, name)
+}
+
+// secretRevealRequest builds an explicit JSON form request.
+func secretRevealRequest(t *testing.T) *http.Request {
+	t.Helper()
+
+	r := httptest.NewRequest(
+		http.MethodPost,
+		"/groups/group/secrets",
+		strings.NewReader("operation=reveal&name=token"),
+	)
+	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	r.Header.Set("Accept", "application/json")
+	require.NoError(t, r.ParseForm())
+	return r
+}
+
+func TestRevealSecret(t *testing.T) {
+	t.Parallel()
+
+	t.Run("explicit POST returns value with no-store", func(t *testing.T) {
+		t.Parallel()
+
+		repo := revealRepository{
+			read: func(_ context.Context, name string) (string, error) {
+				assert.Equal(t, "token", name)
+				return "private-token", nil
+			},
+		}
+		w := httptest.NewRecorder()
+		Secrets(repo, nil)(w, secretRevealRequest(t))
+
+		assert.Equal(t, http.StatusOK, w.Code)
+		assert.Equal(t, "private, no-store", w.Header().Get("Cache-Control"))
+
+		var result secretValueResponse
+		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &result))
+		assert.Equal(t, "private-token", result.Value)
+	})
+
+	t.Run("forbidden read does not return a credential", func(t *testing.T) {
+		t.Parallel()
+
+		repo := revealRepository{
+			read: func(context.Context, string) (string, error) {
+				return "private-token", group.ErrForbidden
+			},
+		}
+		w := httptest.NewRecorder()
+		Secrets(repo, nil)(w, secretRevealRequest(t))
+
+		assert.Equal(t, http.StatusForbidden, w.Code)
+		assert.NotContains(t, w.Body.String(), "private-token")
+		assert.Equal(t, "private, no-store", w.Header().Get("Cache-Control"))
+	})
+
+	t.Run("storage errors are redacted", func(t *testing.T) {
+		t.Parallel()
+
+		repo := revealRepository{
+			read: func(context.Context, string) (string, error) {
+				return "", errors.New("private-token")
+			},
+		}
+		w := httptest.NewRecorder()
+		Secrets(repo, nil)(w, secretRevealRequest(t))
+
+		assert.Equal(t, http.StatusInternalServerError, w.Code)
+		assert.NotContains(t, w.Body.String(), "private-token")
+	})
+
+	t.Run("requires explicit JSON request", func(t *testing.T) {
+		t.Parallel()
+
+		r := secretRevealRequest(t)
+		r.Header.Del("Accept")
+		w := httptest.NewRecorder()
+		Secrets(revealRepository{}, nil)(w, r)
+
+		assert.Equal(t, http.StatusNotAcceptable, w.Code)
+	})
+}

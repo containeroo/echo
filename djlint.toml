@@ -1,0 +1,5 @@
+profile = "golang"
+extension = "html"
+indent = 2
+use_gitignore = true
+

@@ -1,0 +1,213 @@
+package signal
+
+import (
+	"errors"
+	"time"
+)
+
+// ErrUnauthorized indicates that a ping lacks its required credential.
+var ErrUnauthorized = errors.New("invalid ping token")
+
+// ErrUnknown indicates a ping was submitted for an unknown signal.
+var ErrUnknown = errors.New("unknown signal")
+
+// Record describes a configured signal and its latest health state.
+type Record struct {
+	// GroupID owns the signal independently of its immutable ping slug.
+	GroupID string
+	// GroupName displays the current owning group.
+	GroupName string
+	// CanEdit indicates whether the current actor may modify the signal.
+	CanEdit bool
+	// ID is the stable identifier used by ping URLs and persistence.
+	ID string
+	// PingAlias is an optional globally unique, readable alternative to the permanent ID.
+	PingAlias string
+	// Title is the administrator-facing signal label.
+	Title string
+	// Description provides optional context for the signal.
+	Description string
+	// Labels contains case-sensitive classification metadata.
+	Labels Labels
+	// StartImmediately arms the signal before its first ping.
+	StartImmediately bool
+	// Schedule sets the expected ping cadence and grace period.
+	Schedule
+	// LastPing records the most recent successfully received ping.
+	LastPing *time.Time
+	// NextExpected is the next expected ping timestamp, if monitoring has started.
+	NextExpected *time.Time
+	// Status reflects recorded missing transitions and the current signal deadline.
+	Status Status
+	// Secure reports whether incoming pings require a token.
+	Secure bool
+	// PingTokenHash supplies a new token digest on save; nil preserves an existing secured token.
+	PingTokenHash []byte `json:"-"`
+	// ReceiverBadges contains the safe display metadata for assigned destinations.
+	ReceiverBadges []ReceiverBadge `json:"-"`
+	// Receivers lists assigned notification receiver IDs.
+	Receivers []string
+	// DisabledReceivers lists assigned destinations muted for this signal only.
+	DisabledReceivers []string
+}
+
+// PingPath returns the preferred ping path without changing the permanent identifier.
+func (m Record) PingPath() string {
+	if m.PingAlias != "" {
+		return "/ping/" + m.PingAlias
+	}
+	return "/ping/" + m.ID
+}
+
+// ReceiverMetadata contains only receiver information safe for authorized listing.
+type ReceiverMetadata struct {
+	// GroupID is empty for an instance-owned global receiver.
+	GroupID string
+	// Name is the display label of the receiver.
+	Name string
+	// Description explains the destination without exposing its settings.
+	Description string
+	// CanEdit indicates whether the current actor may access receiver settings.
+	CanEdit bool
+	// ID is the unique identifier of the notification receiver.
+	ID string
+	// Kind selects the webhook or email delivery adapter.
+	Kind ReceiverKind
+	// Icon is a catalog identifier or custom; empty uses the receiver kind.
+	Icon string
+	// SkipMissing suppresses notifications for missing transitions.
+	SkipMissing bool
+	// SkipRestored suppresses notifications for restored transitions.
+	SkipRestored bool
+}
+
+// Receiver identifies a notification destination and its configuration.
+type Receiver struct {
+	// GroupID is empty for an instance-owned global receiver.
+	GroupID string
+	// Name is the display label of the receiver.
+	Name string
+	// Description explains the destination without exposing its settings.
+	Description string
+	// CanEdit indicates whether the current actor may access receiver settings.
+	CanEdit bool
+	// ID is the unique identifier of the notification receiver.
+	ID string
+	// Kind selects the webhook or email delivery adapter.
+	Kind ReceiverKind
+	// Icon is a catalog identifier or custom; empty uses the receiver kind.
+	Icon string
+	// IconData carries uploaded image bytes on writes only.
+	IconData []byte `json:"-"`
+	// SkipMissing suppresses notifications for missing transitions.
+	SkipMissing bool
+	// SkipRestored suppresses notifications for restored transitions.
+	SkipRestored bool
+	// KeepSigningKey preserves the persisted webhook key during an explicit edit.
+	KeepSigningKey bool `json:"-"`
+	// Settings contains the receiver's encrypted-at-rest delivery parameters.
+	Settings ReceiverSettings
+}
+
+// Event describes a signal transition dispatched to notification receivers.
+type Event struct {
+	// GroupName identifies the current owning group for notification templates and history.
+	GroupName string `db:"-"`
+
+	// Title is a display label enriched from the signal during delivery.
+	Title string `db:"-" json:"-"`
+	// Description contains the current signal description at delivery time.
+	Description string `db:"-" json:"-"`
+	// Labels contains the current signal labels at delivery time.
+	Labels Labels `db:"-" json:"-"`
+	// GroupID identifies the current owning group for the signal overview URL.
+	GroupID string `db:"-" json:"-"`
+	// SignalURL links to the authenticated signal overview, never the ping endpoint.
+	SignalURL string `db:"-" json:"-"`
+	// Reason describes the recorded lifecycle transition.
+	Reason string `db:"-" json:"-"`
+	// OutageStart records when the restored outage began, if known.
+	OutageStart *time.Time `db:"-" json:"-"`
+	// Downtime is the duration of a restored outage; OutageStart indicates coverage.
+	Downtime time.Duration `db:"-" json:"-"`
+	// Cron is the five-field expression when the signal uses a cron schedule.
+	Cron string `db:"-" json:"-"`
+	// Timezone identifies the cron schedule's IANA timezone.
+	Timezone string `db:"-" json:"-"`
+	// GracePeriod extends the expected ping deadline before alerting.
+	GracePeriod time.Duration `db:"-" json:"-"`
+	// LastPing is the last successful ping at the event, if known.
+	LastPing *time.Time `db:"-" json:"-"`
+	// NextExpected is the scheduled ping deadline at the event, if known.
+	NextExpected *time.Time `db:"-" json:"-"`
+	// LateAfter is the configured expected ping interval.
+	LateAfter time.Duration `db:"-" json:"-"`
+	// Since is the elapsed time since the preceding successful ping.
+	Since time.Duration `db:"-" json:"-"`
+	// DeliveryID is a stable idempotency token for an individual receiver delivery.
+	DeliveryID string `db:"-" json:"-"`
+	// SignalID identifies the signal that produced the event.
+	SignalID string
+	// Test marks a transient simulated lifecycle event.
+	Test bool `db:"-" json:"-"`
+	// Kind identifies a ping, missing, or restored transition.
+	Kind EventKind
+	// At is the timestamp when the signal event occurred.
+	At time.Time
+}
+
+// ReceiverSettings contains the delivery parameters saved by the administrator.
+type ReceiverSettings struct {
+	// URL is the destination of webhook deliveries.
+	URL string
+	// Method selects the webhook HTTP method; empty defaults to POST.
+	Method string
+	// SigningKey authenticates outgoing webhooks when nonempty and is encrypted at rest.
+	SigningKey string
+	// Headers contains additional HTTP request headers for webhooks.
+	Headers map[string]string
+	// Host is the hostname of the SMTP server.
+	Host string
+	// Port is the TCP port of the SMTP server.
+	Port int
+	// User is the SMTP authentication username.
+	User string
+	// Password is the SMTP authentication secret.
+	Password string
+	// From is the sender address for email notifications.
+	From string
+	// To lists recipients of email notifications.
+	To []string
+	// TLS selects the SMTP transport security mode.
+	TLS string
+	// Title is the optional notification title or email subject template.
+	Title string
+	// Vars holds receiver-specific presentation variables.
+	Vars map[string]string
+	// Preset identifies the copied preset for editor metadata only.
+	Preset string
+	// PresetMetadata preserves the copied editor schema after catalog changes.
+	PresetMetadata *PresetMetadata
+	// Response defines optional webhook response acceptance criteria.
+	Response ResponseRule
+	// Body is the optional notification payload template.
+	Body string
+}
+
+// Label returns the human-readable description of the recorded event.
+func (e Event) Label() string {
+	switch e.Kind {
+	case EventStarted:
+		return "Monitoring started"
+	case EventFailure:
+		return "Failure reported"
+	case EventPing:
+		return "Ping received"
+	case EventMissing:
+		return "Missing"
+	case EventRestored:
+		return "Signal restored"
+	default:
+		return string(e.Kind)
+	}
+}

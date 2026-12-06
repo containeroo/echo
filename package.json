@@ -1,0 +1,24 @@
+{
+  "name": "echo",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && esbuild web/src/app.ts web/src/api-reference.ts --bundle --format=iife --target=es2022 --minify --outdir=web/static/js && npm run copy:scalar",
+    "watch": "npm run copy:scalar && esbuild web/src/app.ts web/src/api-reference.ts --bundle --format=iife --target=es2022 --sourcemap=inline --outdir=web/static/js --watch",
+    "typecheck": "tsc -p tsconfig.json && tsc -p test/playwright/tsconfig.json",
+    "screenshots": "playwright test --project=screenshots",
+    "test:e2e": "playwright test --project=e2e",
+    "test:e2e:ui": "playwright test --project=e2e --ui",
+    "copy:scalar": "node -e \"const fs=require('node:fs'); fs.mkdirSync('web/static/js',{recursive:true}); fs.copyFileSync('node_modules/@scalar/api-reference/dist/browser/standalone.js','web/static/js/scalar.js')\""
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "@scalar/api-reference": "1.75.1",
+    "@types/node": "22.18.1",
+    "esbuild": "0.28.2",
+    "typescript": "5.9.2"
+  }
+}

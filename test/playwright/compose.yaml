@@ -1,0 +1,35 @@
+---
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: echo
+      POSTGRES_PASSWORD: echo
+      POSTGRES_DB: echo
+    healthcheck:
+      test: [CMD, pg_isready, -U, echo, -d, echo]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    volumes:
+      - database:/var/lib/postgresql
+
+  echo:
+    build:
+      context: ../..
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ECHO__DATABASE_URL: postgres://echo:echo@postgres:5432/echo?sslmode=disable
+      ECHO__RECEIVER_ENCRYPTION_KEY: ${SCREENSHOT_ENCRYPTION_KEY:?}
+      ECHO__SETUP_TOKEN: ${SCREENSHOT_SETUP_TOKEN:?}
+      ECHO__LISTEN_ADDRESS: ':8080'
+      ECHO__MANAGEMENT_LISTEN_ADDRESS: ':8081'
+      ECHO__PUBLIC_URL: http://127.0.0.1:${SCREENSHOT_PORT:?}
+      ECHO__AUTH_MODE: local
+    ports:
+      - '127.0.0.1:${SCREENSHOT_PORT:?}:8080'
+
+volumes:
+  database:

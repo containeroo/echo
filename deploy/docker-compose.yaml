@@ -1,0 +1,38 @@
+---
+services:
+  echo-db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: echo
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      POSTGRES_DB: echo
+    ports:
+      - "127.0.0.1:${ECHO_POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - echo-db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "echo", "-d", "echo"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  echo:
+    image: ghcr.io/containeroo/echo:${ECHO_IMAGE_TAG:-latest}
+    restart: unless-stopped
+    depends_on:
+      echo-db:
+        condition: service_healthy
+    environment:
+      ECHO__DATABASE_URL: postgres://echo:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@echo-db:5432/echo?sslmode=disable
+      ECHO__RECEIVER_ENCRYPTION_KEY: ${ECHO__RECEIVER_ENCRYPTION_KEY:?Set ECHO__RECEIVER_ENCRYPTION_KEY}
+      ECHO__SETUP_TOKEN: ${ECHO__SETUP_TOKEN:?Set ECHO__SETUP_TOKEN}
+      ECHO__LISTEN_ADDRESS: ":8080"
+      ECHO__MANAGEMENT_LISTEN_ADDRESS: ":8081"
+      ECHO__METRICS: ${ECHO__METRICS:-false}
+      ECHO__PUBLIC_URL: ${ECHO__PUBLIC_URL:-http://localhost:8080}
+    ports:
+      - "${ECHO_BIND_ADDRESS:-127.0.0.1}:${ECHO_PORT:-8080}:8080"
+
+volumes:
+  echo-db:

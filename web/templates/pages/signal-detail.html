@@ -1,0 +1,288 @@
+{{define "content"}}
+  {{with .HistorySignal}}
+    <div
+      class="
+        page-heading
+        signal-detail-heading
+      "
+    >
+      <div>
+        <p class="eyebrow"><a href="{{$.Prefix}}/groups/{{.GroupID}}/signals">{{.GroupName}} / Signals</a>
+        </p>
+        <div class="signal-detail-title">
+          <h1>{{.Title}}</h1>
+          <span
+            class="
+              status
+              status-{{.Status}}
+            "
+          ><i
+              class="
+                dot
+                {{.Status}}
+              "
+            ></i>{{.Status.Label}}</span>
+        </div>
+        {{if .Description}}
+          <p class="muted">{{.Description}}</p>
+        {{end}}
+        {{if .Labels}}
+          <div
+            class="signal-labels"
+            aria-label="Signal labels"
+          >
+            {{range $key, $value := .Labels}}
+              <span class="signal-label">{{$key}}={{$value}}</span>
+            {{end}}
+          </div>
+        {{end}}
+      </div>
+      {{if .CanEdit}}
+        <a
+          class="secondary-action"
+          href="{{$.Prefix}}/groups/{{.GroupID}}/signals/configure?edit={{.ID}}"
+        >{{template "ui-edit"}} Edit signal</a>
+      {{end}}
+    </div>
+    <div class="signal-overview">
+      <section
+        class="
+          panel
+          overview-card
+        "
+      >
+        <h2>Last ping</h2>
+        {{with .LastPing}}{{template "overview-time" .}}{{else}}
+          <strong>Never</strong>
+          <small>No successful ping yet</small>
+        {{end}}
+      </section>
+      <section
+        class="
+          panel
+          overview-card
+        "
+      >
+        <h2>Next expected ping</h2>
+        {{with .NextExpected}}
+          {{template "overview-time" .}}
+          {{$deadline := .Add $.HistorySignal.GracePeriod}}
+          {{if and (eq $.HistorySignal.Status "missing") (not ($.Availability.Until.Before $deadline))}}
+            <small
+              class="overview-overdue"
+              title="{{fmtTime $deadline}}"
+            >Overdue · grace expired {{$deadline.UTC.Format "15:04:05"}} UTC ({{$deadline.UTC.Format "Jan 2"}})</small>
+          {{else if eq $.HistorySignal.Status "missing"}}
+            <small class="overview-overdue">Signal missing</small>
+          {{end}}
+        {{else}}
+          <strong>—</strong>
+          <small>No scheduled deadline</small>
+        {{end}}
+      </section>
+      <section
+        class="
+          panel
+          overview-card
+        "
+      >
+        <h2>Availability</h2>
+        {{if $.Availability.Measured}}
+          <strong>{{printf "%.2f" $.Availability.Percent}}%</strong>
+          <small>Measured coverage · up to 30 days</small>
+        {{else}}
+          <strong>—</strong>
+          <small>No measured coverage yet</small>
+        {{end}}
+      </section>
+      <section
+        class="
+          panel
+          overview-card
+        "
+      >
+        <h2>Schedule</h2>
+        {{if .Cron}}
+          <strong><code>{{.Cron}}</code>
+          </strong>
+          <small>Cron · {{.Timezone}}</small>
+        {{else}}
+          <strong>Every {{.ExpectedEvery}}</strong>
+          <small>Interval</small>
+        {{end}}
+      </section>
+      <section
+        class="
+          panel
+          overview-card
+        "
+      >
+        <h2>Grace period</h2>
+        <strong>{{.GracePeriod}}</strong>
+        <small>Before alerting</small>
+      </section>
+      <section
+        class="
+          panel
+          overview-card
+        "
+      >
+        <h2>Receivers</h2>
+        {{if $.HistorySignal.ReceiverBadges}}
+          <div class="overview-receivers">
+            {{range $.HistorySignal.ReceiverBadges}}
+              <a
+                class="receiver-name"
+                href="{{$.Prefix}}/groups/{{$.HistorySignal.GroupID}}/receivers#receiver-{{.ID}}"
+              >
+                <span
+                  class="receiver-display-icon"
+                  aria-hidden="true"
+                >{{template "receiver-image" (receiverImageURL .Icon .ID $.Prefix (receiverFallback .Kind))}}</span><span class="receiver-label">{{.Name}}</span>
+                {{if .Disabled}}<small class="muted">Muted</small>{{end}}
+              </a>
+            {{end}}
+          </div>
+          <small>{{len $.HistorySignal.ReceiverBadges}} assigned</small>
+        {{else}}
+          <strong>None</strong>
+          <small>No notifications configured</small>
+        {{end}}
+      </section>
+    </div>
+    <section
+      class="
+        panel
+        overview-card
+        signal-ping-panel
+      "
+      aria-label="Ping URLs"
+    >
+      <div class="signal-section-heading">
+        <h2>Ping URL</h2>
+        <small class="ping-auth">{{if .Secure}}{{template "ui-lock"}} Bearer token required{{else}}Public · no token required{{end}}</small>
+      </div>
+      <button
+        type="button"
+        class="detail-ping-copy"
+        data-copy="{{$.PingBase}}{{.PingPath}}"
+        data-copy-label="Copy"
+        aria-label="Copy ping URL"
+      >
+        <code>{{$.PingBase}}{{.PingPath}}</code>
+        <span class="detail-copy-action">{{template "ui-copy"}}<span
+            class="copy-feedback"
+            aria-live="polite"
+          >Copy</span>
+        </span>
+      </button>
+      {{if .PingAlias}}
+        <details class="permanent-ping">
+          <summary>Permanent ping URL</summary>
+          <button
+            type="button"
+            class="detail-ping-copy"
+            data-copy="{{$.PingBase}}/ping/{{.ID}}"
+            data-copy-label="Copy"
+            aria-label="Copy permanent ping URL"
+          >
+            <code>{{$.PingBase}}/ping/{{.ID}}</code>
+            <span class="detail-copy-action">{{template "ui-copy"}}<span
+                class="copy-feedback"
+                aria-live="polite"
+              >Copy</span>
+            </span>
+          </button>
+        </details>
+      {{end}}
+    </section>
+  {{end}}
+  {{if .Availability.Days}}
+    <section
+      class="
+        panel
+        overview-card
+        availability-chart
+      "
+    >
+      <div class="signal-section-heading">
+        <h2>Availability · Last 30 days</h2>
+        {{if .Availability.Measured}}
+          <strong>{{printf "%.2f" .Availability.Percent}}%</strong>
+        {{end}}
+      </div>
+      <div
+        class="availability-bars"
+        role="list"
+        aria-label="Availability over rolling 24-hour intervals"
+      >
+        {{range .Availability.Days}}
+          <div
+            role="listitem"
+            class="
+              availability-day
+              {{.Class}}
+            "
+            title="{{.Description}}"
+            tabindex="0"
+          >
+            <span class="sr-only">{{.Description}}</span>
+          </div>
+        {{end}}
+      </div>
+      <div
+        class="
+          availability-legend
+          muted
+        "
+      >
+        <span>30 days ago</span>
+        <span>Today</span>
+      </div>
+      <div class="availability-footer">
+        <div
+          class="
+            availability-key
+            muted
+          "
+        >
+          <span><i
+              class="
+                availability-day
+                active
+              "
+            ></i>Available</span>
+          <span><i
+              class="
+                availability-day
+                missing
+              "
+            ></i>Downtime</span>
+          <span><i
+              class="
+                availability-day
+                unknown
+              "
+            ></i>No coverage</span>
+        </div>
+        {{if .Availability.Measured}}
+          <small>{{.Availability.Incidents}} missing transition{{if ne .Availability.Incidents 1}}s{{end}}</small>
+        {{end}}
+      </div>
+      <small>{{if .Availability.Measured}}Measured since {{fmtTime .Availability.From}} · {{end}}Each bar covers up to 24 hours.</small>
+    </section>
+  {{end}}
+  <h2 class="history-heading">Activity</h2>
+  {{template "operational-history" .}}
+{{end}}
+
+{{define "overview-time"}}
+  <time
+    class="overview-time"
+    datetime="{{.UTC.Format "2006-01-02T15:04:05Z07:00"}}"
+    title="{{fmtTime .}}"
+  >
+    <strong>{{.UTC.Format "15:04:05"}}</strong>
+    <small>{{.UTC.Format "Jan 2, 2006"}} · UTC</small>
+  </time>
+{{end}}

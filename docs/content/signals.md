@@ -1,0 +1,99 @@
+# Signals
+
+A signal belongs to one group and monitors a periodic activity. Its generated UUID is permanent.
+
+## Schedules
+
+Interval schedules measure time from the latest ping, or from arming until the first ping. Cron schedules follow five-field expressions in the selected timezone. The grace period begins at the scheduled time. Use Go durations such as `15m`, `24h` or `168h`.
+
+| Cron           | Meaning            |
+| -------------- | ------------------ |
+| `*/15 * * * *` | Every quarter hour |
+| `0 8 * * 1`    | Monday at 08:00    |
+| `0 2 * * *`    | Daily at 02:00     |
+
+New signals remain Waiting until the first ping unless **Save and start now** is selected.
+
+## Signal states
+
+| State   | Meaning                                                                                               |
+| ------- | ----------------------------------------------------------------------------------------------------- |
+| Waiting | The signal is not armed and has not received its first ping.                                          |
+| Active  | The signal is armed and the expected deadline plus grace period has not expired.                      |
+| Missing | A failure was reported explicitly, or the expected deadline plus grace period expired without a ping. |
+
+Both `GET /ping/{id}` (plain curl) and `POST /ping/{id}` return `200 OK` with the plain-text body `OK` on success. Unknown slugs return `404 Not found`, invalid credentials return `401 Unauthorized`, and unsupported methods (including HEAD) return `405 Method not allowed`, all as plain text. POST is recommended for scheduled jobs because GET can be triggered by link scanners or prefetchers; enable bearer authentication for sensitive signals. A ping received after a signal was missing records a **Signal restored** event and queues a notification. Signal restored is an event, not a fourth state.
+
+## Report an explicit failure
+
+Append `/fail` to either the permanent UUID or the custom ping URL to report a failed job immediately, without waiting for the interval or grace period:
+
+```sh
+curl --fail -X POST https://echo.example.com/ping/nightly-backup/fail
+```
+
+For a secured signal, supply the same signal bearer token as for a successful ping:
+
+```sh
+curl --fail -X POST https://echo.example.com/ping/nightly-backup/fail \
+  -H "Authorization: Bearer ${ECHO_PING_TOKEN}"
+```
+
+Both GET and POST are accepted and return the same plain-text status codes as regular pings. POST is recommended. A failure transitions even a waiting signal to Missing, records a Missing event and queues notifications for receivers configured to notify on Missing. Repeated failure reports while Missing do not create duplicate events or deliveries. The last successful ping is preserved. The next successful ping restores the signal and queues restoration notifications according to receiver preferences. Failure reports do not require an API token or browser session; secured signals require their own ping token.
+
+## Custom ping URLs
+
+The permanent generated UUID URL always works. Enable **Use custom ping URL** when configuring a signal to additionally accept a globally unique readable name, such as `/ping/nightly-backup`. Names accept 1–32 lowercase ASCII letters, digits and hyphens, starting and ending with a letter or digit. Both addresses share the same bearer-token requirement, schedule and history and are preserved when moving a signal to another group. The dashboard copies the custom URL when enabled. Changing or removing an alias stops accepting its previous URL; released names can be used by other signals, so update old ping clients before releasing a name. Use the permanent UUID for integrations that must never change. Enable bearer authentication for predictable custom names.
+
+## Ping authentication
+
+Enable **Require authentication** when creating or editing a signal. Echo generates a random 256-bit token by default; a custom high-entropy URL-safe token (32–256 characters, letters, digits, `-` and `_`) is also supported. Copy a new token when it is shown after saving. Only its SHA-256 digest is stored; existing tokens cannot be recovered. Choose **Keep existing token** to edit other settings without rotation. Rotating a token immediately invalidates its predecessor. Existing signals remain public until enabled.
+
+```sh
+curl --fail -X POST https://echo.example.com/ping/5dced0e2-0697-4d88-909a-4f5c11f940e6 \
+  -H "Authorization: Bearer ${ECHO_TOKEN}"
+```
+
+Missing or invalid credentials return HTTP 401 without recording a ping or changing the signal's deadline. Unknown signals return 404. Use HTTPS outside local development. Tokens are not accepted in query parameters. Custom tokens must be generated with a cryptographically secure random generator; minimum length is not a guarantee of entropy.
+
+## Scheduled job example
+
+```sh
+#!/bin/sh
+set -eu
+# Set PING_URL to the copied ping URL.
+if /usr/local/bin/backup; then
+    curl --fail --silent --show-error -X POST "$PING_URL"
+else
+    curl --fail --silent --show-error -X POST "$PING_URL/fail"
+    exit 1
+fi
+```
+
+For secured signals, add the signal bearer header to both requests. Do not place credentials in the URL. API tokens are not ping credentials.
+
+## Description and labels
+
+Add an optional description (up to 2048 characters) and up to 32 key/value labels to a signal. Labels are case-sensitive; keys use 1–64 ASCII letters, digits, underscores, hyphens or dots. Values are strings of up to 256 characters without control characters; empty values are allowed. Keys must be unique. Labels and descriptions are not secrets or access-control rules. Group ownership still determines access.
+
+The dashboard shows descriptions and label chips beneath the signal name. Search includes both fields. Click a label or select it from the label filter to match that exact key/value pair; the status and text filters combine with it. These filters operate on all accessible dashboard records, not on a separate global label catalog. The dashboard displays 25 matching signals per page by default; search, labels and status counts cover all accessible signals. Choose 10, 25, 50 or 100 rows in the compact pagination footer. The browser remembers the page-size preference across resource tables. The All groups view includes a linked Group column. Receiver assignments appear as compact icons; hover or focus an icon to see the receiver name. Receiver names remain searchable. The signal editor shows selectable receiver rows with names and global ownership labels. Use the copy action to copy a signal’s ping URL, or select its name to view the full URL and activity.
+
+Descriptions and labels are also available as `.Description` and `.Labels` in notification title and body templates. Changes apply to subsequent delivery attempts, including queued notifications, and survive moves between groups.
+
+## Temporarily mute notifications
+
+Select a receiver icon on the dashboard to open its notification switch. Enabled receivers display their normal icon; muted receivers appear gray with a slash. Hover or focus to read the receiver name and state. Viewers can inspect the state but cannot change it. Members, managers and instance administrators can mute an assigned receiver for the signal. In the editor, select the receiver and use its Mute checkbox to save the same state. Removing the assignment is different from muting it.
+
+Muting does not stop monitoring, change the signal's status, or mute the receiver for any other signal (including global receivers). It cancels pending deliveries and retries for that assignment, retaining history. A delivery already in flight may finish before muting commits. Unmuting resumes future transitions without replaying missed events. A transfer preserves the mute state of retained global receivers; newly assigned destination receivers are enabled.
+
+The dashboard shows elapsed ping time using up to two units (for example `15s ago` or `1m 12s ago`), with the exact timestamp available on hover. The signal name opens its overview and the group name opens the group dashboard.
+
+## History and receivers
+
+The signal history records pings and lifecycle transitions independently of receiver notification preferences. Select group or global receivers in the signal editor. See [Receivers](receivers.md) and [Groups and permissions](groups.md).
+
+## Signal overview and history
+
+Select a signal name to open its detail page. The overview shows current status, last ping, next expected ping, schedule, grace period, receiver assignments and up to 30 days of measured availability. Click the full ping URL to copy it; if a custom alias is configured, expand **Permanent ping URL** to copy the immutable address. Receiver names link to their entries on the group Receivers page. The daily bars are rolling 24-hour intervals: green means no recorded downtime in the measured portion, red means downtime, and gray means no coverage. Time before monitoring starts or outside retained history is excluded rather than counted as uptime.
+
+The timeline includes monitoring starts, successful reports, explicit failures, missing transitions with reasons, recovery duration and notification delivery details. Repeated failure reports do not create duplicate missing transitions or notifications. See [History and availability](history.md) for timeline filters, pagination and retries, and [Maintenance](maintenance.md) for retention.

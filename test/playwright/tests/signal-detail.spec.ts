@@ -1,0 +1,90 @@
+import type { Page } from "@playwright/test";
+import { test, expect } from "../fixtures/echo";
+
+// Wait until the deferred application script has installed copy and history handlers.
+async function openBackupDetail(page: Page): Promise<void> {
+  await page.getByRole("link", { name: "Database backup", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Database backup", exact: true })).toBeVisible();
+  await expect(page.locator("[data-history-filters]")).toHaveClass(/\bhistory-enhanced\b/);
+}
+
+// Exercise the compact overview, copy controls and scoped server-side history filters.
+test("signal overview and activity", async ({ page, context, stack, dashboard: _dashboard }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: stack.origin });
+  await openBackupDetail(page);
+  const overview = page.locator(".signal-overview");
+  await expect(overview.locator(".overview-card")).toHaveCount(6);
+  await expect(overview.getByRole("heading", { name: "Grace period" })).toBeVisible();
+  await expect(overview.getByRole("link", { name: "Slack", exact: true })).toHaveAttribute("href", /\/receivers#receiver-/);
+
+  const copy = page.getByRole("button", { name: "Copy ping URL", exact: true });
+  const preferred = `${stack.origin}/ping/database-backup`;
+  await expect(copy).toContainText(preferred);
+  await copy.focus();
+  await copy.press("Enter");
+  await expect(copy.locator(".copy-feedback")).toHaveText("Copied");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(preferred);
+  await page.getByText("Permanent ping URL", { exact: true }).click();
+  const permanent = page.getByRole("button", { name: "Copy permanent ping URL" });
+  await expect(permanent).toBeVisible();
+  await expect(permanent).toContainText(/\/ping\/[0-9a-f-]{36}/);
+  await permanent.click();
+  await expect(permanent.locator(".copy-feedback")).toHaveText("Copied");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/\/ping\/[0-9a-f-]{36}$/);
+
+  const activity = page.locator("#operational-events");
+  await expect(activity.getByRole("columnheader")).toHaveCount(2);
+  await expect(activity.getByRole("columnheader", { name: "Signal", exact: true })).toHaveCount(0);
+  await expect(page.locator(".availability-bars .availability-day")).toHaveCount(30);
+  await page.getByRole("combobox", { name: "Event type" }).selectOption("ping");
+  await expect(page).toHaveURL(/kind=ping/);
+  await expect(activity.locator('tbody tr[data-event="ping"]')).toHaveCount(1);
+
+  const search = page.getByRole("searchbox", { name: "Search history" });
+  await search.fill("no-such-activity-12345");
+  await expect(activity.getByText("No matching activity")).toBeVisible();
+  await expect(search).toBeFocused();
+  await page.getByRole("button", { name: "Clear history search" }).click();
+  await expect(activity.locator('tbody tr[data-event="ping"]')).toHaveCount(1);
+  await expect(search).toHaveValue("");
+  await expect(page.getByRole("link", { name: "Refresh history" })).toHaveAttribute("href", /kind=ping/);
+
+  // The group history still identifies the signal on each row.
+  await page.getByRole("link", { name: "History", exact: true }).click();
+  await expect(page.locator("#operational-events").getByRole("columnheader", { name: "Signal", exact: true })).toBeVisible();
+});
+
+// Append exclusive cursor pages without losing prior events or changing the selected filter.
+test("load more activity and reset pagination on filter changes", async ({ page, stack, dashboard: _dashboard }) => {
+  for (let index = 0; index < 40; index++) {
+    const response = await page.request.post(`${stack.origin}/ping/database-backup`);
+    expect(response.status()).toBe(200);
+  }
+  await openBackupDetail(page);
+  const rows = page.locator("#operational-events tbody tr[data-history-key]");
+  const more = page.getByRole("link", { name: "Load more", exact: true });
+  await page.getByRole("combobox", { name: "Event type" }).selectOption("ping");
+  await expect(page).toHaveURL(/kind=ping/);
+  await expect(rows).toHaveCount(20);
+  const firstKeys = await rows.evaluateAll((items) => items.map((item) => item.getAttribute("data-history-key")));
+  await more.click();
+  await expect(rows).toHaveCount(40);
+  expect((await rows.evaluateAll((items) => items.map((item) => item.getAttribute("data-history-key")))).slice(0, 20)).toEqual(firstKeys);
+  await more.click();
+  await expect(rows).toHaveCount(41);
+  await expect(more).toHaveCount(0);
+  const keys = await rows.evaluateAll((items) => items.map((item) => item.getAttribute("data-history-key")));
+  expect(new Set(keys).size).toBe(41);
+  await page.getByRole("searchbox", { name: "Search history" }).fill("no-matching-event");
+  await expect(rows).toHaveCount(0);
+  await page.getByRole("button", { name: "Clear history search" }).click();
+  await expect(rows).toHaveCount(20);
+  await expect(more).toBeVisible();
+  await page.goto("/history?kind=ping");
+  await expect(page.locator("#operational-events").getByRole("columnheader", { name: "Group", exact: true })).toBeVisible();
+  await expect(rows).toHaveCount(20);
+  await more.click();
+  await expect(rows).toHaveCount(40);
+  await rows.first().locator('td[data-label="Group"] a').click();
+  await expect(page.locator("#signal-status").getByRole("columnheader", { name: "Group", exact: true })).toHaveCount(0);
+});

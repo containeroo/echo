@@ -1,0 +1,272 @@
+package endpoint
+
+import (
+	"bytes"
+	"log/slog"
+	"testing"
+	"time"
+
+	"github.com/containeroo/appkit/auth"
+	"github.com/containeroo/echo/internal/signal"
+
+	"github.com/stretchr/testify/require"
+)
+
+func TestPages(t *testing.T) {
+	t.Parallel()
+
+	t.Run("setup", func(t *testing.T) {
+		t.Parallel()
+
+		renderTestPage(t, "setup")
+	})
+
+	t.Run("login", func(t *testing.T) {
+		t.Parallel()
+
+		renderTestPage(t, "login")
+	})
+
+	t.Run("dashboard", func(t *testing.T) {
+		t.Parallel()
+
+		renderTestPage(t, "dashboard")
+	})
+
+	t.Run("maintenance", func(t *testing.T) {
+		t.Parallel()
+
+		renderTestPage(t, "maintenance")
+	})
+
+	t.Run("signal-form", func(t *testing.T) {
+		t.Parallel()
+
+		renderTestPage(t, "signal-form")
+	})
+
+	t.Run("receivers", func(t *testing.T) {
+		t.Parallel()
+
+		renderTestPage(t, "receivers")
+	})
+
+	t.Run("signal detail", func(t *testing.T) {
+		t.Parallel()
+
+		renderTestPage(t, "signal-detail")
+	})
+
+	t.Run("history", func(t *testing.T) {
+		t.Parallel()
+
+		renderTestPage(t, "history")
+	})
+
+	t.Run("users", func(t *testing.T) {
+		t.Parallel()
+
+		renderTestPage(t, "users")
+	})
+
+	t.Run("password", func(t *testing.T) {
+		t.Parallel()
+
+		renderTestPage(t, "password")
+	})
+
+	t.Run("error", func(t *testing.T) {
+		t.Parallel()
+
+		renderTestPage(t, "error")
+	})
+
+	t.Run("continue", func(t *testing.T) {
+		t.Parallel()
+
+		renderTestPage(t, "continue")
+	})
+
+	t.Run("not-found", func(t *testing.T) {
+		t.Parallel()
+
+		renderTestPage(t, "not-found")
+	})
+
+	t.Run("groups", func(t *testing.T) {
+		t.Parallel()
+
+		renderTestPage(t, "groups")
+	})
+
+	t.Run("group-settings", func(t *testing.T) {
+		t.Parallel()
+
+		renderTestPage(t, "group-settings")
+	})
+
+	t.Run("secrets", func(t *testing.T) {
+		t.Parallel()
+
+		renderTestPage(t, "secrets")
+	})
+
+	t.Run("api-docs", func(t *testing.T) {
+		t.Parallel()
+
+		renderTestPage(t, "api-docs")
+	})
+
+	t.Run("api-tokens", func(t *testing.T) {
+		t.Parallel()
+
+		renderTestPage(t, "api-tokens")
+	})
+
+	t.Run("ping-token", func(t *testing.T) {
+		t.Parallel()
+
+		renderTestPage(t, "ping-token")
+	})
+}
+
+func renderTestPage(t *testing.T, name string) {
+	t.Helper()
+
+	p, err := NewPages(testPagesConfig(t, "/signal", slog.Default(), ""))
+	require.NoError(t, err)
+
+	var body bytes.Buffer
+	layout := layoutData{Page: name, Theme: p.catalog[0], Mode: auth.ModeLocal}
+	var data pageView = &layout
+	switch name {
+	case "dashboard":
+		data = &dashboardData{layoutData: layout}
+	case "maintenance":
+		data = &maintenanceData{layoutData: layout}
+	case "signal-form":
+		data = &signalFormData{layoutData: layout}
+	case "receivers":
+		data = &receiversData{layoutData: layout, Presets: p.presets}
+	case "signal-detail":
+		data = &historyData{layoutData: layout, HistorySignal: &signal.Record{ID: "slug", Title: "Backup", GroupID: "group", Status: signal.Waiting}}
+	case "history":
+		data = &historyData{layoutData: layout}
+	case "groups":
+		data = &groupsData{layoutData: layout}
+	case "group-settings":
+		data = &groupSettingsData{layoutData: layout}
+	case "users":
+		data = &usersData{layoutData: layout}
+	case "secrets":
+		data = &secretsData{layoutData: layout}
+	case "api-tokens":
+		data = &tokenData{layoutData: layout}
+	case "ping-token":
+		data = &pingTokenData{layoutData: layout}
+	case "password":
+		data = &preferencesData{layoutData: layout, Themes: p.catalog}
+	}
+	require.NoError(t, p.templates[name].ExecuteTemplate(&body, "base", data))
+	require.Contains(t, body.String(), "</html>")
+}
+
+func TestSignalDetailOverview(t *testing.T) {
+	t.Parallel()
+
+	p, err := NewPages(testPagesConfig(t, "/echo", slog.Default(), ""))
+	require.NoError(t, err)
+
+	now := time.Date(2026, 12, 6, 13, 38, 54, 0, time.UTC)
+	lastPing := now.Add(-12 * time.Second)
+	nextExpected := now.Add(-2 * time.Second)
+	from := now.Add(-time.Hour)
+	percent := 75.0
+	data := historyData{
+		Page:      "signal-detail",
+		Prefix:    "/echo",
+		ScopePath: "/groups/hq",
+		GroupID:   "hq",
+		PingBase:  "https://echo.example.com/echo",
+		Theme:     p.catalog[0],
+		Mode:      auth.ModeLocal,
+		HistorySignal: &signal.Record{
+			ID:            "signal-id",
+			GroupID:       "hq",
+			GroupName:     "HQ",
+			Title:         "Backup",
+			PingAlias:     "backup",
+			Secure:        true,
+			CanEdit:       true,
+			Status:        signal.Missing,
+			LastPing:      &lastPing,
+			NextExpected:  &nextExpected,
+			ExpectedEvery: 10 * time.Second,
+			GracePeriod:   2 * time.Second,
+			ReceiverBadges: []signal.ReceiverBadge{
+				{ID: "receiver-id", Name: "Slack", Icon: "slack", Kind: signal.ReceiverWebhook},
+			},
+		},
+		Availability: signal.Availability{
+			From:      &from,
+			Until:     now,
+			Percent:   percent,
+			Incidents: 1,
+			Days: []signal.AvailabilityDay{
+				{
+					From:         from,
+					Until:        now,
+					MeasuredFrom: &from,
+					Percent:      &percent,
+				},
+			},
+		},
+		HistoryQuery: signal.HistoryQuery{
+			Kind: signal.HistorySignificant,
+		},
+		Timeline: signal.HistoryPage{
+			Entries: []signal.HistoryEntry{
+				{
+					At:       now,
+					SignalID: "signal-id",
+					GroupID:  "hq",
+					Title:    "Backup",
+					Kind:     signal.EventMissing,
+				},
+			},
+		},
+	}
+	var body bytes.Buffer
+	require.NoError(t, p.templates["signal-detail"].ExecuteTemplate(&body, "base", data))
+	require.Contains(t, body.String(), `data-copy="https://echo.example.com/echo/ping/backup"`)
+	require.Contains(t, body.String(), `data-copy="https://echo.example.com/echo/ping/signal-id"`)
+	require.Contains(t, body.String(), `href="/echo/groups/hq/receivers#receiver-receiver-id"`)
+	require.Contains(t, body.String(), "Overdue · grace expired 13:38:54")
+	require.Contains(t, body.String(), "25.00% downtime")
+	require.NotContains(t, body.String(), `<th scope="col">Signal</th>`)
+
+	body.Reset()
+	data.Page = "history"
+	require.NoError(t, p.templates["history"].ExecuteTemplate(&body, "base", data))
+	require.Contains(t, body.String(), `<th scope="col">Signal</th>`)
+}
+
+func TestNewPagesConfig(t *testing.T) {
+	t.Parallel()
+
+	t.Run("requires resource dependencies", func(t *testing.T) {
+		t.Parallel()
+		cfg := testPagesConfig(t, "/echo", slog.Default(), "https://echo.example.org")
+		cfg.Groups = nil
+		_, err := NewPages(cfg)
+		require.Error(t, err)
+	})
+
+	t.Run("prefix is applied once", func(t *testing.T) {
+		t.Parallel()
+		cfg := testPagesConfig(t, "/echo", slog.Default(), "https://echo.example.org/echo/")
+		pages, err := NewPages(cfg)
+		require.NoError(t, err)
+		require.Equal(t, "https://echo.example.org/echo", pages.publicURL)
+	})
+}

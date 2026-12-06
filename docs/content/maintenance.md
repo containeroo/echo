@@ -1,0 +1,17 @@
+# Maintenance
+
+## Retention and housekeeping
+
+The elected worker runs housekeeping every 24 hours by default. Signal events and terminal notification deliveries default to 30 days of retention, configured independently. Pending and retrying deliveries are never pruned; events referenced by any retained notification record are also preserved. Expired terminal records are deleted with their attempts, followed by eligible signal events and expired sessions. Expired API tokens and pending identity requests are not removed by this job.
+
+After pruning, Echo runs PostgreSQL `VACUUM (ANALYZE)` on the affected monitoring, delivery and session tables. A failed scheduled run retries after one hour. Open **Maintenance** to inspect the configured intervals, next run, result and deleted record counts, or run housekeeping immediately. Scheduled and manual runs share a PostgreSQL advisory lock across replicas. A manual run keeps the existing schedule.
+
+| Flag                       | Default | Purpose                                            |
+| -------------------------- | ------- | -------------------------------------------------- |
+| `--history-retention`      | `720h`  | Signal event retention (1h–8760h)                  |
+| `--notification-retention` | `720h`  | Terminal delivery and attempt retention (1h–8760h) |
+| `--maintenance-interval`   | `24h`   | Housekeeping interval (1m–8760h)                   |
+
+Flags also accept the corresponding `ECHO__` environment variables. Use the same policy on all replicas. Lowering retention can permanently remove data at the next maintenance run.
+
+See [Operations](operations.md) for worker concurrency and delivery retries. Back up the database and encryption key as described in [Upgrading](upgrading.md).

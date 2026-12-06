@@ -1,0 +1,103 @@
+{{define "move-signal-dialog"}}
+  <dialog
+    class="
+      compact-dialog
+      move-signal-dialog
+    "
+    id="move-signal"
+    aria-labelledby="move-signal-heading"
+  >
+    <div class="move-dialog-heading">
+      <h2 id="move-signal-heading">Move signal</h2>
+      <button
+        type="button"
+        aria-label="Close move dialog"
+        data-close-dialog
+      >{{template "ui-close"}}</button>
+    </div>
+    <p>Move <strong>{{.SignalEdit.Title}}</strong> to another group.</p>
+    <form
+      method="post"
+      action="{{.Prefix}}{{.ScopePath}}/signals/move"
+      data-move-signal-form
+    >
+      <input
+        type="hidden"
+        name="id"
+        value="{{.SignalEdit.ID}}"
+      />
+      <div class="move-source">
+        <span class="muted">Current group</span>
+        <strong>{{.GroupName}}</strong>
+      </div>
+      <label>
+        Destination group
+        <select
+          name="destination"
+          required
+          autofocus
+        >
+          <option value="">Choose group</option>
+          {{range .MoveGroups}}
+            <option value="{{.ID}}">{{.Name}}</option>
+          {{end}}
+        </select>
+      </label>
+      <div class="move-receivers">
+        <h3>Receivers</h3>
+        <p class="muted">Global receiver assignments are preserved. Old group receivers and their queued deliveries are removed.</p>
+        {{range .Receivers}}
+          {{if and (not .GroupID) (contains $.SignalEdit.Receivers .ID)}}
+            <div class="move-retained-receiver">
+              <span
+                class="receiver-display-icon"
+                aria-hidden="true"
+              >{{template "receiver-image" (receiverImageURL .Icon .ID $.Prefix (receiverFallback .Kind))}}</span>
+              <span class="receiver-label">{{.Name}}</span>
+              <small class="receiver-choice-scope">Global · Retained{{if contains $.SignalEdit.DisabledReceivers .ID}} · Muted{{end}}</small>
+            </div>
+          {{end}}
+        {{end}}
+        <div data-move-receiver-choices></div>
+        <p
+          class="muted"
+          data-move-receiver-status
+          role="status"
+        >Choose a destination group to see its receivers.</p>
+      </div>
+      <p class="muted">The permanent ping URL, authentication token, schedule, status and history remain unchanged.</p>
+      <div
+        class="move-unsaved"
+        data-move-unsaved
+        hidden
+      >
+        <p>You have unsaved signal changes. Moving uses the saved configuration.</p>
+        <label class="check">
+          <input
+            type="checkbox"
+            data-move-discard
+            disabled
+          />
+          Discard unsaved changes and move the signal.
+        </label>
+      </div>
+      <div class="dialog-actions">
+        {{template "cancel-dialog"}}
+        <button
+          type="submit"
+          class="primary-action"
+          disabled
+          data-move-submit
+        >{{template "ui-move"}} Move signal</button>
+      </div>
+    </form>
+  </dialog>
+{{end}}
+
+{{define "move-receiver-choices"}}
+  {{if .Receivers}}
+    {{template "receiver-choices" .}}
+  {{else}}
+    <p class="muted">No group receivers are configured in this destination.</p>
+  {{end}}
+{{end}}

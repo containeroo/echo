@@ -1,0 +1,167 @@
+{{define "header"}}
+  <a
+    class="skip-link"
+    href="#main-content"
+  >Skip to content</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a
+        class="brand"
+        href="{{.Prefix}}/"
+      >
+        <img
+          src="{{.Prefix}}/static/assets/logo.svg"
+          alt=""
+          width="60"
+        ></a>
+      {{if .User}}
+        <details
+          class="
+            nav-menu
+            group-menu
+          "
+          data-menu
+        >
+          <summary>
+            <span
+              class="nav-divider"
+              aria-hidden="true"
+            >/</span>
+            <span class="group-label">{{if .GroupID}}{{.GroupName}}{{else}}All groups{{end}}</span>
+            {{template "ui-chevron"}}</summary>
+          <div class="menu-popover">
+            <span class="menu-caption">Switch group</span>
+            <a
+              href="{{.Prefix}}/"
+              {{if not .GroupID}}aria-current="page"{{end}}
+            >{{template "ui-users"}}<span>All groups</span>
+            </a>
+            {{range .Groups}}
+              <a
+                href="{{$.Prefix}}/groups/{{.ID}}/signals"
+                {{if eq $.GroupID .ID}}aria-current="page"{{end}}
+              >{{template "ui-users"}}<span>{{.Name}}</span>
+              </a>
+            {{end}}
+            {{if .Admin}}
+              <a
+                class="menu-separated"
+                href="{{.Prefix}}/admin/groups"
+              >{{template "ui-users"}}<span>Manage groups</span>
+              </a>
+            {{end}}
+          </div>
+        </details>
+        <div class="header-spacer"></div>
+        {{if .Admin}}
+          <details
+            class="
+              nav-menu
+              admin-menu
+            "
+            data-menu
+          >
+            <summary>{{template "icon-shield"}}
+              <span>Administration</span>
+              {{template "ui-chevron"}}</summary>
+            <div
+              class="
+                menu-popover
+                align-right
+              "
+            >
+              <a href="{{.Prefix}}/admin/groups">{{template "ui-users"}}<span>Groups</span>
+              </a>
+              <a href="{{.Prefix}}/admin/receivers">{{template "ui-bell"}}<span>Global receivers</span>
+              </a>
+              <a href="{{.Prefix}}/admin/secrets">{{template "ui-key-round"}}<span>Global secrets</span>
+              </a>
+              <a href="{{.Prefix}}/admin/users">{{template "ui-users"}}<span>Users</span>
+              </a>
+              <a href="{{.Prefix}}/admin/api-tokens">{{template "ui-key"}}<span>API tokens</span>
+              </a>
+              <a href="{{.Prefix}}/maintenance">{{template "ui-wrench"}}<span>Maintenance</span>
+              </a>
+            </div>
+          </details>
+        {{end}}
+        <details
+          class="
+            nav-menu
+            account-menu
+          "
+          data-menu
+        >
+          <summary aria-label="Account menu for {{.User}}">
+            <span
+              class="avatar"
+              aria-hidden="true"
+            >{{template "ui-user"}}
+            </span>
+            <span class="account-name">{{.User}}</span>
+            {{template "ui-chevron"}}</summary>
+          <div
+            class="
+              menu-popover
+              align-right
+            "
+          >
+            <span class="menu-caption">Signed in as {{.User}}</span>
+            <a href="{{.Prefix}}/preferences">{{template "ui-palette"}}<span>Preferences</span>
+            </a>
+            <a href="{{.Prefix}}/account/api-tokens">{{template "ui-key"}}<span>API tokens</span>
+            </a>
+            <form
+              action="{{.Prefix}}/logout"
+              method="post"
+            >
+              <button type="submit">{{template "icon-logout"}}
+                <span>Sign out</span>
+              </button>
+            </form>
+          </div>
+        </details>
+      {{end}}
+    </div>
+    {{if .User}}
+      <div class="nav-inner">
+        <nav aria-label="Workspace navigation">
+          <a
+            href="{{.Prefix}}{{if .GroupID}}{{.ScopePath}}/signals{{else}}/{{end}}"
+            {{if eq .ActiveNav "signals"}}aria-current="page"{{end}}
+          >{{template "ui-activity"}}<span>Signals</span>
+          </a>
+          {{if .GroupID}}
+            <a
+              href="{{.Prefix}}{{.ScopePath}}/receivers"
+              {{if eq .ActiveNav "receivers"}}aria-current="page"{{end}}
+            >{{template "ui-bell"}}<span>Receivers</span>
+            </a>
+          {{end}}
+          {{if and .GroupID .CanWrite}}
+            <a
+              href="{{.Prefix}}{{.ScopePath}}/secrets"
+              {{if eq .ActiveNav "secrets"}}aria-current="page"{{end}}
+            >{{template "ui-key-round"}}<span>Secrets</span>
+            </a>
+          {{end}}
+          <a
+            href="{{.Prefix}}{{if .GroupID}}{{.ScopePath}}{{end}}/history"
+            {{if eq .ActiveNav "history"}}aria-current="page"{{end}}
+          >{{template "ui-history"}}<span>History</span>
+          </a>
+          {{if and .GroupID .CanManage}}
+            <a
+              href="{{.Prefix}}{{.ScopePath}}/settings"
+              {{if eq .ActiveNav "settings"}}aria-current="page"{{end}}
+            >{{template "ui-settings"}}<span>Settings</span>
+            </a>
+          {{end}}
+        </nav>
+        {{if .WorkspaceContext}}
+          <span class="workspace-context">{{.WorkspaceContext}}</span>
+        {{end}}
+      </div>
+    {{end}}
+  </header>
+{{end}}

@@ -1,0 +1,320 @@
+// Package endpoint provides Echo HTTP handler factories.
+package endpoint
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"html/template"
+	"io/fs"
+	"log/slog"
+	"net/http"
+	"slices"
+	"strings"
+	"time"
+
+	appkitauth "github.com/containeroo/appkit/auth"
+	themes "github.com/containeroo/themekit"
+
+	"github.com/containeroo/echo/internal/group"
+	"github.com/containeroo/echo/internal/http/auth"
+	"github.com/containeroo/echo/internal/icon"
+	"github.com/containeroo/echo/internal/secret"
+	"github.com/containeroo/echo/internal/security"
+	presets "github.com/containeroo/echo/templates"
+)
+
+// navigationReader loads group navigation and current instance privileges.
+type navigationReader interface {
+	Groups(context.Context, string) ([]group.Group, error)
+	IsAdministrator(context.Context, string) (bool, error)
+}
+
+// ThemePreferences is the narrow persistence capability required by page rendering.
+type ThemePreferences interface {
+	// Theme reads one administrator's saved palette selection.
+	Theme(context.Context, string) (string, error)
+	// SaveTheme persists a validated palette selection.
+	SaveTheme(context.Context, string, string) error
+}
+
+// Pages renders server-controlled data into escaped administrator HTML pages.
+type Pages struct {
+	// icons is the immutable receiver icon catalog.
+	icons *icon.Catalog
+	// secrets supplies safe credential metadata for receiver editors.
+	secrets secret.MetadataReader
+	// publicURL is the browser-visible base URL used to display copyable ping addresses.
+	publicURL string
+	// groups provides navigation and live authorization metadata.
+	groups navigationReader
+	// presets holds the editable notification template catalog.
+	presets presets.Catalog
+	// version is the immutable build version displayed in the footer.
+	version string
+	// catalog lists validated palettes available to all accounts.
+	catalog []themes.Theme
+	// store persists account appearance preferences.
+	store ThemePreferences
+	// templates contains independent validated template sets keyed by page name.
+	templates map[string]*template.Template
+	// prefix is the optional application route prefix.
+	prefix string
+	// mode identifies the configured authentication mechanism.
+	mode appkitauth.Mode
+	// logger records unexpected rendering and upstream failures.
+	logger *slog.Logger
+}
+
+// PagesConfig contains startup-loaded presentation assets and their dependencies.
+type PagesConfig struct {
+	// Assets contains the embedded HTML templates.
+	Assets fs.FS
+	// Prefix is the optional application route prefix.
+	Prefix string
+	// PublicURL is the browser-visible base URL.
+	PublicURL string
+	// Mode selects the authentication mechanism.
+	Mode appkitauth.Mode
+	// Logger records rendering failures.
+	Logger *slog.Logger
+	// Store persists appearance preferences.
+	Store ThemePreferences
+	// Groups supplies navigation and authorization metadata.
+	Groups navigationReader
+	// Secrets supplies credential metadata for receiver editors.
+	Secrets secret.MetadataReader
+	// Themes contains the available validated palettes.
+	Themes []themes.Theme
+	// Presets contains validated notification presets.
+	Presets presets.Catalog
+	// Icons holds the startup-loaded artwork.
+	Icons *icon.Catalog
+	// Version is the build version displayed in the footer.
+	Version string
+}
+
+// NewPages parses HTML templates and binds their startup dependencies.
+func NewPages(cfg PagesConfig) (*Pages, error) {
+	if err := validatePagesConfig(cfg); err != nil {
+		return nil, err
+	}
+
+	templates, err := parseTemplates(cfg.Assets, template.FuncMap{
+		"fmtTime":           formatTime,
+		"contains":          slices.Contains[[]string, string],
+		"join":              strings.Join,
+		"receiverIcons":     cfg.Icons.Icons,
+		"receiverIconLabel": func(id string) string { return receiverIconLabel(cfg.Icons, id) },
+		"receiverImageURL": func(id, receiver, prefix, fallback string) string {
+			return receiverImageURL(cfg.Icons, id, receiver, prefix, fallback)
+		},
+		"receiverFallback": receiverFallback,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("parse HTML templates: %w", err)
+	}
+
+	return &Pages{
+		presets:   cfg.Presets,
+		icons:     cfg.Icons,
+		version:   cfg.Version,
+		catalog:   cfg.Themes,
+		store:     cfg.Store,
+		groups:    cfg.Groups,
+		secrets:   cfg.Secrets,
+		publicURL: pagePublicURL(cfg.PublicURL, cfg.Prefix),
+		templates: templates,
+		prefix:    cfg.Prefix,
+		mode:      cfg.Mode,
+		logger:    cfg.Logger,
+	}, nil
+}
+
+// validatePagesConfig rejects incomplete startup dependencies before parsing templates.
+func validatePagesConfig(cfg PagesConfig) error {
+	if cfg.Assets == nil || cfg.Logger == nil || cfg.Icons == nil {
+		return fmt.Errorf("page assets, logger and icon catalog are required")
+	}
+
+	if len(cfg.Themes) == 0 || cfg.Presets == nil {
+		return fmt.Errorf("theme and notification preset catalogs are required")
+	}
+
+	if cfg.Store == nil || cfg.Groups == nil || cfg.Secrets == nil {
+		return fmt.Errorf("page preference, navigation and secret readers are required")
+	}
+
+	return nil
+}
+
+// pagePublicURL joins the public address and prefix without duplicating the mount path.
+func pagePublicURL(publicURL, prefix string) string {
+	base := strings.TrimRight(publicURL, "/")
+	if prefix != "" && !strings.HasSuffix(base, prefix) {
+		base += prefix
+	}
+	return base
+}
+
+// render executes one escaped template and attaches navigation metadata.
+func (p *Pages) render(r *http.Request, w http.ResponseWriter, status int, view pageView) {
+	data := view.layout()
+	data.Theme = p.accountTheme(r.Context(), data.User)
+	data.Version = p.version
+	data.Prefix = p.prefix
+	data.PingBase = p.publicURL
+
+	w.Header().Set("Cache-Control", "private, no-store")
+
+	if data.PingBase == "" {
+		data.PingBase = p.prefix
+	}
+
+	data.Mode = p.mode
+
+	user, _ := auth.CurrentUser(r)
+
+	data.LocalUser = user.Local
+	p.navigation(r, data)
+
+	if editor, ok := view.(*signalFormData); ok {
+		editor.prepareMoveGroups()
+	}
+
+	data.ActiveNav, data.WorkspaceContext = pageNavigation(view)
+
+	var body bytes.Buffer // render before writing headers so template errors can still return HTTP 500
+	page, ok := p.templates[data.Page]
+	if !ok {
+		p.logger.Error("unknown HTML page", "page", data.Page)
+		http.Error(w, "Internal server error", http.StatusInternalServerError)
+		return
+	}
+	if err := page.ExecuteTemplate(&body, "base", view); err != nil {
+		p.logger.ErrorContext(r.Context(), "render HTML failed",
+			"event", "render_html_failed",
+			"page", data.Page,
+			"error_kind", security.ErrorKind(err),
+		)
+		http.Error(w, "Internal server error", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(status)
+
+	if _, err := w.Write(body.Bytes()); err != nil {
+		p.logger.DebugContext(r.Context(), "write HTML response",
+			"page", data.Page,
+			"error_kind", security.ErrorKind(err),
+		)
+	}
+}
+
+// redirect sends a prefix-free application path; the Appkit mount rewrites Location.
+func (p *Pages) redirect(w http.ResponseWriter, r *http.Request, path string) {
+	http.Redirect(w, r, path, http.StatusSeeOther)
+}
+
+// currentUser gets the principal already verified by the authenticated-route middleware.
+func currentUser(r *http.Request) auth.User {
+	user, _ := auth.CurrentUser(r)
+	return user
+}
+
+// maxFormBodySize limits browser form submissions to 16 KiB.
+const maxFormBodySize = 16 * 1024
+
+// parseForm bounds the size of a browser form before parsing it.
+func parseForm(w http.ResponseWriter, r *http.Request) error {
+	return parseFormLimit(w, r, maxFormBodySize)
+}
+
+// parseFormLimit bounds a form using the limit appropriate for its resource.
+func parseFormLimit(w http.ResponseWriter, r *http.Request, limit int64) error {
+	r.Body = http.MaxBytesReader(w, r.Body, limit)
+	return r.ParseForm()
+}
+
+// formatTime presents UTC timestamps with an unambiguous timezone.
+func formatTime(value any) string {
+	var timestamp time.Time
+	switch v := value.(type) {
+	case time.Time:
+		timestamp = v
+	case *time.Time:
+		if v != nil {
+			timestamp = *v
+		}
+	}
+
+	if timestamp.IsZero() {
+		return "—"
+	}
+
+	return timestamp.UTC().Format("2006-01-02 15:04:05 UTC")
+}
+
+// navigation populates group links and current permissions from persisted account state.
+func (p *Pages) navigation(r *http.Request, data *layoutData) {
+	scope := group.FromContext(r.Context())
+	data.GroupID = scope.GroupID
+	data.Global = scope.Global
+	data.ScopePath = scopePath(r)
+	if data.User == "" {
+		return
+	}
+	var err error
+	data.Admin, err = p.groups.IsAdministrator(r.Context(), data.User)
+	if err != nil {
+		p.logger.ErrorContext(r.Context(), "load navigation role",
+			"event", "navigation_role_failed",
+			"error_kind", security.ErrorKind(err),
+		)
+		return
+	}
+	data.Groups, err = p.groups.Groups(r.Context(), data.User)
+	if err != nil {
+		p.logger.ErrorContext(r.Context(), "load navigation groups",
+			"event", "navigation_groups_failed",
+			"error_kind", security.ErrorKind(err),
+		)
+		return
+	}
+
+	if scope.Global {
+		data.CanWrite = data.Admin
+		return
+	}
+
+	for _, g := range data.Groups {
+		if g.ID != scope.GroupID {
+			continue
+		}
+		data.GroupName = g.Name
+		data.CanWrite = g.Role.Allows(group.Member)
+		data.CanManage = g.Role.Allows(group.Manager)
+		break
+	}
+}
+
+// scopePath returns the prefix-free route base of the current resource scope.
+func scopePath(r *http.Request) string {
+	scope := group.FromContext(r.Context())
+	if scope.Global {
+		return "/admin"
+	}
+	if scope.GroupID != "" {
+		return "/groups/" + scope.GroupID
+	}
+	return ""
+}
+
+// signalListPath returns the scoped signal list or the aggregate dashboard.
+func signalListPath(r *http.Request) string {
+	if group.FromContext(r.Context()).GroupID != "" {
+		return scopePath(r) + "/signals"
+	}
+	return "/"
+}

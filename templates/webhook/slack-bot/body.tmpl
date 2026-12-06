@@ -1,0 +1,52 @@
+{{- $color := .Vars.status_color_missing | default "#A30200" -}}
+{{- if eq .Status "restored" -}}
+  {{- $color = .Vars.status_color_restored | default "#2EB67D" -}}
+{{- end -}}
+{{- if .Test -}}
+  {{- $color = .Vars.status_color_test | default "#D97706" -}}
+{{- end -}}
+{{- $labels := "" -}}
+{{- range $key, $value := .Labels -}}
+  {{- if $labels -}}{{- $labels = printf "%s\n" $labels -}}{{- end -}}
+  {{- $labels = printf "%s%s=%s" $labels $key $value -}}
+{{- end -}}
+{
+  {{- with .Vars.channel }}"channel": {{ . | json }},{{ end }}
+  "unfurl_links": false,
+  "unfurl_media": false,
+  "attachments": [{
+    "color": {{ $color | json }},
+    "fallback": {{ .Title | json }},
+    "title": {{ .Title | json }},
+    {{- with .SignalURL }}
+    "title_link": {{ . | json }},
+    {{- end }}
+    {{- if eq .Status "restored" }}
+      {{- if .OutageStart }}
+    "text": {{ printf "Downtime lasted %s." (formatDuration .Downtime) | json }},
+      {{- end }}
+    {{- else if .Reason }}
+    "text": {{ printf "Reason: %s" .Reason | json }},
+    {{- end }}
+    "fields": [
+      {{- with .Description }}
+      {"title": "Description", "value": {{ . | json }}, "short": false},
+      {{- end }}
+      {"title": "Group", "value": {{ .GroupName | default "—" | json }}, "short": true}
+      {{- if $labels }},
+      {"title": "Labels", "value": {{ printf "%.1800s" $labels | json }}, "short": true}
+      {{- end }}
+      {{- if .Cron }},
+      {"title": "Schedule", "value": {{ .Cron | json }}, "short": true},
+      {"title": "Time zone", "value": {{ .Timezone | json }}, "short": true}
+      {{- else if .LateAfter }},
+      {"title": "Schedule", "value": {{ printf "Every %s" (formatDuration .LateAfter) | json }}, "short": true}
+      {{- end }},
+      {"title": "Grace period", "value": {{ formatDuration .GracePeriod | json }}, "short": true},
+      {"title": "Last successful ping", "value": {{ if .LastPing }}{{ .LastPing.UTC.Format "2006-01-02 15:04:05 UTC" | json }}{{ else }}"Not recorded"{{ end }}, "short": true}
+      {{- if .NextExpected }},
+      {"title": {{ if eq .Status "restored" }}"Next expected ping"{{ else }}"Expected ping"{{ end }}, "value": {{ .NextExpected.UTC.Format "2006-01-02 15:04:05 UTC" | json }}, "short": true}
+      {{- end }}
+    ]
+  }]
+}

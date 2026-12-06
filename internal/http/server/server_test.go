@@ -1,0 +1,294 @@
+package server
+
+import (
+	"context"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	appkitauth "github.com/containeroo/appkit/auth"
+	"github.com/containeroo/echo/internal/http/auth"
+	"github.com/containeroo/echo/internal/http/endpoint"
+	"github.com/containeroo/echo/internal/signal"
+	"github.com/containeroo/echo/web"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// freshAccounts provides a repository that still requires initial administrator setup.
+type freshAccounts struct {
+	// Repository supplies the unused authentication persistence methods.
+	auth.Repository
+}
+
+// SetupRequired reports an uninitialized installation to route tests.
+func (freshAccounts) SetupRequired(context.Context) (bool, error) {
+	return true, nil
+}
+
+// recorder captures pings while forwarding other repository operations.
+type recorder struct {
+	// Repository supplies the unused signal persistence methods.
+	signal.Operations
+	// received stores the signal ID received by the ping endpoint.
+	received string
+	// failed stores the signal ID received by the failure endpoint.
+	failed string
+	// token stores the credential submitted to the failure endpoint.
+	token string
+	// err is the result returned by the ping repository.
+	err error
+}
+
+// Ping remembers the signal ID submitted through the public endpoint.
+func (s *recorder) Ping(_ context.Context, id, _ string) error {
+	s.received = id
+	return s.err
+}
+
+// Fail remembers the failure address and credential submitted through the public endpoint.
+func (s *recorder) Fail(_ context.Context, id, token string) error {
+	s.failed = id
+	s.token = token
+	return s.err
+}
+
+func TestOptionalMetrics(t *testing.T) {
+	t.Parallel()
+
+	t.Run("application works without metrics", func(t *testing.T) {
+		t.Parallel()
+
+		handlers, _ := routeFixture(t)
+		w := httptest.NewRecorder()
+		r := httptest.NewRequest(http.MethodGet, "/hb/setup", nil)
+		handlers.Application.ServeHTTP(w, r)
+
+		assert.Equal(t, http.StatusOK, w.Code)
+	})
+
+	t.Run("management metrics disabled", func(t *testing.T) {
+		t.Parallel()
+
+		handlers, _ := routeFixture(t)
+		w := httptest.NewRecorder()
+		r := httptest.NewRequest(http.MethodGet, "/metrics", nil)
+		handlers.Management.ServeHTTP(w, r)
+
+		assert.Equal(t, http.StatusNotFound, w.Code)
+	})
+}
+
+func TestRoutes(t *testing.T) {
+	t.Parallel()
+
+	t.Run("setup", func(t *testing.T) {
+		t.Parallel()
+
+		handlers, repo := routeFixture(t)
+		w := httptest.NewRecorder()
+		handlers.Application.ServeHTTP(w, httptest.NewRequest("GET", "/hb/setup", nil))
+
+		require.Equal(t, 200, w.Code)
+		require.Empty(t, repo.received)
+	})
+
+	t.Run("dashboard redirects during setup", func(t *testing.T) {
+		t.Parallel()
+
+		handlers, repo := routeFixture(t)
+		w := httptest.NewRecorder()
+		handlers.Application.ServeHTTP(w, httptest.NewRequest("GET", "/hb/", nil))
+
+		require.Equal(t, 303, w.Code)
+		require.Empty(t, repo.received)
+	})
+
+	t.Run("public ping bypasses browser authorization", func(t *testing.T) {
+		t.Parallel()
+
+		handlers, repo := routeFixture(t)
+		w := httptest.NewRecorder()
+		handlers.Application.ServeHTTP(w, httptest.NewRequest("POST", "/hb/ping/watchdog", nil))
+
+		require.Equal(t, 200, w.Code)
+		require.Equal(t, "OK\n", w.Body.String())
+		require.Equal(t, "text/plain; charset=utf-8", w.Header().Get("Content-Type"))
+		require.Equal(t, "watchdog", repo.received)
+	})
+
+	t.Run("GET ping accepts curl default method", func(t *testing.T) {
+		t.Parallel()
+
+		handlers, repo := routeFixture(t)
+		w := httptest.NewRecorder()
+		handlers.Application.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/hb/ping/watchdog", nil))
+
+		require.Equal(t, http.StatusOK, w.Code)
+		assert.Equal(t, "OK\n", w.Body.String())
+		assert.Equal(t, "watchdog", repo.received)
+		assert.Equal(t, "no-store", w.Header().Get("Cache-Control"))
+	})
+
+	t.Run("unknown signal returns plain text", func(t *testing.T) {
+		t.Parallel()
+
+		handlers, repo := routeFixture(t)
+		repo.err = signal.ErrUnknown
+		w := httptest.NewRecorder()
+		handlers.Application.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/hb/ping/unknown", nil))
+
+		require.Equal(t, http.StatusNotFound, w.Code)
+		assert.Equal(t, "Not found\n", w.Body.String())
+		assert.Equal(t, "text/plain; charset=utf-8", w.Header().Get("Content-Type"))
+	})
+
+	t.Run("missing slug returns plain text", func(t *testing.T) {
+		t.Parallel()
+
+		handlers, repo := routeFixture(t)
+		w := httptest.NewRecorder()
+		handlers.Application.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/hb/ping/", nil))
+
+		require.Equal(t, http.StatusNotFound, w.Code)
+		assert.Equal(t, "text/plain; charset=utf-8", w.Header().Get("Content-Type"))
+		assert.Empty(t, repo.received)
+	})
+
+	t.Run("HEAD never records a ping", func(t *testing.T) {
+		t.Parallel()
+
+		handlers, repo := routeFixture(t)
+		w := httptest.NewRecorder()
+		handlers.Application.ServeHTTP(w, httptest.NewRequest(http.MethodHead, "/hb/ping/watchdog", nil))
+
+		require.Equal(t, http.StatusMethodNotAllowed, w.Code)
+		assert.Equal(t, "GET, POST", w.Header().Get("Allow"))
+		assert.Empty(t, repo.received)
+	})
+
+	t.Run("unsupported method never falls through to browser", func(t *testing.T) {
+		t.Parallel()
+
+		handlers, repo := routeFixture(t)
+		w := httptest.NewRecorder()
+		handlers.Application.ServeHTTP(w, httptest.NewRequest(http.MethodDelete, "/hb/ping/watchdog", nil))
+
+		require.Equal(t, http.StatusMethodNotAllowed, w.Code)
+		assert.Equal(t, "Method not allowed\n", w.Body.String())
+		assert.Empty(t, repo.received)
+	})
+
+	t.Run("secured ping failure returns plain text", func(t *testing.T) {
+		t.Parallel()
+
+		handlers, repo := routeFixture(t)
+		repo.err = signal.ErrUnauthorized
+		w := httptest.NewRecorder()
+		handlers.Application.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/hb/ping/watchdog", nil))
+
+		require.Equal(t, http.StatusUnauthorized, w.Code)
+		assert.Equal(t, "Unauthorized\n", w.Body.String())
+		assert.Contains(t, w.Header().Get("WWW-Authenticate"), "Bearer")
+	})
+
+	t.Run("storage failure returns plain text", func(t *testing.T) {
+		t.Parallel()
+
+		handlers, repo := routeFixture(t)
+		repo.err = context.DeadlineExceeded
+		w := httptest.NewRecorder()
+		handlers.Application.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/hb/ping/watchdog", nil))
+
+		require.Equal(t, http.StatusServiceUnavailable, w.Code)
+		assert.Equal(t, "Ping unavailable\n", w.Body.String())
+	})
+
+	t.Run("cross-site group write denied", func(t *testing.T) {
+		t.Parallel()
+
+		handlers, repo := routeFixture(t)
+		w := httptest.NewRecorder()
+		handlers.Application.ServeHTTP(w, httptest.NewRequest("POST", "/hb/groups/test/signals", nil))
+
+		require.Equal(t, 403, w.Code)
+		require.Empty(t, repo.received)
+	})
+
+	t.Run("application health unavailable", func(t *testing.T) {
+		t.Parallel()
+
+		handlers, repo := routeFixture(t)
+		w := httptest.NewRecorder()
+		handlers.Application.ServeHTTP(w, httptest.NewRequest("GET", "/hb/healthz", nil))
+
+		require.Equal(t, 404, w.Code)
+		require.Empty(t, repo.received)
+	})
+
+	t.Run("management health", func(t *testing.T) {
+		t.Parallel()
+
+		handlers, repo := routeFixture(t)
+		w := httptest.NewRecorder()
+		handlers.Management.ServeHTTP(w, httptest.NewRequest("GET", "/healthz", nil))
+
+		require.Equal(t, 204, w.Code)
+		require.Empty(t, repo.received)
+	})
+
+	t.Run("management prefix unavailable", func(t *testing.T) {
+		t.Parallel()
+
+		handlers, repo := routeFixture(t)
+		w := httptest.NewRecorder()
+		handlers.Management.ServeHTTP(w, httptest.NewRequest("GET", "/hb/healthz", nil))
+
+		require.Equal(t, 404, w.Code)
+		require.Empty(t, repo.received)
+	})
+}
+
+func routeFixture(t *testing.T) (routeHandlers, *recorder) {
+	t.Helper()
+
+	return routeFixtureWithLogging(t, slog.Default(), false)
+}
+
+func routeFixtureWithLogging(t *testing.T, logger *slog.Logger, accessLog bool) (routeHandlers, *recorder) {
+	t.Helper()
+
+	identity, err := auth.New(
+		t.Context(),
+		auth.Config{
+			Mode:            appkitauth.ModeLocal,
+			Logger:          logger,
+			SessionLifetime: time.Hour,
+			PublicURL:       "http://example.org",
+			RoutePrefix:     "/hb",
+			SetupToken:      "first-setup-token-at-least-32-characters",
+		},
+		freshAccounts{},
+	)
+	require.NoError(t, err)
+
+	pages, err := endpoint.NewPages(testPagesConfig(t, "/hb", logger, ""))
+	require.NoError(t, err)
+
+	repo := &recorder{}
+	handlers := New(Config{
+		Logger:      logger,
+		AccessLog:   accessLog,
+		Pages:       pages,
+		RoutePrefix: "/hb",
+		PublicURL:   "http://example.org",
+		Static:      web.Assets,
+		Identity:    identity,
+		Signals:     repo,
+	})
+	return routeHandlers{Application: handlers.Application, Management: handlers.Management}, repo
+}
+
+type routeHandlers struct{ Application, Management http.Handler }

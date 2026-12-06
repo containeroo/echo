@@ -1,0 +1,41 @@
+/echo
+/build/
+/dist/
+/coverage.out
+/.env
+/.envrc
+.DS_Store
+
+# Local Web UI authentication store
+*.db
+*.db-shm
+*.db-wal
+*.db.lock
+
+# Local Node.js dependencies and generated frontend bundle.
+/node_modules/
+/web/static/js/
+/test/screenshots/node_modules
+/web/dist/
+
+# Cached binaries and Make modules from gi8lino/dev-tools.
+/bin/*
+!/bin/dev-tools.mk
+
+# Local development port assignments
+/.dev-ports.json
+/.dev-ports.json.lock
+
+# Generated documentation and pinned CLI cache.
+/docs/site/
+/bin/.kumbuka/
+plugins/*.kumbukaplugin
+plugins/.downloaded
+
+# Local E2E credentials and Playwright output.
+/test/e2e/.env
+/playwright-report/
+/test-results/
+
+
+.dev-receiver-key*

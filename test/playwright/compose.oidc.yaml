@@ -1,0 +1,29 @@
+# Sharing the network namespace gives Keycloak one issuer URL reachable by both
+# the browser and Echo, without host networking or relaxed issuer verification.
+services:
+  echo:
+    environment:
+      ECHO__AUTH_MODE: oidc
+      ECHO__LOCAL_LOGIN: "true"
+      ECHO__ALLOW_USER_REGISTRATION: ${E2E_AUTH_REGISTRATION:?}
+      ECHO__OIDC_ISSUER: ${E2E_OIDC_ISSUER:?}
+      ECHO__OIDC_CLIENT_ID: echo
+      ECHO__OIDC_CLIENT_SECRET: ${E2E_OIDC_CLIENT_SECRET:?}
+      ECHO__OIDC_SESSION_SECRET: ${E2E_OIDC_SESSION_SECRET:?}
+      ECHO__OIDC_GROUP_CLAIM: groups
+      ECHO__ALLOWED_GROUPS: echo-users
+    ports:
+      - "127.0.0.1:${E2E_KEYCLOAK_PORT:?}:${E2E_KEYCLOAK_PORT:?}"
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    network_mode: service:echo
+    depends_on:
+      echo:
+        condition: service_started
+    command: [start-dev, --import-realm]
+    environment:
+      KC_HTTP_PORT: ${E2E_KEYCLOAK_PORT:?}
+      KC_HOSTNAME: http://127.0.0.1:${E2E_KEYCLOAK_PORT:?}
+    volumes:
+      - ${E2E_REALM_FILE:?}:/opt/keycloak/data/import/echo-e2e.json:ro

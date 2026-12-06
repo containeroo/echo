@@ -1,0 +1,62 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: echo
+  namespace: echo
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: echo
+  strategy:
+    type: RollingUpdate
+  template:
+    metadata:
+      labels:
+        app: echo
+    spec:
+      containers:
+        - name: echo
+          image: ghcr.io/containeroo/echo:latest
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: TZ
+              value: Europe/Zurich
+            - name: ECHO__METRICS
+              value: "true"
+            - name: ECHO__PUBLIC_URL
+              value: https://echo.example.com
+          envFrom:
+            - secretRef:
+                name: echo
+          ports:
+            - name: http
+              containerPort: 8080
+            - name: management
+              containerPort: 8081
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: management
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: management
+            failureThreshold: 30
+            timeoutSeconds: 2
+            periodSeconds: 2
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: management
+            failureThreshold: 2
+            periodSeconds: 30
+          resources:
+            requests:
+              memory: 256Mi
+              cpu: 100m
+            limits:
+              memory: 256Mi
+              cpu: 100m
+      automountServiceAccountToken: false

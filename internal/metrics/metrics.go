@@ -1,0 +1,111 @@
+// Package metrics provides optional Prometheus instrumentation for Echo.
+package metrics
+
+import (
+	"context"
+	"net/http"
+
+	"github.com/containeroo/echo/internal/signal"
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/collectors"
+	"github.com/prometheus/client_golang/prometheus/promhttp"
+)
+
+// Registry owns Echo's private Prometheus registry and collectors.
+// No collectors are allocated when collection is disabled.
+type Registry struct {
+	// enabled avoids metrics allocation and instrumentation when disabled.
+	enabled bool
+	// registry owns only explicitly registered collectors.
+	registry *prometheus.Registry
+	// httpRequests counts completed application requests.
+	httpRequests *prometheus.CounterVec
+	// httpDuration measures application request latency.
+	httpDuration *prometheus.HistogramVec
+	// reports counts accepted success and failure reports.
+	reports *prometheus.CounterVec
+	// notificationAttempts counts completed notification sends.
+	notificationAttempts *prometheus.CounterVec
+	// notificationDuration measures notification send duration.
+	notificationDuration *prometheus.HistogramVec
+	// workerLeader indicates whether this replica owns the worker leadership session.
+	workerLeader prometheus.Gauge
+}
+
+// NewRegistry constructs the private Prometheus registry when enabled.
+func NewRegistry(enabled bool, version string, counts func(context.Context) (signals, alerting, pending int64, err error)) *Registry {
+	if !enabled {
+		return &Registry{}
+	}
+
+	r := &Registry{
+		enabled:  true,
+		registry: prometheus.NewRegistry(),
+		httpRequests: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "echo_http_requests_total",
+			Help: "Completed HTTP requests by method, matched route, and response code.",
+		}, []string{"method", "route", "code"}),
+		httpDuration: prometheus.NewHistogramVec(prometheus.HistogramOpts{
+			Name:    "echo_http_request_duration_seconds",
+			Help:    "HTTP request duration by method and matched route.",
+			Buckets: prometheus.DefBuckets,
+		}, []string{"method", "route"}),
+		reports: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "echo_signal_reports_total",
+			Help: "Successfully committed signal reports, including repeated explicit failures.",
+		}, []string{"kind"}),
+		notificationAttempts: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "echo_notification_attempts_total",
+			Help: "Completed notification sender calls by receiver kind, source, and outcome.",
+		}, []string{"kind", "source", "outcome"}),
+		notificationDuration: prometheus.NewHistogramVec(prometheus.HistogramOpts{
+			Name:    "echo_notification_duration_seconds",
+			Help:    "Notification sender duration by receiver kind and source.",
+			Buckets: prometheus.DefBuckets,
+		}, []string{"kind", "source"}),
+		workerLeader: prometheus.NewGauge(prometheus.GaugeOpts{
+			Name: "echo_worker_leader",
+			Help: "Whether this replica owns the active worker leadership session.",
+		}),
+	}
+
+	buildInfo := prometheus.NewGauge(prometheus.GaugeOpts{
+		Name:        "echo_build_info",
+		Help:        "Echo build metadata.",
+		ConstLabels: prometheus.Labels{"version": version},
+	})
+	buildInfo.Set(1)
+	r.reports.WithLabelValues(string(signal.ReportPing))
+	r.reports.WithLabelValues(string(signal.ReportFailure))
+
+	r.registry.MustRegister(
+		collectors.NewGoCollector(),
+		collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}),
+		r.httpRequests, r.httpDuration, r.reports,
+		r.notificationAttempts, r.notificationDuration, r.workerLeader, buildInfo,
+	)
+	if counts != nil {
+		r.registry.MustRegister(newCountsCollector(counts))
+	}
+
+	return r
+}
+
+// isEnabled reports whether the registry is present and configured to collect metrics.
+func (r *Registry) isEnabled() bool { return r != nil && r.enabled }
+
+// Metrics returns the exposition handler, or a 404 handler when disabled.
+func (r *Registry) Metrics() http.Handler {
+	if !r.isEnabled() {
+		return http.NotFoundHandler()
+	}
+	return promhttp.HandlerFor(r.registry, promhttp.HandlerOpts{})
+}
+
+// RecordReport counts a successfully committed signal report by its fixed kind.
+func (r *Registry) RecordReport(kind signal.ReportKind) {
+	if !r.isEnabled() || !kind.Valid() {
+		return
+	}
+	r.reports.WithLabelValues(string(kind)).Inc()
+}

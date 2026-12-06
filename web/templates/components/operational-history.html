@@ -1,0 +1,303 @@
+{{define "operational-history"}}
+  <section
+    class="
+      panel
+      operational-history
+    "
+    aria-label="Operational history"
+    data-history
+  >
+    <form
+      class="
+        list-toolbar
+        history-filters
+      "
+      method="get"
+      data-history-filters
+    >
+      <div
+        class="
+          search-field
+          history-search
+        "
+      >
+        {{template "ui-search"}}
+        <input
+          type="search"
+          name="q"
+          value="{{.HistoryQuery.Search}}"
+          placeholder="Search activity…"
+          aria-label="Search history"
+          maxlength="256"
+          autocomplete="off"
+        />
+        <button
+          type="button"
+          class="
+            row-link
+            history-clear-search
+          "
+          data-history-clear-search
+          aria-label="Clear history search"
+          title="Clear search"
+          hidden
+        >{{template "ui-close"}}</button>
+      </div>
+      <label class="inline-field">
+        <span class="sr-only">Event type</span>
+        <select
+          name="kind"
+          aria-label="Event type"
+        >
+          <option
+            value="significant"
+            {{if eq .HistoryQuery.Kind "significant"}}selected{{end}}
+          >Significant events</option>
+          <option
+            value="all"
+            {{if eq .HistoryQuery.Kind "all"}}selected{{end}}
+          >All events</option>
+          <option
+            value="lifecycle"
+            {{if eq .HistoryQuery.Kind "lifecycle"}}selected{{end}}
+          >State changes and failures</option>
+          <option
+            value="notification"
+            {{if eq .HistoryQuery.Kind "notification"}}selected{{end}}
+          >Notifications</option>
+          <option
+            value="ping"
+            {{if eq .HistoryQuery.Kind "ping"}}selected{{end}}
+          >Successful reports</option>
+        </select>
+      </label>
+      {{if ne .Page "signal-detail"}}
+        <label class="inline-field">
+          <span class="sr-only">Signal</span>
+          <select
+            name="signal"
+            aria-label="Signal"
+          >
+            <option value="">All signals</option>
+            {{range .Signals}}
+              <option
+                value="{{.ID}}"
+                {{if eq .ID $.HistoryQuery.SignalID}}selected{{end}}
+              >{{.Title}}{{if not $.GroupID}} · {{.GroupName}}{{end}}</option>
+            {{end}}
+          </select>
+        </label>
+      {{end}}
+      <button
+        class="secondary-action"
+        type="submit"
+        data-history-submit
+      >Filter</button>
+      {{if eq .Page "signal-detail"}}
+        <a
+          class="row-link"
+          href="{{.Prefix}}{{.ScopePath}}/signals/{{.HistorySignal.ID}}"
+        >Clear filters</a>
+      {{else}}
+        <a
+          class="row-link"
+          href="{{.Prefix}}{{.ScopePath}}/history"
+        >Clear filters</a>
+      {{end}}
+      <a
+        class="
+          row-link
+          history-refresh
+        "
+        href="{{.HistoryNewest}}"
+        data-history-refresh
+        aria-label="Refresh history"
+        title="Refresh history"
+      >{{template "ui-refresh"}}
+      </a>
+      <span
+        class="
+          history-filter-feedback
+          muted
+        "
+        data-history-feedback
+        role="status"
+      ></span>
+    </form>
+    <div data-history-results>
+      <div class="table-scroll">
+        <table
+          class="history-table"
+          id="operational-events"
+        >
+          <thead>
+            <tr>
+              {{if ne .Page "signal-detail"}}
+                <th
+                  scope="col"
+                  class="history-signal"
+                >Signal</th>
+                {{if not .GroupID}}
+                  <th
+                    scope="col"
+                    class="history-group"
+                  >Group</th>
+                {{end}}
+              {{end}}
+              <th scope="col">Activity</th>
+              <th
+                scope="col"
+                class="history-time"
+              >Time (UTC)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{range .Timeline.Entries}}
+              <tr
+                data-event="{{.Kind}}"
+                data-signal="{{.SignalID}}"
+                data-history-key="{{.Source}}:{{.ID}}"
+              >
+                {{if ne $.Page "signal-detail"}}
+                  <td data-label="Signal">
+                    <a
+                      class="signal-name"
+                      href="{{$.Prefix}}/groups/{{.GroupID}}/signals/{{.SignalID}}"
+                    >{{.Title}}</a>
+                  </td>
+                  {{if not $.GroupID}}
+                    <td data-label="Group">
+                      <a
+                        class="table-group"
+                        href="{{$.Prefix}}/groups/{{.GroupID}}/signals"
+                      >{{.GroupName}}</a>
+                    </td>
+                  {{end}}
+                {{end}}
+                <td data-label="Activity">
+                  <div class="history-activity">
+                    <span
+                      class="
+                        history-event
+                        event-{{.Kind}}
+                        {{if .Status}}delivery-{{.Status}}{{end}}
+                      "
+                    ><i class="dot"></i>{{.Label}}</span>
+                    {{if .Receiver}}
+                      <small class="muted">{{.Receiver}} · {{if eq .Trigger "missing"}}Missing{{else}}Restored{{end}}</small>
+                    {{end}}
+                    {{if .Reason}}
+                      <small
+                        class="
+                          muted
+                          history-reason
+                        "
+                      >{{.Reason}}</small>
+                    {{end}}
+                    {{if .OutageDuration}}
+                      <small class="muted">Missing for {{.OutageDuration}}</small>
+                    {{end}}
+                    {{if .NextAttempt}}
+                      <small class="muted">Next attempt: {{fmtTime .NextAttempt}}</small>
+                    {{end}}
+                    {{if .QueuedAt}}
+                      <details class="history-attempts">
+                        <summary>Delivery details{{if .AttemptCount}} · {{.AttemptCount}} attempt{{if ne .AttemptCount 1}}s{{end}}{{end}}</summary>
+                        <p class="muted">Queued: {{fmtTime .QueuedAt}}</p>
+                        {{if .Attempts}}
+                          {{range .Attempts}}
+                            <div class="history-attempt">
+                              <strong>Attempt {{.Number}} · {{.Outcome}}</strong>
+                              <small class="muted">{{fmtTime .At}} · {{.DurationMS}} ms</small>
+                              {{if .Error}}
+                                <small>{{.Error}}</small>
+                              {{end}}
+                              {{if .NextAttempt}}
+                                <small class="muted">Retry scheduled: {{fmtTime .NextAttempt}}</small>
+                              {{end}}
+                            </div>
+                          {{end}}
+                          {{if gt .AttemptCount (len .Attempts)}}
+                            <small class="muted">Showing the latest {{len .Attempts}} attempts.</small>
+                          {{end}}
+                        {{else}}
+                          <p class="muted">No visible completed attempts.</p>
+                        {{end}}
+                        {{if .CanRetry}}
+                          <form
+                            method="post"
+                            action="{{$.Prefix}}/groups/{{.GroupID}}/history/notifications/{{.ID}}/retry"
+                          >
+                            <p class="muted">Retry the original event using current receiver settings. It may no longer reflect the current signal state.</p>
+                            <button
+                              class="secondary-action"
+                              type="submit"
+                            >Retry notification</button>
+                          </form>
+                        {{end}}
+                      </details>
+                    {{end}}
+                  </div>
+                </td>
+                <td
+                  data-label="Time (UTC)"
+                  class="
+                    numeric
+                    history-time
+                  "
+                >
+                  <time
+                    datetime="{{.At.UTC.Format "2006-01-02T15:04:05Z07:00"}}"
+                    title="{{fmtTime .At}}"
+                  ><span>{{.At.UTC.Format "15:04:05"}}</span><small class="muted">{{.At.UTC.Format "Jan 2, 2006"}}</small>
+                  </time>
+                </td>
+              </tr>
+            {{else}}
+              <tr>
+                <td
+                  colspan="{{if eq $.Page "signal-detail"}}2{{else if $.GroupID}}3{{else}}4{{end}}"
+                  class="empty"
+                >
+                  <div class="empty-icon">
+                    {{template "ui-activity"}}
+                  </div>
+                  <strong>No matching activity</strong>
+                  <p>Try another filter or wait for signal activity.</p>
+                </td>
+              </tr>
+            {{end}}
+          </tbody>
+        </table>
+      </div>
+      <div
+        class="
+          list-pagination
+          pagination-footer
+          history-pagination
+        "
+        data-history-pagination
+      >
+        <span
+          class="muted"
+          data-history-count
+          aria-live="polite"
+        >{{len .Timeline.Entries}} entries loaded</span>
+        {{if not .HistoryQuery.Before.At.IsZero}}
+          <a
+            class="secondary-action"
+            href="{{.HistoryNewest}}"
+          >Newest</a>
+        {{end}}
+        {{if .HistoryOlder}}
+          <a
+            class="secondary-action"
+            href="{{.HistoryOlder}}"
+            data-history-more
+          ><span data-history-more-label>Load more</span>{{template "ui-chevron"}}
+          </a>
+        {{end}}
+      </div>
+    </div>
+  </section>
+{{end}}

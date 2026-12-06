@@ -1,0 +1,137 @@
+# Notification templates
+
+Every receiver has a title template and a body template. The rendered title becomes the subject for email and is available as `.Title` in webhook and email bodies. Both use Go templates and the `containeroo/tmplfuncs` helper set, including `json`, `default` and the `formatDuration` alias for `duration`.
+
+## Configure a receiver
+
+Open **Notification configuration**, choose a preset and click **Apply preset**. This copies its title, body, variable defaults, logo (if specified) and connection defaults into the editor. Applying a webhook preset replaces the header rows and response rule; review the destination and re-add required authorization headers. Save the receiver to persist the copied configuration. Existing receivers do not change when a preset file changes. Preset-defined fields use their declared labels and control types; change their values without renaming their keys. Add arbitrary key/value pairs under **Custom variables**. The preset selector is above the fields it populates, including Response validation. Browsing presets does not change settings until you confirm Apply preset.
+
+The built-in presets are Generic webhook, Slack Bot, Slack Incoming Webhook, Discord, Microsoft Teams (workflow accepting Adaptive Cards), ntfy, Gotify and Email. The provider-specific presets are examples, not special receiver types. Configure the actual endpoint and required credentials for your service.
+
+For Slack Bot, set `channel` to the destination channel ID, and add `Authorization: Bearer ${slack-token}` with a secret in the receiver's scope. The preset targets `https://slack.com/api/chat.postMessage`, and requires a JSON boolean `true` at `/ok` even when HTTP returns 200. Slack Incoming Webhook instead uses a channel-bound URL and expects HTTP 200 with the text `ok`. Both Slack presets use a clickable signal title, colored attachment, reason or downtime, description, labels and scheduling fields. Optional metadata is omitted when unavailable. Both presets use native attachment title links and plain-text fields, with no provider-specific Go template functions. Long label lists are bounded in the templates. The default title prefix is empty. Existing receivers keep their saved templates. Reapplying a preset replaces connection defaults and headers, so preserve or re-add authorization and verify the destination before saving. See [Upgrading](upgrading.md#notification-template-compatibility) for older preset formats.
+
+## Variables and rendering
+
+Variables are strings, stored with the encrypted receiver settings. They are available in both templates as `.Vars.channel` or `index .Vars "channel"`. Missing map keys evaluate to the empty string. Signal labels are separate from receiver variables: use `.Labels.environment` or `index .Labels "service.name"`. Preview and receiver tests use representative sample signal metadata. Use `default` to supply a fallback. Variables are not secret references; never put credentials in them. Only supported connection fields resolve `${name}` references.
+
+| Field                                              | Meaning                                                                                                                         |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `.SignalTitle`                                     | Original signal title                                                                                                           |
+| `.Description`                                     | Current signal description                                                                                                      |
+| `.Labels`                                          | Current signal key/value labels                                                                                                 |
+| `.Title`                                           | Rendered title in the body; original signal title while rendering the title template                                            |
+| `.Status`, `.Kind`                                 | `missing` or `restored` for notifications                                                                                       |
+| `.EventLabel`                                      | Default human-readable event label                                                                                              |
+| `.Test`                                            | Boolean indicating a simulated event                                                                                            |
+| `.Vars`                                            | Receiver-specific string variables                                                                                              |
+| `.GroupName`, `.SignalID`                          | Owning group and signal identifier                                                                                              |
+| `.At`, `.Timestamp`                                | Original event time                                                                                                             |
+| `.GroupID`, `.SignalURL`                           | Current owning group ID and authenticated browser overview URL (not a ping URL; absent for actual test sends)                   |
+| `.Reason`                                          | Recorded lifecycle reason, when available                                                                                       |
+| `.OutageStart`, `.Downtime`                        | Outage start (`*time.Time`, possibly nil) and restored outage duration (`time.Duration`); check `.OutageStart` before rendering |
+| `.LateAfter`, `.Cron`, `.Timezone`, `.GracePeriod` | Event-time interval, cron expression, IANA timezone and grace period                                                            |
+| `.LastPing`, `.NextExpected`                       | Event-time last successful ping and expected deadline (`*time.Time`, possibly nil)                                              |
+| `.Since`                                           | Elapsed time between the last successful ping at or before the event and the event itself; not downtime                         |
+
+New notification events snapshot schedule and ping timestamps when recorded; retries retain that context. Title, description, labels and group are still read at delivery time. Preview links use example data; real test sends omit links to nonexistent signals. For optional timestamps use `{{if .LastPing}}{{.LastPing.UTC.Format "2006-01-02 15:04:05 UTC"}}{{end}}`.
+
+For example, a title template can customize its label:
+
+```gotemplate
+{{- $label := .EventLabel -}}
+{{- if eq .Status "missing" -}}
+  {{- $label = .Vars.status_label_missing | default "Missing" -}}
+{{- else if eq .Status "restored" -}}
+  {{- $label = .Vars.status_label_restored | default "Signal restored" -}}
+{{- end -}}
+{{- .SignalTitle }}: {{ $label -}}
+```
+
+The body receives the result:
+
+```gotemplate
+{"text": {{ .Title | json }}, "test": {{ .Test | json }}}
+```
+
+Echo prefixes the rendered title with `[TEST]` for simulated events unless it already has that prefix. Use the **Preview** controls to render unsaved title, body and variables against representative Missing or Restored data, optionally with `.Test` enabled. Preview never resolves credentials or contacts the receiver. The Test action sends using saved settings; see [Receivers](receivers.md).
+
+## Custom presets
+
+Use `--template-directories` to load one or more deployment directories:
+
+```sh
+./echo --template-directories ./team-templates --template-directories ./site-templates
+```
+
+Each directory has `webhook/` and/or `email/` subdirectories. A preset is a complete directory:
+
+```text
+webhook/slack-bot/
+  preset.yaml
+  title.tmpl
+  body.tmpl
+```
+
+The directory name is its ID; later directories replace the entire preset with the same kind and ID. YAML must contain one document with known fields, and both templates are required. Restart Echo to reload the catalog. The preset ID and a copy of its variable definitions are saved with the encrypted receiver settings. The editor uses that snapshot even if the installed preset is changed or removed. Older receivers without a snapshot can use the current preset definitions on their next edit; their saved variable values are retained. Delivery uses the saved title, body, variables and connection settings, not the preset files.
+
+Example `preset.yaml`:
+
+```yaml
+name: Slack Bot
+description: Post to Slack using a bot token.
+icon: slack
+webhook:
+  url: https://slack.com/api/chat.postMessage
+  method: POST
+  headers:
+    Content-Type: application/json
+  response:
+    json:
+      pointer: /ok
+      equals: true
+      error-pointer: /error
+vars:
+  channel:
+    label: Channel
+    description: Destination channel ID.
+    type: text
+    required: true
+    order: 10
+    default: ""
+  status_label_missing:
+    label: Missing label
+    order: 20
+    default: Missing
+  status_color_missing:
+    label: Missing color
+    type: color
+    order: 30
+    default: "#A30200"
+  format:
+    label: Message format
+    type: select
+    order: 40
+    default: short
+    options:
+      - value: short
+        label: Short
+      - value: detailed
+        label: Detailed
+```
+
+### Variable presentation
+
+| YAML property | Meaning                                                                             |
+| ------------- | ----------------------------------------------------------------------------------- |
+| `label`       | Visible form label; falls back to the variable key                                  |
+| `description` | Optional help text                                                                  |
+| `type`        | `text` (default), `color`, `textarea`, `select`, `boolean`, or `number`             |
+| `default`     | String copied when applying the preset                                              |
+| `required`    | Require a nonempty value before saving                                              |
+| `placeholder` | Optional input hint                                                                 |
+| `order`       | Positive display order; unspecified/zero fields follow in alphabetical order        |
+| `options`     | For `select` only: a list of unique, nonempty `value` strings with optional `label` |
+
+All `.Vars` values remain strings. Colors accept `#RRGGBB`; numbers accept finite decimal or exponent notation; boolean checkboxes submit `"true"` or `"false"` (false is a valid required value). A required field may have an empty default so that the editor prompts for the value. Presets must have valid definitions and defaults. The server validates values against the copied schema on save. Choose **Apply preset** again to replace the copied definitions and defaults explicitly. Custom variables cannot duplicate a predefined key.
+
+For email presets, use `email:` instead of `webhook:` with optional `host`, `port`, `tls`, `from` and `to` defaults. Do not put literal credentials in preset files. The picker exposes its metadata to authorized receiver editors.

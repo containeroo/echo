@@ -1,0 +1,182 @@
+package endpoint
+
+import (
+	"bytes"
+	"html/template"
+	"strings"
+	"testing"
+	"testing/fstest"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"golang.org/x/net/html"
+)
+
+func TestParseTemplates(t *testing.T) {
+	t.Parallel()
+
+	t.Run("pages have independent blocks", func(t *testing.T) {
+		t.Parallel()
+
+		assets := fstest.MapFS{
+			"templates/layouts/base.html": {
+				Data: []byte(`{{define "base"}}{{block "head" .}}{{end}}|{{block "content" .}}{{end}}{{end}}`),
+			},
+			"templates/components/shared.html": {Data: []byte(`{{define "shared"}}shared{{end}}`)},
+			"templates/pages/first.html": {
+				Data: []byte(`{{define "head"}}script-one{{end}}{{define "content"}}first {{template "shared" .}}{{end}}`),
+			},
+			"templates/pages/second.html": {Data: []byte(`{{define "content"}}second{{end}}`)},
+		}
+		pages, err := parseTemplates(assets, template.FuncMap{})
+		require.NoError(t, err)
+
+		var first, second bytes.Buffer
+		require.NoError(t, pages["first"].ExecuteTemplate(&first, "base", nil))
+		require.NoError(t, pages["second"].ExecuteTemplate(&second, "base", nil))
+		assert.Equal(t, "script-one|first shared", first.String())
+		assert.Equal(t, "|second", second.String())
+	})
+
+	t.Run("missing content fails startup", func(t *testing.T) {
+		t.Parallel()
+
+		assets := fstest.MapFS{
+			"templates/layouts/base.html": {
+				Data: []byte(`{{define "base"}}{{block "content" .}}{{end}}{{end}}`),
+			},
+			"templates/components/shared.html": {Data: []byte(`{{define "shared"}}shared{{end}}`)},
+			"templates/pages/broken.html":      {Data: []byte(`{{define "head"}}script{{end}}`)},
+		}
+		_, err := parseTemplates(assets, template.FuncMap{})
+		require.ErrorContains(t, err, "has no content block")
+	})
+}
+
+// parseRenderedHTML parses rendered templates without depending on formatting.
+func parseRenderedHTML(t *testing.T, source string) *html.Node {
+	t.Helper()
+
+	root, err := html.Parse(strings.NewReader(source))
+	require.NoError(t, err)
+	return root
+}
+
+// findElement returns the first element matching the tag and all requested attributes.
+func findElement(root *html.Node, tag string, attrs map[string]string) *html.Node {
+	if root.Type == html.ElementNode && root.Data == tag && matchesAttributes(root, attrs) {
+		return root
+	}
+	for child := root.FirstChild; child != nil; child = child.NextSibling {
+		if match := findElement(child, tag, attrs); match != nil {
+			return match
+		}
+	}
+	return nil
+}
+
+// matchesAttributes requires every requested attribute to be present with the supplied value.
+func matchesAttributes(node *html.Node, attrs map[string]string) bool {
+	for key, value := range attrs {
+		found := false
+		for _, attr := range node.Attr {
+			if attr.Key == key && attr.Val == value {
+				found = true
+				break
+			}
+		}
+		if !found {
+			return false
+		}
+	}
+	return true
+}
+
+// requireElement returns a matching element or fails with a focused diagnostic.
+func requireElement(
+	t *testing.T,
+	root *html.Node,
+	tag string,
+	attrs map[string]string,
+) *html.Node {
+	t.Helper()
+
+	node := findElement(root, tag, attrs)
+	require.NotNil(
+		t,
+		node,
+		"expected <%s> with attributes %v",
+		tag,
+		attrs,
+	)
+	return node
+}
+
+// hasAttribute reports presence independently of the attribute's value.
+func hasAttribute(node *html.Node, key string) bool {
+	for _, attr := range node.Attr {
+		if attr.Key == key {
+			return true
+		}
+	}
+	return false
+}
+
+func TestFindElement(t *testing.T) {
+	t.Parallel()
+
+	t.Run("multiline and reordered attributes", func(t *testing.T) {
+		t.Parallel()
+
+		root := parseRenderedHTML(t, `<input checked
+			value="Bearer &lt;secret&gt;"
+			name="token">`)
+		node := requireElement(
+			t,
+			root,
+			"input",
+			map[string]string{
+				"name":  "token",
+				"value": "Bearer <secret>",
+			},
+		)
+
+		assert.True(t, hasAttribute(node, "checked"))
+		assert.False(t, hasAttribute(node, "disabled"))
+	})
+
+	t.Run("attributes must belong to the same element", func(t *testing.T) {
+		t.Parallel()
+
+		root := parseRenderedHTML(t, `<input name="first"><input name="second" checked>`)
+		actual := findElement(root, "input", map[string]string{"name": "first", "checked": ""})
+		assert.Nil(t, actual)
+	})
+
+	t.Run("boolean attributes are checked by presence", func(t *testing.T) {
+		t.Parallel()
+
+		root := parseRenderedHTML(t, `<input name="first" checked="checked"><input name="second">`)
+		selected := hasAttribute(
+			requireElement(
+				t,
+				root,
+				"input",
+				map[string]string{"name": "first"},
+			),
+			"checked",
+		)
+		assert.True(t, selected)
+
+		selected2 := hasAttribute(
+			requireElement(
+				t,
+				root,
+				"input",
+				map[string]string{"name": "second"},
+			),
+			"checked",
+		)
+		assert.False(t, selected2)
+	})
+}

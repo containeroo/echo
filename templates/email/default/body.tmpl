@@ -1,0 +1,7 @@
+{{ .Title }}
+
+Signal: {{ .SignalTitle }}
+Group: {{ .GroupName }}
+Status: {{ .EventLabel }}
+At: {{ .Timestamp }}
+Since last ping: {{ .Since | formatDuration }}

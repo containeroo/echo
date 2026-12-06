@@ -1,0 +1,83 @@
+# Architecture
+
+Echo is a Go application with embedded HTML templates, CSS, JavaScript and service logos. PostgreSQL stores all durable application state, including receiver-owned uploaded images. The `icons` package embeds the built-in catalog; startup loads optional additional SVGs into an immutable catalog shared by validation and presentation. The catalog exposes identifiers, labels and bytes; HTML templates render all artwork as image elements. SVGs are structurally validated, not sanitized, and served with sandboxed CSP and attachment disposition. A separate authenticated image endpoint reads only image bytes and checks current receiver access. Regular receiver and signal queries never load the image content. The browser UI and JSON API share the signal application service. The service owns input validation and reporting metrics; the PostgreSQL repository owns transactions and scoped persistence. HTTP handlers depend on the application capabilities they consume, not on persistence-only credential resolution. Receiver metadata is a distinct type that cannot carry settings, signing keys or upload bytes. REST handlers receive metadata and mutation operations, not editable receiver or secret-value reads. Bootstrap loads and validates themes and notification presets before constructing the HTTP pages. Single-resource reads reuse the authorization predicates of their list queries.
+
+## Application layers
+
+```mermaid
+flowchart TB
+    Browser[Browser] --> App[Application listener :8080]
+    API[API clients] --> App
+    Jobs[Scheduled jobs and scripts] --> App
+
+    subgraph Echo[Echo replica]
+        App --> Router[Application ServeMux]
+        Router --> Web[Browser routes]
+        Router --> JSON[JSON API routes]
+        Router --> Ping[Ping and failure routes]
+
+        Web --> Auth[Principal authentication and authorization]
+        JSON --> Auth
+        Ping --> Credential[Signal credential validation]
+
+        Auth --> Services[Resource operations]
+        Credential --> Services
+
+        Management[Management listener :8081] --> Probes[Health, readiness and optional metrics]
+
+        subgraph Worker[Elected background worker]
+            Scheduler[Schedule monitoring]
+            Delivery[Notification worker pool]
+            Maintenance[Maintenance]
+        end
+    end
+
+    Services --> DB[(PostgreSQL)]
+    Probes -->|Database readiness and metrics| DB
+
+    DB -.->|LISTEN / NOTIFY| Scheduler
+    DB -.->|LISTEN / NOTIFY| Delivery
+    DB -.->|Advisory lock| Worker
+    Scheduler -->|State transitions| DB
+    Delivery <-->|Queue and delivery results| DB
+    Maintenance -->|Prune and vacuum| DB
+
+    Delivery --> Webhook[Webhook destinations]
+    Delivery --> SMTP[SMTP server]
+    Monitor[Infrastructure monitoring] --> Management
+```
+
+The application listener uses a single `http.ServeMux` for browser, API and ping routes. Each route applies its own authentication and authorization middleware; browser routes also refresh setup state and enforce same-origin writes. HTTP instrumentation reads the matched route pattern from the request rather than resolving the route a second time.
+
+Ping routes use their own signal credential rather than a browser or API principal. The management listener is separate and has no application route prefix. The diagram shows one replica; all replicas serve HTTP requests, but only the replica holding the PostgreSQL worker advisory lock runs the background workers. The ports shown are defaults.
+
+## Packages
+
+| Package                                                    | Responsibility                                                   |
+| ---------------------------------------------------------- | ---------------------------------------------------------------- |
+| `internal/cli`, `internal/bootstrap`, `internal/app`       | Configuration, dependency construction and application lifecycle |
+| `internal/http/auth`, `internal/http/middleware`           | Authentication principals and authorization                      |
+| `internal/http/server`, `internal/http/endpoint`           | HTTP route registration and handlers                             |
+| `internal/signal`, `internal/notification`                 | Scheduling, receiver configuration and delivery                  |
+| `internal/group`, `internal/accounts`, `internal/apitoken` | Ownership, accounts and API credentials                          |
+| `internal/secret`, `internal/security`                     | Credential references and cryptographic operations               |
+| `internal/postgres`                                        | Persistence, scoped access, lifecycle transitions and migrations |
+| `internal/maintenance`                                     | Housekeeping                                                     |
+| `web`                                                      | Embedded application assets                                      |
+| `templates`                                                | Notification template presets                                    |
+
+## Lifecycle and delivery
+
+Signals start Waiting or are armed immediately. The scheduler records a Missing transition when a deadline plus grace period expires. An explicit failure ping uses the same transition. A successful ping restores an alerting signal. PostgreSQL stores events and queues notifications; repeated failures while Missing do not create duplicate transitions.
+
+The elected worker wakes on PostgreSQL notifications or deadlines. The configurable delivery pool fans out notifications to independent loops; PostgreSQL leases serialize each receiver while allowing unrelated receivers to progress concurrently. Each lease remains transactional through the external send. Failed notifications are recorded and retried according to the configured budget. A committed failure does not pause unrelated deliveries; only storage or worker errors trigger the worker error backoff. A crash between delivery and its database commit can repeat a notification. The same event/receiver delivery retains its idempotency key.
+
+## Web UI
+
+The shared layout lives in `web/templates/layouts/`, reusable partials in `web/templates/components/`, and individual pages in `web/templates/pages/`. Each page defines `content` and optionally `head`. The server clones the shared template set for every page at startup and executes the selected set directly. Page-specific view models embed the shared layout and expose only the resource data required by their template. Frontend logic lives in `web/src/` as strict TypeScript modules. The base layout loads one generated `web/static/js/app.js` bundle; page-specific modules initialize only when their matching controls are present. Go templates and `data-*` attributes define the interface between rendering and frontend behavior. Reuse shared components for forms and confirmation dialogs. `web/static/css/echo.css` contains the application styles; `/theme.css` supplies the active Themekit palette.
+
+## Access boundaries
+
+Personal tokens inherit current account permissions. Group and instance tokens are independent principals. The repository checks resource scope in addition to HTTP authorization. Secrets are resolved only in supported receiver connection fields at delivery time, using the receiver's own scope.
+
+Receiver muting is stored on the signal-to-receiver assignment. The repository serializes changes with signal reports and deadline processing, cancels queued deliveries for inactive assignments, and prevents manual retries while muted. Receiver definitions and assignments on other signals are unaffected.

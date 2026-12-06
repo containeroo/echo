@@ -1,0 +1,203 @@
+{{define "content"}}
+  <div class="page-heading">
+    <h1>Settings</h1>
+    <a
+      class="secondary-action"
+      href="{{.Prefix}}{{.ScopePath}}/settings/api-tokens"
+    >{{template "ui-key"}} API tokens</a>
+  </div>
+  <section
+    class="
+      panel
+      editor
+    "
+  >
+    <h2>Group name</h2>
+    <form
+      method="post"
+      action="{{.Prefix}}{{.ScopePath}}/settings"
+      class="group-form"
+    >
+      <input
+        type="hidden"
+        name="operation"
+        value="rename"
+      >
+      <label>
+        Name
+        <input
+          name="name"
+          maxlength="128"
+          required
+          value="{{.GroupName}}"
+        >
+      </label>
+      <button
+        class="primary-action"
+        type="submit"
+      >Save</button>
+    </form>
+  </section>
+  <section
+    class="
+      panel
+      editor
+    "
+  >
+    <div class="section-toolbar">
+      <h2>Members</h2>
+      <button
+        class="secondary-action"
+        type="button"
+        data-open-dialog="add-member"
+      >{{template "ui-plus"}} Add member</button>
+    </div>
+    <p class="muted">Instance administrators always have access. Viewers can read, members can manage signals and group receivers, and managers can also delegate access and transfer signals.</p>
+    <div data-management-table="members">
+      {{template "table-search" "members"}}
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>User</th>
+              <th>Role</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{range .Members}}
+              <tr data-table-search-value="{{.Username}} {{.Role}}">
+                <td>{{.Username}}</td>
+                <td>
+                  <form
+                    method="post"
+                    action="{{$.Prefix}}{{$.ScopePath}}/settings"
+                    class="group-form"
+                  >
+                    <input
+                      type="hidden"
+                      name="operation"
+                      value="membership"
+                    >
+                    <input
+                      type="hidden"
+                      name="username"
+                      value="{{.Username}}"
+                    >
+                    <select
+                      name="role"
+                      aria-label="Role for {{.Username}}"
+                    >
+                      <option
+                        value="viewer"
+                        {{if eq .Role "viewer"}}selected{{end}}
+                      >Viewer</option>
+                      <option
+                        value="member"
+                        {{if eq .Role "member"}}selected{{end}}
+                      >Member</option>
+                      <option
+                        value="manager"
+                        {{if eq .Role "manager"}}selected{{end}}
+                      >Manager</option>
+                    </select>
+                    <button
+                      class="row-link"
+                      type="submit"
+                    >Save</button>
+                  </form>
+                </td>
+                <td>
+                  <form
+                    method="post"
+                    action="{{$.Prefix}}{{$.ScopePath}}/settings"
+                  >
+                    <input
+                      type="hidden"
+                      name="operation"
+                      value="membership"
+                    >
+                    <input
+                      type="hidden"
+                      name="username"
+                      value="{{.Username}}"
+                    >
+                    <input
+                      type="hidden"
+                      name="role"
+                      value=""
+                    >
+                    <button
+                      class="
+                        row-link
+                        danger-link
+                      "
+                      type="submit"
+                    >{{template "ui-trash"}} Remove</button>
+                  </form>
+                </td>
+              </tr>
+            {{else}}
+              <tr>
+                <td
+                  colspan="3"
+                  class="empty"
+                >No explicit memberships yet.</td>
+              </tr>
+            {{end}}
+            <tr
+              data-table-no-results
+              hidden
+            >
+              <td
+                colspan="3"
+                class="empty"
+              >No matching members.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      {{template "pagination" "members"}}
+    </div>
+  </section>
+  <dialog
+    class="compact-dialog"
+    id="add-member"
+    aria-labelledby="add-member-heading"
+  >
+    <h2 id="add-member-heading">Add member</h2>
+    <form
+      method="post"
+      action="{{.Prefix}}{{.ScopePath}}/settings"
+    >
+      <input
+        type="hidden"
+        name="operation"
+        value="membership"
+      >
+      <label>
+        Existing username
+        <input
+          name="username"
+          maxlength="64"
+          required
+        >
+      </label>
+      <label>
+        Role
+        <select name="role">
+          <option value="viewer">Viewer</option>
+          <option value="member">Member</option>
+          <option value="manager">Manager</option>
+        </select>
+      </label>
+      <div class="dialog-actions">
+        {{template "cancel-dialog" .}}
+        <button
+          class="primary-action"
+          type="submit"
+        >Assign role</button>
+      </div>
+    </form>
+  </dialog>
+{{end}}

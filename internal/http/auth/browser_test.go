@@ -1,0 +1,201 @@
+package auth
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"testing"
+	"time"
+
+	appkitauth "github.com/containeroo/appkit/auth"
+	"github.com/containeroo/echo/internal/maintenance"
+	"github.com/containeroo/echo/internal/postgres"
+	"github.com/containeroo/echo/internal/signal"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// testSetupToken authorizes bootstrap requests in authentication tests.
+const testSetupToken = "long-test-setup-token-0123456789abcdef"
+
+// authStore creates an isolated administrator store for authentication tests.
+func authStore(t *testing.T) *postgres.Store {
+	t.Helper()
+
+	url := os.Getenv("ECHO_TEST_DATABASE_URL")
+	if url == "" {
+		t.Skip("set ECHO_TEST_DATABASE_URL to test PostgreSQL")
+	}
+
+	ctx := t.Context()
+	pool, err := pgxpool.New(ctx, url)
+	require.NoError(t, err)
+
+	t.Cleanup(pool.Close)
+	schema := pgx.Identifier{fmt.Sprintf("auth_test_%d", time.Now().UnixNano())}.Sanitize()
+	_, err = pool.Exec(ctx, `
+CREATE SCHEMA
+`+schema)
+	require.NoError(t, err)
+
+	t.Cleanup(func() {
+		_, err := pool.Exec(context.Background(), `
+DROP SCHEMA
+`+schema+`
+CASCADE
+`)
+		require.NoError(t, err)
+	})
+	cfg, err := pgxpool.ParseConfig(url)
+	require.NoError(t, err)
+
+	cfg.ConnConfig.RuntimeParams["search_path"] = schema
+	db, err := pgxpool.NewWithConfig(ctx, cfg)
+	require.NoError(t, err)
+
+	store, err := postgres.New(
+		db,
+		"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+		testIconCatalog(t),
+		maintenance.DefaultPolicy(),
+		signal.DefaultRetryPolicy(),
+	)
+	require.NoError(t, err)
+
+	t.Cleanup(store.Close)
+	require.NoError(t, store.Migrate(ctx, testLogger()))
+	return store
+}
+
+// testLogger discards authentication diagnostics unless a test explicitly captures them.
+func testLogger() *slog.Logger {
+	return slog.New(slog.NewTextHandler(io.Discard, nil))
+}
+
+// localConfig supplies the deployment settings for password authentication tests.
+func localConfig() Config {
+	return Config{
+		Logger:          testLogger(),
+		PublicURL:       "http://127.0.0.1:8082",
+		Mode:            appkitauth.ModeLocal,
+		SessionLifetime: time.Hour,
+		SetupToken:      testSetupToken,
+	}
+}
+
+func TestNew(t *testing.T) {
+	t.Parallel()
+
+	t.Run("rejects unauthenticated mode", func(t *testing.T) {
+		t.Parallel()
+
+		mode := appkitauth.ModeNone
+		cfg := localConfig()
+		cfg.Mode = mode
+		_, err := New(t.Context(), cfg, authStore(t))
+
+		require.ErrorContains(t, err, "unauthenticated mode is not supported")
+	})
+
+	t.Run("rejects unknown mode", func(t *testing.T) {
+		t.Parallel()
+
+		mode := appkitauth.Mode("unsupported")
+		cfg := localConfig()
+		cfg.Mode = mode
+		_, err := New(t.Context(), cfg, authStore(t))
+
+		require.ErrorContains(t, err, "unsupported authentication mode")
+	})
+
+	t.Run("defaults to local mode", func(t *testing.T) {
+		t.Parallel()
+
+		service, err := New(t.Context(), localConfig(), authStore(t))
+		require.NoError(t, err)
+		assert.Equal(t, appkitauth.ModeLocal, service.Mode())
+		assert.True(t, service.SetupRequired())
+	})
+
+	t.Run("requires a bootstrap token before initial local setup", func(t *testing.T) {
+		t.Parallel()
+
+		cfg := localConfig()
+		cfg.SetupToken = ""
+		_, err := New(t.Context(), cfg, authStore(t))
+
+		require.ErrorContains(t, err, "setup-token")
+	})
+
+	t.Run("permits an existing local administrator without a setup token", func(t *testing.T) {
+		t.Parallel()
+
+		store := authStore(t)
+		createInitialAdministratorErr := store.CreateInitialAdministrator(t.Context(), "admin", "hash")
+		require.NoError(t, createInitialAdministratorErr)
+
+		cfg := localConfig()
+		cfg.SetupToken = ""
+		_, err := New(t.Context(), cfg, store)
+		require.NoError(t, err)
+	})
+
+	t.Run("registration permits ordinary users with initial recovery enabled", func(t *testing.T) {
+		t.Parallel()
+
+		cfg := localConfig()
+		cfg.Mode = appkitauth.ModeProxy
+		cfg.Proxy = testProxyConfig()
+		cfg.AllowedGroups = []string{"admins"}
+		cfg.AllowUserRegistration = true
+		cfg.LocalLogin = true
+		service, err := New(t.Context(), cfg, authStore(t))
+		require.NoError(t, err)
+
+		response := httptest.NewRecorder()
+		request := httptest.NewRequest(http.MethodPost, "/setup", nil)
+		setupLocalErr := service.SetupLocal(
+			response,
+			request,
+			testSetupToken,
+			"founder",
+			"correct-password",
+		)
+		require.NoError(t, setupLocalErr)
+		assert.Empty(t, response.Result().Cookies())
+		assert.False(t, service.SetupRequired())
+
+		request.RemoteAddr = "127.0.0.1:12345"
+		request.Header.Set("X-Forwarded-User", "alice")
+		request.Header.Set("X-Forwarded-Groups", "admins")
+		user, err := service.Authenticate(request)
+		require.NoError(t, err)
+		assert.Equal(t, "alice", user.Name)
+	})
+
+	t.Run("rejects fresh external setup without registration or recovery", func(t *testing.T) {
+		t.Parallel()
+
+		cfg := localConfig()
+		cfg.Mode = appkitauth.ModeProxy
+		cfg.Proxy = testProxyConfig()
+		cfg.AllowedGroups = []string{"admins"}
+		_, err := New(t.Context(), cfg, authStore(t))
+
+		require.ErrorContains(t, err, "initial external setup requires --local-login")
+	})
+
+	t.Run("requires repository", func(t *testing.T) {
+		t.Parallel()
+
+		_, err := New(t.Context(), localConfig(), nil)
+
+		require.ErrorContains(t, err, "repository")
+	})
+}

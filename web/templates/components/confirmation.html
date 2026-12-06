@@ -1,0 +1,28 @@
+{{define "confirmation-actions"}}
+  <div class="dialog-actions">
+    <button
+      type="button"
+      class="secondary-action"
+      data-close-dialog
+      autofocus
+    >
+      Cancel
+    </button>
+    <button
+      type="submit"
+      class="danger-action"
+    >
+      {{template "ui-trash"}} {{.}}
+    </button>
+  </div>
+{{end}}
+
+{{define "cancel-dialog" -}}
+  <button
+    type="button"
+    class="secondary-action"
+    data-close-dialog
+  >
+    Cancel
+  </button>
+{{- end}}

@@ -1,0 +1,35 @@
+{{define "content"}}
+  <section
+    class="
+      panel
+      editor
+    "
+  >
+    <div
+      class="
+        notice
+        error-notice
+      "
+      role="alert"
+    >
+      {{template "icon-alert"}}
+      <p>{{.Error}}</p>
+    </div>
+    <p
+      class="
+        muted
+        section-description
+      "
+    >
+      Return to Echo to review the current state. Submitted actions are
+      never retried automatically.
+    </p>
+    <a
+      href="{{.Prefix}}/"
+      class="
+        secondary-action
+        back-action
+      "
+    >{{template "icon-arrow-left"}}Back to Echo</a>
+  </section>
+{{end}}

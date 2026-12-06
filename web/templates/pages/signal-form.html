@@ -1,0 +1,487 @@
+{{define "content"}}
+  <div class="page-heading">
+    <div>
+      <a
+        class="signal-group"
+        href="{{.Prefix}}{{.ScopePath}}/signals"
+      >← Back to signals</a>
+      <h1>{{if .SignalEdit}}Edit signal{{else}}New signal{{end}}</h1>
+      {{if .SignalEdit}}
+        <p class="muted">The permanent ping URL stays unchanged.</p>
+      {{end}}
+    </div>
+  </div>
+  <section
+    class="
+      panel
+      editor
+    "
+  >
+    <form
+      class="signal-editor-form"
+      data-signal-schedule="{{.Prefix}}{{.ScopePath}}/signals/preview"
+      action="{{.Prefix}}{{.ScopePath}}/signals"
+      method="post"
+    >
+      <div class="form-section">
+        <label>
+          Name
+          <input
+            required
+            name="title"
+            maxlength="256"
+            placeholder="Nightly backup"
+            value="{{with .SignalEdit}}{{.Title}}{{end}}"
+          />
+        </label>
+        <label>
+          <span>Description <span class="field-optional">Optional</span></span>
+          <textarea
+            class="plain-textarea"
+            name="description"
+            rows="3"
+            maxlength="2048"
+            placeholder="What does this signal monitor?"
+          >{{with .SignalEdit}}{{.Description}}{{end}}</textarea>
+        </label>
+        <fieldset
+          class="pair-settings"
+          data-label-editor
+        >
+          <legend>Labels</legend>
+          <p class="muted">Labels are available in notification templates.</p>
+          <div class="pair-table">
+            <div
+              class="pair-columns"
+              aria-hidden="true"
+            >
+              <span>Key</span>
+              <span>Value</span>
+              <span></span>
+            </div>
+            <div data-label-rows>
+              {{with .SignalEdit}}
+                {{range $key, $value := .Labels}}
+                  <div class="pair-row">
+                    <label>
+                      <span class="pair-field-label">Label key</span>
+                      <input
+                        name="label_key"
+                        value="{{$key}}"
+                        maxlength="64"
+                        spellcheck="false"
+                        placeholder="environment"
+                      />
+                    </label>
+                    <label>
+                      <span class="pair-field-label">Label value</span>
+                      <input
+                        name="label_value"
+                        value="{{$value}}"
+                        maxlength="256"
+                        placeholder="production"
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      class="
+                        secondary-action
+                        pair-remove
+                      "
+                      data-remove-label
+                      aria-label="Remove label"
+                    >{{template "ui-close"}}</button>
+                  </div>
+                {{end}}
+              {{end}}
+            </div>
+          </div>
+          <template data-label-template>
+            <div class="pair-row">
+              <label>
+                <span class="pair-field-label">Label key</span>
+                <input
+                  name="label_key"
+                  maxlength="64"
+                  spellcheck="false"
+                  placeholder="environment"
+                />
+              </label>
+              <label>
+                <span class="pair-field-label">Label value</span>
+                <input
+                  name="label_value"
+                  maxlength="256"
+                  placeholder="production"
+                />
+              </label>
+              <button
+                type="button"
+                class="
+                  secondary-action
+                  pair-remove
+                "
+                data-remove-label
+                aria-label="Remove label"
+              >{{template "ui-close"}}</button>
+            </div>
+          </template>
+          <button
+            class="text-action"
+            type="button"
+            data-add-label
+          >{{template "ui-plus"}} Add label</button>
+        </fieldset>
+        {{if .SignalEdit}}
+          <input
+            type="hidden"
+            name="id"
+            value="{{.SignalEdit.ID}}"
+          />
+        {{end}}
+      </div>
+      <div class="form-section">
+        <h2>Schedule</h2>
+        <fieldset class="schedule-switch">
+          <legend class="sr-only">Schedule type</legend>
+          <label class="check">
+            <input
+              type="radio"
+              name="schedule"
+              value="interval"
+              {{if not (and .SignalEdit .SignalEdit.Cron)}}checked{{end}}
+            />
+            Interval
+          </label>
+          <label class="check">
+            <input
+              type="radio"
+              name="schedule"
+              value="cron"
+              {{if and .SignalEdit .SignalEdit.Cron}}checked{{end}}
+            />
+            Cron
+          </label>
+        </fieldset>
+        <div class="schedule-fields">
+          <fieldset
+            data-interval
+            {{if and .SignalEdit .SignalEdit.Cron}}disabled
+            hidden{{end}}
+          >
+            <legend class="sr-only">Interval settings</legend>
+            <label>
+              Expected every
+              <input
+                required
+                name="every"
+                placeholder="5m"
+                value="{{if .SignalEdit}}{{if .SignalEdit.ExpectedEvery}}{{.SignalEdit.ExpectedEvery}}{{end}}{{else}}1h{{end}}"
+              />
+            </label>
+          </fieldset>
+          <fieldset
+            data-cron
+            {{if not (and .SignalEdit .SignalEdit.Cron)}}disabled
+            hidden{{end}}
+          >
+            <legend class="sr-only">Cron settings</legend>
+            <label>
+              Cron expression
+              <input
+                required
+                name="cron"
+                placeholder="0 8 * * 1"
+                value="{{with .SignalEdit}}{{.Cron}}{{end}}"
+              />
+            </label>
+            <label>
+              Timezone
+              <input
+                required
+                name="timezone"
+                value="{{if and .SignalEdit .SignalEdit.Timezone}}{{.SignalEdit.Timezone}}{{else}}UTC{{end}}"
+              />
+            </label>
+            <button
+              type="button"
+              data-preview
+            >Preview next three runs</button>
+            <output aria-live="polite"></output>
+          </fieldset>
+          <label>
+            Grace period
+            <input
+              required
+              name="grace-period"
+              value="{{if .SignalEdit}}{{.SignalEdit.GracePeriod}}{{else}}0s{{end}}"
+            /><small>Extra time after a scheduled ping before Echo marks the signal
+              Missing.</small>
+          </label>
+        </div>
+      </div>
+      <div
+        class="
+          form-section
+          receiver-selection
+        "
+      >
+        <h2>Receivers</h2>
+        {{if .Receivers}}<p class="muted receiver-mute-help">Mute an assigned receiver to pause its notifications without removing it.</p>{{end}}
+        {{if .Receivers}}
+          {{template "receiver-choices" .}}
+          <output
+            class="receiver-selection-count"
+            data-receiver-count
+            aria-live="polite"
+            hidden
+          ></output>
+        {{else}}
+          <p class="muted">Create a receiver to enable notifications.</p>
+        {{end}}
+      </div>
+      <div class="form-section">
+        <h2>Ping endpoint</h2>
+        <div
+          class="ping-address"
+          data-ping-address
+        >
+          {{with .SignalEdit}}
+            <label for="permanent-ping">Permanent ping URL</label>
+            <div class="input-action">
+              <input
+                id="permanent-ping"
+                readonly
+                value="{{$.PingBase}}/ping/{{.ID}}"
+              />
+              <button
+                type="button"
+                class="secondary-action"
+                data-copy="{{$.PingBase}}/ping/{{.ID}}"
+                data-copy-label="Copy"
+                aria-label="Copy permanent ping URL"
+              >
+                {{template "ui-copy"}}
+                <span>Copy</span>
+              </button>
+            </div>
+            <small>Append /fail to either ping URL to mark the signal Missing
+              immediately. Uses the same ping authentication.</small>
+          {{else}}
+            <p class="muted">A permanent ping URL is generated when you save.</p>
+          {{end}}
+          <label
+            class="
+              check
+              ping-mode
+            "
+          >
+            <input
+              type="checkbox"
+              role="switch"
+              name="custom_ping"
+              {{if and .SignalEdit .SignalEdit.PingAlias}}checked{{end}}
+            />
+            Use custom ping URL
+          </label>
+          <div
+            class="alias-fields"
+            data-ping-alias
+            {{if not (and .SignalEdit .SignalEdit.PingAlias)}}hidden{{end}}
+          >
+            <label for="ping-alias">Custom ping name</label>
+            <div
+              class="
+                input-action
+                alias-input
+              "
+            >
+              <span class="url-prefix">{{.PingBase}}/ping/</span>
+              <input
+                id="ping-alias"
+                name="ping_alias"
+                maxlength="32"
+                pattern="[a-z0-9]([a-z0-9\-]*[a-z0-9])?"
+                placeholder="nightly-backup"
+                spellcheck="false"
+                autocomplete="off"
+                value="{{with .SignalEdit}}{{.PingAlias}}{{end}}"
+                {{if and .SignalEdit .SignalEdit.PingAlias}}required{{else}}disabled{{end}}
+              />
+            </div>
+            {{if and .SignalEdit .SignalEdit.PingAlias}}
+              <button
+                type="button"
+                class="text-action"
+                data-copy="{{.PingBase}}{{.SignalEdit.PingPath}}"
+                data-copy-label="Copy saved custom URL"
+              >
+                {{template "ui-copy"}}
+                <span>Copy saved custom URL</span>
+              </button>
+            {{end}}
+            <small>Globally unique. Use up to 32 lowercase letters, digits and
+              hyphens. The permanent URL remains valid. Changing or removing this
+              name disables the old custom URL. Use ping authentication with
+              predictable names.</small>
+          </div>
+        </div>
+      </div>
+      <details
+        class="advanced-settings"
+        {{if and .SignalEdit .SignalEdit.Secure}}open{{end}}
+      >
+        <summary>Ping authentication</summary>
+        <div class="advanced-content">
+          <fieldset data-signal-security>
+            <legend class="sr-only">Ping authentication</legend>
+            <label class="check">
+              <input
+                type="checkbox"
+                role="switch"
+                name="secure"
+                {{if and .SignalEdit .SignalEdit.Secure}}checked{{end}}
+              />
+              Require authentication
+            </label>
+            <p class="muted">Require an individual bearer token for this signal's ping URL.</p>
+            <div data-token-options>
+              <label>
+                Token
+                <select
+                  name="token_action"
+                  data-secret-action
+                >
+                  {{if and .SignalEdit .SignalEdit.Secure}}
+                    <option value="keep">Keep existing token</option>
+                  {{end}}
+                  <option value="generate">
+                    Generate {{if and .SignalEdit
+              .SignalEdit.Secure}}replacement{{else}}random{{end}} token
+                  </option>
+                  <option value="custom">Use custom token</option>
+                </select>
+              </label>
+              <label data-custom-secret>
+                Custom token
+                <input
+                  name="ping_token"
+                  type="password"
+                  autocomplete="new-password"
+                  minlength="32"
+                  maxlength="256"
+                  spellcheck="false"
+                />
+              </label>
+              <p class="muted">
+                New tokens are shown once after saving. Rotating or disabling
+                authentication invalidates the previous token.
+              </p>
+            </div>
+          </fieldset>
+        </div>
+      </details>
+      {{if not .SignalEdit}}
+        <p class="muted">A new signal waits for its first ping unless you start it now.</p>
+      {{end}}
+      <div
+        class="
+          editor-actions
+          form-footer
+        "
+      >
+        {{if .SignalEdit}}
+          <button
+            type="button"
+            class="
+              secondary-action
+              danger-action
+              footer-leading
+            "
+            data-open-dialog="delete-signal"
+            aria-haspopup="dialog"
+          >
+            {{template "ui-trash"}} Delete
+          </button>
+          {{if .CanManage}}
+            {{if .MoveGroups}}
+              <button
+                type="button"
+                class="secondary-action"
+                data-open-dialog="move-signal"
+                aria-haspopup="dialog"
+              >{{template "ui-move"}} Move</button>
+            {{else}}
+              <span
+                class="unavailable-action"
+                tabindex="0"
+                title="No other eligible groups available."
+                aria-label="Move unavailable: no other eligible groups available."
+              >
+                <button
+                  type="button"
+                  class="secondary-action"
+                  disabled
+                >{{template "ui-move"}} Move</button>
+              </span>
+            {{end}}
+          {{end}}
+        {{end}}
+        <span class="footer-spacer"></span>
+        <a
+          class="secondary-action"
+          href="{{.Prefix}}{{.ScopePath}}/signals"
+        >Cancel</a>
+        {{if or (not .SignalEdit) (eq .SignalEdit.Status "waiting")}}
+          <button
+            type="submit"
+            class="secondary-action"
+            name="start"
+            value="now"
+          >
+            Save and start now
+          </button>
+        {{end}}
+        <button
+          class="primary-action"
+          type="submit"
+        >
+          {{if .SignalEdit}}Save changes{{else}}Save signal{{end}}
+        </button>
+      </div>
+    </form>
+  </section>
+  {{if .SignalEdit}}
+    <dialog
+      class="compact-dialog"
+      id="delete-signal"
+      aria-labelledby="delete-signal-heading"
+    >
+      <h2 id="delete-signal-heading">Delete signal</h2>
+      <p>Are you sure you want to delete <strong>{{.SignalEdit.Title}}</strong>?</p>
+      <p class="muted">
+        This permanently removes the signal, its ping URLs, history and queued notifications.
+        This cannot be undone.
+      </p>
+      <form
+        method="post"
+        action="{{.Prefix}}{{.ScopePath}}/signals/delete"
+      >
+        <input
+          type="hidden"
+          name="id"
+          value="{{.SignalEdit.ID}}"
+        />
+        <input
+          type="hidden"
+          name="confirm"
+          value="yes"
+        />
+        {{template "confirmation-actions" "Delete signal"}}
+      </form>
+    </dialog>
+    {{if and .CanManage .MoveGroups}}
+      {{template "move-signal-dialog" .}}
+    {{end}}
+  {{end}}
+{{end}}

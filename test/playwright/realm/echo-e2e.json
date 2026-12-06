@@ -1,0 +1,92 @@
+{
+  "realm": "echo-e2e",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "groups": [
+    {
+      "name": "echo-users"
+    },
+    {
+      "name": "echo-users-extra"
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "echo",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "__ECHO_CLIENT_SECRET__",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": ["__ECHO_CALLBACK__"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
+      "protocolMappers": [
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "config": {
+            "full.path": "false",
+            "claim.name": "groups",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "oidc-member",
+      "firstName": "Echo",
+      "lastName": "Test",
+      "email": "oidc-member@example.test",
+      "emailVerified": true,
+      "enabled": true,
+      "groups": ["/echo-users"],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "e2e-password-123",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "oidc-denied",
+      "firstName": "Echo",
+      "lastName": "Test",
+      "email": "oidc-denied@example.test",
+      "emailVerified": true,
+      "enabled": true,
+      "groups": ["/echo-users-extra"],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "e2e-password-123",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "oidc-no-group",
+      "firstName": "Echo",
+      "lastName": "Test",
+      "email": "oidc-no-group@example.test",
+      "emailVerified": true,
+      "enabled": true,
+      "groups": [],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "e2e-password-123",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}

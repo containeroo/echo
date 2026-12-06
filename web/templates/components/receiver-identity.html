@@ -1,0 +1,53 @@
+{{define "receiver-identity"}}
+  <div
+    class="
+      receiver-identity
+      full-width
+    "
+  >
+    {{template "receiver-logo" .}}
+    <div class="identity-fields">
+      <label>
+        Name
+        <input
+          required
+          name="name"
+          maxlength="128"
+          value="{{with .ReceiverEdit}}{{.Name}}{{end}}"
+        />
+      </label>
+      <input
+        name="description"
+        maxlength="512"
+        aria-label="Description (optional)"
+        placeholder="Description (optional)"
+        value="{{with .ReceiverEdit}}{{.Description}}{{end}}"
+      />
+    </div>
+  </div>
+{{end}}
+
+{{define "notify-on"}}
+  <label>
+    Notify on
+    <select
+      name="notify_on"
+      required
+    >
+      <option
+        value="both"
+        {{if or (not .ReceiverEdit) (and (not .ReceiverEdit.SkipMissing) (not .ReceiverEdit.SkipRestored))}}selected{{end}}
+      >
+        Missing and restored
+      </option>
+      <option
+        value="missing"
+        {{if and .ReceiverEdit .ReceiverEdit.SkipRestored}}selected{{end}}
+      >Missing only</option>
+      <option
+        value="restored"
+        {{if and .ReceiverEdit .ReceiverEdit.SkipMissing}}selected{{end}}
+      >Restored only</option>
+    </select>
+  </label>
+{{end}}

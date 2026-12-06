@@ -1,0 +1,54 @@
+{{define "base" -}}
+  <!DOCTYPE html>
+  <html lang="en">
+    <head>
+      <meta charset="utf-8" />
+      <meta
+        name="viewport"
+        content="width=device-width,initial-scale=1"
+      />
+      <title>{{.Title}} · Echo</title>
+      <link
+        rel="icon"
+        href="{{.Prefix}}/static/assets/echo.svg"
+      />
+      <link
+        rel="stylesheet"
+        href="{{.Prefix}}/static/css/api-docs.css"
+      />
+      <script
+        defer
+        src="{{.Prefix}}/static/js/scalar.js"
+      ></script>
+      <script
+        defer
+        src="{{.Prefix}}/static/js/api-reference.js"
+      ></script>
+    </head>
+    <body>
+      {{template "content" .}}
+    </body>
+  </html>
+{{end}}
+
+{{define "content"}}
+  <header class="reference-header">
+    <a href="{{.Prefix}}/">← Echo</a>
+    <span>API reference</span>
+    <a
+      href="{{.Prefix}}/api/openapi.yaml"
+      download="echo-openapi.yaml"
+    >OpenAPI YAML</a>
+  </header>
+  <div class="reference-notice">
+    Authenticate with your API token before sending requests. Requests use the entered token, not your browser session. Write operations modify real data.
+  </div>
+  <main
+    id="api-reference"
+    data-spec-url="{{.Prefix}}/api/openapi.yaml"
+    data-api-base="{{.Prefix}}/api/v1"
+  >
+    <p role="status">Loading API reference…</p>
+  </main>
+  <noscript>Enable JavaScript to use the interactive reference, or download the OpenAPI YAML above.</noscript>
+{{end}}

@@ -1,0 +1,87 @@
+# Deployment
+
+Echo requires PostgreSQL. The application and management listeners are independent; only the application listener is mounted below the optional route prefix.
+
+## Docker
+
+Use the published `ghcr.io/containeroo/echo` image with an existing PostgreSQL database. See [Getting started](getting-started.md) for the `docker run` command. Images are published for Linux amd64 and arm64; a release must exist before its image can be pulled. Pin a published release tag for production.
+
+## Docker Compose
+
+The [Docker Compose example](https://github.com/containeroo/echo/blob/master/deploy/docker-compose.yaml) runs the published Echo image and PostgreSQL 18 with a persistent named volume. The application port is bound to loopback by default, and PostgreSQL is published only on loopback (`127.0.0.1:5432` by default). The management listener remains internal to the Compose network. The same file is used by `make run` for local development.
+
+Download the example into a deployment directory (or use the file from your checkout):
+
+```sh
+mkdir -p echo
+cd echo
+curl -fsSLO https://raw.githubusercontent.com/containeroo/echo/master/deploy/docker-compose.yaml
+```
+
+Create the `.env` file once, before the first start. This command refuses to overwrite an existing file:
+
+```sh
+(
+  umask 077
+  set -C
+  cat > .env <<EOF
+POSTGRES_PASSWORD=$(openssl rand -hex 32)
+ECHO__SETUP_TOKEN=$(openssl rand -hex 32)
+ECHO__RECEIVER_ENCRYPTION_KEY=$(openssl rand -base64 32)
+ECHO__PUBLIC_URL=http://localhost:8080
+ECHO_IMAGE_TAG=latest
+EOF
+)
+```
+
+Use a URL-safe database password (the generated hexadecimal password is suitable), because it is interpolated into the database connection URL. Save and back up `.env` securely; do not commit it. Reuse the same database password and encryption key on subsequent starts. Set `ECHO_IMAGE_TAG` to an available release tag for production.
+
+```sh
+docker compose -f docker-compose.yaml up -d
+```
+
+Open `http://localhost:8080/setup` and use the setup token in `.env` to create the first administrator. Follow [Getting started](getting-started.md#create-the-first-signal) to configure your first signal.
+
+For production, set `ECHO__PUBLIC_URL` to your HTTPS address and put Echo behind a reverse proxy. The example uses an internal, unencrypted PostgreSQL connection on the private Compose network; configure database TLS if your environment requires it. Set `ECHO_BIND_ADDRESS` and `ECHO_PORT` in `.env` only if you need to change the host binding, and keep the public URL consistent. Set `ECHO_POSTGRES_PORT` to change the host database port if needed; its binding remains loopback-only. Do not expose the database or management listener publicly.
+
+To upgrade, back up PostgreSQL and the encryption key, change `ECHO_IMAGE_TAG`, then run:
+
+```sh
+docker compose -f docker-compose.yaml pull echo
+docker compose -f docker-compose.yaml up -d
+```
+
+`docker compose -f docker-compose.yaml down` stops the stack without deleting the database volume. Do not use `down -v` unless you intend to delete all stored data.
+
+## Kubernetes
+
+The repository includes [deployment examples](https://github.com/containeroo/echo/tree/master/deploy/kubernetes) for a Deployment, Service, Secret and PrometheusRule. Adapt them to your namespace, database, ingress and network policy. The examples do not provision PostgreSQL or ingress.
+
+Provide these values in a Kubernetes Secret named `echo` (replace all example values):
+
+```yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: echo
+  namespace: echo
+type: Opaque
+stringData:
+  ECHO__DATABASE_URL: postgres://echo:CHANGE_ME@postgres/echo
+  ECHO__RECEIVER_ENCRYPTION_KEY: CHANGE_ME
+  ECHO__SETUP_TOKEN: CHANGE_ME
+```
+
+Use the actual base64-encoded encryption key and a unique setup token. Do not commit real credentials. Configure database TLS as required by your PostgreSQL deployment.
+
+The sample Deployment uses three replicas, ports 8080 and 8081, and management probes on `/healthz` and `/readyz`. The application Service exposes port 8080. Configure an internal monitoring Service or equivalent scrape discovery for port 8081 if required. Do not route the management listener publicly.
+
+## Multiple replicas
+
+Point every replica at the same PostgreSQL database and schema, with matching public URL and authentication settings (including the OIDC session secret). All replicas serve the dashboard and accept pings. One owns a PostgreSQL session advisory lock and runs the monitoring and delivery workers. Use a direct or session-pooled database connection for this deployment.
+
+The leader subscribes to PostgreSQL notifications before reading persisted deadlines. A committed ping or signal edit wakes the schedule worker. Enqueuing or removing a notification wakes every delivery worker. Workers sleep until their next deadline when idle. Configure `--delivery-workers` and the database pool size as described in [Operations](operations.md#delivery-concurrency-and-diagnostics). Standbys retry election every 3–5 seconds. After a leader disconnects, its successor reads pending work from PostgreSQL. Each webhook attempt for the same event and receiver carries the same `Idempotency-Key`.
+
+## Backups and upgrades
+
+Back up PostgreSQL and the original receiver encryption key before upgrading. See [Upgrading](upgrading.md) for migration boundaries, Compose volume compatibility and notification template changes.

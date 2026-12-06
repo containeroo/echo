@@ -1,0 +1,411 @@
+{{define "content"}}
+  <div class="page-heading">
+    <h1 id="administrators-heading">Users</h1>
+  </div>
+  <section
+    class="panel"
+    aria-labelledby="administrators-heading"
+  >
+    <header class="panel-heading">
+      <div class="admin-heading">
+        <span class="muted">Local login: {{if .LocalLoginEnabled}}Enabled{{else}}Disabled{{end}}{{if ne .Mode "local"}} · Automatic registration: {{if .RegistrationEnabled}}Enabled{{else}}Disabled{{end}}{{end}}</span>
+        <span class="receiver-tag">{{if eq .Mode "oidc"}}OIDC authentication{{else if eq .Mode "proxy"}}Trusted proxy authentication{{else}}Local authentication{{end}}</span>
+      </div>
+    </header>
+    {{if .Users}}
+      <div data-management-table="users">
+        {{template "table-search" "users"}}
+        <div class="table-scroll">
+          <table aria-labelledby="administrators-heading">
+            <thead>
+              <tr>
+                <th scope="col">Username</th>
+                <th scope="col">Status</th>
+                <th scope="col">Account</th>
+                <th scope="col">Authentication</th>
+                <th
+                  scope="col"
+                  class="action-column"
+                >Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {{range .Users}}
+                <tr
+                  data-table-search-value="{{.Username}} {{if .Enabled}}Active{{else}}Disabled{{end}} {{if .Admin}}Administrator{{else}}User{{end}} {{if .HasExternalIdentity}}External identity{{end}} {{if .HasLocalCredentials}}Local password{{end}}"
+                >
+                  <th
+                    scope="row"
+                    class="wrap-cell"
+                  >{{.Username}}</th>
+                  <td>
+                    <span
+                      class="
+                        status
+                        {{if .Enabled}}status-active{{else}}status-waiting{{end}}
+                      "
+                    >
+                      {{if .Enabled}}Active{{else}}Disabled{{end}}
+                    </span>
+                  </td>
+                  <td>
+                    {{if .Founder}}Initial administrator{{else if
+                .Admin}}Administrator{{else}}User{{end}} {{if eq .Username
+                  $.User}}
+                      <span class="cell-note">Current account</span>
+                    {{end}}
+                  </td>
+                  <td>
+                    {{if .HasExternalIdentity}}
+                      <span class="cell-line">External identity</span>
+                    {{end}}
+                    {{if .HasLocalCredentials}}Local password{{else}}
+                      <span class="muted">No local password</span>
+                    {{end}}
+                  </td>
+                  <td class="action-column">
+                    {{if and (not .Founder) (ne .Username $.User)}}
+                      <form
+                        method="post"
+                        action="{{$.Prefix}}/admin/users"
+                        class="row-form"
+                      >
+                        <input
+                          type="hidden"
+                          name="username"
+                          value="{{.Username}}"
+                        />
+                        <input
+                          type="hidden"
+                          name="operation"
+                          value="{{if .Enabled}}disable{{else}}enable{{end}}"
+                        />
+                        <button
+                          type="submit"
+                          class="row-link"
+                        >{{if .Enabled}}Disable{{else}}Enable{{end}}</button>
+                      </form>
+                      {{if .Enabled}}
+                        <form
+                          method="post"
+                          action="{{$.Prefix}}/admin/users"
+                          class="row-form"
+                        >
+                          <input
+                            type="hidden"
+                            name="username"
+                            value="{{.Username}}"
+                          />
+                          <input
+                            type="hidden"
+                            name="operation"
+                            value="{{if .Admin}}demote{{else}}promote{{end}}"
+                          />
+                          <button
+                            type="submit"
+                            class="row-link"
+                          >
+                            {{if .Admin}}Revoke administrator{{else}}Make
+                            administrator{{end}}
+                          </button>
+                        </form>
+                      {{end}}
+                    {{else}}
+                      <span class="muted">—</span>
+                    {{end}}
+                  </td>
+                </tr>
+              {{end}}
+              <tr
+                data-table-no-results
+                hidden
+              >
+                <td
+                  colspan="5"
+                  class="empty"
+                >No matching users.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        {{template "pagination" "users"}}
+      </div>
+    {{else}}
+      <p
+        class="
+          empty
+          muted
+        "
+      >No user accounts.</p>
+    {{end}}
+  </section>
+  {{if ne .Mode "local"}}
+    <section
+      class="panel"
+      aria-labelledby="identities-heading"
+    >
+      <header class="panel-heading">
+        <h2 id="identities-heading">
+          {{if eq .Mode "oidc"}}OIDC identities{{else}}Trusted proxy
+          identities{{end}}
+        </h2>
+      </header>
+      {{if .Links}}
+        <div data-management-table="identities">
+          {{template "table-search" "linked identities"}}
+          <div class="table-scroll">
+            <table aria-labelledby="identities-heading">
+              <thead>
+                <tr>
+                  <th scope="col">Local account</th>
+                  <th scope="col">{{if eq .Mode "oidc"}}OIDC subject{{else}}Proxy username{{end}}</th>
+                  <th
+                    scope="col"
+                    class="action-column"
+                  >Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {{range .Links}}
+                  <tr data-table-search-value="{{.Username}} {{.Subject}}">
+                    <th
+                      scope="row"
+                      class="wrap-cell"
+                    >{{.Username}}</th>
+                    <td class="wrap-cell">{{.Subject}}</td>
+                    <td class="action-column">
+                      <form
+                        method="post"
+                        action="{{$.Prefix}}/admin/users"
+                        class="row-form"
+                      >
+                        <input
+                          type="hidden"
+                          name="username"
+                          value="{{.Username}}"
+                        />
+                        <input
+                          type="hidden"
+                          name="subject"
+                          value="{{.Subject}}"
+                        />
+                        <input
+                          type="hidden"
+                          name="operation"
+                          value="unlink"
+                        />
+                        <button
+                          type="submit"
+                          class="row-link"
+                        >Unlink</button>
+                      </form>
+                    </td>
+                  </tr>
+                {{end}}
+                <tr
+                  data-table-no-results
+                  hidden
+                >
+                  <td
+                    colspan="3"
+                    class="empty"
+                  >No matching linked identities.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          {{template "pagination" "identities"}}
+        </div>
+      {{else}}
+        <p
+          class="
+            empty
+            muted
+          "
+        >No linked identities.</p>
+      {{end}}
+    </section>
+    <section
+      class="panel"
+      aria-labelledby="pending-heading"
+    >
+      <header class="panel-heading">
+        <h2 id="pending-heading">Pending sign-ins</h2>
+        <p
+          class="
+            muted
+            section-description
+          "
+        >
+          Create a passwordless user or link the verified identity to an existing
+          enabled account.
+        </p>
+      </header>
+      {{if .Pending}}
+        <div data-management-table="pending">
+          {{template "table-search" "pending sign-ins"}}
+          <div class="table-scroll">
+            <table aria-labelledby="pending-heading">
+              <thead>
+                <tr>
+                  <th scope="col">{{if eq .Mode "oidc"}}OIDC subject{{else}}Proxy username{{end}}</th>
+                  <th scope="col">New account</th>
+                  <th scope="col">Existing account</th>
+                </tr>
+              </thead>
+              <tbody>
+                {{range $subject := .Pending}}
+                  <tr data-table-search-value="{{$subject}}">
+                    <th
+                      scope="row"
+                      class="wrap-cell"
+                    >{{$subject}}</th>
+                    <td>
+                      <form
+                        method="post"
+                        action="{{$.Prefix}}/admin/users"
+                        class="inline-form"
+                      >
+                        <input
+                          type="hidden"
+                          name="subject"
+                          value="{{$subject}}"
+                        />
+                        <input
+                          type="hidden"
+                          name="operation"
+                          value="approve"
+                        />
+                        <input
+                          name="username"
+                          required
+                          maxlength="64"
+                          aria-label="New account for {{$subject}}"
+                          placeholder="Username"
+                        />
+                        <button
+                          type="submit"
+                          class="primary-action"
+                        >Approve sign-in</button>
+                      </form>
+                    </td>
+                    <td>
+                      <form
+                        method="post"
+                        action="{{$.Prefix}}/admin/users"
+                        class="inline-form"
+                      >
+                        <input
+                          type="hidden"
+                          name="subject"
+                          value="{{$subject}}"
+                        />
+                        <input
+                          type="hidden"
+                          name="operation"
+                          value="link"
+                        />
+                        <select
+                          name="username"
+                          required
+                          aria-label="Existing account for {{$subject}}"
+                        >
+                          <option value="">Choose an account</option>
+                          {{range $.Users}}
+                            {{if .Enabled}}
+                              <option value="{{.Username}}">{{.Username}}</option>
+                            {{end}}
+                          {{end}}
+                        </select>
+                        <button
+                          type="submit"
+                          class="secondary-action"
+                        >Link account</button>
+                      </form>
+                    </td>
+                  </tr>
+                {{end}}
+                <tr
+                  data-table-no-results
+                  hidden
+                >
+                  <td
+                    colspan="3"
+                    class="empty"
+                  >No matching pending sign-ins.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          {{template "pagination" "pending"}}
+        </div>
+      {{else}}
+        <p
+          class="
+            empty
+            muted
+          "
+        >No sign-ins awaiting approval.</p>
+      {{end}}
+    </section>
+  {{end}}
+  {{if .LocalLoginEnabled}}
+    <section
+      class="
+        panel
+        editor
+      "
+      aria-labelledby="add-administrator-heading"
+    >
+      <h2 id="add-administrator-heading">Add local user</h2>
+      <form
+        method="post"
+        action="{{.Prefix}}/admin/users"
+        class="form-grid"
+      >
+        <input
+          type="hidden"
+          name="operation"
+          value="create"
+        />
+        <label for="administrator-username">
+          Username
+          <input
+            id="administrator-username"
+            name="username"
+            required
+            maxlength="64"
+            autocomplete="off"
+          />
+        </label>
+        <div class="password-control">
+          <label for="administrator-password">Initial password</label>
+          <div class="password-field">
+            <input
+              id="administrator-password"
+              type="password"
+              name="password"
+              required
+              minlength="12"
+              maxlength="72"
+              autocomplete="new-password"
+            />
+            {{template "password-visibility" "initial password"}}
+          </div>
+          <small>12–72 characters. Accented letters and emoji may reduce the maximum length.</small>
+        </div>
+        <div
+          class="
+            form-footer
+            full-width
+          "
+        >
+          <button
+            type="submit"
+            class="primary-action"
+          >{{template "ui-plus"}} Create user</button>
+        </div>
+      </form>
+    </section>
+  {{end}}
+{{end}}

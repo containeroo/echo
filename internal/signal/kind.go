@@ -1,0 +1,90 @@
+package signal
+
+// ReceiverKind selects a notification delivery adapter.
+type ReceiverKind string
+
+const (
+	// ReceiverWebhook selects HTTP webhook delivery.
+	ReceiverWebhook ReceiverKind = "webhook"
+	// ReceiverEmail selects SMTP email delivery.
+	ReceiverEmail ReceiverKind = "email"
+)
+
+// Valid reports whether the receiver kind identifies a supported adapter.
+func (k ReceiverKind) Valid() bool { return k == ReceiverWebhook || k == ReceiverEmail }
+
+// EventKind identifies an activity in signal history.
+type EventKind string
+
+const (
+	// EventStarted records the beginning of monitoring.
+	EventStarted EventKind = "started"
+	// EventFailure records an explicit failure report.
+	EventFailure EventKind = "failure"
+	// EventPing records a successful report.
+	EventPing EventKind = "ping"
+	// EventMissing records a transition to missing.
+	EventMissing EventKind = "missing"
+	// EventRestored records a transition out of missing.
+	EventRestored EventKind = "restored"
+	// EventNotification identifies a projected delivery entry in operational history, not a persisted signal event.
+	EventNotification EventKind = "notification"
+)
+
+// Notifies reports whether the event can trigger or simulate a notification.
+func (k EventKind) Notifies() bool { return k == EventMissing || k == EventRestored }
+
+// ReportKind identifies an accepted incoming signal report.
+type ReportKind string
+
+const (
+	// ReportPing identifies a successful ping request.
+	ReportPing ReportKind = "ping"
+	// ReportFailure identifies an explicit failure request.
+	ReportFailure ReportKind = "fail"
+)
+
+// Valid reports whether the report kind belongs to the bounded metrics vocabulary.
+func (k ReportKind) Valid() bool { return k == ReportPing || k == ReportFailure }
+
+// DeliveryStatus describes a durable notification delivery or completed attempt outcome.
+type DeliveryStatus string
+
+const (
+	// DeliveryPending identifies queued work that has not yet been attempted.
+	DeliveryPending DeliveryStatus = "pending"
+	// DeliveryRetrying identifies failed work scheduled for another attempt.
+	DeliveryRetrying DeliveryStatus = "retrying"
+	// DeliveryDelivered identifies an accepted notification.
+	DeliveryDelivered DeliveryStatus = "delivered"
+	// DeliveryExhausted identifies work that used its retry budget.
+	DeliveryExhausted DeliveryStatus = "exhausted"
+	// DeliveryCancelled identifies work removed from the queue before completion.
+	DeliveryCancelled DeliveryStatus = "cancelled"
+)
+
+// HistoryFilter selects the event categories included in a timeline query.
+type HistoryFilter string
+
+const (
+	// HistorySignificant excludes ordinary successful reports.
+	HistorySignificant HistoryFilter = "significant"
+	// HistoryAll includes all activity.
+	HistoryAll HistoryFilter = "all"
+	// HistoryPings includes successful reports only.
+	HistoryPings HistoryFilter = "ping"
+	// HistoryLifecycle includes lifecycle changes and failures.
+	HistoryLifecycle HistoryFilter = "lifecycle"
+	// HistoryNotifications includes notification delivery records.
+	HistoryNotifications HistoryFilter = "notification"
+)
+
+// Valid reports whether the history filter is supported.
+func (k HistoryFilter) Valid() bool {
+	switch k {
+	case HistorySignificant, HistoryAll, HistoryPings, HistoryLifecycle, HistoryNotifications:
+		return true
+	default:
+		return false
+	}
+}

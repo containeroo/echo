@@ -1,0 +1,50 @@
+---
+name: Slack Bot
+description: Use chat.postMessage with a bot token and channel ID.
+vars:
+  channel:
+    label: Channel
+    description: Destination channel ID for the bot.
+    default: ''
+    order: 10
+    required: true
+  status_label_missing:
+    label: Missing label
+    default: Missing
+    order: 30
+  status_label_restored:
+    label: Restored label
+    default: Restored
+    order: 40
+  status_color_missing:
+    label: Missing color
+    default: '#A30200'
+    order: 50
+    type: color
+  status_color_restored:
+    label: Restored color
+    default: '#2EB67D'
+    order: 60
+    type: color
+  status_color_test:
+    label: Test color
+    default: '#D97706'
+    order: 70
+    type: color
+  title_prefix:
+    label: Title prefix
+    default: ''
+    order: 80
+    placeholder: Optional
+icon: slack
+webhook:
+  url: https://slack.com/api/chat.postMessage
+  method: POST
+  headers:
+    Content-Type: application/json
+    Authorization: Bearer TOKEN
+  response:
+    json:
+      pointer: /ok
+      equals: true
+      error-pointer: /error

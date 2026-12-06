@@ -1,0 +1,107 @@
+// Package group defines Echo's organization and resource access policies.
+package group
+
+import (
+	"context"
+	"errors"
+)
+
+// ErrForbidden indicates that the current user lacks the required permission.
+var ErrForbidden = errors.New("group access denied")
+
+// ErrInvalid indicates an invalid group operation.
+var ErrInvalid = errors.New("invalid group operation")
+
+// ErrNotFound indicates a group that is absent or not visible.
+var ErrNotFound = errors.New("group not found")
+
+// Role describes a user's permission within one group.
+type Role string
+
+const (
+	// Viewer grants read-only access to group resources.
+	Viewer Role = "viewer"
+	// Member grants signal and receiver management.
+	Member Role = "member"
+	// Manager additionally grants group membership and settings management.
+	Manager Role = "manager"
+)
+
+// Allows reports whether the role includes the requested permission.
+func (r Role) Allows(required Role) bool {
+	switch required {
+	case Viewer:
+		return r == Viewer || r == Member || r == Manager
+	case Member:
+		return r == Member || r == Manager
+	case Manager:
+		return r == Manager
+	default:
+		return false
+	}
+}
+
+// Group identifies an organizational resource boundary.
+type Group struct {
+	// ID is the immutable group identifier.
+	ID string
+	// Name is the editable display label.
+	Name string
+	// Role is the current actor's effective group role.
+	Role Role
+}
+
+// Membership describes one user assigned to a group.
+type Membership struct {
+	// Username identifies the account in the directory.
+	Username string
+	// Role is the account's group permission.
+	Role Role
+}
+
+// Scope identifies the authenticated actor and explicit resource scope of a browser request.
+type Scope struct {
+	// Actor is the verified account name, not a submitted form field.
+	Actor string
+	// GroupID selects one group; empty selects all accessible groups for reads.
+	GroupID string
+	// Global selects instance-owned receivers instead of group receivers.
+	Global bool
+}
+
+// scopeKey isolates request scope values from other context keys.
+type scopeKey struct{}
+
+// WithScope attaches the verified browser scope to a repository operation.
+func WithScope(ctx context.Context, scope Scope) context.Context {
+	return context.WithValue(ctx, scopeKey{}, scope)
+}
+
+// FromContext returns the request scope, or an empty unauthorized scope.
+func FromContext(ctx context.Context) Scope {
+	scope, _ := ctx.Value(scopeKey{}).(Scope)
+	return scope
+}
+
+// Repository provides group administration and authorization against persisted memberships.
+type Repository interface {
+	Authorizer
+	// Groups lists groups visible to the principal.
+	Groups(context.Context, string) ([]Group, error)
+	// Group reads one visible group.
+	Group(context.Context, string, string) (Group, error)
+	// CreateGroup creates a group and returns its immutable identifier.
+	CreateGroup(context.Context, string, string) (string, error)
+	RenameGroup(context.Context, string, string, string) error
+	DeleteGroup(context.Context, string, string) error
+	Members(context.Context, string, string) ([]Membership, error)
+	SetMembership(context.Context, string, string, string, Role) error
+}
+
+// Authorizer resolves live group and instance permissions.
+type Authorizer interface {
+	// IsAdministrator checks current instance privileges.
+	IsAdministrator(context.Context, string) (bool, error)
+	// GroupRole checks the principal's current role in the selected group.
+	GroupRole(context.Context, string, string) (Role, error)
+}

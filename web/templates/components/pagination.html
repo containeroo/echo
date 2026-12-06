@@ -1,0 +1,87 @@
+{{define "pagination"}}
+  <div
+    class="
+      list-pagination
+      pagination-footer
+    "
+    data-pagination="{{.}}"
+    hidden
+  >
+    <span
+      class="
+        muted
+        pagination-range
+      "
+      data-pagination-range
+      aria-live="polite"
+    ></span>
+    <div class="pagination-controls">
+      <select
+        data-pagination-size
+        aria-label="Rows per page"
+        title="Rows per page"
+      >
+        <option value="10">10</option>
+        <option
+          value="25"
+          selected
+        >25</option>
+        <option value="50">50</option>
+        <option value="100">100</option>
+      </select>
+      <span
+        class="pagination-divider"
+        aria-hidden="true"
+      ></span>
+      <button
+        type="button"
+        class="pagination-arrow"
+        data-pagination-prev
+        aria-label="Previous page"
+        title="Previous page"
+      >{{template "ui-chevron-left"}}</button>
+      <span
+        class="pagination-page"
+        data-pagination-page
+        aria-live="polite"
+      ></span>
+      <button
+        type="button"
+        class="pagination-arrow"
+        data-pagination-next
+        aria-label="Next page"
+        title="Next page"
+      >{{template "ui-chevron-right"}}</button>
+    </div>
+  </div>
+{{end}}
+
+{{define "table-search"}}
+  <div
+    class="
+      list-toolbar
+      managed-search
+    "
+    data-table-search-toolbar
+    hidden
+  >
+    <label class="search-field">
+      {{template "ui-search"}}
+      <input
+        type="search"
+        data-table-search
+        placeholder="Search {{.}}…"
+        aria-label="Search {{.}}"
+        autocomplete="off"
+      />
+    </label>
+    <span
+      class="
+        results-count
+        muted
+      "
+      data-table-count
+      aria-live="polite"
+    ></span>
+  </div>
+{{end}}

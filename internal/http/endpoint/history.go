@@ -1,0 +1,194 @@
+package endpoint
+
+import (
+	"errors"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+
+	"github.com/containeroo/echo/internal/group"
+	"github.com/containeroo/echo/internal/signal"
+)
+
+// historyQuery parses bounded, literal timeline filters and the exclusive cursor.
+func historyQuery(values url.Values, id string) (signal.HistoryQuery, error) {
+	kind := signal.HistoryFilter(values.Get("kind"))
+	if kind == "" {
+		kind = signal.HistorySignificant
+	}
+
+	if id == "" {
+		id = values.Get("signal")
+	}
+
+	before, err := signal.ParseHistoryCursor(values.Get("before"))
+	if err != nil {
+		return signal.HistoryQuery{}, err
+	}
+
+	q := signal.HistoryQuery{
+		SignalID: id,
+		Kind:     kind,
+		Search:   strings.TrimSpace(values.Get("q")),
+		Before:   before,
+	}
+
+	return q, q.Validate()
+}
+
+// historyLinks prepares prefix-independent query links while retaining only supported filters.
+func historyLinks(data *historyData, q signal.HistoryQuery) {
+	values := url.Values{"kind": {string(q.Kind)}}
+
+	if q.SignalID != "" {
+		values.Set("signal", q.SignalID)
+	}
+
+	if q.Search != "" {
+		values.Set("q", q.Search)
+	}
+
+	data.HistoryNewest = "?" + values.Encode()
+	if data.Timeline.Next != "" {
+		values.Set("before", data.Timeline.Next)
+		data.HistoryOlder = "?" + values.Encode()
+	}
+}
+
+// historyQueries provides the authorized timeline and its signal context.
+type historyQueries interface {
+	signal.SignalQueries
+	signal.HistoryRepository
+}
+
+// History renders the authorized, paginated operational timeline.
+func History(repo historyQueries, p *Pages) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		renderHistory(w, r, repo, p, "")
+	}
+}
+
+// SignalDetail renders a scoped signal overview and its timeline.
+func SignalDetail(repo historyQueries, p *Pages) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		renderHistory(w, r, repo, p, r.PathValue("id"))
+	}
+}
+
+// renderHistory loads the selected timeline and optional signal overview.
+func renderHistory(w http.ResponseWriter, r *http.Request, repo historyQueries, p *Pages, id string) {
+	q, err := historyQuery(r.URL.Query(), id)
+	if err != nil {
+		p.Problem(r, w, http.StatusBadRequest, "Invalid history filter or cursor.")
+		return
+	}
+
+	data := historyData{
+		Page:         "history",
+		Title:        "History",
+		User:         currentUser(r).Name,
+		HistoryQuery: q,
+	}
+	if id == "" {
+		data.Signals, err = repo.Signals(r.Context())
+		if err != nil {
+			p.failure(r, w, err, "Unable to load signals.")
+			return
+		}
+	}
+
+	if !loadHistorySignal(p, w, r, repo, &data, q.SignalID) {
+		return
+	}
+
+	if !loadSignalOverview(p, w, r, repo, &data, id) {
+		return
+	}
+
+	data.Timeline, err = repo.History(r.Context(), q)
+	if err != nil {
+		p.failure(r, w, err, "Unable to load history.")
+		return
+	}
+
+	historyLinks(&data, q)
+
+	p.render(r, w, http.StatusOK, &data)
+}
+
+// loadHistorySignal checks that the selected signal is accessible in the current scope.
+func loadHistorySignal(p *Pages, w http.ResponseWriter, r *http.Request, repo signal.SignalQueries, data *historyData, id string) bool {
+	if id == "" {
+		return true
+	}
+
+	record, err := repo.Signal(r.Context(), id)
+	if errors.Is(err, signal.ErrUnknown) {
+		p.Problem(r, w, http.StatusNotFound, "Signal not found.")
+		return false
+	}
+	if err != nil {
+		p.failure(r, w, err, "Unable to load signal.")
+		return false
+	}
+
+	data.HistorySignal = &record
+	return true
+}
+
+// loadSignalOverview adds receivers and availability only for the signal detail page.
+func loadSignalOverview(
+	p *Pages,
+	w http.ResponseWriter,
+	r *http.Request,
+	repo historyQueries,
+	data *historyData,
+	id string,
+) bool {
+	if id == "" {
+		return true
+	}
+	data.Page, data.Title = "signal-detail", data.HistorySignal.Title
+
+	var err error
+	data.Availability, err = repo.Availability(r.Context(), id)
+	if err != nil {
+		p.failure(r, w, err, "Unable to load signal availability.")
+		return false
+	}
+
+	return true
+}
+
+// RetryNotification requeues an exhausted notification after group-manager authorization.
+func RetryNotification(repo signal.HistoryRepository, p *Pages) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if err := parseForm(w, r); err != nil {
+			p.Problem(r, w, http.StatusBadRequest, "Invalid retry request.")
+			return
+		}
+
+		id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+		if err != nil || id <= 0 {
+			p.Problem(r, w, http.StatusBadRequest, "Invalid delivery identifier.")
+			return
+		}
+
+		err = repo.RetryDelivery(r.Context(), id)
+		if errors.Is(err, group.ErrForbidden) {
+			p.Problem(r, w, http.StatusForbidden, "Access denied.")
+			return
+		}
+		if errors.Is(err, signal.ErrRetryUnavailable) || errors.Is(err, signal.ErrUnknown) {
+			p.Problem(r, w, http.StatusConflict, "Notification is no longer eligible for retry.")
+			return
+		}
+		if err != nil {
+			p.failure(r, w, err, "Unable to retry notification.")
+			return
+		}
+
+		p.redirect(w, r, scopePath(r)+"/history?kind=notification")
+	}
+}

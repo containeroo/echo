@@ -1,0 +1,42 @@
+---
+name: Slack Incoming Webhook
+description: Use a channel-bound incoming webhook URL.
+vars:
+  status_label_missing:
+    label: Missing label
+    default: Missing
+    order: 30
+  status_label_restored:
+    label: Restored label
+    default: Restored
+    order: 40
+  status_color_missing:
+    label: Missing color
+    default: '#A30200'
+    order: 50
+    type: color
+  status_color_restored:
+    label: Restored color
+    default: '#2EB67D'
+    order: 60
+    type: color
+  status_color_test:
+    label: Test color
+    default: '#D97706'
+    order: 70
+    type: color
+  title_prefix:
+    label: Title prefix
+    default: ''
+    order: 80
+    placeholder: Optional
+icon: slack
+webhook:
+  method: POST
+  headers:
+    Content-Type: application/json
+  response:
+    status-codes:
+    - 200
+    text:
+      equals: ok
