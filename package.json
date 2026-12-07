@@ -16,7 +16,7 @@
   },
   "devDependencies": {
     "@playwright/test": "1.65.2",
-    "@scalar/api-reference": "1.75.1",
+    "@scalar/api-reference": "1.87.0",
     "@types/node": "22.18.1",
     "esbuild": "0.28.2",
     "typescript": "5.9.3"
