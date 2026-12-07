@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.29
 
 # Compile frontend assets on the native build platform.
-FROM --platform=$BUILDPLATFORM node:24 AS frontend
+FROM --platform=$BUILDPLATFORM node:26 AS frontend
 WORKDIR /workspace
 COPY package.json package-lock.json tsconfig.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci --include=dev
