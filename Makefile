@@ -93,9 +93,9 @@ ports: $(DEV_PORT) ## Print selected local development ports.
 dev-key:
 	@if [ -z "$$ECHO__RECEIVER_ENCRYPTION_KEY" ]; then \
 		if [ ! -f .dev-receiver-key ]; then \
-			(umask 077 && tmp=$$(mktemp .dev-receiver-key.XXXXXX) && openssl rand -base64 32 > "$$tmp" && (ln "$$tmp" .dev-receiver-key || test -s .dev-receiver-key) && rm "$$tmp") || exit 1; \
+			(umask 077 && tmp=$$(mktemp .dev-receiver-key.XXXXXX) && openssl rand -base64 24 > "$$tmp" && (ln "$$tmp" .dev-receiver-key || test -s .dev-receiver-key) && rm "$$tmp") || exit 1; \
 		fi; \
-		test -s .dev-receiver-key || { echo "Local receiver encryption key is empty" >&2; exit 1; }; \
+		test "$$(LC_ALL=C printf %s "$$(cat .dev-receiver-key)" | wc -c | tr -d '[:space:]')" = 32 || { echo "Local receiver encryption key must be exactly 32 bytes; see docs/content/upgrading.md" >&2; exit 1; }; \
 	fi
 
 .PHONY: postgres

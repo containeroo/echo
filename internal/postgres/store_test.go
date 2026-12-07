@@ -55,7 +55,7 @@ CASCADE
 	t.Cleanup(db.Close)
 	s, err := New(
 		db,
-		"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+		"0123456789abcdef0123456789abcdef",
 		testIconCatalog(t),
 		maintenance.DefaultPolicy(),
 		signal.DefaultRetryPolicy(),
@@ -133,7 +133,7 @@ func TestStorePolicies(t *testing.T) {
 	}
 	store, err := New(
 		nil,
-		"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+		"0123456789abcdef0123456789abcdef",
 		testIconCatalog(t),
 		housekeeping,
 		retry,

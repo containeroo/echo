@@ -22,7 +22,7 @@ func TestMigrate(t *testing.T) {
 
 		other, err := New(
 			s.db,
-			"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+			"abcdef0123456789abcdef0123456789",
 			testIconCatalog(t),
 			maintenance.DefaultPolicy(),
 			signal.DefaultRetryPolicy(),

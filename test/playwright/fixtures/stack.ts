@@ -15,8 +15,10 @@ const OIDC_TIMEOUT_MS = 180_000;
 const SETUP_PROBE_TIMEOUT_MS = 2_000;
 // Interval between setup probes.
 const SETUP_POLL_INTERVAL_MS = 500;
-// Entropy for setup tokens and encryption keys.
+// Entropy for setup tokens and OIDC secrets.
 const CREDENTIAL_BYTES = 32;
+// Random bytes encoded as 32 literal ASCII bytes for AES-256.
+const RECEIVER_KEY_RANDOM_BYTES = 24;
 // Entropy for unique disposable Compose project names.
 const PROJECT_SUFFIX_BYTES = 6;
 
@@ -118,7 +120,7 @@ export async function withEchoStack(
     ...process.env,
     SCREENSHOT_PORT: String(port),
     SCREENSHOT_SETUP_TOKEN: stack.setupToken,
-    SCREENSHOT_ENCRYPTION_KEY: randomBytes(CREDENTIAL_BYTES).toString("base64"),
+    SCREENSHOT_ENCRYPTION_KEY: randomBytes(RECEIVER_KEY_RANDOM_BYTES).toString("base64"),
   };
   env.E2E_AUTH_REGISTRATION = String(registration);
   let realmDir: string | undefined;
@@ -134,10 +136,8 @@ export async function withEchoStack(
       stack.issuer = `http://127.0.0.1:${keycloakPort}/realms/echo-e2e`;
       env.E2E_KEYCLOAK_PORT = String(keycloakPort);
       env.E2E_OIDC_ISSUER = stack.issuer;
-      env.E2E_OIDC_SESSION_SECRET =
-        randomBytes(CREDENTIAL_BYTES).toString("hex");
-      env.E2E_OIDC_CLIENT_SECRET =
-        randomBytes(CREDENTIAL_BYTES).toString("hex");
+      env.E2E_OIDC_SESSION_SECRET = randomBytes(CREDENTIAL_BYTES).toString("hex");
+      env.E2E_OIDC_CLIENT_SECRET = randomBytes(CREDENTIAL_BYTES).toString("hex");
       realmDir = await mkdtemp(join(tmpdir(), "echo-oidc-"));
       env.E2E_REALM_FILE = await prepareRealm(
         realmDir,
@@ -152,27 +152,12 @@ export async function withEchoStack(
     await use(stack);
   } catch (error) {
     if (started) {
-      await compose(
-        project,
-        env,
-        mode,
-        "logs",
-        "--no-color",
-        "--tail=100",
-      ).catch(() => {});
+      await compose(project, env, mode, "logs", "--no-color", "--tail=100").catch(() => {});
     }
     throw error;
   } finally {
     try {
-      if (started)
-        await compose(
-          project,
-          env,
-          mode,
-          "down",
-          "--volumes",
-          "--remove-orphans",
-        );
+      if (started) await compose(project, env, mode, "down", "--volumes", "--remove-orphans");
     } finally {
       if (realmDir) await rm(realmDir, { recursive: true, force: true });
     }
@@ -210,12 +195,9 @@ async function waitForOIDC(issuer: string): Promise<void> {
   const deadline = Date.now() + OIDC_TIMEOUT_MS;
   while (Date.now() < deadline) {
     try {
-      const response = await fetch(
-        `${issuer}/.well-known/openid-configuration`,
-        {
-          signal: AbortSignal.timeout(SETUP_PROBE_TIMEOUT_MS),
-        },
-      );
+      const response = await fetch(`${issuer}/.well-known/openid-configuration`, {
+        signal: AbortSignal.timeout(SETUP_PROBE_TIMEOUT_MS),
+      });
       if (response.ok) {
         const discovery = (await response.json()) as { issuer?: string };
         if (discovery.issuer === issuer) return;

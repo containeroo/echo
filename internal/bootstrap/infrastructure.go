@@ -33,6 +33,7 @@ func NewInfrastructure(ctx context.Context, cfg cli.Flags, logger *slog.Logger, 
 	if err != nil {
 		return nil, fmt.Errorf("load receiver icons: %w", err)
 	}
+
 	store, err := postgres.Open(
 		ctx,
 		cfg.Database.URL,

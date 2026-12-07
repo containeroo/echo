@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -10,6 +12,9 @@ import (
 	"github.com/containeroo/echo/internal/signal"
 )
 
+// testReceiverEncryptionKey is a valid, non-secret key used by flag tests.
+const testReceiverEncryptionKey = "0123456789abcdef0123456789abcdef"
+
 func TestTemplateDirectories(t *testing.T) {
 	t.Parallel()
 
@@ -18,6 +23,7 @@ func TestTemplateDirectories(t *testing.T) {
 
 		flags, err := Parse(
 			[]string{
+				"--receiver-encryption-key", testReceiverEncryptionKey,
 				"--database-url",
 				"postgres://localhost/echo",
 				"--template-directories",
@@ -39,7 +45,7 @@ func TestMetricsFlag(t *testing.T) {
 	t.Run("disabled by default", func(t *testing.T) {
 		t.Parallel()
 
-		flags, err := Parse([]string{"--database-url", "postgres://localhost/echo"}, "test")
+		flags, err := Parse([]string{"--receiver-encryption-key", testReceiverEncryptionKey, "--database-url", "postgres://localhost/echo"}, "test")
 		require.NoError(t, err)
 		require.False(t, flags.Metrics)
 	})
@@ -47,7 +53,7 @@ func TestMetricsFlag(t *testing.T) {
 	t.Run("enabled explicitly", func(t *testing.T) {
 		t.Parallel()
 
-		flags, err := Parse([]string{"--database-url", "postgres://localhost/echo", "--metrics"}, "test")
+		flags, err := Parse([]string{"--receiver-encryption-key", testReceiverEncryptionKey, "--database-url", "postgres://localhost/echo", "--metrics"}, "test")
 		require.NoError(t, err)
 		require.True(t, flags.Metrics)
 	})
@@ -57,7 +63,7 @@ func TestExternalAuthenticationAndPoolFlags(t *testing.T) {
 	t.Parallel()
 
 	flags, err := Parse([]string{
-		"--database-url", "postgres://localhost/echo",
+		"--receiver-encryption-key", testReceiverEncryptionKey, "--database-url", "postgres://localhost/echo",
 		"--database-max-conns", "12",
 		"--database-min-idle-conns", "2",
 		"--auth-mode", "oidc",
@@ -86,24 +92,24 @@ func TestDeliveryWorkers(t *testing.T) {
 
 	t.Run("default", func(t *testing.T) {
 		t.Parallel()
-		flags, err := Parse([]string{"--database-url", "postgres://localhost/echo"}, "test")
+		flags, err := Parse([]string{"--receiver-encryption-key", testReceiverEncryptionKey, "--database-url", "postgres://localhost/echo"}, "test")
 		require.NoError(t, err)
 		require.Equal(t, 4, flags.DeliveryWorkers)
 	})
 	t.Run("configured", func(t *testing.T) {
 		t.Parallel()
-		flags, err := Parse([]string{"--database-url", "postgres://localhost/echo", "--delivery-workers", "8"}, "test")
+		flags, err := Parse([]string{"--receiver-encryption-key", testReceiverEncryptionKey, "--database-url", "postgres://localhost/echo", "--delivery-workers", "8"}, "test")
 		require.NoError(t, err)
 		require.Equal(t, 8, flags.DeliveryWorkers)
 	})
 	t.Run("zero rejected", func(t *testing.T) {
 		t.Parallel()
-		_, err := Parse([]string{"--database-url", "postgres://localhost/echo", "--delivery-workers", "0"}, "test")
+		_, err := Parse([]string{"--receiver-encryption-key", testReceiverEncryptionKey, "--database-url", "postgres://localhost/echo", "--delivery-workers", "0"}, "test")
 		require.ErrorContains(t, err, "delivery-workers")
 	})
 	t.Run("excessive count rejected", func(t *testing.T) {
 		t.Parallel()
-		_, err := Parse([]string{"--database-url", "postgres://localhost/echo", "--delivery-workers", "33"}, "test")
+		_, err := Parse([]string{"--receiver-encryption-key", testReceiverEncryptionKey, "--database-url", "postgres://localhost/echo", "--delivery-workers", "33"}, "test")
 		require.ErrorContains(t, err, "delivery-workers")
 	})
 }
@@ -114,7 +120,7 @@ func TestPolicyFlags(t *testing.T) {
 	t.Run("defaults", func(t *testing.T) {
 		t.Parallel()
 
-		flags, err := Parse([]string{"--database-url", "postgres://localhost/echo"}, "test")
+		flags, err := Parse([]string{"--receiver-encryption-key", testReceiverEncryptionKey, "--database-url", "postgres://localhost/echo"}, "test")
 		require.NoError(t, err)
 		require.Equal(t, maintenance.DefaultPolicy(), flags.Housekeeping)
 		require.Equal(t, signal.DefaultRetryPolicy(), flags.Retry)
@@ -124,7 +130,7 @@ func TestPolicyFlags(t *testing.T) {
 		t.Parallel()
 
 		flags, err := Parse([]string{
-			"--database-url", "postgres://localhost/echo",
+			"--receiver-encryption-key", testReceiverEncryptionKey, "--database-url", "postgres://localhost/echo",
 			"--history-retention", "1h",
 			"--notification-retention", "1h",
 			"--maintenance-interval", "1m",
@@ -151,7 +157,7 @@ func TestPolicyFlags(t *testing.T) {
 		t.Parallel()
 
 		flags, err := Parse([]string{
-			"--database-url", "postgres://localhost/echo",
+			"--receiver-encryption-key", testReceiverEncryptionKey, "--database-url", "postgres://localhost/echo",
 			"--history-retention", "8760h",
 			"--notification-retention", "8760h",
 			"--maintenance-interval", "8760h",
@@ -177,84 +183,84 @@ func TestPolicyFlags(t *testing.T) {
 	t.Run("history-retention below minimum", func(t *testing.T) {
 		t.Parallel()
 
-		_, err := Parse([]string{"--database-url", "postgres://localhost/echo", "--history-retention", "59m"}, "test")
+		_, err := Parse([]string{"--receiver-encryption-key", testReceiverEncryptionKey, "--database-url", "postgres://localhost/echo", "--history-retention", "59m"}, "test")
 		require.ErrorContains(t, err, "history-retention")
 	})
 
 	t.Run("history-retention above maximum", func(t *testing.T) {
 		t.Parallel()
 
-		_, err := Parse([]string{"--database-url", "postgres://localhost/echo", "--history-retention", "8760h1ns"}, "test")
+		_, err := Parse([]string{"--receiver-encryption-key", testReceiverEncryptionKey, "--database-url", "postgres://localhost/echo", "--history-retention", "8760h1ns"}, "test")
 		require.ErrorContains(t, err, "history-retention")
 	})
 
 	t.Run("notification-retention below minimum", func(t *testing.T) {
 		t.Parallel()
 
-		_, err := Parse([]string{"--database-url", "postgres://localhost/echo", "--notification-retention", "59m"}, "test")
+		_, err := Parse([]string{"--receiver-encryption-key", testReceiverEncryptionKey, "--database-url", "postgres://localhost/echo", "--notification-retention", "59m"}, "test")
 		require.ErrorContains(t, err, "notification-retention")
 	})
 
 	t.Run("notification-retention above maximum", func(t *testing.T) {
 		t.Parallel()
 
-		_, err := Parse([]string{"--database-url", "postgres://localhost/echo", "--notification-retention", "8760h1ns"}, "test")
+		_, err := Parse([]string{"--receiver-encryption-key", testReceiverEncryptionKey, "--database-url", "postgres://localhost/echo", "--notification-retention", "8760h1ns"}, "test")
 		require.ErrorContains(t, err, "notification-retention")
 	})
 
 	t.Run("maintenance-interval below minimum", func(t *testing.T) {
 		t.Parallel()
 
-		_, err := Parse([]string{"--database-url", "postgres://localhost/echo", "--maintenance-interval", "59s"}, "test")
+		_, err := Parse([]string{"--receiver-encryption-key", testReceiverEncryptionKey, "--database-url", "postgres://localhost/echo", "--maintenance-interval", "59s"}, "test")
 		require.ErrorContains(t, err, "maintenance-interval")
 	})
 
 	t.Run("maintenance-interval above maximum", func(t *testing.T) {
 		t.Parallel()
 
-		_, err := Parse([]string{"--database-url", "postgres://localhost/echo", "--maintenance-interval", "8760h1ns"}, "test")
+		_, err := Parse([]string{"--receiver-encryption-key", testReceiverEncryptionKey, "--database-url", "postgres://localhost/echo", "--maintenance-interval", "8760h1ns"}, "test")
 		require.ErrorContains(t, err, "maintenance-interval")
 	})
 
 	t.Run("delivery-max-attempts below minimum", func(t *testing.T) {
 		t.Parallel()
 
-		_, err := Parse([]string{"--database-url", "postgres://localhost/echo", "--delivery-max-attempts", "0"}, "test")
+		_, err := Parse([]string{"--receiver-encryption-key", testReceiverEncryptionKey, "--database-url", "postgres://localhost/echo", "--delivery-max-attempts", "0"}, "test")
 		require.ErrorContains(t, err, "delivery-max-attempts")
 	})
 
 	t.Run("delivery-max-attempts above maximum", func(t *testing.T) {
 		t.Parallel()
 
-		_, err := Parse([]string{"--database-url", "postgres://localhost/echo", "--delivery-max-attempts", "101"}, "test")
+		_, err := Parse([]string{"--receiver-encryption-key", testReceiverEncryptionKey, "--database-url", "postgres://localhost/echo", "--delivery-max-attempts", "101"}, "test")
 		require.ErrorContains(t, err, "delivery-max-attempts")
 	})
 
 	t.Run("retry-initial-delay below minimum", func(t *testing.T) {
 		t.Parallel()
 
-		_, err := Parse([]string{"--database-url", "postgres://localhost/echo", "--retry-initial-delay", "999ms"}, "test")
+		_, err := Parse([]string{"--receiver-encryption-key", testReceiverEncryptionKey, "--database-url", "postgres://localhost/echo", "--retry-initial-delay", "999ms"}, "test")
 		require.ErrorContains(t, err, "retry-initial-delay")
 	})
 
 	t.Run("retry-initial-delay above maximum", func(t *testing.T) {
 		t.Parallel()
 
-		_, err := Parse([]string{"--database-url", "postgres://localhost/echo", "--retry-initial-delay", "24h1ns"}, "test")
+		_, err := Parse([]string{"--receiver-encryption-key", testReceiverEncryptionKey, "--database-url", "postgres://localhost/echo", "--retry-initial-delay", "24h1ns"}, "test")
 		require.ErrorContains(t, err, "retry-initial-delay")
 	})
 
 	t.Run("retry-max-delay below minimum", func(t *testing.T) {
 		t.Parallel()
 
-		_, err := Parse([]string{"--database-url", "postgres://localhost/echo", "--retry-max-delay", "999ms"}, "test")
+		_, err := Parse([]string{"--receiver-encryption-key", testReceiverEncryptionKey, "--database-url", "postgres://localhost/echo", "--retry-max-delay", "999ms"}, "test")
 		require.ErrorContains(t, err, "retry-max-delay")
 	})
 
 	t.Run("retry-max-delay above maximum", func(t *testing.T) {
 		t.Parallel()
 
-		_, err := Parse([]string{"--database-url", "postgres://localhost/echo", "--retry-max-delay", "24h1ns"}, "test")
+		_, err := Parse([]string{"--receiver-encryption-key", testReceiverEncryptionKey, "--database-url", "postgres://localhost/echo", "--retry-max-delay", "24h1ns"}, "test")
 		require.ErrorContains(t, err, "retry-max-delay")
 	})
 
@@ -262,7 +268,7 @@ func TestPolicyFlags(t *testing.T) {
 		t.Parallel()
 
 		_, err := Parse([]string{
-			"--database-url", "postgres://localhost/echo",
+			"--receiver-encryption-key", testReceiverEncryptionKey, "--database-url", "postgres://localhost/echo",
 			"--retry-max-delay", "5s",
 			"--retry-initial-delay", "10s",
 		}, "test")
@@ -281,7 +287,7 @@ func TestPolicyEnvironment(t *testing.T) {
 		t.Setenv("ECHO__RETRY_MAX_DELAY", "30s")
 		t.Setenv("ECHO__METRICS", "true")
 
-		flags, err := Parse([]string{"--database-url", "postgres://localhost/echo"}, "test")
+		flags, err := Parse([]string{"--receiver-encryption-key", testReceiverEncryptionKey, "--database-url", "postgres://localhost/echo"}, "test")
 		require.NoError(t, err)
 		require.Equal(t, maintenance.Policy{
 			HistoryRetention:      48 * time.Hour,
@@ -300,7 +306,7 @@ func TestPolicyEnvironment(t *testing.T) {
 	t.Run("environment range validation", func(t *testing.T) {
 		t.Setenv("ECHO__MAINTENANCE_INTERVAL", "1s")
 
-		_, err := Parse([]string{"--database-url", "postgres://localhost/echo"}, "test")
+		_, err := Parse([]string{"--receiver-encryption-key", testReceiverEncryptionKey, "--database-url", "postgres://localhost/echo"}, "test")
 		require.Error(t, err)
 	})
 
@@ -308,9 +314,61 @@ func TestPolicyEnvironment(t *testing.T) {
 		t.Setenv("ECHO__RETRY_INITIAL_DELAY", "2m")
 
 		_, err := Parse([]string{
-			"--database-url", "postgres://localhost/echo",
+			"--receiver-encryption-key", testReceiverEncryptionKey, "--database-url", "postgres://localhost/echo",
 			"--retry-max-delay", "1m",
 		}, "test")
 		require.ErrorContains(t, err, "retry-max-delay must be at least retry-initial-delay")
+	})
+}
+
+func TestReceiverEncryptionKey(t *testing.T) {
+	// Clear any inherited deployment key so missing-value checks are deterministic.
+	t.Setenv("ECHO__RECEIVER_ENCRYPTION_KEY", "")
+	require.NoError(t, os.Unsetenv("ECHO__RECEIVER_ENCRYPTION_KEY"))
+
+	t.Run("missing", func(t *testing.T) {
+		_, err := Parse([]string{"--database-url", "postgres://localhost/echo"}, "test")
+		require.ErrorContains(t, err, "receiver-encryption-key")
+	})
+
+	t.Run("empty", func(t *testing.T) {
+		_, err := Parse([]string{"--database-url", "postgres://localhost/echo", "--receiver-encryption-key="}, "test")
+		require.ErrorContains(t, err, "receiver-encryption-key")
+	})
+
+	t.Run("too short", func(t *testing.T) {
+		_, err := Parse([]string{"--database-url", "postgres://localhost/echo", "--receiver-encryption-key", strings.Repeat("a", 31)}, "test")
+		require.ErrorContains(t, err, "must be exactly 32 bytes")
+	})
+
+	t.Run("too long", func(t *testing.T) {
+		_, err := Parse([]string{"--database-url", "postgres://localhost/echo", "--receiver-encryption-key", strings.Repeat("a", 33)}, "test")
+		require.ErrorContains(t, err, "must be exactly 32 bytes")
+	})
+
+	t.Run("literal bytes", func(t *testing.T) {
+		flags, err := Parse([]string{"--database-url", "postgres://localhost/echo", "--receiver-encryption-key", testReceiverEncryptionKey}, "test")
+		require.NoError(t, err)
+		require.Equal(t, testReceiverEncryptionKey, flags.ReceiverEncryptionKey)
+	})
+
+	t.Run("multibyte characters", func(t *testing.T) {
+		key := strings.Repeat("é", 16)
+		flags, err := Parse([]string{"--database-url", "postgres://localhost/echo", "--receiver-encryption-key", key}, "test")
+		require.NoError(t, err)
+		require.Equal(t, key, flags.ReceiverEncryptionKey)
+	})
+
+	t.Run("environment", func(t *testing.T) {
+		t.Setenv("ECHO__RECEIVER_ENCRYPTION_KEY", testReceiverEncryptionKey)
+		flags, err := Parse([]string{"--database-url", "postgres://localhost/echo"}, "test")
+		require.NoError(t, err)
+		require.Equal(t, testReceiverEncryptionKey, flags.ReceiverEncryptionKey)
+	})
+
+	t.Run("invalid environment", func(t *testing.T) {
+		t.Setenv("ECHO__RECEIVER_ENCRYPTION_KEY", "too-short")
+		_, err := Parse([]string{"--database-url", "postgres://localhost/echo"}, "test")
+		require.ErrorContains(t, err, "must be exactly 32 bytes")
 	})
 }

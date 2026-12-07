@@ -12,6 +12,12 @@ Back up PostgreSQL and the original encryption key separately. Store deployment 
 
 Databases created with the earlier development migrations (`001_initial.sql` through `009_notification_context.sql`) are not automatically upgraded to this baseline. Echo rejects the old migration history at startup. Use a fresh database for disposable development data, or plan and validate a manual migration if existing data must be retained. Never delete a populated production database or edit its migration records simply to bypass this check. Back up and review migration changes before deploying a new release.
 
+## Receiver encryption key format
+
+Echo now accepts exactly 32 literal bytes for `ECHO__RECEIVER_ENCRYPTION_KEY`, rather than decoding Base64. Existing 44-character encoded keys are rejected at flag parsing. Do not truncate an old key or replace it with a new one while retaining its database: the database key verifier and existing encrypted receiver settings and secrets require the original key material.
+
+For an existing database, keep the previous version and its key until you have planned and tested a key migration. The original decoded bytes would have to be preserved; arbitrary binary keys may not be representable in environment variables. No automatic re-encryption or key rotation is provided. For a disposable development database, back up anything needed and initialize a fresh database with a newly generated 32-byte key. The same restriction applies to `.dev-receiver-key` used by `make run`.
+
 ## Docker Compose volumes
 
 The `echo-db` named volume preserves the original development volume name within the same Compose project. If you already deployed the earlier example with a `postgres-data` volume, keep that stack configuration until you have backed up and migrated its data; switching to the new volume name without migration would initialize an empty database.

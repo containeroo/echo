@@ -61,7 +61,7 @@ CASCADE
 
 	store, err := postgres.New(
 		db,
-		"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+		"0123456789abcdef0123456789abcdef",
 		testIconCatalog(t),
 		maintenance.DefaultPolicy(),
 		signal.DefaultRetryPolicy(),

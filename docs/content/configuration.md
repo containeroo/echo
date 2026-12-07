@@ -15,15 +15,15 @@ Echo uses command-line flags and environment variables. Flags use kebab-case; th
 | `--database-max-conns`        | `ECHO__DATABASE_MAX_CONNS`        | Maximum connections; zero selects driver defaults         |
 | `--database-min-idle-conns`   | `ECHO__DATABASE_MIN_IDLE_CONNS`   | Minimum idle connections                                  |
 | `--setup-token`               | `ECHO__SETUP_TOKEN`               | Initial administrator setup token, at least 32 characters |
-| `--receiver-encryption-key`   | `ECHO__RECEIVER_ENCRYPTION_KEY`   | Base64-encoded 32-byte encryption key                     |
+| `--receiver-encryption-key`   | `ECHO__RECEIVER_ENCRYPTION_KEY`   | Required literal 32-byte encryption key                   |
 
 Use HTTPS for production public URLs. Mount the application listener behind your reverse proxy, and restrict the management listener to internal monitoring. Keep the database URL and encryption key in a secret store.
 
 ```sh
-openssl rand -base64 32
+openssl rand -base64 24
 ```
 
-Generate the encryption key once. All replicas must use the same value. Changing it without migrating encrypted data makes existing credentials unreadable.
+The generated 32-character ASCII string is used directly as the AES-256 key (192 bits of randomness); Echo does not decode it. Generate the encryption key once. All replicas must use the same value. Changing it without migrating encrypted data makes existing credentials unreadable.
 
 Set pool limits with the database flags, or use pgx connection URL parameters when the flags are zero. Keep enough connections available for concurrent HTTP operations and background work.
 

@@ -12,6 +12,7 @@ import (
 	"github.com/containeroo/tinyflags"
 
 	"github.com/containeroo/echo/internal/maintenance"
+	"github.com/containeroo/echo/internal/security"
 	"github.com/containeroo/echo/internal/signal"
 )
 
@@ -126,8 +127,10 @@ func Parse(args []string, version string) (flags Flags, err error) {
 	tf.StringVar(&flags.IconDirectory, "icon-directory", "", "Directory containing additional receiver SVG icons").
 		Section(sectionAppearance)
 
-	tf.StringVar(&flags.ReceiverEncryptionKey, "receiver-encryption-key", "", "Base64-encoded 32-byte receiver encryption key").
+	tf.StringVar(&flags.ReceiverEncryptionKey, "receiver-encryption-key", "", "32-byte receiver encryption key").
 		Section(sectionNotifications).
+		Required().
+		Validate(tinyflags.ExactLength(security.ReceiverEncryptionKeyBytes)).
 		OverriddenValueMaskFn(tinyflags.MaskFirstLast)
 
 	tf.StringSliceVar(&flags.TemplateDirectories, "template-directories", nil, "Additional notification template directories").

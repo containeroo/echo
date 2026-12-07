@@ -149,7 +149,7 @@ func TestRescheduleMaintenance(t *testing.T) {
 	ctx := t.Context()
 	store, err := New(
 		s.db,
-		"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+		"0123456789abcdef0123456789abcdef",
 		testIconCatalog(t),
 		maintenance.Policy{
 			HistoryRetention:      maintenance.Retention,

@@ -27,7 +27,7 @@ Create the `.env` file once, before the first start. This command refuses to ove
   cat > .env <<EOF
 POSTGRES_PASSWORD=$(openssl rand -hex 32)
 ECHO__SETUP_TOKEN=$(openssl rand -hex 32)
-ECHO__RECEIVER_ENCRYPTION_KEY=$(openssl rand -base64 32)
+ECHO__RECEIVER_ENCRYPTION_KEY=$(openssl rand -base64 24)
 ECHO__PUBLIC_URL=http://localhost:8080
 ECHO_IMAGE_TAG=latest
 EOF
@@ -72,7 +72,7 @@ stringData:
   ECHO__SETUP_TOKEN: CHANGE_ME
 ```
 
-Use the actual base64-encoded encryption key and a unique setup token. Do not commit real credentials. Configure database TLS as required by your PostgreSQL deployment.
+Use the actual 32-byte literal encryption key and a unique setup token. Do not commit real credentials. Configure database TLS as required by your PostgreSQL deployment.
 
 The sample Deployment uses three replicas, ports 8080 and 8081, and management probes on `/healthz` and `/readyz`. The application Service exposes port 8080. Configure an internal monitoring Service or equivalent scrape discovery for port 8081 if required. Do not route the management listener publicly.
 

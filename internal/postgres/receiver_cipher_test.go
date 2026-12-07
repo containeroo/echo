@@ -3,6 +3,7 @@ package postgres
 import (
 	"bytes"
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -19,7 +20,7 @@ func TestReceiverCipher(t *testing.T) {
 
 		store, err := New(
 			nil,
-			"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+			"0123456789abcdef0123456789abcdef",
 			testIconCatalog(t),
 			maintenance.DefaultPolicy(),
 			signal.DefaultRetryPolicy(),
@@ -88,5 +89,33 @@ func TestReceiverCipher(t *testing.T) {
 		)
 		require.Error(t, err)
 
+	})
+}
+
+func TestReceiverCipherKeyLength(t *testing.T) {
+	t.Parallel()
+
+	t.Run("reject AES-128 key", func(t *testing.T) {
+		t.Parallel()
+		_, err := receiverCipher(strings.Repeat("a", 16))
+		require.ErrorContains(t, err, "must be exactly 32 bytes")
+	})
+
+	t.Run("reject AES-192 key", func(t *testing.T) {
+		t.Parallel()
+		_, err := receiverCipher(strings.Repeat("a", 24))
+		require.ErrorContains(t, err, "must be exactly 32 bytes")
+	})
+
+	t.Run("accept AES-256 key", func(t *testing.T) {
+		t.Parallel()
+		_, err := receiverCipher(strings.Repeat("a", 32))
+		require.NoError(t, err)
+	})
+
+	t.Run("reject old base64 format", func(t *testing.T) {
+		t.Parallel()
+		_, err := receiverCipher("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")
+		require.ErrorContains(t, err, "must be exactly 32 bytes")
 	})
 }

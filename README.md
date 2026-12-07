@@ -31,7 +31,7 @@ Echo requires a reachable PostgreSQL database. Replace the example connection UR
 ```sh
 export ECHO__DATABASE_URL='postgres://echo:CHANGE_ME@postgres:5432/echo?sslmode=require'
 export ECHO__SETUP_TOKEN="$(openssl rand -hex 32)"
-export ECHO__RECEIVER_ENCRYPTION_KEY="$(openssl rand -base64 32)"
+export ECHO__RECEIVER_ENCRYPTION_KEY="$(openssl rand -base64 24)"
 
 docker run -d --name echo --restart unless-stopped \
   -p 127.0.0.1:8080:8080 \

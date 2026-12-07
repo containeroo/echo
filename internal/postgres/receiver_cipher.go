@@ -4,30 +4,22 @@ import (
 	"context"
 	"crypto/aes"
 	"crypto/cipher"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/containeroo/echo/internal/security"
 	"github.com/containeroo/echo/internal/signal"
 )
 
-// receiverEncryptionKeyBytes is the required AES-256 key size.
-const receiverEncryptionKeyBytes = 32
-
-// receiverCipher constructs the AES-256-GCM cipher from an encoded encryption key.
-func receiverCipher(encoded string) (cipher.AEAD, error) {
-	key, err := base64.StdEncoding.DecodeString(encoded)
-	if err != nil {
-		return nil, errors.New("receiver encryption key must be 32 base64-encoded bytes")
+// receiverCipher constructs the AES-256-GCM cipher from a literal encryption key.
+func receiverCipher(key string) (cipher.AEAD, error) {
+	if len(key) != security.ReceiverEncryptionKeyBytes {
+		return nil, errors.New("receiver encryption key must be exactly 32 bytes")
 	}
 
-	if len(key) != receiverEncryptionKeyBytes {
-		return nil, errors.New("receiver encryption key must be 32 base64-encoded bytes")
-	}
-
-	block, err := aes.NewCipher(key)
+	block, err := aes.NewCipher([]byte(key))
 	if err != nil {
 		return nil, err
 	}
