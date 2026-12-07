@@ -38,7 +38,13 @@ export function initReceivers(): void {
           ...editor.querySelectorAll<HTMLFormElement>("[data-kind]"),
         ].find((form) => form.dataset.kind === kind.value);
         if (!source || !target || source === target) return;
-        for (const name of ["name", "description", "notify_on", "icon", "icon_data"]) {
+        for (const name of [
+          "name",
+          "description",
+          "notify_on",
+          "icon",
+          "icon_data",
+        ]) {
           formField(target, name).value = formField(source, name).value;
         }
         required(target, "[data-receiver-icon]", HTMLElement).dispatchEvent(
@@ -78,7 +84,11 @@ export function initReceivers(): void {
     const value = required(field, "[data-icon-value]", HTMLInputElement);
     const uploadData = required(field, "[data-icon-data]", HTMLInputElement);
     const upload = required(field, "[data-icon-upload]", HTMLInputElement);
-    const uploadStatus = required(field, "[data-icon-upload-status]", HTMLElement);
+    const uploadStatus = required(
+      field,
+      "[data-icon-upload-status]",
+      HTMLElement,
+    );
     const toggle = required(field, "[data-icon-toggle]", HTMLButtonElement);
     const panel = required(field, "[data-icon-panel]", HTMLElement);
     const search = required(field, "[data-icon-search]", HTMLInputElement);
@@ -100,7 +110,9 @@ export function initReceivers(): void {
     );
 
     const savedIcon = value.value;
-    const savedPreview = Array.from(preview.childNodes, (node) => node.cloneNode(true));
+    const savedPreview = Array.from(preview.childNodes, (node) =>
+      node.cloneNode(true),
+    );
     let generation = 0;
     let pending = false;
 
@@ -113,11 +125,14 @@ export function initReceivers(): void {
           image.src = uploadData.value;
           preview.replaceChildren(image);
         } else {
-          preview.replaceChildren(...savedPreview.map((node) => node.cloneNode(true)));
+          preview.replaceChildren(
+            ...savedPreview.map((node) => node.cloneNode(true)),
+          );
         }
         label.textContent = "Custom icon";
         toggle.setAttribute("aria-label", "Choose service logo: Custom icon");
-        for (const choice of choices) choice.setAttribute("aria-pressed", "false");
+        for (const choice of choices)
+          choice.setAttribute("aria-pressed", "false");
         return;
       }
       generation++;
@@ -130,12 +145,22 @@ export function initReceivers(): void {
         defaultChoice;
       if (!selected) return;
       // Keep an unavailable saved identifier visible until the user explicitly changes it.
-      if (name && savedIcon === name && !choices.some((choice) => choice.dataset.iconChoice === name)) {
+      if (
+        name &&
+        savedIcon === name &&
+        !choices.some((choice) => choice.dataset.iconChoice === name)
+      ) {
         value.value = name;
-        preview.replaceChildren(...savedPreview.map((node) => node.cloneNode(true)));
+        preview.replaceChildren(
+          ...savedPreview.map((node) => node.cloneNode(true)),
+        );
         label.textContent = "Unavailable icon";
-        toggle.setAttribute("aria-label", "Choose service logo: Unavailable icon");
-        for (const choice of choices) choice.setAttribute("aria-pressed", "false");
+        toggle.setAttribute(
+          "aria-label",
+          "Choose service logo: Unavailable icon",
+        );
+        for (const choice of choices)
+          choice.setAttribute("aria-pressed", "false");
         return;
       }
       value.value = selected.dataset.iconChoice ?? "";
@@ -193,24 +218,31 @@ export function initReceivers(): void {
         toggle.focus();
       } catch (error) {
         if (current !== generation) return;
-        uploadStatus.textContent = error instanceof Error ? error.message : "Unable to read image.";
+        uploadStatus.textContent =
+          error instanceof Error ? error.message : "Unable to read image.";
         upload.value = "";
       } finally {
         if (current === generation) pending = false;
       }
     });
-    field.closest("form")?.addEventListener("submit", (event) => {
-      if (!pending) return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      uploadStatus.textContent = "Wait for the image to finish preparing.";
-      setPickerOpen(true);
-    }, true);
+    field.closest("form")?.addEventListener(
+      "submit",
+      (event) => {
+        if (!pending) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        uploadStatus.textContent = "Wait for the image to finish preparing.";
+        setPickerOpen(true);
+      },
+      true,
+    );
     updateSelection(value.value);
     field.addEventListener("receiver-icon-sync", () =>
       updateSelection(value.value),
     );
-    toggle.addEventListener("click", () => setPickerOpen(panel.hidden));
+    toggle.addEventListener("click", () =>
+      setPickerOpen(Boolean(panel.hidden)),
+    );
     document.addEventListener("click", (event) => {
       if (panel.hidden) return;
       if (event.target instanceof Node && !field.contains(event.target))
@@ -320,8 +352,11 @@ async function prepareReceiverImage(file: File): Promise<string> {
   const extension = file.name.split(".").pop()?.toLowerCase();
   const svg = extension === "svg" || file.type === "image/svg+xml";
   if (file.size === 0 || file.size > (svg ? 256 * 1024 : maxSize))
-    throw new Error(svg ? "SVG must be at most 256 KiB." : "Image must be at most 1 MiB.");
-  if (svg) return readReceiverImage(new Blob([file], { type: "image/svg+xml" }));
+    throw new Error(
+      svg ? "SVG must be at most 256 KiB." : "Image must be at most 1 MiB.",
+    );
+  if (svg)
+    return readReceiverImage(new Blob([file], { type: "image/svg+xml" }));
   if (extension === "webp" || file.type === "image/webp") {
     const bitmap = await createImageBitmap(file);
     try {
@@ -339,8 +374,14 @@ async function prepareReceiverImage(file: File): Promise<string> {
       bitmap.close();
     }
   }
-  const type = extension === "png" || file.type === "image/png" ? "image/png" :
-    extension === "jpg" || extension === "jpeg" || file.type === "image/jpeg" ? "image/jpeg" : "";
+  const type =
+    extension === "png" || file.type === "image/png"
+      ? "image/png"
+      : extension === "jpg" ||
+          extension === "jpeg" ||
+          file.type === "image/jpeg"
+        ? "image/jpeg"
+        : "";
   if (!type) throw new Error("Choose an SVG, PNG, JPEG or WebP image.");
   return readReceiverImage(new Blob([file], { type }));
 }
@@ -349,7 +390,10 @@ async function prepareReceiverImage(file: File): Promise<string> {
 function readReceiverImage(file: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("Unable to read image."));
+    reader.onload = () =>
+      typeof reader.result === "string"
+        ? resolve(reader.result)
+        : reject(new Error("Unable to read image."));
     reader.onerror = () => reject(new Error("Unable to read image."));
     reader.readAsDataURL(file);
   });
