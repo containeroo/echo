@@ -8,14 +8,14 @@ Use the published `ghcr.io/containeroo/echo` image with an existing PostgreSQL d
 
 ## Docker Compose
 
-The [Docker Compose example](https://github.com/containeroo/echo/blob/master/deploy/docker-compose.yaml) runs the published Echo image and PostgreSQL 18 with a persistent named volume. The application port is bound to loopback by default, and PostgreSQL is published only on loopback (`127.0.0.1:5432` by default). The management listener remains internal to the Compose network. The same file is used by `make run` for local development.
+The [Docker Compose example](https://github.com/containeroo/echo/blob/main/deploy/docker-compose.yaml) runs the published Echo image and PostgreSQL 18 with a persistent named volume. The application port is bound to loopback by default, and PostgreSQL is published only on loopback (`127.0.0.1:5432` by default). The management listener remains internal to the Compose network. The same file is used by `make run` for local development.
 
 Download the example into a deployment directory (or use the file from your checkout):
 
 ```sh
 mkdir -p echo
 cd echo
-curl -fsSLO https://raw.githubusercontent.com/containeroo/echo/master/deploy/docker-compose.yaml
+curl -fsSLO https://raw.githubusercontent.com/containeroo/echo/main/deploy/docker-compose.yaml
 ```
 
 Create the `.env` file once, before the first start. This command refuses to overwrite an existing file:
@@ -55,7 +55,7 @@ docker compose -f docker-compose.yaml up -d
 
 ## Kubernetes
 
-The repository includes [deployment examples](https://github.com/containeroo/echo/tree/master/deploy/kubernetes) for a Deployment, Service, Secret and PrometheusRule. Adapt them to your namespace, database, ingress and network policy. The examples do not provision PostgreSQL or ingress.
+The repository includes [deployment examples](https://github.com/containeroo/echo/tree/main/deploy/kubernetes) for a Deployment, Service, Secret and PrometheusRule. Adapt them to your namespace, database, ingress and network policy. The examples do not provision PostgreSQL or ingress.
 
 Provide these values in a Kubernetes Secret named `echo` (replace all example values):
 

@@ -4,21 +4,21 @@ Every signal belongs to one group. Instance administrators create groups and ass
 
 ## Permission matrix
 
-| Browser operation | Viewer | Member | Manager | Instance admin |
-| --- | :---: | :---: | :---: | :---: |
-| View signals, history and receiver metadata | Yes | Yes | Yes | Yes |
-| Create, edit and delete signals | — | Yes | Yes | Yes |
-| Manage signal ping credentials and receiver muting | — | Yes | Yes | Yes |
-| Manage and test group receivers | — | Yes | Yes | Yes |
-| Manage group secrets | — | Yes | Yes | Yes |
-| Retry exhausted notifications | — | — | Yes | Yes |
-| Rename group and manage memberships | — | — | Yes | Yes |
-| Move signals between groups managed by the user | — | — | Yes | Yes |
-| Issue group API tokens | — | — | Yes | Yes |
-| Issue personal API tokens | Yes | Yes | Yes | Yes |
-| Create/delete groups and manage users | — | — | — | Yes |
-| Manage global receivers, secrets and instance tokens | — | — | — | Yes |
-| Run maintenance | — | — | — | Yes |
+| Browser operation                                    | Viewer | Member | Manager | Instance admin |
+| ---------------------------------------------------- | :----: | :----: | :-----: | :------------: |
+| View signals, history and receiver metadata          |  Yes   |  Yes   |   Yes   |      Yes       |
+| Create, edit and delete signals                      |   —    |  Yes   |   Yes   |      Yes       |
+| Manage signal ping credentials and receiver muting   |   —    |  Yes   |   Yes   |      Yes       |
+| Manage and test group receivers                      |   —    |  Yes   |   Yes   |      Yes       |
+| Manage group secrets                                 |   —    |  Yes   |   Yes   |      Yes       |
+| Retry exhausted notifications                        |   —    |   —    |   Yes   |      Yes       |
+| Rename group and manage memberships                  |   —    |   —    |   Yes   |      Yes       |
+| Move signals between groups managed by the user      |   —    |   —    |   Yes   |      Yes       |
+| Issue group API tokens                               |   —    |   —    |   Yes   |      Yes       |
+| Issue personal API tokens                            |  Yes   |  Yes   |   Yes   |      Yes       |
+| Create/delete groups and manage users                |   —    |   —    |    —    |      Yes       |
+| Manage global receivers, secrets and instance tokens |   —    |   —    |    —    |      Yes       |
+| Run maintenance                                      |   —    |   —    |    —    |      Yes       |
 
 Personal tokens cannot exceed the owner's current access or token scope. External identity-provider groups only control admission to Echo; they do not map to the permissions in this table. See [Authentication](authentication.md).
 

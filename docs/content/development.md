@@ -104,7 +104,7 @@ make serve-docs
 
 The Makefile installs a pinned CLI using the existing dev-tools release installer. The preview command watches sources and automatically rebuilds. Open the local URL printed by the CLI. The output directory, `docs/site`, is generated and ignored by Git.
 
-The Pages workflow builds documentation on pull requests and deploys it from the `master` branch using GitHub Actions. In repository Settings → Pages, choose GitHub Actions as the source. If the repository owner, name or default branch changes, update the site URL and workflow branch accordingly.
+The Pages workflow builds documentation on pull requests and deploys it from the `main` branch using GitHub Actions. In repository Settings → Pages, choose GitHub Actions as the source. If the repository owner, name or default branch changes, update the site URL and workflow branch accordingly.
 
 Keep `docs/openapi.yaml` synchronized with the actual REST routes and schemas. The route coverage test records the real API registrations and compares them with the specification in both directions. The same YAML is embedded in Echo and served at `/api/openapi.yaml` with the deployment-specific server URL. Update documentation when a change alters behaviour, flags, permissions or deployment requirements.
 

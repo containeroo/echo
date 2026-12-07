@@ -4,12 +4,12 @@ Echo persists monitoring and notification work in PostgreSQL. One elected replic
 
 ## Delivery policy
 
-| Flag                       | Default | Purpose                                                   |
-| -------------------------- | ------- | --------------------------------------------------------- |
-| `--delivery-workers`       | `4`     | Concurrent queued delivery workers (1–32)                 |
-| `--delivery-max-attempts`  | `3`     | Attempts per delivery budget, including the first (1–100) |
-| `--retry-initial-delay`    | `10s`   | First retry delay                                         |
-| `--retry-max-delay`        | `5m`    | Maximum exponential delay                                 |
+| Flag                      | Default | Purpose                                                   |
+| ------------------------- | ------- | --------------------------------------------------------- |
+| `--delivery-workers`      | `4`     | Concurrent queued delivery workers (1–32)                 |
+| `--delivery-max-attempts` | `3`     | Attempts per delivery budget, including the first (1–100) |
+| `--retry-initial-delay`   | `10s`   | First retry delay                                         |
+| `--retry-max-delay`       | `5m`    | Maximum exponential delay                                 |
 
 Retry delays must be between 1s and 24h, with the maximum at least the initial delay. Flags also accept corresponding `ECHO__` environment variables. Use identical settings on every replica.
 

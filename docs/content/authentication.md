@@ -2,11 +2,11 @@
 
 Echo supports three browser authentication modes. Every human identity maps to a local Echo account; authorization is managed separately through instance roles and group memberships.
 
-| Mode | Identity source | When to use it |
-| --- | --- | --- |
-| `local` (default) | Echo username and password | Standalone installations |
-| `oidc` | OpenID Connect provider, such as Keycloak | Centralized single sign-on |
-| `proxy` | Verified headers from a trusted reverse proxy | Existing authentication gateway |
+| Mode              | Identity source                               | When to use it                  |
+| ----------------- | --------------------------------------------- | ------------------------------- |
+| `local` (default) | Echo username and password                    | Standalone installations        |
+| `oidc`            | OpenID Connect provider, such as Keycloak     | Centralized single sign-on      |
+| `proxy`           | Verified headers from a trusted reverse proxy | Existing authentication gateway |
 
 Machine clients use [API tokens](api-tokens.md); signal reports use their own optional bearer credentials. Neither requires an interactive identity-provider login.
 
