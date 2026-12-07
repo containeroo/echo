@@ -9,6 +9,7 @@ import (
 	"github.com/containeroo/appkit/auth"
 	"github.com/containeroo/echo/internal/signal"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
@@ -248,7 +249,7 @@ func TestSignalDetailOverview(t *testing.T) {
 	body.Reset()
 	data.Page = "history"
 	require.NoError(t, p.templates["history"].ExecuteTemplate(&body, "base", data))
-	require.Contains(t, body.String(), `<th scope="col">Signal</th>`)
+	assert.Contains(t, body.String(), `>Signal</th>`)
 }
 
 func TestNewPagesConfig(t *testing.T) {

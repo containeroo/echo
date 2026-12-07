@@ -11,8 +11,15 @@ linters:
     gocognit:
       min-complexity: 15
   exclusions:
+    paths:
+      - "(^|/)node_modules/"
     rules:
-      - path: _test\.go$
+      - path: '_test\.go$'
         linters:
           - gocyclo
           - gocognit
+
+formatters:
+  exclusions:
+    paths:
+      - "(^|/)node_modules/"
