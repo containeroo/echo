@@ -13,8 +13,20 @@ export function initHistory(): void {
   const refresh = optional(panel, "[data-history-refresh]", HTMLAnchorElement);
   const submit = optional(panel, "[data-history-submit]", HTMLButtonElement);
   const search = optional(panel, 'input[name="q"]', HTMLInputElement);
-  const clear = optional(panel, "[data-history-clear-search]", HTMLButtonElement);
-  if (!form || !results || !feedback || !refresh || !submit || !search || !clear)
+  const clear = optional(
+    panel,
+    "[data-history-clear-search]",
+    HTMLButtonElement,
+  );
+  if (
+    !form ||
+    !results ||
+    !feedback ||
+    !refresh ||
+    !submit ||
+    !search ||
+    !clear
+  )
     return;
 
   let timer: number | undefined;
@@ -45,7 +57,9 @@ export function initHistory(): void {
   function appendHistory(results: HTMLElement, next: Element): void {
     const body = results.querySelector("tbody");
     const incoming = next.querySelector("tbody");
-    const more = results.querySelector<HTMLAnchorElement>("[data-history-more]");
+    const more = results.querySelector<HTMLAnchorElement>(
+      "[data-history-more]",
+    );
     const count = results.querySelector<HTMLElement>("[data-history-count]");
     if (!body || !incoming || !more || !count)
       throw new Error("History pagination missing");
@@ -55,7 +69,9 @@ export function initHistory(): void {
         (row) => row.dataset.historyKey,
       ),
     );
-    for (const row of incoming.querySelectorAll<HTMLElement>("[data-history-key]")) {
+    for (const row of incoming.querySelectorAll<HTMLElement>(
+      "[data-history-key]",
+    )) {
       if (existing.has(row.dataset.historyKey)) continue;
       body.append(row);
       existing.add(row.dataset.historyKey);
@@ -89,21 +105,29 @@ export function initHistory(): void {
     const request = new AbortController();
     pending = request;
     results.setAttribute("aria-busy", "true");
-    const more = results.querySelector<HTMLAnchorElement>("[data-history-more]");
+    const more = results.querySelector<HTMLAnchorElement>(
+      "[data-history-more]",
+    );
     more?.setAttribute("aria-disabled", "true");
     const moreLabel = more?.querySelector("[data-history-more-label]");
     if (moreLabel) moreLabel.textContent = append ? "Loading…" : "Load more";
     feedback.textContent = append ? "" : "Loading…";
 
     try {
-      const response = await fetch(url, { signal: request.signal, cache: "no-store" });
+      const response = await fetch(url, {
+        signal: request.signal,
+        cache: "no-store",
+      });
       if (request.signal.aborted) return;
       if (response.redirected) {
         window.location.assign(response.url);
         return;
       }
       if (!response.ok) throw new Error("History request failed");
-      const html = new DOMParser().parseFromString(await response.text(), "text/html");
+      const html = new DOMParser().parseFromString(
+        await response.text(),
+        "text/html",
+      );
       if (request.signal.aborted) return;
       const next = html.querySelector("[data-history-results]");
       const nextRefresh = html.querySelector("[data-history-refresh]");
@@ -113,7 +137,10 @@ export function initHistory(): void {
       } else {
         results.replaceChildren(...next.childNodes);
         filtersDirty = false;
-        refresh.setAttribute("href", nextRefresh.getAttribute("href") || url.href);
+        refresh.setAttribute(
+          "href",
+          nextRefresh.getAttribute("href") || url.href,
+        );
         window.history.replaceState(window.history.state, "", url);
       }
       feedback.textContent = "";
@@ -141,7 +168,14 @@ export function initHistory(): void {
     cancelPending();
     filtersDirty = true;
     timer = window.setTimeout(() => {
-      void loadHistory(results, feedback, refresh, submit, filterURL(form), false);
+      void loadHistory(
+        results,
+        feedback,
+        refresh,
+        submit,
+        filterURL(form),
+        false,
+      );
     }, delay);
   };
 
@@ -167,12 +201,27 @@ export function initHistory(): void {
     schedule(0);
   });
   results.addEventListener("click", (event) => {
-    const more = target(event)?.closest<HTMLAnchorElement>("[data-history-more]");
-    if (!more || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)
+    const more = target(event)?.closest<HTMLAnchorElement>(
+      "[data-history-more]",
+    );
+    if (
+      !more ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey ||
+      event.altKey
+    )
       return;
     event.preventDefault();
     // The visible Load more cursor may still belong to the previous filter.
     if (pending || timer !== undefined || filtersDirty) return;
-    void loadHistory(results, feedback, refresh, submit, new URL(more.href), true);
+    void loadHistory(
+      results,
+      feedback,
+      refresh,
+      submit,
+      new URL(more.href),
+      true,
+    );
   });
 }

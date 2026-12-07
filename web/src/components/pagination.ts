@@ -8,7 +8,10 @@ const PAGE_SIZE_KEY = "echo:table-page-size";
 const PAGE_SIZE_EVENT = "echo:table-page-size-changed";
 
 // Read an optional browser preference without requiring storage availability.
-function readPreference(storage: "localStorage" | "sessionStorage", key: string): string | null {
+function readPreference(
+  storage: "localStorage" | "sessionStorage",
+  key: string,
+): string | null {
   try {
     return window[storage].getItem(key);
   } catch {
@@ -17,7 +20,11 @@ function readPreference(storage: "localStorage" | "sessionStorage", key: string)
 }
 
 // Persist a browser preference when storage is available.
-function writePreference(storage: "localStorage" | "sessionStorage", key: string, value: string): void {
+function writePreference(
+  storage: "localStorage" | "sessionStorage",
+  key: string,
+  value: string,
+): void {
   try {
     window[storage].setItem(key, value);
   } catch {
@@ -33,7 +40,9 @@ function preferredPageSize(): number {
 
 // Read the last page for this particular table and route in the current tab.
 function savedPage(key: string, size: number): number {
-  const [storedSize, storedPage] = (readPreference("sessionStorage", key) ?? "").split(":");
+  const [storedSize, storedPage] = (
+    readPreference("sessionStorage", key) ?? ""
+  ).split(":");
   if (Number(storedSize) !== size) return 1;
   const page = Number(storedPage);
   return Number.isSafeInteger(page) && page > 0 ? page : 1;
@@ -42,7 +51,11 @@ function savedPage(key: string, size: number): number {
 // Manage pagination for a complete, already-filtered collection of rows.
 export function createPagination(footer: HTMLElement) {
   const select = required(footer, "[data-pagination-size]", HTMLSelectElement);
-  const previous = required(footer, "[data-pagination-prev]", HTMLButtonElement);
+  const previous = required(
+    footer,
+    "[data-pagination-prev]",
+    HTMLButtonElement,
+  );
   const next = required(footer, "[data-pagination-next]", HTMLButtonElement);
   const range = required(footer, "[data-pagination-range]", HTMLElement);
   const position = required(footer, "[data-pagination-page]", HTMLElement);
@@ -83,13 +96,17 @@ export function createPagination(footer: HTMLElement) {
     writePreference("localStorage", PAGE_SIZE_KEY, String(size));
     changeSize(size);
     // Storage events notify other tabs, not other tables in this document.
-    window.dispatchEvent(new CustomEvent<number>(PAGE_SIZE_EVENT, { detail: size }));
+    window.dispatchEvent(
+      new CustomEvent<number>(PAGE_SIZE_EVENT, { detail: size }),
+    );
   });
   window.addEventListener(PAGE_SIZE_EVENT, (event) => {
-    if (event instanceof CustomEvent && typeof event.detail === "number") changeSize(event.detail);
+    if (event instanceof CustomEvent && typeof event.detail === "number")
+      changeSize(event.detail);
   });
   window.addEventListener("storage", (event) => {
-    if (event.key === PAGE_SIZE_KEY || event.key === null) changeSize(preferredPageSize());
+    if (event.key === PAGE_SIZE_KEY || event.key === null)
+      changeSize(preferredPageSize());
   });
   previous.addEventListener("click", () => {
     currentPage--;

@@ -75,24 +75,43 @@ test("filter and edit signal metadata", async ({
 });
 
 // Check group ownership, compact actions, and pagination across the complete result set.
-test("paginate signals and filter across pages", async ({ page, stack, dashboard: _dashboard }) => {
+test("paginate signals and filter across pages", async ({
+  page,
+  stack,
+  dashboard: _dashboard,
+}) => {
   const table = page.locator("#signal-status");
   const rows = table.locator("tbody tr[data-status]");
   const group = rows.first().locator('td[data-label="Group"] a');
   const groupPath = await group.getAttribute("href");
   if (!groupPath) throw new Error("Missing group link");
-  await expect(table.getByRole("columnheader", { name: "Group", exact: true })).toBeVisible();
-  await expect(table.getByRole("columnheader", { name: "Ping URL", exact: true })).toHaveCount(0);
-  await expect(rows.first().getByRole("button", { name: /Copy ping URL/ })).toBeVisible();
+  await expect(
+    table.getByRole("columnheader", { name: "Group", exact: true }),
+  ).toBeVisible();
+  await expect(
+    table.getByRole("columnheader", { name: "Ping URL", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    rows.first().getByRole("button", { name: /Copy ping URL/ }),
+  ).toBeVisible();
   await group.click();
-  await expect(table.getByRole("columnheader", { name: "Group", exact: true })).toHaveCount(0);
+  await expect(
+    table.getByRole("columnheader", { name: "Group", exact: true }),
+  ).toHaveCount(0);
   const id = groupPath.split("/").at(-2);
   if (!id) throw new Error("Missing group ID");
   for (let index = 0; index < 25; index++) {
-    const response = await page.request.post(`${stack.origin}/api/v1/groups/${id}/signals`, {
-      headers: { Origin: stack.origin },
-      data: { title: `Pagination example ${index}`, every: "1h", grace_period: "2s" },
-    });
+    const response = await page.request.post(
+      `${stack.origin}/api/v1/groups/${id}/signals`,
+      {
+        headers: { Origin: stack.origin },
+        data: {
+          title: `Pagination example ${index}`,
+          every: "1h",
+          grace_period: "2s",
+        },
+      },
+    );
     expect(response.status()).toBe(201);
   }
   await page.goto("/");
@@ -120,7 +139,10 @@ test("show receiver names on demand and edit compact assignments", async ({
     has: page.getByRole("link", { name: "Database backup", exact: true }),
   });
   const receivers = backup.locator('td[data-label="Receivers"]');
-  const slack = receivers.getByRole("button", { name: "Slack · Enabled", exact: true });
+  const slack = receivers.getByRole("button", {
+    name: "Slack · Enabled",
+    exact: true,
+  });
   const tooltip = page.locator(".receiver-tooltip");
   await expect(receivers).not.toContainText("Slack");
   await slack.hover();
@@ -135,10 +157,18 @@ test("show receiver names on demand and edit compact assignments", async ({
   await page.locator("#signal-search").fill("Slack");
   await expect(rows.filter({ visible: true })).toHaveCount(2);
 
-  await backup.getByRole("link", { name: "Edit signal Database backup" }).click();
+  await backup
+    .getByRole("link", { name: "Edit signal Database backup" })
+    .click();
   const choices = page.getByRole("group", { name: "Available receivers" });
-  const slackChoice = choices.getByRole("checkbox", { name: "Slack", exact: true });
-  const alertmanager = choices.getByRole("checkbox", { name: "Alertmanager", exact: true });
+  const slackChoice = choices.getByRole("checkbox", {
+    name: "Slack",
+    exact: true,
+  });
+  const alertmanager = choices.getByRole("checkbox", {
+    name: "Alertmanager",
+    exact: true,
+  });
   const count = page.locator("[data-receiver-count]");
   await expect(slackChoice).toBeChecked();
   await expect(slackChoice).toHaveCSS("border-radius", "50%");
@@ -153,7 +183,9 @@ test("show receiver names on demand and edit compact assignments", async ({
   await expect(alertmanager).toBeChecked();
   await expect(count).toHaveText("2 of 2 receivers selected");
   await page.getByRole("button", { name: "Save changes" }).click();
-  await expect(backup.locator('td[data-label="Receivers"]').getByRole("button")).toHaveCount(2);
+  await expect(
+    backup.locator('td[data-label="Receivers"]').getByRole("button"),
+  ).toHaveCount(2);
 });
 
 // Both ping settings use the shared switch style and reveal their associated fields.
@@ -171,7 +203,10 @@ test("toggle ping settings in the signal editor", async ({
   await alias.check();
   await expect(aliasName).toBeVisible();
 
-  await page.locator("summary").filter({ hasText: "Ping authentication" }).click();
+  await page
+    .locator("summary")
+    .filter({ hasText: "Ping authentication" })
+    .click();
   const authentication = page.getByRole("switch", {
     name: "Require authentication",
   });
@@ -187,24 +222,46 @@ test("toggle ping settings in the signal editor", async ({
 });
 
 // Muting affects one assignment and persists through reloads and editor saves.
-test("mute and resume receiver notifications from the dashboard", async ({ page, dashboard: _dashboard }) => {
+test("mute and resume receiver notifications from the dashboard", async ({
+  page,
+  dashboard: _dashboard,
+}) => {
   const rows = page.locator("#signal-status tbody tr[data-status]");
-  const backup = rows.filter({ has: page.getByRole("link", { name: "Database backup", exact: true }) });
-  const snapshots = rows.filter({ has: page.getByRole("link", { name: "Nightly snapshots", exact: true }) });
-  const slack = backup.getByRole("button", { name: "Slack · Enabled", exact: true });
+  const backup = rows.filter({
+    has: page.getByRole("link", { name: "Database backup", exact: true }),
+  });
+  const snapshots = rows.filter({
+    has: page.getByRole("link", { name: "Nightly snapshots", exact: true }),
+  });
+  const slack = backup.getByRole("button", {
+    name: "Slack · Enabled",
+    exact: true,
+  });
   await slack.click();
   const panel = page.getByRole("dialog", { name: "Receiver notifications" });
   const toggle = panel.getByRole("switch");
   await expect(toggle).toHaveAttribute("aria-checked", "true");
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-checked", "false");
-  await expect(backup.getByRole("button", { name: "Slack · Muted" })).toBeVisible();
-  await expect(snapshots.getByRole("button", { name: "Slack · Enabled" })).toBeVisible();
+  await expect(
+    backup.getByRole("button", { name: "Slack · Muted" }),
+  ).toBeVisible();
+  await expect(
+    snapshots.getByRole("button", { name: "Slack · Enabled" }),
+  ).toBeVisible();
   await page.reload();
-  await expect(backup.getByRole("button", { name: "Slack · Muted" })).toBeVisible();
-  await backup.getByRole("link", { name: "Edit signal Database backup" }).click();
-  await expect(page.getByRole("checkbox", { name: "Mute Slack" })).toBeChecked();
+  await expect(
+    backup.getByRole("button", { name: "Slack · Muted" }),
+  ).toBeVisible();
+  await backup
+    .getByRole("link", { name: "Edit signal Database backup" })
+    .click();
+  await expect(
+    page.getByRole("checkbox", { name: "Mute Slack" }),
+  ).toBeChecked();
   await page.getByRole("checkbox", { name: "Mute Slack" }).uncheck();
   await page.getByRole("button", { name: "Save changes" }).click();
-  await expect(backup.getByRole("button", { name: "Slack · Enabled" })).toBeVisible();
+  await expect(
+    backup.getByRole("button", { name: "Slack · Enabled" }),
+  ).toBeVisible();
 });

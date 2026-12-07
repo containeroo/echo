@@ -2,7 +2,11 @@ import { target } from "../lib/dom";
 import { showToast } from "./toast";
 
 // Provide one shared receiver control popover that survives live table refreshes.
-export function initReceiverControls(table: HTMLTableElement, hideTooltip: () => void, onChange: () => void): () => boolean {
+export function initReceiverControls(
+  table: HTMLTableElement,
+  hideTooltip: () => void,
+  onChange: () => void,
+): () => boolean {
   const panel = document.createElement("div");
   panel.className = "receiver-control-popover";
   panel.setAttribute("popover", "auto");
@@ -44,8 +48,10 @@ export function initReceiverControls(table: HTMLTableElement, hideTooltip: () =>
     const margin = 8;
     panel.style.left = `${Math.max(margin, Math.min(rect.left, innerWidth - panel.offsetWidth - margin))}px`;
     const below = rect.bottom + margin;
-    const top = below + panel.offsetHeight <= innerHeight - margin
-      ? below : rect.top - panel.offsetHeight - margin;
+    const top =
+      below + panel.offsetHeight <= innerHeight - margin
+        ? below
+        : rect.top - panel.offsetHeight - margin;
     panel.style.top = `${Math.max(margin, top)}px`;
   }
 
@@ -55,7 +61,9 @@ export function initReceiverControls(table: HTMLTableElement, hideTooltip: () =>
   }
 
   table.addEventListener("click", (event) => {
-    const trigger = target(event)?.closest<HTMLButtonElement>("button[data-receiver-url]");
+    const trigger = target(event)?.closest<HTMLButtonElement>(
+      "button[data-receiver-url]",
+    );
     if (!trigger || pending) return;
     if (active === trigger && panel.matches(":popover-open")) {
       close();
@@ -97,9 +105,17 @@ export function initReceiverControls(table: HTMLTableElement, hideTooltip: () =>
       trigger.dataset.receiverEnabled = String(enabled);
       onChange();
       render(trigger);
-      showToast("success", enabled ? "Receiver enabled" : "Receiver muted", "Updated for this signal only.");
+      showToast(
+        "success",
+        enabled ? "Receiver enabled" : "Receiver muted",
+        "Updated for this signal only.",
+      );
     } catch {
-      showToast("error", "Unable to update receiver", "Refresh the dashboard and try again.");
+      showToast(
+        "error",
+        "Unable to update receiver",
+        "Refresh the dashboard and try again.",
+      );
     } finally {
       pending = false;
       action.disabled = false;

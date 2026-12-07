@@ -7,16 +7,24 @@ const MAX_LABELS_PER_SIGNAL = 32;
 
 // Initialize receiver selection, signal authentication and alias controls.
 export function initSignalForm(): void {
-  const receivers = optional(document, ".receiver-choices", HTMLFieldSetElement);
+  const receivers = optional(
+    document,
+    ".receiver-choices",
+    HTMLFieldSetElement,
+  );
   const count = optional(document, "[data-receiver-count]", HTMLOutputElement);
   if (receivers && count) {
-    const choices = [...receivers.querySelectorAll<HTMLInputElement>('input[name="receiver"]')];
+    const choices = [
+      ...receivers.querySelectorAll<HTMLInputElement>('input[name="receiver"]'),
+    ];
     // Reflect the current native checkbox selection without changing form submission.
     const updateCount = () => {
       const selected = choices.filter((choice) => choice.checked).length;
       for (const choice of choices) {
         const row = choice.closest(".receiver-choice-row");
-        const mute = row?.querySelector<HTMLInputElement>('input[name="disabled_receiver"]');
+        const mute = row?.querySelector<HTMLInputElement>(
+          'input[name="disabled_receiver"]',
+        );
         if (!mute) continue;
         mute.disabled = !choice.checked;
         if (!choice.checked) mute.checked = false;

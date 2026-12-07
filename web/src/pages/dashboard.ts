@@ -20,7 +20,13 @@ export function initDashboard(): void {
   if (!signalTable) return;
   const hideReceiverTooltip = initReceiverTooltips(signalTable);
   let assignmentRevision = 0;
-  const receiverControlsBusy = initReceiverControls(signalTable, hideReceiverTooltip, () => { assignmentRevision++; });
+  const receiverControlsBusy = initReceiverControls(
+    signalTable,
+    hideReceiverTooltip,
+    () => {
+      assignmentRevision++;
+    },
+  );
   const signalSearch = optional(document, "#signal-search", HTMLInputElement);
   const labelFilter = optional(
     document,
@@ -154,9 +160,13 @@ export function initDashboard(): void {
 
   // Remove redundant trailing zero duration units without rounding nonzero values.
   function compactDurations(): void {
-    for (const element of document.querySelectorAll<HTMLElement>("[data-compact-duration]")) {
+    for (const element of document.querySelectorAll<HTMLElement>(
+      "[data-compact-duration]",
+    )) {
       const value = element.textContent ?? "";
-      element.textContent = value.replace(/(h)0m0(?:\.0+)?s$/, "$1").replace(/(m)0(?:\.0+)?s$/, "$1");
+      element.textContent = value
+        .replace(/(h)0m0(?:\.0+)?s$/, "$1")
+        .replace(/(m)0(?:\.0+)?s$/, "$1");
     }
   }
 
@@ -210,7 +220,8 @@ export function initDashboard(): void {
         document.hidden ||
         table.contains(document.activeElement) ||
         (labelFilter !== null && document.activeElement === labelFilter) ||
-        (document.querySelector("dialog[open]") || receiverControlsBusy())
+        document.querySelector("dialog[open]") ||
+        receiverControlsBusy()
       )
         return;
       const revision = assignmentRevision;
@@ -230,7 +241,8 @@ export function initDashboard(): void {
         revision !== assignmentRevision ||
         table.contains(document.activeElement) ||
         (labelFilter !== null && document.activeElement === labelFilter) ||
-        (document.querySelector("dialog[open]") || receiverControlsBusy())
+        document.querySelector("dialog[open]") ||
+        receiverControlsBusy()
       )
         return;
       hideReceiverTooltip();

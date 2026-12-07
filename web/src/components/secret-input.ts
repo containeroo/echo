@@ -135,7 +135,8 @@ export function initSecretInputs(): void {
       const length = raw(node).length;
       if (offset <= length) {
         if (node.nodeType === Node.TEXT_NODE) range.setStart(node, offset);
-        else if (offset === 0) range.setStartBefore(node); // chips are atomic: the caret cannot enter their contents
+        else if (offset === 0)
+          range.setStartBefore(node); // chips are atomic: the caret cannot enter their contents
         else range.setStartAfter(node);
         range.collapse(true);
         const selection = window.getSelection();

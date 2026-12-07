@@ -32,12 +32,18 @@ async function capture(page: Page, name: string): Promise<void> {
 test("documentation screenshots", async ({ page, dashboard: _dashboard }) => {
   await capture(page, "dashboard");
 
-  await page.getByRole("link", { name: "Database backup", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Database backup", exact: true })).toBeVisible();
+  await page
+    .getByRole("link", { name: "Database backup", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Database backup", exact: true }),
+  ).toBeVisible();
   await capture(page, "signal-overview");
 
   await page.getByRole("link", { name: "Edit signal", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Edit signal", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Edit signal", exact: true }),
+  ).toBeVisible();
   await capture(page, "signal-configuration");
 
   const response = await page.request.get("/api/v1/groups");
@@ -58,28 +64,42 @@ test("documentation screenshots", async ({ page, dashboard: _dashboard }) => {
   await editor.locator("[data-preset]").selectOption("slack-bot");
   page.once("dialog", (dialog) => dialog.accept());
   await editor.getByRole("button", { name: "Apply preset" }).click();
-  await editor.locator('[data-variable="channel"] [name="var_value"]').fill("C0123456789");
+  await editor
+    .locator('[data-variable="channel"] [name="var_value"]')
+    .fill("C0123456789");
   await editor.getByText("Preview", { exact: true }).click();
   await editor.locator("[data-preview-event]").selectOption("restored");
   await editor.getByRole("button", { name: "Render preview" }).click();
-  await expect(editor.locator("[data-preview-result]")).toHaveText("Preview rendered. Nothing was sent.");
+  await expect(editor.locator("[data-preview-result]")).toHaveText(
+    "Preview rendered. Nothing was sent.",
+  );
   await capture(page, "notification-preview");
 
   await page.goto("/history?kind=notification");
-  const delivered = page.locator("#operational-events tr").filter({
-    has: page.locator(".delivery-delivered"),
-  }).first();
+  const delivered = page
+    .locator("#operational-events tr")
+    .filter({
+      has: page.locator(".delivery-delivered"),
+    })
+    .first();
   // The notification worker processes the seeded failure asynchronously.
-  await expect.poll(async () => {
-    await page.reload();
-    return delivered.count();
-  }, { timeout: 30_000 }).toBeGreaterThan(0);
+  await expect
+    .poll(
+      async () => {
+        await page.reload();
+        return delivered.count();
+      },
+      { timeout: 30_000 },
+    )
+    .toBeGreaterThan(0);
   const details = delivered.locator(".history-attempts");
   await details.locator("summary").click();
   await expect(details).toHaveAttribute("open", "");
   await capture(page, "history");
 
   await page.goto("/maintenance");
-  await expect(page.getByRole("heading", { name: "Housekeeping schedule" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Housekeeping schedule" }),
+  ).toBeVisible();
   await capture(page, "maintenance");
 });

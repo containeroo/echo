@@ -1921,7 +1921,9 @@ input[type="checkbox"]:disabled {
   max-width: 100%;
   font-size: 0.8rem;
 }
-.receiver-icon-upload p:empty { display: none; }
+.receiver-icon-upload p:empty {
+  display: none;
+}
 
 /* Secret editing keeps stored credentials out of the page until explicitly loaded. */
 .secret-edit-actions {
@@ -3415,8 +3417,17 @@ input[type="checkbox"]:disabled {
 .menu-popover button > .ui-icon {
   flex-shrink: 0;
 }
-:is(.nav-inner nav a, .nav-menu summary, .menu-popover a, .menu-popover button,
-    .primary-action, .secondary-action, .row-link, .danger-action) > .ui-icon {
+:is(
+    .nav-inner nav a,
+    .nav-menu summary,
+    .menu-popover a,
+    .menu-popover button,
+    .primary-action,
+    .secondary-action,
+    .row-link,
+    .danger-action
+  )
+  > .ui-icon {
   width: 1rem;
   height: 1rem;
   flex: none;
@@ -3704,10 +3715,18 @@ input[type="checkbox"]:disabled {
 
 /* Shared resource footer actions use the same dimensions as save and cancel. */
 .form-footer button.secondary-action.danger-action {
-  border-color: color-mix(in srgb, var(--echo-danger-action) 45%, var(--echo-border)) !important;
+  border-color: color-mix(
+    in srgb,
+    var(--echo-danger-action) 45%,
+    var(--echo-border)
+  ) !important;
 }
 .form-footer button.secondary-action.danger-action:hover {
-  background: color-mix(in srgb, var(--echo-danger-action) 7%, var(--echo-panel)) !important;
+  background: color-mix(
+    in srgb,
+    var(--echo-danger-action) 7%,
+    var(--echo-panel)
+  ) !important;
 }
 .unavailable-action {
   display: inline-flex;
@@ -3790,7 +3809,9 @@ input[type="checkbox"]:disabled {
   position: relative;
   cursor: pointer;
 }
-.signal-table .receiver-list button.receiver-toggle:is(:hover, :focus-visible, [aria-expanded="true"]) {
+.signal-table
+  .receiver-list
+  button.receiver-toggle:is(:hover, :focus-visible, [aria-expanded="true"]) {
   background: var(--echo-hover);
 }
 .receiver-list [data-receiver-enabled="false"] {
@@ -3849,8 +3870,20 @@ input[type="checkbox"]:disabled {
   height: 1.1rem;
   flex: none;
   border-radius: 1rem;
-  background: radial-gradient(circle at 0.55rem center, white 0.37rem, transparent 0.4rem), var(--echo-muted);
+  background:
+    radial-gradient(
+      circle at 0.55rem center,
+      white 0.37rem,
+      transparent 0.4rem
+    ),
+    var(--echo-muted);
 }
 .receiver-control-action[aria-checked="true"]::after {
-  background: radial-gradient(circle at 1.45rem center, white 0.37rem, transparent 0.4rem), var(--echo-accent);
+  background:
+    radial-gradient(
+      circle at 1.45rem center,
+      white 0.37rem,
+      transparent 0.4rem
+    ),
+    var(--echo-accent);
 }

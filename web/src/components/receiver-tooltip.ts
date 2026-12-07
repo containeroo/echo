@@ -35,7 +35,12 @@ export function initReceiverTooltips(table: HTMLTableElement): () => void {
   // Delegation keeps tooltips working when the dashboard replaces its rows.
   function enter(event: Event): void {
     const trigger = target(event)?.closest<HTMLElement>("[data-tooltip]");
-    if (trigger && trigger !== active && trigger.getAttribute("aria-expanded") !== "true") show(trigger);
+    if (
+      trigger &&
+      trigger !== active &&
+      trigger.getAttribute("aria-expanded") !== "true"
+    )
+      show(trigger);
   }
 
   // Keep the tooltip open while the pointer moves between the icon and its name.
@@ -45,8 +50,10 @@ export function initReceiverTooltips(table: HTMLTableElement): () => void {
     if (
       next instanceof Node &&
       (active.contains(next) || tooltip.contains(next))
-    ) return;
-    if (event.type === "pointerout" && document.activeElement === active) return;
+    )
+      return;
+    if (event.type === "pointerout" && document.activeElement === active)
+      return;
     hide();
   }
 

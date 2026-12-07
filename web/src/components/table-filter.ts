@@ -3,7 +3,9 @@ import { createPagination } from "./pagination";
 
 // Initialize search and pagination for explicitly marked management tables.
 export function initManagementTables(): void {
-  for (const root of document.querySelectorAll<HTMLElement>("[data-management-table]")) {
+  for (const root of document.querySelectorAll<HTMLElement>(
+    "[data-management-table]",
+  )) {
     initManagementTable(root);
   }
 }
@@ -16,7 +18,11 @@ function initManagementTable(root: HTMLElement): void {
   const count = required(toolbar, "[data-table-count]", HTMLElement);
   const footer = required(root, "[data-pagination]", HTMLElement);
   const empty = required(table, "[data-table-no-results]", HTMLTableRowElement);
-  const rows = [...table.querySelectorAll<HTMLTableRowElement>("tbody tr[data-table-search-value]")];
+  const rows = [
+    ...table.querySelectorAll<HTMLTableRowElement>(
+      "tbody tr[data-table-search-value]",
+    ),
+  ];
   const pagination = createPagination(footer);
 
   // Apply the search to all records before selecting the visible page.

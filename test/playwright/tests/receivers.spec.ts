@@ -232,7 +232,9 @@ test("dismiss the receiver icon picker", async ({
   const editor = dialog.locator("form[data-kind=webhook]");
   const picker = editor.locator("[data-icon-toggle]");
   const panel = editor.locator("[data-icon-panel]");
-  const search = editor.getByRole("searchbox", { name: "Search receiver logos" });
+  const search = editor.getByRole("searchbox", {
+    name: "Search receiver logos",
+  });
   const name = editor.locator('[name="name"]');
 
   await picker.click();
@@ -301,7 +303,9 @@ test("upload and replace a receiver icon", async ({
   );
   await expect
     .poll(() =>
-      editor.locator("[data-icon-preview] img").evaluate((node) => (node as HTMLImageElement).naturalWidth),
+      editor
+        .locator("[data-icon-preview] img")
+        .evaluate((node) => (node as HTMLImageElement).naturalWidth),
     )
     .toBeGreaterThan(0);
   expect(externalRequests).toBe(0);
@@ -333,7 +337,10 @@ test("upload and replace a receiver icon", async ({
 });
 
 // The actual SVG endpoint must isolate original, potentially active artwork.
-test("isolate receiver SVG content", async ({ page, dashboard: _dashboard }) => {
+test("isolate receiver SVG content", async ({
+  page,
+  dashboard: _dashboard,
+}) => {
   const groups = await page.request.get("/api/v1/groups");
   expect(groups.ok()).toBeTruthy();
   const entries = (await groups.json()) as { id: string; name: string }[];
@@ -345,7 +352,10 @@ test("isolate receiver SVG content", async ({ page, dashboard: _dashboard }) => 
   let externalRequests = 0;
   await page.route(probe, async (route) => {
     externalRequests++;
-    await route.fulfill({ contentType: "text/css", body: "circle { fill: red; }" });
+    await route.fulfill({
+      contentType: "text/css",
+      body: "circle { fill: red; }",
+    });
   });
   const artwork = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" onload="parent.document.documentElement.setAttribute('data-svg-executed','yes')"><script>parent.document.documentElement.setAttribute('data-svg-executed','yes')</script><style>@import url("${probe}");</style><circle cx="12" cy="12" r="8"/></svg>`;
 
@@ -360,17 +370,31 @@ test("isolate receiver SVG content", async ({ page, dashboard: _dashboard }) => 
   });
   const preview = editor.locator("[data-icon-preview] img");
   await expect(preview).toHaveAttribute("src", /^data:image\/svg\+xml;base64,/);
-  await expect.poll(() => preview.evaluate((node) => (node as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
-  expect(await page.locator("html").getAttribute("data-svg-executed")).toBeNull();
+  await expect
+    .poll(() =>
+      preview.evaluate((node) => (node as HTMLImageElement).naturalWidth),
+    )
+    .toBeGreaterThan(0);
+  expect(
+    await page.locator("html").getAttribute("data-svg-executed"),
+  ).toBeNull();
   expect(externalRequests).toBe(0);
 
   await editor.getByRole("button", { name: "Save changes" }).click();
   await expect(page).toHaveURL(`/groups/${group.id}/receivers`);
-  const row = page.getByRole("row").filter({ has: page.getByRole("link", { name: "Edit receiver Slack" }) });
+  const row = page
+    .getByRole("row")
+    .filter({ has: page.getByRole("link", { name: "Edit receiver Slack" }) });
   const image = row.locator(".receiver-display-icon img");
   await expect(image).toHaveAttribute("src", /\/receiver-icons\//);
-  await expect.poll(() => image.evaluate((node) => (node as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
-  expect(await page.locator("html").getAttribute("data-svg-executed")).toBeNull();
+  await expect
+    .poll(() =>
+      image.evaluate((node) => (node as HTMLImageElement).naturalWidth),
+    )
+    .toBeGreaterThan(0);
+  expect(
+    await page.locator("html").getAttribute("data-svg-executed"),
+  ).toBeNull();
   expect(externalRequests).toBe(0);
 
   const src = await image.getAttribute("src");
@@ -380,7 +404,9 @@ test("isolate receiver SVG content", async ({ page, dashboard: _dashboard }) => 
   expect(response.ok()).toBeTruthy();
   expect(response.headers()["content-type"]).toContain("image/svg+xml");
   expect(response.headers()["content-disposition"]).toBe("attachment");
-  expect(response.headers()["content-security-policy"]).toContain("default-src 'none'");
+  expect(response.headers()["content-security-policy"]).toContain(
+    "default-src 'none'",
+  );
   expect(response.headers()["content-security-policy"]).toContain("sandbox");
   expect(response.headers()["x-content-type-options"]).toBe("nosniff");
   expect(await response.text()).toBe(artwork);
