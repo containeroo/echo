@@ -5,7 +5,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"go.yaml.in/yaml/v3"
+	"go.yaml.in/yaml/v4"
 )
 
 func TestSpecification(t *testing.T) {
@@ -21,7 +21,7 @@ func TestSpecification(t *testing.T) {
 			Servers []apiServer          `yaml:"servers"`
 			Paths   map[string]yaml.Node `yaml:"paths"`
 		}
-		require.NoError(t, yaml.Unmarshal(data, &doc))
+		require.NoError(t, yaml.Load(data, &doc))
 		require.Len(t, doc.Servers, 1)
 		assert.Equal(t, "https://echo.example.org/hb/api/v1", doc.Servers[0].URL)
 		assert.Contains(t, doc.Paths, "/groups/{group}/signals/{id}")
@@ -39,7 +39,7 @@ func TestSpecification(t *testing.T) {
 		var doc struct {
 			Servers []apiServer `yaml:"servers"`
 		}
-		require.NoError(t, yaml.Unmarshal(data, &doc))
+		require.NoError(t, yaml.Load(data, &doc))
 		require.Len(t, doc.Servers, 1)
 		assert.Equal(t, "/api/v1", doc.Servers[0].URL)
 	})

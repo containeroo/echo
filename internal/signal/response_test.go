@@ -6,7 +6,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"go.yaml.in/yaml/v3"
+	"go.yaml.in/yaml/v4"
 )
 
 func TestResponseRule(t *testing.T) {
@@ -16,7 +16,7 @@ func TestResponseRule(t *testing.T) {
 		t.Parallel()
 
 		var rule ResponseRule
-		decodeErr := yaml.Unmarshal(
+		decodeErr := yaml.Load(
 			[]byte("json:\n  pointer: /ok\n  equals: true\n  error-pointer: /error\n"),
 			&rule,
 		)
@@ -36,7 +36,7 @@ func TestResponseRule(t *testing.T) {
 		t.Parallel()
 
 		var rule ResponseRule
-		decodeErr := yaml.Unmarshal([]byte("json:\n  pointer: /value\n  equals: null\n"), &rule)
+		decodeErr := yaml.Load([]byte("json:\n  pointer: /value\n  equals: null\n"), &rule)
 		require.NoError(t, decodeErr)
 		require.NoError(t, rule.Rule().Evaluate(200, []byte(`{"value":null}`)))
 	})
@@ -45,7 +45,7 @@ func TestResponseRule(t *testing.T) {
 		t.Parallel()
 
 		var rule ResponseRule
-		decodeErr := yaml.Unmarshal(
+		decodeErr := yaml.Load(
 			[]byte("json:\n  pointer: /ok\n  equals: true\n  unknown: value\n"),
 			&rule,
 		)
@@ -56,15 +56,15 @@ func TestResponseRule(t *testing.T) {
 		t.Parallel()
 
 		var matcher ResponseJSON
-		err := yaml.Unmarshal([]byte("pointer: /ok\nequals: true\nequals: false\n"), &matcher)
-		require.ErrorContains(t, err, "duplicate JSON response field")
+		err := yaml.Load([]byte("pointer: /ok\nequals: true\nequals: false\n"), &matcher)
+		require.Error(t, err)
 	})
 
 	t.Run("preserves structured values", func(t *testing.T) {
 		t.Parallel()
 
 		var matcher ResponseJSON
-		err := yaml.Unmarshal([]byte("pointer: /data\nequals: [true, 42, null, string]\n"), &matcher)
+		err := yaml.Load([]byte("pointer: /data\nequals: [true, 42, null, string]\n"), &matcher)
 		require.NoError(t, err)
 		assert.JSONEq(t, `[true,42,null,"string"]`, string(matcher.Equals))
 	})

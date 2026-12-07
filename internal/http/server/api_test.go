@@ -16,7 +16,7 @@ import (
 	"github.com/containeroo/echo/internal/signal"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"go.yaml.in/yaml/v3"
+	"go.yaml.in/yaml/v4"
 )
 
 // apiTokenFixture authenticates one fixture token without browser fallback.
@@ -276,7 +276,7 @@ func TestOpenAPIRouteCoverage(t *testing.T) {
 		var spec struct {
 			Paths map[string]map[string]yaml.Node `yaml:"paths"`
 		}
-		require.NoError(t, yaml.Unmarshal(document, &spec))
+		require.NoError(t, yaml.Load(document, &spec))
 
 		documented := make(map[string]struct{})
 		for path, operations := range spec.Paths {

@@ -2,12 +2,10 @@
 package templates
 
 import (
-	"bytes"
 	"embed"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"os"
 	"path"
@@ -15,7 +13,7 @@ import (
 	"strings"
 
 	"github.com/containeroo/echo/internal/signal"
-	"go.yaml.in/yaml/v3"
+	"go.yaml.in/yaml/v4"
 )
 
 // files contains the bundled preset directories.
@@ -171,15 +169,9 @@ func loadPreset(source fs.FS, kind signal.ReceiverKind, id string) (Preset, erro
 	if err != nil {
 		return Preset{}, err
 	}
-	decoder := yaml.NewDecoder(bytes.NewReader(data))
-	decoder.KnownFields(true)
 	var p Preset
-	if err := decoder.Decode(&p); err != nil {
+	if err := yaml.Load(data, &p, yaml.WithKnownFields(), yaml.WithUniqueKeys()); err != nil {
 		return p, err
-	}
-	var extra any
-	if err := decoder.Decode(&extra); err != io.EOF {
-		return p, errors.New("expected one YAML document")
 	}
 	p.ID = id
 	if strings.TrimSpace(p.Name) == "" {

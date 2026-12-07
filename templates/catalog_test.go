@@ -69,6 +69,15 @@ func TestLoad(t *testing.T) {
 		require.Error(t, err)
 	})
 
+	t.Run("rejects duplicate YAML fields", func(t *testing.T) {
+		t.Parallel()
+
+		dir := t.TempDir()
+		writePreset(t, dir, "name: First\nname: Second\n")
+		_, err := Load([]string{dir})
+		require.Error(t, err)
+	})
+
 	t.Run("rejects multiple documents", func(t *testing.T) {
 		t.Parallel()
 

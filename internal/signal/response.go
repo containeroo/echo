@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/containeroo/notifykit/response"
-	"go.yaml.in/yaml/v3"
+	"go.yaml.in/yaml/v4"
 )
 
 const (
@@ -68,9 +68,9 @@ func (r *ResponseJSON) UnmarshalYAML(node *yaml.Node) error {
 func (r *ResponseJSON) decodeField(key string, value *yaml.Node) error {
 	switch key {
 	case "pointer":
-		return value.Decode(&r.Pointer)
+		return value.Load(&r.Pointer)
 	case "error-pointer":
-		return value.Decode(&r.ErrorPointer)
+		return value.Load(&r.ErrorPointer)
 	case "equals":
 		encoded, err := decodeJSONValue(value)
 		if err != nil {
@@ -86,7 +86,7 @@ func (r *ResponseJSON) decodeField(key string, value *yaml.Node) error {
 // decodeJSONValue preserves the YAML scalar or collection type in its JSON representation.
 func decodeJSONValue(node *yaml.Node) (json.RawMessage, error) {
 	var decoded any
-	if err := node.Decode(&decoded); err != nil {
+	if err := node.Load(&decoded); err != nil {
 		return nil, err
 	}
 	return json.Marshal(decoded)
