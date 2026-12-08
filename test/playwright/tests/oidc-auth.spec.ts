@@ -113,6 +113,17 @@ test("Keycloak OIDC enforces state, group claims, account permissions and sessio
       maxRedirects: 0,
     });
     expect(logout.status()).toBe(303);
+    await externalPage.goto(`${stack.origin}/login?continue=1`);
+    const card = externalPage.locator(".auth-card");
+    await expect(
+      card.getByRole("heading", { name: "Continue to Echo" }),
+    ).toBeVisible();
+    await expect(
+      card.getByText("Sign in with your identity provider to access Echo."),
+    ).toBeVisible();
+    await expect(
+      card.getByRole("link", { name: "Continue", exact: true }),
+    ).toHaveAttribute("href", "/");
     expect(
       (await member.request.get(`${stack.origin}/api/v1/groups`)).status(),
     ).toBe(401);

@@ -975,20 +975,26 @@ main form [role="alert"]:empty {
 .run-results {
   grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
 }
-.anonymous-page {
-  max-width: 34rem;
-  padding-top: 4rem;
+/* Share the same compact layout across unauthenticated pages. */
+main.anonymous-page {
+  width: min(100%, 30rem);
+  margin-inline: auto;
+  padding-inline: clamp(1rem, 4vw, 1.5rem);
+  padding-block: clamp(2rem, 8vh, 4rem) 3rem;
 }
 .auth-card {
-  padding: 1.5rem;
+  display: grid;
+  gap: 1rem;
+  padding: clamp(1.25rem, 4vw, 1.75rem);
 }
 .auth-card h1 {
-  margin-bottom: 0.4rem;
+  font-size: 1.5rem;
+  line-height: 1.25;
+  letter-spacing: -0.025em;
 }
 .auth-card form {
   display: grid;
   gap: 0.9rem;
-  margin-top: 1.2rem;
 }
 .auth-card label {
   display: grid;
@@ -997,6 +1003,13 @@ main form [role="alert"]:empty {
 }
 .auth-card input {
   width: 100%;
+}
+.auth-card .primary-action {
+  width: 100%;
+  min-height: 2.6rem;
+}
+.auth-card > .notice {
+  margin-bottom: 0;
 }
 .page-password > section {
   max-width: 47rem;
@@ -1428,12 +1441,6 @@ dialog {
 .page-password section {
   border-color: var(--echo-border);
   background: var(--echo-panel);
-}
-.auth-card {
-  padding: 1.7rem;
-}
-.anonymous-page {
-  max-width: 29rem;
 }
 @media (max-width: 780px) {
   main {
