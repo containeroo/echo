@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { expect, type Page } from "@playwright/test";
 import type { EchoStack } from "./stack";
 
-// External modes do not issue a session during setup; explicitly use local recovery.
+// Verify setup signs in the initial administrator, then exercise explicit local recovery.
 export async function setupRecovery(
   page: Page,
   stack: EchoStack,
@@ -19,7 +19,26 @@ export async function setupRecovery(
       response.request().method() === "POST",
   );
   await page.getByRole("button", { name: "Create administrator" }).click();
-  expect((await submitted).status()).toBe(303);
+  const response = await submitted;
+  expect(response.status()).toBe(303);
+  expect(response.headers().location).toBe("/");
+  await expect(page).toHaveURL(`${stack.origin}/`);
+  await expect(
+    page.getByRole("heading", { name: "Signals", exact: true }),
+  ).toBeVisible();
+  expect(
+    (await page.request.get(`${stack.origin}/api/v1/admin/users`)).status(),
+  ).toBe(200);
+
+  // Revoke the setup session and verify that explicit local recovery still works.
+  const logout = await page.request.post(`${stack.origin}/logout`, {
+    headers: { Origin: stack.origin },
+    maxRedirects: 0,
+  });
+  expect(logout.status()).toBe(303);
+  expect(
+    (await page.request.get(`${stack.origin}/api/v1/groups`)).status(),
+  ).toBe(401);
   await page.goto(`${stack.origin}/auth/local`);
   await page.locator("[name=username]").fill("admin");
   await page.locator("[name=password]").fill(password);

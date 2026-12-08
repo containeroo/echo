@@ -43,7 +43,7 @@ func newLocal(repository Repository, manager session.Manager[User]) local.Servic
 	}
 }
 
-// SetupLocal atomically provisions the initial administrator and issues a session in local mode.
+// SetupLocal atomically provisions the initial administrator and issues its first local session.
 func (s *Service) SetupLocal(w http.ResponseWriter, r *http.Request, token, username, password string) error {
 	if !s.SetupRequired() {
 		return accounts.ErrSetupComplete
@@ -92,10 +92,6 @@ func (s *Service) SetupLocal(w http.ResponseWriter, r *http.Request, token, user
 		"event", "initial_setup_completed",
 	)
 
-	// External deployments must explicitly choose provider sign-in or local recovery.
-	if s.mode != appkitauth.ModeLocal {
-		return nil
-	}
 	// A setup commit cannot be rolled back if issuing a session fails; normal login remains available.
 	sessionToken, err := s.sessions.Start(r.Context(), user)
 	if err != nil {

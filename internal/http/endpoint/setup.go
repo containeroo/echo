@@ -40,7 +40,7 @@ func SetupLocal(identity *auth.Service, pages *Pages) http.HandlerFunc {
 
 		err := identity.SetupLocal(w, r, r.FormValue("setupToken"), r.FormValue("username"), password)
 		if err == nil {
-			redirectAfterAuthForm(w, r, identity, pages, "/")
+			pages.redirect(w, r, "/")
 			return
 		}
 		if errors.Is(err, accounts.ErrSetupComplete) {

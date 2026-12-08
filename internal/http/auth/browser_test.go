@@ -168,7 +168,9 @@ func TestNew(t *testing.T) {
 			"correct-password",
 		)
 		require.NoError(t, setupLocalErr)
-		assert.Empty(t, response.Result().Cookies())
+		cookies := response.Result().Cookies()
+		require.Len(t, cookies, 1)
+		assert.Equal(t, cookieName, cookies[0].Name)
 		assert.False(t, service.SetupRequired())
 
 		request.RemoteAddr = "127.0.0.1:12345"
@@ -177,6 +179,13 @@ func TestNew(t *testing.T) {
 		user, err := service.Authenticate(request)
 		require.NoError(t, err)
 		assert.Equal(t, "alice", user.Name)
+
+		// The setup session takes precedence over the proxy identity.
+		request.AddCookie(cookies[0])
+		user, err = service.Authenticate(request)
+		require.NoError(t, err)
+		assert.Equal(t, "founder", user.Name)
+		assert.True(t, user.Local)
 	})
 
 	t.Run("rejects fresh external setup without registration or recovery", func(t *testing.T) {

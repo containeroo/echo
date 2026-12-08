@@ -367,3 +367,51 @@ func TestRecoveryDuringOIDCOutage(t *testing.T) {
 
 	})
 }
+
+func TestOIDCSetupSession(t *testing.T) {
+	t.Parallel()
+
+	t.Run("setup signs in without provider discovery", func(t *testing.T) {
+		t.Parallel()
+
+		store := authStore(t)
+		cfg := localConfig()
+		cfg.Mode = appkitauth.ModeOIDC
+		cfg.LocalLogin = true
+		cfg.OIDC.Issuer = "http://127.0.0.1:1"
+		cfg.PublicURL = "https://echo.example/ui"
+		cfg.RoutePrefix = "/ui"
+		service, err := New(t.Context(), cfg, store)
+		require.NoError(t, err)
+
+		setup := httptest.NewRecorder()
+		request := httptest.NewRequest(http.MethodPost, "/ui/setup", nil)
+		require.NoError(t, service.SetupLocal(setup, request, testSetupToken, "admin", "correct-password"))
+		assert.False(t, service.SetupRequired())
+		assert.Nil(t, service.oidc)
+
+		cookies := setup.Result().Cookies()
+		require.Len(t, cookies, 1)
+		cookie := cookies[0]
+		assert.Equal(t, cookieName, cookie.Name)
+		assert.Equal(t, "/ui", cookie.Path)
+		assert.True(t, cookie.HttpOnly)
+		assert.True(t, cookie.Secure)
+		assert.Equal(t, http.SameSiteLaxMode, cookie.SameSite)
+
+		// Another replica can accept the setup session without contacting the provider.
+		service, err = New(t.Context(), cfg, store)
+		require.NoError(t, err)
+		request = httptest.NewRequest(http.MethodGet, "/ui/", nil)
+		request.AddCookie(cookie)
+		user, err := service.Authenticate(request)
+		require.NoError(t, err)
+		assert.Equal(t, "admin", user.Name)
+		assert.True(t, user.Local)
+		assert.Nil(t, service.oidc)
+
+		require.NoError(t, service.Logout(httptest.NewRecorder(), request))
+		_, err = service.Authenticate(request)
+		require.ErrorIs(t, err, appkitauth.ErrUnauthenticated)
+	})
+}

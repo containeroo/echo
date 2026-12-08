@@ -163,7 +163,14 @@ func TestExternalSetup(t *testing.T) {
 			"correct-password",
 		)
 		require.NoError(t, setupLocalErr)
-		assert.Empty(t, response.Result().Cookies())
+		setupCookies := response.Result().Cookies()
+		require.Len(t, setupCookies, 1)
+		setupRequest := httptest.NewRequest(http.MethodGet, "/", nil)
+		setupRequest.AddCookie(setupCookies[0])
+		owner, err := service.Authenticate(setupRequest)
+		require.NoError(t, err)
+		assert.Equal(t, "owner", owner.Name)
+		assert.True(t, owner.Local)
 
 		request.RemoteAddr = "127.0.0.1:1234"
 		request.Header.Set("X-Forwarded-User", "external-owner")
@@ -185,7 +192,7 @@ func TestExternalSetup(t *testing.T) {
 		require.Len(t, login.Result().Cookies(), 1)
 
 		recoveryRequest.AddCookie(login.Result().Cookies()[0])
-		owner, err := service.Authenticate(recoveryRequest)
+		owner, err = service.Authenticate(recoveryRequest)
 		require.NoError(t, err)
 		assert.True(t, owner.Local)
 
@@ -203,6 +210,9 @@ func TestExternalSetup(t *testing.T) {
 		cfg.SetupToken = ""
 		service, err = New(t.Context(), cfg, store)
 		require.NoError(t, err)
+
+		_, err = service.Authenticate(setupRequest)
+		require.ErrorIs(t, err, appkitauth.ErrUnauthenticated)
 
 		actor, err := service.Authenticate(request)
 		require.NoError(t, err)

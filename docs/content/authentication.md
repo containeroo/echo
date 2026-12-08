@@ -15,11 +15,11 @@ Machine clients use [API tokens](api-tokens.md); signal reports use their own op
 1. Generate a setup token with `openssl rand -hex 32` and set `ECHO__SETUP_TOKEN` before startup.
 2. For OIDC or proxy mode, set `ECHO__LOCAL_LOGIN=true`. A fresh database in external mode requires this setting.
 3. Open `/setup` (under your route prefix, if configured) and create the initial administrator.
-4. In external mode, sign in with the local administrator at `/auth/local`.
+4. Echo automatically signs you in as the initial local administrator and opens the dashboard, including in OIDC and proxy modes. For subsequent local sign-ins, use `/auth/local`.
 5. Sign in through the external provider in a separate browser session. Approve or link the verified external identity in **Administration → Users**. Ensure that the external identity is linked to an administrator account or explicitly promote the intended account.
 6. Verify administrator access through the external provider before optionally disabling local recovery.
 
-The setup endpoint is disabled after the first administrator is created. Keep recovery credentials secure. With local recovery enabled, OIDC discovery is deferred until external login is requested, so a provider outage does not prevent local administration.
+The setup endpoint is disabled after the first administrator is created. The initial session uses the same lifetime, cookie protection and revocation rules as regular local sessions. Disabling local recovery in external mode also prevents the initial session from authenticating. Keep recovery credentials secure. With local recovery enabled, OIDC discovery is deferred until external login is requested, so a provider outage does not prevent local administration.
 
 ## OIDC
 
@@ -75,7 +75,7 @@ ECHO__ALLOWED_GROUPS: echo-users
 
 The CIDR and headers are examples; replace them with the actual immediate proxy peer addresses and verified header names. Use the narrowest practical CIDRs. Never trust forwarded identity headers from arbitrary clients or expose an alternate route that bypasses the authentication boundary. Restrict direct access with firewall rules or Kubernetes NetworkPolicy. A proxy should forward the public host and preserve the application route prefix.
 
-The gateway may need separate routing rules for `/ping/...` and bearer-authenticated API clients: these endpoints have their own authentication semantics and should not require interactive sign-in. Keep identity headers stripped on unauthenticated routes. Restrict local recovery access to authorized operators.
+The gateway may need separate routing rules for `/ping/...` and bearer-authenticated API clients: these endpoints have their own authentication semantics and should not require interactive sign-in. Keep identity headers stripped on unauthenticated routes. Restrict local recovery access to authorized operators. If the gateway requires an external login on every browser route, it will also require that login before forwarding setup and local recovery requests; Echo cannot bypass that gateway policy.
 
 ## Registration and permissions
 
