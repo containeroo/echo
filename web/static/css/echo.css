@@ -2514,21 +2514,28 @@ input[type="checkbox"]:disabled {
     overflow: hidden;
     white-space: nowrap;
   }
-  .schedule-fields {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--form-gap);
-    align-items: start;
-  }
-  .schedule-fields [data-cron] {
-    grid-column: 1/-1;
-  }
 }
-@media (max-width: 480px) {
-  .schedule-fields {
-    display: grid;
-    gap: var(--form-gap);
-  }
+.schedule-fields,
+.cron-preview {
+  display: grid;
+  gap: var(--form-gap);
+}
+.schedule-fields [data-cron] {
+  gap: var(--form-gap);
+}
+.schedule-fields [data-cron] label + label {
+  margin-top: 0;
+}
+.cron-preview button {
+  justify-self: start;
+}
+.cron-preview output {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.cron-preview output:empty {
+  display: none;
 }
 .schedule-switch label {
   position: relative;

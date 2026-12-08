@@ -203,11 +203,6 @@
                 value="{{if and .SignalEdit .SignalEdit.Timezone}}{{.SignalEdit.Timezone}}{{else}}UTC{{end}}"
               />
             </label>
-            <button
-              type="button"
-              data-preview
-            >Preview next three runs</button>
-            <output aria-live="polite"></output>
           </fieldset>
           <label>
             Grace period
@@ -218,6 +213,17 @@
             /><small>Extra time after a scheduled ping before Echo marks the signal
               Missing.</small>
           </label>
+          <div
+            class="cron-preview"
+            data-cron-preview
+            {{if not (and .SignalEdit .SignalEdit.Cron)}}hidden{{end}}
+          >
+            <button
+              type="button"
+              data-preview
+            >Preview next three runs</button>
+            <output aria-live="polite"></output>
+          </div>
         </div>
       </div>
       <div

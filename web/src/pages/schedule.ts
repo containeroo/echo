@@ -10,7 +10,8 @@ export function initSchedules(): void {
   function initSchedule(form: HTMLFormElement) {
     const interval = required(form, "[data-interval]", HTMLFieldSetElement);
     const cron = required(form, "[data-cron]", HTMLFieldSetElement);
-    const preview = required(form, "output", HTMLOutputElement);
+    const previewSection = required(form, "[data-cron-preview]", HTMLDivElement);
+    const preview = required(previewSection, "output", HTMLOutputElement);
     let request: AbortController | undefined;
 
     function updateSchedule() {
@@ -19,6 +20,7 @@ export function initSchedules(): void {
           ?.value === "cron";
       interval.hidden = interval.disabled = usesCron;
       cron.hidden = cron.disabled = !usesCron;
+      previewSection.hidden = !usesCron;
       request?.abort();
       preview.textContent = "";
     }
@@ -56,7 +58,7 @@ export function initSchedules(): void {
             Array.isArray(result) &&
             result.every((value) => typeof value === "string")
           ) {
-            preview.textContent = result.join(" · ");
+            preview.textContent = result.join("\n");
             return;
           }
           const error = object(result)?.error;
