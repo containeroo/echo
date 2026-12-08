@@ -211,7 +211,7 @@
                   class="schedule-cell"
                 >
                   {{if .Cron}}
-                    <span><code>{{.Cron}}</code> <span class="muted">{{.Timezone}}</span></span>
+                    <span>{{.Cron}} <span class="muted">{{.Timezone}}</span></span>
                   {{else}}
                     <span>Every <span data-compact-duration>{{.ExpectedEvery}}</span>
                     </span>
