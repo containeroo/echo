@@ -9,14 +9,15 @@ export function showToast(
   kind: ToastKind,
   title: string,
   message: string,
+  host: HTMLElement = document.body,
 ): void {
-  let region = document.querySelector<HTMLElement>("[data-toast-region]");
+  let region = host.querySelector<HTMLElement>(":scope > [data-toast-region]");
   if (!region) {
     region = document.createElement("section");
     region.className = "toast-region";
     region.dataset.toastRegion = "";
     region.setAttribute("aria-label", "Notifications");
-    document.body.append(region);
+    host.append(region);
   }
 
   const toast = document.createElement("div");

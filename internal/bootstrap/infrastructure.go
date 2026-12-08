@@ -50,6 +50,7 @@ func NewInfrastructure(ctx context.Context, cfg cli.Flags, logger *slog.Logger, 
 	}
 
 	sender := notification.NewSender(version)
+	sender.SetLogger(logger.With("component", "notification"))
 	sender.SetPublicURL(cfg.Server.PublicURL, cfg.Server.RoutePrefix)
 
 	workers := store.DeliveryWorkerLimit(cfg.DeliveryWorkers)

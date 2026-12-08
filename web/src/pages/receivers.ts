@@ -304,6 +304,9 @@ async function testReceiver(
   const url = button.dataset.testReceiver;
   if (!url || button.disabled) return;
   const name = button.dataset.testReceiverName || "Receiver";
+  // Modal dialogs occupy the top layer, above ordinary page-level notifications.
+  const host =
+    button.closest<HTMLDialogElement>("dialog[open]") ?? document.body;
   button.disabled = true;
   button.setAttribute("aria-busy", "true");
 
@@ -319,6 +322,7 @@ async function testReceiver(
         "success",
         "Test notification sent",
         `${name} accepted the test notification.`,
+        host,
       );
       return;
     }
@@ -333,12 +337,14 @@ async function testReceiver(
       typeof problem?.error === "string"
         ? problem.error
         : "Unable to send test.",
+      host,
     );
   } catch {
     showToast(
       "error",
       `Test result unavailable · ${name}`,
       "Check the destination before retrying.",
+      host,
     );
   } finally {
     button.disabled = false;

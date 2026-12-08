@@ -59,6 +59,56 @@ test("show and dismiss a receiver test failure", async ({
   await expect(toast).toHaveCount(0);
 });
 
+// Testing saved settings from the editor leaves unsaved fields and the editor intact.
+test("send a receiver test from the editor", async ({
+  page,
+  dashboard: _dashboard,
+}) => {
+  const groups = await page.request.get("/api/v1/groups");
+  const entries = (await groups.json()) as { id: string; name: string }[];
+  const group = entries.find((entry) => entry.name === "Infrastructure");
+  if (!group) throw new Error("Missing Infrastructure group");
+  await page.goto(`/groups/${group.id}/receivers`);
+  await page.getByRole("link", { name: "Edit receiver Slack" }).click();
+  const editor = page.locator("#receiver-editor");
+  const name = editor.locator('input[name="name"]');
+  await name.fill("Unsaved name");
+  const button = editor.getByRole("button", { name: "Send test to Slack" });
+  await button.click();
+  const dialog = page.getByRole("dialog", { name: "Test receiver" });
+  await expect(dialog).toContainText("Save any changes first to test them.");
+  await dialog.getByRole("combobox", { name: "Event" }).selectOption("restored");
+  await page.route("**/receivers/*/test", async (route) => {
+    expect(route.request().postData()).toBe("event=restored");
+    await route.fulfill({ status: 204 });
+  });
+  await dialog.getByRole("button", { name: "Send test", exact: true }).click();
+  await expect(editor.locator("[data-toast-kind=success]")).toContainText(
+    "Slack accepted the test notification.",
+  );
+  await expect(editor).toBeVisible();
+  await expect(name).toHaveValue("Unsaved name");
+  await expect(button).toBeEnabled();
+  await editor.getByRole("button", { name: "Dismiss notification" }).click();
+
+  await page.unroute("**/receivers/*/test");
+  await page.route("**/receivers/*/test", (route) =>
+    route.fulfill({
+      status: 502,
+      json: {
+        error: "Response validation failed (HTTP 200): channel_not_found.",
+      },
+    }),
+  );
+  await button.click();
+  await dialog.getByRole("button", { name: "Send test", exact: true }).click();
+  const toast = editor.locator("[data-toast-kind=error]");
+  await expect(toast.getByRole("alert")).toContainText("channel_not_found");
+  await toast.getByRole("button", { name: "Dismiss notification" }).click();
+  await expect(toast).toHaveCount(0);
+  await expect(name).toHaveValue("Unsaved name");
+});
+
 // Applying a preset copies editable defaults; preview does not contact the destination.
 test("configure Slack Bot and preview a restored notification", async ({
   page,

@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io/fs"
 	"log/slog"
@@ -10,6 +11,7 @@ import (
 	"github.com/containeroo/echo/internal/http/endpoint"
 	"github.com/containeroo/echo/internal/http/server"
 	"github.com/containeroo/echo/internal/notification"
+	"github.com/containeroo/echo/internal/secret"
 	"github.com/containeroo/echo/internal/signal"
 	presets "github.com/containeroo/echo/templates"
 	themes "github.com/containeroo/themekit"
@@ -77,9 +79,13 @@ func NewHTTPConfig(
 		Secrets:        infrastructure.store,
 		Tokens:         infrastructure.store,
 		TestReceiver: func(ctx context.Context, id string, kind signal.EventKind) error {
-			return application.signals.TestReceiver(ctx, id, func(ctx context.Context, receiver signal.Receiver) error {
+			err := application.signals.TestReceiver(ctx, id, func(ctx context.Context, receiver signal.Receiver) error {
 				return sendTest(ctx, receiver, kind)
 			})
+			if errors.Is(err, secret.ErrUnavailable) {
+				logger.WarnContext(ctx, "receiver test failed", "event", "receiver_test_failed", "receiver_id", id, "notification_event", kind, "reason", "secret_unavailable")
+			}
+			return err
 		},
 	}, nil
 }

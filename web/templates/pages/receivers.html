@@ -139,7 +139,7 @@
       aria-labelledby="receiver-test-heading"
     >
       <h2 id="receiver-test-heading">Test receiver</h2>
-      <p class="muted">Send a test notification using saved settings. No signal history will change.</p>
+      <p class="muted">Send a test notification using saved settings. Save any changes first to test them. No signal history will change.</p>
       <label>
         Event
         <select data-test-event>
@@ -531,6 +531,17 @@
               >{{template "ui-trash"}} Delete</button>
             {{end}}
             <span class="footer-spacer"></span>
+            {{if .ReceiverEdit}}
+              <button
+                type="button"
+                class="secondary-action"
+                data-test-receiver="{{.Prefix}}{{.ScopePath}}/receivers/{{.ReceiverEdit.ID}}/test"
+                data-test-receiver-name="{{.ReceiverEdit.Name}}"
+                aria-label="Send test to {{.ReceiverEdit.Name}}"
+                title="Send a test using saved settings"
+                aria-haspopup="dialog"
+              >{{template "ui-send"}} Test</button>
+            {{end}}
             <button
               type="button"
               class="secondary-action"
@@ -700,6 +711,17 @@
               >{{template "ui-trash"}} Delete</button>
             {{end}}
             <span class="footer-spacer"></span>
+            {{if .ReceiverEdit}}
+              <button
+                type="button"
+                class="secondary-action"
+                data-test-receiver="{{.Prefix}}{{.ScopePath}}/receivers/{{.ReceiverEdit.ID}}/test"
+                data-test-receiver-name="{{.ReceiverEdit.Name}}"
+                aria-label="Send test to {{.ReceiverEdit.Name}}"
+                title="Send a test using saved settings"
+                aria-haspopup="dialog"
+              >{{template "ui-send"}} Test</button>
+            {{end}}
             <button
               type="button"
               class="secondary-action"

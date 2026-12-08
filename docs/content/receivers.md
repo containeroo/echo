@@ -30,9 +30,9 @@ Administrators can add catalog SVGs using `--icon-directory` (see [Configuration
 
 ## Test a receiver
 
-Use **Test** beside a saved receiver to send one notification immediately. It uses the saved destination, templates, secret references and signing key, including the configured HTTP method or SMTP settings. Save changes before testing. Group members and managers can test receivers in their group; only instance administrators can test global receivers.
+Use **Test** beside a saved receiver or in its edit dialog to send one notification immediately. It uses the saved destination, templates, secret references and signing key, including the configured HTTP method or SMTP settings. Group members and managers can test receivers in their group; only instance administrators can test global receivers.
 
-Choose Missing or Signal restored in the Test dialog. Test notifications carry the corresponding actual event status and `.Test = true`, a `[TEST]` rendered title/email subject, and `X-Echo-Test: true` on webhook requests. A custom webhook body may omit the title; the header still distinguishes tests. The test ignores notification preferences, does not change signal state or history, and does not enqueue or retry deliveries. The result reflects configured response acceptance, not whether a person received or read the notification. A failed or interrupted request may still have reached its destination.
+Choose Missing or Signal restored in the Test dialog. Tests always use saved settings; save edits first to test the new configuration. Test notifications carry the corresponding actual event status and `.Test = true`, a `[TEST]` rendered title/email subject, and `X-Echo-Test: true` on webhook requests. A custom webhook body may omit the title; the header still distinguishes tests. The test ignores notification preferences, does not change signal state or history, and does not enqueue or retry deliveries. The result reflects configured response acceptance, not whether a person received or read the notification. A failed or interrupted request may still have reached its destination.
 
 ## Response validation
 
@@ -46,7 +46,7 @@ response:
     error-pointer: /error
 ```
 
-Echo uses NotifyKit's response validator. A manual test displays a dismissible notification with the result, HTTP status when available, and a validation failure reason. If a JSON error pointer is configured, Echo may also display a short identifier-like error code (for example `channel_not_found`). Free-form text and known connection values are suppressed; select an error pointer that contains only non-sensitive diagnostics. Raw response bodies and remote error details are not logged. Normal failed deliveries follow the configured retry schedule. The preview renders an ordinary Missing or Restored example without sending a notification; actual test deliveries retain their `[TEST]` title and test header.
+Echo uses NotifyKit's response validator. A manual test displays a dismissible notification with the result, HTTP status when available, and a validation failure reason. If a JSON error pointer is configured, Echo may also display a short identifier-like error code (for example `channel_not_found`). Free-form text and known connection values are suppressed; select an error pointer that contains only non-sensitive diagnostics. Manual receiver tests log their start and successful completion at DEBUG level and failures at WARN level, including elapsed time, HTTP status when available and the same optional sanitized error code displayed in the UI. Raw response bodies, connection credentials and unfiltered errors are never logged. Normal failed deliveries follow the configured retry schedule. The preview renders an ordinary Missing or Restored example without sending a notification; actual test deliveries retain their `[TEST]` title and test header.
 
 ## Delivery and security
 

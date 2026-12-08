@@ -1,11 +1,13 @@
 package notification
 
 import (
+	"bytes"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -448,6 +450,61 @@ func TestSendTest(t *testing.T) {
 			"missing",
 		)
 		require.Error(t, sendTestErr)
+	})
+}
+
+func TestSendTestLogging(t *testing.T) {
+	t.Parallel()
+
+	t.Run("successful delivery records status and duration", func(t *testing.T) {
+		t.Parallel()
+
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusNoContent)
+		}))
+		defer server.Close()
+		var logs bytes.Buffer
+		sender := NewSender("dev")
+		sender.SetLogger(slog.New(slog.NewJSONHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
+		receiver := signal.Receiver{ID: "ops", Name: "Slack", Kind: "webhook", Settings: signal.ReceiverSettings{URL: server.URL}}
+
+		require.NoError(t, sender.SendTest(t.Context(), receiver, "restored"))
+		assert.Contains(t, logs.String(), `"event":"receiver_test_started"`)
+		assert.Contains(t, logs.String(), `"event":"receiver_test_succeeded"`)
+		assert.Contains(t, logs.String(), `"level":"DEBUG"`)
+		assert.Contains(t, logs.String(), `"status_code":204`)
+		assert.Contains(t, logs.String(), `"duration":`)
+		assert.Contains(t, logs.String(), `"notification_event":"restored"`)
+		assert.NotContains(t, logs.String(), server.URL)
+	})
+
+	t.Run("rejected delivery logs only sanitized diagnostics", func(t *testing.T) {
+		t.Parallel()
+
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = io.WriteString(w, `{"ok":false,"error":"channel_not_found","private":"private_response_body"}`)
+		}))
+		defer server.Close()
+		var logs bytes.Buffer
+		sender := NewSender("dev")
+		sender.SetLogger(slog.New(slog.NewJSONHandler(&logs, nil)))
+		receiver := signal.Receiver{ID: "ops", Name: "Slack", Kind: "webhook", Settings: signal.ReceiverSettings{
+			URL:      server.URL + "/private_path",
+			Headers:  map[string]string{"Authorization": "Bearer private_token"},
+			Response: signal.ResponseRule{JSON: &signal.ResponseJSON{Pointer: "/ok", Equals: json.RawMessage(`true`), ErrorPointer: "/error"}},
+		}}
+
+		require.ErrorIs(t, sender.SendTest(t.Context(), receiver, "missing"), signal.ErrTestDelivery)
+		assert.Contains(t, logs.String(), `"level":"WARN"`)
+		assert.Contains(t, logs.String(), `"event":"receiver_test_failed"`)
+		assert.Contains(t, logs.String(), `"reason":"response_validation_failed"`)
+		assert.Contains(t, logs.String(), `"error_code":"channel_not_found"`)
+		assert.Contains(t, logs.String(), `"status_code":200`)
+		assert.Contains(t, logs.String(), `"receiver_id":"ops"`)
+		assert.NotContains(t, logs.String(), "receiver_test_started")
+		assert.NotContains(t, logs.String(), "private_token")
+		assert.NotContains(t, logs.String(), "private_response_body")
+		assert.NotContains(t, logs.String(), server.URL)
 	})
 }
 

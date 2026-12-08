@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"strings"
@@ -206,6 +207,8 @@ func Validate(r signal.Receiver) error {
 
 // Sender delivers notifications using the running application's build identity.
 type Sender struct {
+	// logger records credential-free manual delivery diagnostics.
+	logger *slog.Logger
 	// userAgent identifies Echo and its build version in outgoing webhook and email messages.
 	userAgent string
 	// publicURL includes the configured route prefix for browser-visible signal links.
@@ -215,8 +218,14 @@ type Sender struct {
 // NewSender creates a notification sender for the supplied application version.
 func NewSender(version string) *Sender {
 	return &Sender{
+		logger:    slog.Default(),
 		userAgent: "echo/" + cmp.Or(strings.TrimSpace(version), "dev"),
 	}
+}
+
+// SetLogger configures the application logger before delivery starts.
+func (s *Sender) SetLogger(logger *slog.Logger) {
+	s.logger = logger
 }
 
 // SetPublicURL configures the signal overview base URL before delivery starts.
@@ -410,21 +419,53 @@ func (s *Sender) SendTest(ctx context.Context, r signal.Receiver, kind signal.Ev
 		return signal.InvalidField("event", "Choose Missing or Signal restored.")
 	}
 
+	started := time.Now()
+	logger := s.logger.With("receiver_id", r.ID, "receiver_name", r.Name, "kind", r.Kind, "notification_event", kind)
+	logger.DebugContext(ctx, "testing receiver", "event", "receiver_test_started")
+
 	id, err := security.Generate()
 	if err != nil {
+		logger.ErrorContext(ctx, "prepare receiver test", "event", "receiver_test_failed", "reason", "test_id_generation_failed")
 		return err
 	}
 
-	event := testNotification(r, id, time.Now().UTC(), kind)
+	event := testNotification(r, id, started.UTC(), kind)
 	result, err := s.send(ctx, r, event)
-	if err != nil {
-		if failure, ok := errors.AsType[*signal.TestDeliveryError](err); ok {
-			return failure
-		}
-		return &signal.TestDeliveryError{StatusCode: result.StatusCode}
+	if err == nil {
+		attrs := testResultAttrs(result.StatusCode, time.Since(started))
+		logger.LogAttrs(ctx, slog.LevelDebug, "receiver test succeeded", append(attrs, slog.String("event", "receiver_test_succeeded"))...)
+		return nil
 	}
 
-	return nil
+	failure, ok := errors.AsType[*signal.TestDeliveryError](err)
+	if !ok {
+		failure = &signal.TestDeliveryError{StatusCode: result.StatusCode}
+	}
+	logTestFailure(ctx, logger, failure, time.Since(started))
+	return failure
+}
+
+// testResultAttrs includes only elapsed time and a valid HTTP response status when available.
+func testResultAttrs(status int, duration time.Duration) []slog.Attr {
+	attrs := []slog.Attr{slog.Duration("duration", duration)}
+	if signal.ValidHTTPStatusCode(status) {
+		attrs = append(attrs, slog.Int("status_code", status))
+	}
+	return attrs
+}
+
+// logTestFailure records only the same sanitized diagnostics exposed to authorized receiver editors.
+func logTestFailure(ctx context.Context, logger *slog.Logger, failure *signal.TestDeliveryError, duration time.Duration) {
+	attrs := append(testResultAttrs(failure.StatusCode, duration), slog.String("event", "receiver_test_failed"))
+	reason := "delivery_failed"
+	if failure.ResponseRejected {
+		reason = "response_validation_failed"
+	}
+	attrs = append(attrs, slog.String("reason", reason))
+	if failure.ErrorCode != "" {
+		attrs = append(attrs, slog.String("error_code", failure.ErrorCode))
+	}
+	logger.LogAttrs(ctx, slog.LevelWarn, "receiver test failed", attrs...)
 }
 
 // testNotification prepares a transient event without changing the receiver configuration.
