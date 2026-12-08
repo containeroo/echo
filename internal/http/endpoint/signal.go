@@ -2,7 +2,6 @@ package endpoint
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"net/url"
@@ -11,13 +10,9 @@ import (
 	"time"
 
 	"github.com/containeroo/echo/internal/group"
-	"github.com/containeroo/echo/internal/http/response"
 	"github.com/containeroo/echo/internal/security"
 	"github.com/containeroo/echo/internal/signal"
 )
-
-// cronPreviewOccurrences sets the number of upcoming schedule occurrences shown.
-const cronPreviewOccurrences = 3
 
 // Dashboard renders configured signals and their current states.
 func Dashboard(repo signal.SignalQueries, p *Pages) http.HandlerFunc {
@@ -271,30 +266,4 @@ func pingHandler(report func(context.Context, string, string) error) http.Handle
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte("OK\n"))
 	}
-}
-
-// CronPreview shows upcoming occurrences using the worker's schedule parser.
-func CronPreview(w http.ResponseWriter, r *http.Request) {
-	q := r.URL.Query()
-
-	s := signal.Schedule{
-		Cron:     q.Get("cron"),
-		Timezone: q.Get("timezone"),
-	}
-
-	var times []string
-	now := time.Now()
-
-	for range cronPreviewOccurrences {
-		next, err := s.NextCron(now)
-		if err != nil {
-			response.Problem(w, http.StatusBadRequest, err.Error(), nil)
-			return
-		}
-		times = append(times, next.Format("Mon 02 Jan 2006 15:04 MST"))
-		now = next
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(times)
 }

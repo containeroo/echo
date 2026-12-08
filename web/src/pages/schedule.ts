@@ -1,74 +1,195 @@
 import { required, optional, field } from "../lib/dom";
 import { object } from "../lib/api";
 
+const previewDelay = 300;
+const scheduleFields = ["cron", "timezone", "grace-period"];
+
+type PreviewRun = {
+  expected: string;
+  deadline: string;
+  month: string;
+  day: string;
+  year: string;
+  weekday: string;
+  time_label: string;
+  deadline_label: string;
+};
+
 // Initialize the interval and cron editor.
 export function initSchedules(): void {
   const form = optional(document, "[data-signal-schedule]", HTMLFormElement);
   if (form) initSchedule(form);
+}
 
-  // Toggle schedule controls and request cron previews.
-  function initSchedule(form: HTMLFormElement) {
-    const interval = required(form, "[data-interval]", HTMLFieldSetElement);
-    const cron = required(form, "[data-cron]", HTMLFieldSetElement);
-    const previewSection = required(form, "[data-cron-preview]", HTMLDivElement);
-    const preview = required(previewSection, "output", HTMLOutputElement);
-    let request: AbortController | undefined;
+// Toggle schedule controls and refresh the server-calculated preview after edits.
+function initSchedule(form: HTMLFormElement): void {
+  const interval = required(form, "[data-interval]", HTMLFieldSetElement);
+  const cron = required(form, "[data-cron]", HTMLFieldSetElement);
+  const section = required(form, "[data-cron-preview]", HTMLDivElement);
+  const summary = required(section, "[data-preview-summary]", HTMLParagraphElement);
+  const status = required(section, "[data-preview-status]", HTMLParagraphElement);
+  const runs = required(section, "[data-preview-runs]", HTMLOListElement);
+  const template = required(section, "[data-preview-run-template]", HTMLTemplateElement);
+  const refresh = required(section, "[data-preview]", HTMLButtonElement);
+  let timer: number | undefined;
+  let request: AbortController | undefined;
 
-    function updateSchedule() {
-      const usesCron =
-        form.querySelector<HTMLInputElement>('input[name="schedule"]:checked')
-          ?.value === "cron";
-      interval.hidden = interval.disabled = usesCron;
-      cron.hidden = cron.disabled = !usesCron;
-      previewSection.hidden = !usesCron;
-      request?.abort();
-      preview.textContent = "";
+  // Clear obsolete results and field errors before starting another request.
+  function clearPreview(): void {
+    window.clearTimeout(timer);
+    request?.abort();
+    request = undefined;
+    runs.replaceChildren();
+    runs.hidden = summary.hidden = true;
+    status.textContent = "";
+    status.classList.remove("sr-only");
+    section.removeAttribute("aria-busy");
+    for (const name of scheduleFields) {
+      field(form, name).removeAttribute("aria-invalid");
+      const error = required(form, `[data-schedule-error="${name}"]`, HTMLElement);
+      error.textContent = "";
+      error.hidden = true;
     }
-
-    // Editing unrelated signal metadata must not discard an existing cron preview.
-    form.addEventListener("input", (event) => {
-      if (
-        event.target instanceof HTMLInputElement &&
-        ["schedule", "cron", "timezone"].includes(event.target.name)
-      ) {
-        updateSchedule();
-      }
-    });
-    updateSchedule();
-
-    required(form, "[data-preview]", HTMLButtonElement).addEventListener(
-      "click",
-      async () => {
-        request?.abort();
-        request = new AbortController();
-        const params = new URLSearchParams({
-          cron: field(form, "cron").value,
-          timezone: field(form, "timezone").value,
-        });
-        try {
-          const response = await fetch(
-            form.dataset.signalSchedule + "?" + params,
-            {
-              signal: request.signal,
-            },
-          );
-          const result: unknown = await response.json();
-          if (
-            response.ok &&
-            Array.isArray(result) &&
-            result.every((value) => typeof value === "string")
-          ) {
-            preview.textContent = result.join("\n");
-            return;
-          }
-          const error = object(result)?.error;
-          preview.textContent =
-            typeof error === "string" ? error : "Preview unavailable.";
-        } catch (error) {
-          if (!(error instanceof DOMException && error.name === "AbortError"))
-            preview.textContent = "Preview unavailable.";
-        }
-      },
-    );
   }
+
+  // Keep local validation messages attached to their respective form fields.
+  function showError(result: unknown): void {
+    const problem = object(result);
+    const fields = object(problem?.problems);
+    let fieldError = false;
+    for (const name of scheduleFields) {
+      const message = fields?.[name];
+      if (typeof message !== "string") continue;
+      const error = required(form, `[data-schedule-error="${name}"]`, HTMLElement);
+      error.textContent = message;
+      error.hidden = false;
+      field(form, name).setAttribute("aria-invalid", "true");
+      fieldError = true;
+    }
+    status.textContent = fieldError
+      ? "Check the schedule settings above."
+      : typeof problem?.error === "string"
+        ? problem.error
+        : "Preview unavailable. Try refreshing.";
+  }
+
+  // Render one coherent result and ignore requests superseded by newer edits.
+  async function loadPreview(): Promise<void> {
+    const controller = new AbortController();
+    request = controller;
+    section.setAttribute("aria-busy", "true");
+    status.textContent = "Calculating upcoming runs…";
+    const expression = field(form, "cron").value.trim();
+    const timezone = field(form, "timezone").value.trim();
+    const params = new URLSearchParams({
+      cron: expression,
+      timezone,
+      "grace-period": field(form, "grace-period").value,
+    });
+    try {
+      const response = await fetch(form.dataset.signalSchedule + "?" + params, {
+        signal: controller.signal,
+        cache: "no-store",
+        headers: { Accept: "application/json" },
+      });
+      const result: unknown = await response.json();
+      if (request !== controller) return;
+      if (!response.ok) {
+        showError(result);
+        return;
+      }
+      if (!Array.isArray(result) || result.length !== 3 || !result.every(isPreviewRun)) {
+        showError(undefined);
+        return;
+      }
+      runs.replaceChildren(...result.map((run, index) => renderRun(template, run, index)));
+      summary.textContent = `${describeCron(expression)} · ${timezone}`;
+      summary.hidden = runs.hidden = false;
+      status.textContent = "Three upcoming runs calculated.";
+      status.classList.add("sr-only");
+    } catch {
+      if (request === controller) showError(undefined);
+    } finally {
+      if (request === controller) section.removeAttribute("aria-busy");
+    }
+  }
+
+  // Schedule an automatic refresh without requesting previews for interval mode.
+  function updateSchedule(immediate = false): void {
+    const usesCron = form.querySelector<HTMLInputElement>('input[name="schedule"]:checked')?.value === "cron";
+    interval.hidden = interval.disabled = usesCron;
+    cron.hidden = cron.disabled = !usesCron;
+    section.hidden = !usesCron;
+    clearPreview();
+    if (!usesCron) return;
+    if (!field(form, "cron").value.trim()) {
+      status.textContent = "Enter a cron expression to preview upcoming runs.";
+      return;
+    }
+    if (immediate) {
+      void loadPreview();
+      return;
+    }
+    status.textContent = "Updating preview…";
+    timer = window.setTimeout(() => void loadPreview(), previewDelay);
+  }
+
+  form.addEventListener("input", (event) => {
+    if (event.target instanceof HTMLInputElement &&
+        (event.target.name === "schedule" || scheduleFields.includes(event.target.name))) {
+      updateSchedule();
+    }
+  });
+  refresh.addEventListener("click", () => updateSchedule(true));
+  updateSchedule(true);
+}
+
+// Verify the preview response before using any values to populate the DOM.
+function isPreviewRun(value: unknown): value is PreviewRun {
+  const run = object(value);
+  return !!run && ["expected", "deadline", "month", "day", "year", "weekday", "time_label", "deadline_label"]
+    .every((key) => typeof run[key] === "string");
+}
+
+// Populate a server-rendered timeline row using text nodes, not HTML strings.
+function renderRun(template: HTMLTemplateElement, run: PreviewRun, index: number): DocumentFragment {
+  const row = template.content.cloneNode(true) as DocumentFragment;
+  for (const key of ["month", "day", "year", "weekday"] as const) {
+    required(row, `[data-run-${key}]`, HTMLElement).textContent = run[key];
+  }
+  required(row, "[data-run-label]", HTMLElement).textContent = index === 0 ? "Next expected ping" : "Expected ping";
+  const expected = required(row, "[data-run-expected]", HTMLTimeElement);
+  expected.dateTime = run.expected;
+  expected.textContent = run.time_label;
+  expected.title = `${run.day} ${run.month} ${run.year} ${run.time_label}`;
+  const deadline = required(row, "[data-run-deadline]", HTMLTimeElement);
+  deadline.dateTime = run.deadline;
+  deadline.textContent = run.deadline_label;
+  return row;
+}
+
+// Describe common validated cron patterns without guessing about complex expressions.
+function describeCron(expression: string): string {
+  const [minute, hour, day, month, weekday] = expression.split(/\s+/);
+  if (day !== "*" || month !== "*" || minute === undefined || hour === undefined || weekday === undefined) return `Cron: ${expression}`;
+  if (hour === "*" && weekday === "*") {
+    if (minute === "*") return "Every minute";
+    if (minute === "0") return "Every hour";
+    if (minute.startsWith("*/")) {
+      const step = Number(minute.slice(2));
+      if ([2, 3, 4, 5, 6, 10, 12, 15, 20, 30].includes(step)) return `Every ${step} minutes`;
+    }
+  }
+  if (!isNumericField(minute, 59) || !isNumericField(hour, 23)) return `Cron: ${expression}`;
+  const time = `${String(Number(hour)).padStart(2, "0")}:${String(Number(minute)).padStart(2, "0")}`;
+  if (weekday === "*") return `Every day at ${time}`;
+  if (weekday === "1-5" || weekday.toUpperCase() === "MON-FRI") return `Weekdays at ${time}`;
+  const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  const name = days.find((day, index) => String(index) === weekday || day.slice(0, 3).toUpperCase() === weekday.toUpperCase());
+  return name ? `Every ${name} at ${time}` : `Cron: ${expression}`;
+}
+
+// Accept only a single numeric cron field when describing fixed wall-clock times.
+function isNumericField(value: string, maximum: number): boolean {
+  return value.length > 0 && [...value].every((char) => char >= "0" && char <= "9") && Number(value) <= maximum;
 }

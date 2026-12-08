@@ -191,17 +191,21 @@
               <input
                 required
                 name="cron"
+                aria-describedby="cron-error"
                 placeholder="0 8 * * 1"
                 value="{{with .SignalEdit}}{{.Cron}}{{end}}"
               />
+              <small class="schedule-error" id="cron-error" data-schedule-error="cron" hidden></small>
             </label>
             <label>
               Timezone
               <input
                 required
                 name="timezone"
+                aria-describedby="timezone-error"
                 value="{{if and .SignalEdit .SignalEdit.Timezone}}{{.SignalEdit.Timezone}}{{else}}UTC{{end}}"
               />
+              <small class="schedule-error" id="timezone-error" data-schedule-error="timezone" hidden></small>
             </label>
           </fieldset>
           <label>
@@ -209,20 +213,48 @@
             <input
               required
               name="grace-period"
+              aria-describedby="grace-help grace-error"
               value="{{if .SignalEdit}}{{.SignalEdit.GracePeriod}}{{else}}0s{{end}}"
-            /><small>Extra time after a scheduled ping before Echo marks the signal
+            />
+            <small id="grace-help">Extra time after a scheduled ping before Echo marks the signal
               Missing.</small>
+            <small class="schedule-error" id="grace-error" data-schedule-error="grace-period" hidden></small>
           </label>
           <div
             class="cron-preview"
             data-cron-preview
             {{if not (and .SignalEdit .SignalEdit.Cron)}}hidden{{end}}
           >
-            <button
-              type="button"
-              data-preview
-            >Preview next three runs</button>
-            <output aria-live="polite"></output>
+            <div class="cron-preview-heading">
+              <h3>
+                <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="5" width="18" height="16" rx="2" />
+                  <path d="M16 3v4M8 3v4M3 10h18m-9 4v3l2 1" />
+                </svg>
+                Upcoming runs
+              </h3>
+              <button type="button" class="cron-preview-refresh" data-preview aria-label="Refresh upcoming runs" title="Refresh upcoming runs">{{template "ui-refresh"}}</button>
+            </div>
+            <p class="cron-preview-summary" data-preview-summary hidden></p>
+            <p class="cron-preview-status" data-preview-status role="status">Enter a cron expression to preview upcoming runs.</p>
+            <ol class="cron-preview-runs" data-preview-runs hidden></ol>
+            <template data-preview-run-template>
+              <li class="cron-preview-run">
+                <div class="cron-preview-date">
+                  <span data-run-month></span>
+                  <strong data-run-day></strong>
+                  <span data-run-year></span>
+                </div>
+                <div class="cron-preview-day">
+                  <strong data-run-weekday></strong>
+                  <small data-run-label></small>
+                </div>
+                <div class="cron-preview-time">
+                  <time data-run-expected></time>
+                  <small>Deadline <time data-run-deadline></time></small>
+                </div>
+              </li>
+            </template>
           </div>
         </div>
       </div>

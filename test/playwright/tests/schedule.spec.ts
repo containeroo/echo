@@ -1,6 +1,6 @@
 import { test, expect } from "../fixtures/echo";
 
-test("keep schedule fields consistent and preview cron runs vertically", async ({
+test("keep schedule fields consistent and automatically preview cron runs and deadlines", async ({
   page,
   dashboard: _dashboard,
 }) => {
@@ -10,7 +10,8 @@ test("keep schedule fields consistent and preview cron runs vertically", async (
   const grace = page.locator('[name="grace-period"]');
   const interval = page.locator('[name="every"]');
   const cron = page.locator('[name="cron"]');
-  const preview = page.locator("[data-cron-preview] output");
+  const preview = page.locator("[data-preview-runs]");
+  const runs = preview.locator("li");
   await page
     .locator(".schedule-switch label")
     .filter({ hasText: "Interval" })
@@ -34,10 +35,25 @@ test("keep schedule fields consistent and preview cron runs vertically", async (
   await expect(grace).toHaveValue("5m");
   await cron.fill("0 2 * * *");
   await page.getByLabel("Timezone").fill("UTC");
-  await page.getByRole("button", { name: "Preview next three runs" }).click();
-  await expect(preview).toHaveText(/UTC\s+.*UTC\s+.*UTC/);
-  expect((await preview.textContent())?.split("\n")).toHaveLength(3);
-  await expect(preview).toHaveCSS("white-space", "pre-line");
+  await expect(runs).toHaveCount(3);
+  await expect(page.locator("[data-preview-summary]")).toHaveText("Every day at 02:00 · UTC");
+  await expect(runs.first().locator("[data-run-expected]")).toHaveText("02:00 UTC");
+  await expect(runs.first().locator("[data-run-deadline]")).toHaveText("02:05 UTC");
+  await grace.fill("10m");
+  await expect(runs.first().locator("[data-run-deadline]")).toHaveText("02:10 UTC");
+  await grace.fill("5m");
+  await page.getByLabel("Timezone").fill("Not/AZone");
+  await expect(page.locator("#timezone-error")).toHaveText("Unknown timezone.");
+  await expect(preview).toBeHidden();
+  await page.getByLabel("Timezone").fill("UTC");
+  await cron.fill("invalid");
+  await expect(cron).toHaveAttribute("aria-invalid", "true");
+  await expect(page.locator("#cron-error")).toBeVisible();
+  await cron.fill("0 2 * * *");
+  await expect(runs).toHaveCount(3);
+  await expect(cron).not.toHaveAttribute("aria-invalid", "true");
+  await page.getByRole("button", { name: "Refresh upcoming runs" }).click();
+  await expect(runs).toHaveCount(3);
 
   const cronGraceBox = await grace.boundingBox();
   if (!cronGraceBox) throw new Error("Missing cron layout");
