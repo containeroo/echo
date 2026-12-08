@@ -72,7 +72,7 @@ stringData:
   ECHO__SETUP_TOKEN: CHANGE_ME
 ```
 
-Use the actual 32-byte literal encryption key and a unique setup token. Do not commit real credentials. Configure database TLS as required by your PostgreSQL deployment.
+Generate the receiver encryption key once with `openssl rand -base64 24` and the setup token separately with `openssl rand -hex 32`. Store the generated 32-character encryption key literally and reuse it across restarts and replicas. See [Receiver encryption key](configuration.md#receiver-encryption-key) for the required format and backup considerations. Do not commit real credentials. Configure database TLS as required by your PostgreSQL deployment.
 
 The sample Deployment uses three replicas, ports 8080 and 8081, and management probes on `/healthz` and `/readyz`. The application Service exposes port 8080. Configure an internal monitoring Service or equivalent scrape discovery for port 8081 if required. Do not route the management listener publicly.
 

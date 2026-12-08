@@ -31,6 +31,7 @@ Echo requires a reachable PostgreSQL database. Replace the example connection UR
 ```sh
 export ECHO__DATABASE_URL='postgres://echo:CHANGE_ME@postgres:5432/echo?sslmode=require'
 export ECHO__SETUP_TOKEN="$(openssl rand -hex 32)"
+# AES-256-GCM requires exactly 32 bytes; this generates 32 random ASCII characters.
 export ECHO__RECEIVER_ENCRYPTION_KEY="$(openssl rand -base64 24)"
 
 docker run -d --name echo --restart unless-stopped \
@@ -41,6 +42,8 @@ docker run -d --name echo --restart unless-stopped \
   -e ECHO__PUBLIC_URL=http://localhost:8080 \
   ghcr.io/containeroo/echo:latest
 ```
+
+Keep the encryption key unchanged across restarts and replicas. Echo uses the generated string literally, without Base64 decoding, to protect receiver settings and stored secrets. See [Receiver encryption key](docs/content/configuration.md#receiver-encryption-key) for details.
 
 The database hostname must resolve from the container. If PostgreSQL runs in another Docker container, attach Echo to its Docker network with `--network <network>`. Adjust the database TLS settings for your deployment. Pin a published release tag instead of `latest` for production.
 

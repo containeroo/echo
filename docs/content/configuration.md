@@ -19,13 +19,43 @@ Echo uses command-line flags and environment variables. Flags use kebab-case; th
 
 Use HTTPS for production public URLs. Mount the application listener behind your reverse proxy, and restrict the management listener to internal monitoring. Keep the database URL and encryption key in a secret store.
 
+Set pool limits with the database flags, or use pgx connection URL parameters when the flags are zero. Keep enough connections available for concurrent HTTP operations and background work.
+
+## Receiver encryption key
+
+Echo encrypts stored receiver settings and reusable secrets with AES-256-GCM. This authenticated encryption protects sensitive data such as webhook URLs and headers, SMTP credentials and signing keys, and detects unauthorized changes to encrypted values. AES-256 requires a key of exactly 256 bits (32 bytes). Echo therefore requires `ECHO__RECEIVER_ENCRYPTION_KEY` (or `--receiver-encryption-key`) to contain exactly 32 literal bytes.
+
+### Generate a key
+
+Generate the key once, before initializing a new database:
+
 ```sh
 openssl rand -base64 24
 ```
 
-The generated 32-character ASCII string is used directly as the AES-256 key (192 bits of randomness); Echo does not decode it. Generate the encryption key once. All replicas must use the same value. Changing it without migrating encrypted data makes existing credentials unreadable.
+OpenSSL generates 24 cryptographically random bytes and represents them as 32 ASCII characters without Base64 padding. Echo uses those 32 characters directly as the key; it does not Base64-decode them. The generated key has 192 bits of randomness, although the AES key itself is 256 bits long. ASCII avoids ambiguity between character count and byte count.
 
-Set pool limits with the database flags, or use pgx connection URL parameters when the flags are zero. Keep enough connections available for concurrent HTTP operations and background work.
+For a shell-based deployment, assign the result directly (command substitution removes the trailing newline):
+
+```sh
+export ECHO__RECEIVER_ENCRYPTION_KEY="$(openssl rand -base64 24)"
+```
+
+For Docker Compose, put the generated value in your protected `.env` file. For Kubernetes, store it in a Secret and inject it into the container as `ECHO__RECEIVER_ENCRYPTION_KEY`. Do not commit or log the value. Prefer environment variables or a secret store over passing the key on the command line.
+
+To check the length of an existing environment variable without displaying its contents:
+
+```sh
+printf '%s' "$ECHO__RECEIVER_ENCRYPTION_KEY" | wc -c
+```
+
+The result must be `32`. Do not use `openssl rand -base64 32` (44 characters) or `openssl rand -hex 32` (64 characters) for this setting. Do not use a human-chosen password, truncate a longer key, or include whitespace or a trailing newline in the stored value.
+
+### Keep and back up the key
+
+Generate a separate key for each new installation, not each process start. Every replica connected to the same database must use the original key. Store it securely and back it up alongside your PostgreSQL backups. The database contains a cryptographic verifier that lets Echo reject a mismatched key during startup; it does not contain the original key.
+
+Do not regenerate the key when restarting, upgrading or restoring Echo. Losing it prevents decryption of existing receiver settings and secrets. Echo does not currently provide automatic key rotation or re-encryption. For databases created with the previous Base64-decoded key format, see [Upgrading](upgrading.md#receiver-encryption-key-format). The receiver encryption key is independent of the setup token and OIDC session secret; generate those separately.
 
 ## Authentication
 
