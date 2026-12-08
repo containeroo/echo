@@ -14,12 +14,22 @@ import (
 
 type permissionRepo struct {
 	group.Repository
-	role  group.Role
-	admin bool
+	role     group.Role
+	admin    bool
+	selected group.Group
 }
 
 func (p permissionRepo) GroupRole(context.Context, string, string) (group.Role, error) {
 	return p.role, nil
+}
+func (p permissionRepo) GroupByPath(_ context.Context, _ string, id string) (group.Group, error) {
+	if p.selected.ID != "" {
+		if id == p.selected.ID || id == p.selected.Slug {
+			return p.selected, nil
+		}
+		return group.Group{}, group.ErrNotFound
+	}
+	return group.Group{ID: id, Role: p.role}, nil
 }
 func (p permissionRepo) IsAdministrator(context.Context, string) (bool, error) {
 	return p.admin, nil
@@ -109,5 +119,63 @@ func TestGlobalScope(t *testing.T) {
 		handler.ServeHTTP(w, requestWithActor(t))
 
 		assert.Equal(t, http.StatusNoContent, w.Code)
+	})
+}
+
+func TestGroupSlugScope(t *testing.T) {
+	t.Parallel()
+	selected := group.Group{ID: "3bd0b52b-c198-425a-ba1c-3606c75d7e6e", Slug: "hq", Role: group.Manager}
+	handler := GroupScope(permissionRepo{selected: selected}, problemResponse)(group.Member, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, group.Scope{Actor: "alice", GroupID: selected.ID, GroupSlug: "hq"}, group.FromContext(r.Context()))
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	t.Run("slug resolves immutable scope", func(t *testing.T) {
+		t.Parallel()
+		r := requestWithActor(t)
+		r.SetPathValue("group", "hq")
+		r.URL.Path = "/groups/hq/signals"
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, r)
+		assert.Equal(t, http.StatusNoContent, w.Code)
+	})
+	t.Run("legacy bookmark preserves edit query", func(t *testing.T) {
+		t.Parallel()
+		r := auth.WithUser(httptest.NewRequest(http.MethodGet, "/groups/"+selected.ID+"/signals/configure?edit=signal", nil), auth.User{Name: "alice"})
+		r.SetPathValue("group", selected.ID)
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, r)
+		assert.Equal(t, http.StatusSeeOther, w.Code)
+		assert.Equal(t, "/groups/hq/signals/configure?edit=signal", w.Header().Get("Location"))
+		assert.Equal(t, "private, no-store", w.Header().Get("Cache-Control"))
+	})
+	t.Run("legacy post executes once without redirecting the mutation", func(t *testing.T) {
+		t.Parallel()
+		r := requestWithActor(t)
+		r.Method = http.MethodPost
+		r.SetPathValue("group", selected.ID)
+		r.URL.Path = "/groups/" + selected.ID + "/signals"
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, r)
+		assert.Equal(t, http.StatusNoContent, w.Code)
+	})
+	t.Run("unknown slug is not redirected", func(t *testing.T) {
+		t.Parallel()
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, requestWithActor(t))
+		assert.Equal(t, http.StatusForbidden, w.Code)
+		assert.Empty(t, w.Header().Get("Location"))
+	})
+	t.Run("insufficient role cannot discover canonical slug", func(t *testing.T) {
+		t.Parallel()
+		viewer := selected
+		viewer.Role = group.Viewer
+		restricted := GroupScope(permissionRepo{selected: viewer}, problemResponse)(group.Manager, http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Fatal("unexpected access") }))
+		r := requestWithActor(t)
+		r.SetPathValue("group", selected.ID)
+		r.URL.Path = "/groups/" + selected.ID + "/settings"
+		w := httptest.NewRecorder()
+		restricted.ServeHTTP(w, r)
+		assert.Equal(t, http.StatusForbidden, w.Code)
+		assert.Empty(t, w.Header().Get("Location"))
 	})
 }

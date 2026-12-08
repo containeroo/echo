@@ -12,6 +12,10 @@ Back up PostgreSQL and the original encryption key separately. Store deployment 
 
 Databases created with the earlier development migrations (`001_initial.sql` through `009_notification_context.sql`) are not automatically upgraded to this baseline. Echo rejects the old migration history at startup. Use a fresh database for disposable development data, or plan and validate a manual migration if existing data must be retained. Never delete a populated production database or edit its migration records simply to bypass this check. Back up and review migration changes before deploying a new release.
 
+### Group URL slugs
+
+Migration `005_group_slugs.sql` assigns unique readable slugs to existing groups without changing group UUIDs or relationships. Browser UUID links remain valid. Stop older replicas before upgrading: older binaries cannot create groups after the new required slug column is added. Start all replicas with the new version. No data reset is needed. See [Groups and permissions](groups.md#group-urls).
+
 ## Receiver encryption key format
 
 Echo now accepts exactly 32 literal bytes for `ECHO__RECEIVER_ENCRYPTION_KEY`, rather than decoding Base64. Existing 44-character encoded keys are rejected at flag parsing. Do not truncate an old key or replace it with a new one while retaining its database: the database key verifier and existing encrypted receiver settings and secrets require the original key material.

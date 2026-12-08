@@ -261,6 +261,7 @@ func formatTime(value any) string {
 func (p *Pages) navigation(r *http.Request, data *layoutData) {
 	scope := group.FromContext(r.Context())
 	data.GroupID = scope.GroupID
+	data.GroupSlug = scope.GroupSlug
 	data.Global = scope.Global
 	data.ScopePath = scopePath(r)
 	if data.User == "" {
@@ -305,6 +306,9 @@ func scopePath(r *http.Request) string {
 	scope := group.FromContext(r.Context())
 	if scope.Global {
 		return "/admin"
+	}
+	if scope.GroupSlug != "" {
+		return "/groups/" + scope.GroupSlug
 	}
 	if scope.GroupID != "" {
 		return "/groups/" + scope.GroupID

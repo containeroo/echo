@@ -227,7 +227,7 @@ test("edit receiver with a removed preset", async ({
   );
   expect(created.status()).toBe(201);
   const { id } = (await created.json()) as { id: string };
-  const path = `/groups/${group.id}/receivers`;
+  const path = `/groups/infrastructure/receivers`;
   await page.goto(`${path}?edit=${id}`);
   const editor = page.locator("#receiver-editor form[data-kind=webhook]");
   await expect(editor.locator("[data-applied-preset]")).toContainText(
@@ -360,7 +360,7 @@ test("upload and replace a receiver icon", async ({
     .toBeGreaterThan(0);
   expect(externalRequests).toBe(0);
   await editor.getByRole("button", { name: "Save changes" }).click();
-  await expect(page).toHaveURL(`/groups/${group.id}/receivers`);
+  await expect(page).toHaveURL(`/groups/infrastructure/receivers`);
   const row = page.getByRole("row").filter({ has: edit });
   const image = row.locator(".receiver-display-icon img");
   await expect(image).toHaveAttribute("src", /\/receiver-icons\//);
@@ -374,14 +374,14 @@ test("upload and replace a receiver icon", async ({
   await edit.click();
   await expect(picker).toHaveAttribute("aria-label", /Custom icon/);
   await editor.getByRole("button", { name: "Save changes" }).click();
-  await expect(page).toHaveURL(`/groups/${group.id}/receivers`);
+  await expect(page).toHaveURL(`/groups/infrastructure/receivers`);
   await expect(image).toHaveAttribute("src", src);
   await edit.click();
   await expect(picker).toHaveAttribute("aria-label", /Custom icon/);
   await picker.click();
   await editor.locator('[data-icon-choice="slack"]').click();
   await editor.getByRole("button", { name: "Save changes" }).click();
-  await expect(page).toHaveURL(`/groups/${group.id}/receivers`);
+  await expect(page).toHaveURL(`/groups/infrastructure/receivers`);
   await expect(image).toHaveAttribute("src", /\/static\/icons\/slack\.svg$/);
   expect((await page.request.get(src)).status()).toBe(404);
 });
@@ -431,7 +431,7 @@ test("isolate receiver SVG content", async ({
   expect(externalRequests).toBe(0);
 
   await editor.getByRole("button", { name: "Save changes" }).click();
-  await expect(page).toHaveURL(`/groups/${group.id}/receivers`);
+  await expect(page).toHaveURL(`/groups/infrastructure/receivers`);
   const row = page
     .getByRole("row")
     .filter({ has: page.getByRole("link", { name: "Edit receiver Slack" }) });

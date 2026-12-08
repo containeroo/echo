@@ -27,6 +27,8 @@ type layoutData struct {
 	Groups []group.Group
 	// GroupID identifies the selected group, if any.
 	GroupID string
+	// GroupSlug is the selected group browser identifier.
+	GroupSlug string
 	// GroupName is the selected group's display label.
 	GroupName string
 	// ScopePath is the prefix-free resource path for the selected scope.
@@ -69,6 +71,16 @@ type layoutData struct {
 
 // layout returns the shared data populated by the renderer.
 func (d *layoutData) layout() *layoutData { return d }
+
+// GroupPath returns a prefix-free browser route using the visible group's slug.
+func (d layoutData) GroupPath(id string) string {
+	for _, g := range d.Groups {
+		if g.ID == id {
+			return "/groups/" + g.PathIdentifier()
+		}
+	}
+	return "/groups/" + id
+}
 
 // dashboardData contains data for the signal dashboard.
 type dashboardData struct {

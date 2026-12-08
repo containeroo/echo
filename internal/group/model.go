@@ -47,6 +47,8 @@ type Group struct {
 	ID string
 	// Name is the editable display label.
 	Name string
+	// Slug is the unique human-readable browser route identifier.
+	Slug string
 	// Role is the current actor's effective group role.
 	Role Role
 }
@@ -67,6 +69,8 @@ type Scope struct {
 	Actor string
 	// GroupID selects one group; empty selects all accessible groups for reads.
 	GroupID string
+	// GroupSlug is the authorized browser route identifier, if resolved.
+	GroupSlug string
 	// Global selects instance-owned receivers instead of group receivers.
 	Global bool
 }
@@ -94,7 +98,14 @@ type Repository interface {
 	Group(context.Context, string, string) (Group, error)
 	// CreateGroup creates a group and returns its immutable identifier.
 	CreateGroup(context.Context, string, string) (string, error)
+	// GroupByPath resolves a visible group by browser slug or legacy UUID.
+	GroupByPath(context.Context, string, string) (Group, error)
+	// CreateGroupWithSlug creates a group with an explicit or automatically generated slug.
+	CreateGroupWithSlug(context.Context, string, string, string) (string, error)
+	// RenameGroup changes only the display name.
 	RenameGroup(context.Context, string, string, string) error
+	// SetGroupSlug changes only the browser route identifier.
+	SetGroupSlug(context.Context, string, string, string) error
 	DeleteGroup(context.Context, string, string) error
 	Members(context.Context, string, string) ([]Membership, error)
 	SetMembership(context.Context, string, string, string, Role) error

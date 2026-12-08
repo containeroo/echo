@@ -7,7 +7,7 @@
       "
     >
       <div>
-        <p class="eyebrow"><a href="{{$.Prefix}}/groups/{{.GroupID}}/signals">{{.GroupName}} / Signals</a>
+        <p class="eyebrow"><a href="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals">{{.GroupName}} / Signals</a>
         </p>
         <div class="signal-detail-title">
           <h1>{{.Title}}</h1>
@@ -40,7 +40,7 @@
       {{if .CanEdit}}
         <a
           class="secondary-action"
-          href="{{$.Prefix}}/groups/{{.GroupID}}/signals/configure?edit={{.ID}}"
+          href="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/configure?edit={{.ID}}"
         >{{template "ui-edit"}} Edit signal</a>
       {{end}}
     </div>
@@ -133,7 +133,7 @@
             {{range $.HistorySignal.ReceiverBadges}}
               <a
                 class="receiver-name"
-                href="{{$.Prefix}}/groups/{{$.HistorySignal.GroupID}}/receivers#receiver-{{.ID}}"
+                href="{{$.Prefix}}{{$.GroupPath $.HistorySignal.GroupID}}/receivers#receiver-{{.ID}}"
               >
                 <span
                   class="receiver-display-icon"

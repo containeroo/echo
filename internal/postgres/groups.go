@@ -180,7 +180,7 @@ FOR SHARE
 
 // Groups lists only the groups the current account may access.
 func (s *Store) Groups(ctx context.Context, actor string) ([]group.Group, error) {
-	return s.readGroups(ctx, actor, "")
+	return s.readGroups(ctx, actor, "", false)
 }
 
 // Group returns a single group visible to the current principal.
@@ -188,7 +188,20 @@ func (s *Store) Group(ctx context.Context, actor, id string) (group.Group, error
 	if id == "" {
 		return group.Group{}, group.ErrNotFound
 	}
-	rows, err := s.readGroups(ctx, actor, id)
+	return s.findGroup(ctx, actor, id, false)
+}
+
+// GroupByPath resolves a browser slug or legacy UUID under the same visibility rules.
+func (s *Store) GroupByPath(ctx context.Context, actor, identifier string) (group.Group, error) {
+	if identifier == "" {
+		return group.Group{}, group.ErrNotFound
+	}
+	return s.findGroup(ctx, actor, identifier, true)
+}
+
+// findGroup reads a single visible group by its selected identifier type.
+func (s *Store) findGroup(ctx context.Context, actor, id string, browser bool) (group.Group, error) {
+	rows, err := s.readGroups(ctx, actor, id, browser)
 	if err != nil {
 		return group.Group{}, err
 	}
@@ -199,9 +212,9 @@ func (s *Store) Group(ctx context.Context, actor, id string) (group.Group, error
 }
 
 // readGroups shares the visibility predicate between list and single-record queries.
-func (s *Store) readGroups(ctx context.Context, actor, id string) ([]group.Group, error) {
+func (s *Store) readGroups(ctx context.Context, actor, id string, browser bool) ([]group.Group, error) {
 	query := `
-SELECT g.id, g.name, CASE WHEN u.is_admin THEN 'manager' ELSE m.role END
+SELECT g.id, g.name, g.slug, CASE WHEN u.is_admin THEN 'manager' ELSE m.role END
 FROM groups g
 CROSS JOIN local_users u
 LEFT JOIN group_members m ON m.group_id = g.id AND m.user_id = u.id
@@ -213,9 +226,11 @@ WHERE u.username = $1 AND u.enabled AND (u.is_admin OR m.role IS NOT NULL)
 		args = []any{principal.TokenID}
 	}
 	if id != "" {
-		query += `
-AND g.id = $2
-`
+		predicate := "AND g.id = $2\n"
+		if browser {
+			predicate = "AND (g.id = $2 OR g.slug = $2)\n"
+		}
+		query += predicate
 		args = append(args, id)
 	}
 	query += `
@@ -236,9 +251,17 @@ func validGroupName(name string) bool {
 
 // CreateGroup creates a group and returns its immutable identifier.
 func (s *Store) CreateGroup(ctx context.Context, actor, name string) (string, error) {
+	return s.CreateGroupWithSlug(ctx, actor, name, "")
+}
+
+// CreateGroupWithSlug creates a group with a unique browser route identifier.
+func (s *Store) CreateGroupWithSlug(ctx context.Context, actor, name, slug string) (string, error) {
 	name = strings.TrimSpace(name)
 	if !validGroupName(name) {
 		return "", group.ErrInvalid
+	}
+	if slug != "" && !group.ValidSlug(slug) {
+		return "", group.ErrInvalidSlug
 	}
 
 	var id string
@@ -246,11 +269,18 @@ func (s *Store) CreateGroup(ctx context.Context, actor, name string) (string, er
 		if err := requireAdministrator(ctx, tx, actor); err != nil {
 			return err
 		}
+		if slug == "" {
+			generated, err := availableGroupSlug(ctx, tx, name)
+			if err != nil {
+				return err
+			}
+			slug = generated
+		}
 		err := tx.QueryRow(ctx, `
-INSERT INTO groups (name)
-VALUES ($1)
+INSERT INTO groups (name, slug)
+VALUES ($1, $2)
 RETURNING id
-`, name).Scan(&id)
+`, name, slug).Scan(&id)
 		return groupNameError(err)
 	})
 	if err != nil {
@@ -258,6 +288,35 @@ RETURNING id
 	}
 
 	return id, nil
+}
+
+// availableGroupSlug chooses a unique suggestion under the organization write lock.
+func availableGroupSlug(ctx context.Context, tx pgx.Tx, name string) (string, error) {
+	base := group.SuggestSlug(name)
+	for number := 1; ; number++ {
+		candidate := group.SlugCandidate(base, number)
+		var exists bool
+		if err := tx.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM groups WHERE slug = $1)", candidate).Scan(&exists); err != nil {
+			return "", err
+		}
+		if !exists {
+			return candidate, nil
+		}
+	}
+}
+
+// SetGroupSlug changes the browser identifier without touching UUID relationships.
+func (s *Store) SetGroupSlug(ctx context.Context, actor, id, slug string) error {
+	if !group.ValidSlug(slug) {
+		return group.ErrInvalidSlug
+	}
+	return s.organizationWrite(ctx, actor, func(tx pgx.Tx) error {
+		if err := requireGroup(ctx, tx, actor, id, group.Manager); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, "UPDATE groups SET slug = $2 WHERE id = $1", id, slug)
+		return groupNameError(err)
+	})
 }
 
 // RenameGroup changes a group display name without changing its identifier.
@@ -394,10 +453,13 @@ WHERE username = $2 AND username <> $1 AND id <> 1 AND enabled
 // uniqueViolationSQLState identifies a PostgreSQL unique constraint violation.
 const uniqueViolationSQLState = "23505"
 
-// groupNameError maps a duplicate group name to a safe validation failure.
+// groupNameError maps duplicate group names and slugs to safe validation failures.
 func groupNameError(err error) error {
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == uniqueViolationSQLState {
+		if pgErr.ConstraintName == "groups_slug_unique" {
+			return group.ErrSlugTaken
+		}
 		return group.ErrInvalid
 	}
 	return err

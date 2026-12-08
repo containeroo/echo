@@ -79,6 +79,7 @@ const tokenGroupSQL = `
 SELECT
     g.id,
     g.name,
+    g.slug,
     CASE
         WHEN t.read_only THEN 'viewer'
         WHEN t.owner_type = 'instance' THEN 'manager'
@@ -114,7 +115,7 @@ func tokenGroupRole(ctx context.Context, db organizationQuery, id string) (group
 	var g group.Group
 	err := db.QueryRow(ctx, tokenGroupSQL+`
     AND g.id = $2
-`, apitoken.FromContext(ctx).TokenID, id).Scan(&g.ID, &g.Name, &g.Role)
+`, apitoken.FromContext(ctx).TokenID, id).Scan(&g.ID, &g.Name, &g.Slug, &g.Role)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", nil
 	}

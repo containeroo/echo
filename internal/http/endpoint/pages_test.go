@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/containeroo/appkit/auth"
+	"github.com/containeroo/echo/internal/group"
 	"github.com/containeroo/echo/internal/signal"
 
 	"github.com/stretchr/testify/assert"
@@ -270,4 +271,28 @@ func TestNewPagesConfig(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, "https://echo.example.org/echo", pages.publicURL)
 	})
+}
+
+func TestGroupBrowserLinks(t *testing.T) {
+	t.Parallel()
+	p, err := NewPages(testPagesConfig(t, "/echo", slog.Default(), ""))
+	require.NoError(t, err)
+	id := "3bd0b52b-c198-425a-ba1c-3606c75d7e6e"
+	data := dashboardData{
+		layoutData: layoutData{
+			Page: "dashboard", Prefix: "/echo", Theme: p.catalog[0],
+			Groups: []group.Group{{ID: id, Name: "HQ", Slug: "hq", Role: group.Manager}},
+		},
+		Signals: []signal.Record{{
+			ID: "signal", GroupID: id, GroupName: "HQ", Title: "Backup", Status: signal.Active, CanEdit: true,
+			Receivers:      []string{"receiver"},
+			ReceiverBadges: []signal.ReceiverBadge{{ID: "receiver", Name: "Slack", Kind: signal.ReceiverWebhook, Icon: "slack"}},
+		}},
+	}
+	var body bytes.Buffer
+	require.NoError(t, p.templates["dashboard"].ExecuteTemplate(&body, "base", &data))
+	root := parseRenderedHTML(t, body.String())
+	requireElement(t, root, "a", map[string]string{"href": "/echo/groups/hq/signals/signal"})
+	requireElement(t, root, "a", map[string]string{"href": "/echo/groups/hq/signals/configure?edit=signal"})
+	requireElement(t, root, "button", map[string]string{"data-receiver-url": "/echo/api/v1/groups/" + id + "/signals/signal/receivers/receiver"})
 }

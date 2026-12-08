@@ -38,7 +38,7 @@
             </a>
             {{range .Groups}}
               <a
-                href="{{$.Prefix}}/groups/{{.ID}}/signals"
+                href="{{$.Prefix}}/groups/{{.PathIdentifier}}/signals"
                 {{if eq $.GroupID .ID}}aria-current="page"{{end}}
               >{{template "ui-users"}}<span>{{.Name}}</span>
               </a>

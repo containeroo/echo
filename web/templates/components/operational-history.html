@@ -162,14 +162,14 @@
                   <td data-label="Signal">
                     <a
                       class="signal-name"
-                      href="{{$.Prefix}}/groups/{{.GroupID}}/signals/{{.SignalID}}"
+                      href="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/{{.SignalID}}"
                     >{{.Title}}</a>
                   </td>
                   {{if not $.GroupID}}
                     <td data-label="Group">
                       <a
                         class="table-group"
-                        href="{{$.Prefix}}/groups/{{.GroupID}}/signals"
+                        href="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals"
                       >{{.GroupName}}</a>
                     </td>
                   {{end}}
@@ -226,7 +226,7 @@
                         {{if .CanRetry}}
                           <form
                             method="post"
-                            action="{{$.Prefix}}/groups/{{.GroupID}}/history/notifications/{{.ID}}/retry"
+                            action="{{$.Prefix}}{{$.GroupPath .GroupID}}/history/notifications/{{.ID}}/retry"
                           >
                             <p class="muted">Retry the original event using current receiver settings. It may no longer reflect the current signal state.</p>
                             <button

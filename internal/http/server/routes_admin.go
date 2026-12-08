@@ -58,6 +58,7 @@ func registerAdminRoutes(mux routeRegistrar, config Config) {
 	mux.Handle("GET /{$}", dashboard)
 	mux.Handle("GET /history", protected(middleware.AllGroups(endpoint.History(config.Signals, config.Pages))))
 
+	mux.Handle("GET /groups/{group}", protected(scoped(group.Viewer, endpoint.GroupHome(config.Pages))))
 	mux.Handle("GET /groups/{group}/signals", protected(scoped(group.Viewer, endpoint.Dashboard(config.Signals, config.Pages))))
 	mux.Handle("GET /groups/{group}/history", protected(scoped(group.Viewer, endpoint.History(config.Signals, config.Pages))))
 	mux.Handle("GET /groups/{group}/signals/{id}", protected(scoped(group.Viewer, endpoint.SignalDetail(config.Signals, config.Pages))))

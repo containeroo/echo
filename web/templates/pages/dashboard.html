@@ -137,7 +137,7 @@
                   <div class="signal-title">
                     <a
                       class="signal-name"
-                      href="{{$.Prefix}}/groups/{{.GroupID}}/signals/{{.ID}}"
+                      href="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/{{.ID}}"
                     >{{.Title}}</a>
                     {{if .Secure}}
                       <span
@@ -175,7 +175,7 @@
                   <td data-label="Group">
                     <a
                       class="table-group"
-                      href="{{$.Prefix}}/groups/{{.GroupID}}/signals"
+                      href="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals"
                     >{{.GroupName}}</a>
                   </td>
                 {{end}}
@@ -285,7 +285,7 @@
                     {{if .CanEdit}}
                       <a
                         class="row-link"
-                        href="{{$.Prefix}}/groups/{{.GroupID}}/signals/configure?edit={{.ID}}"
+                        href="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/configure?edit={{.ID}}"
                         aria-label="Edit signal {{.Title}}"
                         title="Edit signal"
                       >{{template "ui-edit"}}

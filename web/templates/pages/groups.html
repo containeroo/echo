@@ -23,22 +23,23 @@
           </thead>
           <tbody>
             {{range .ManagedGroups}}
-              <tr data-table-search-value="{{.Name}}">
+              <tr data-table-search-value="{{.Name}} {{.Slug}}">
                 <td>
                   <a
                     class="signal-name"
-                    href="{{$.Prefix}}/groups/{{.ID}}/signals"
+                    href="{{$.Prefix}}/groups/{{.PathIdentifier}}/signals"
                   >{{.Name}}</a>
+                  <div class="muted">{{.Slug}}</div>
                 </td>
                 <td class="action-column">
                   <div class="table-actions">
                     <a
                       class="row-link"
-                      href="{{$.Prefix}}/groups/{{.ID}}/signals"
+                      href="{{$.Prefix}}/groups/{{.PathIdentifier}}/signals"
                     >{{template "icon-arrow-up"}} Open</a>
                     <a
                       class="row-link"
-                      href="{{$.Prefix}}/groups/{{.ID}}/settings"
+                      href="{{$.Prefix}}/groups/{{.PathIdentifier}}/settings"
                     >{{template "ui-settings"}} Settings</a>
                     <button
                       type="button"
@@ -102,6 +103,10 @@
           autofocus
         />
       </label>
+      <label>URL slug
+        <input name="slug" maxlength="32" pattern="[a-z0-9](?:[a-z0-9\-]*[a-z0-9])?" placeholder="Generated from name" data-group-slug />
+      </label>
+      <p class="muted">Leave empty to generate a unique slug from the group name.</p>
       <div class="dialog-actions">
         {{template "cancel-dialog" .}}
         <button

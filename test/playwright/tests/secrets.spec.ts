@@ -13,8 +13,8 @@ test("copy secret references and inspect scoped receiver usage", async ({
   const origin = new URL(page.url()).origin;
   const headers = { Origin: origin };
   const scopes = [
-    { path: "/admin", receiver: "Global consumer" },
-    { path: `/groups/${group.id}`, receiver: "Group consumer" },
+    { path: "/admin", browserPath: "/admin", receiver: "Global consumer" },
+    { path: `/groups/${group.id}`, browserPath: "/groups/infrastructure", receiver: "Group consumer" },
   ];
   const receiverIDs = new Map<string, string>();
   for (const { path, receiver } of scopes) {
@@ -48,7 +48,7 @@ test("copy secret references and inspect scoped receiver usage", async ({
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"], {
     origin,
   });
-  for (const { path, receiver } of scopes) {
+  for (const { path, browserPath, receiver } of scopes) {
     await page.goto(`${path}/secrets`);
     await expect(
       page.getByRole("columnheader", { name: "Reference" }),
@@ -70,7 +70,7 @@ test("copy secret references and inspect scoped receiver usage", async ({
     await expect(dialog.getByRole("link")).toHaveCount(1);
     await expect(dialog.getByRole("link", { name: receiver })).toHaveAttribute(
       "href",
-      `${path}/receivers?edit=${receiverIDs.get(path)}`,
+      `${browserPath}/receivers?edit=${receiverIDs.get(path)}`,
     );
     await dialog.getByRole("button", { name: "Close" }).click();
     await expect(dialog).not.toBeVisible();

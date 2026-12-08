@@ -22,6 +22,12 @@ Every signal belongs to one group. Instance administrators create groups and ass
 
 Personal tokens cannot exceed the owner's current access or token scope. External identity-provider groups only control admission to Echo; they do not map to the permissions in this table. See [Authentication](authentication.md).
 
+## Group URLs
+
+Each group has an immutable UUID, an editable display name and a globally unique URL slug. Browser links use readable slugs such as `/groups/hq/signals`; REST API requests continue to use the UUID. Creating a group suggests a slug from its name. Leave the slug empty to generate it automatically, with numeric suffixes for collisions. Explicit slugs must contain 1–32 lowercase ASCII letters, digits or hyphens and start and end with a letter or digit.
+
+Group managers can change the slug in **Settings → Group URL** independently of the display name. Renaming a group does not change its slug. Existing UUID-based browser bookmarks redirect to the current slug after authorization. Previous slug-based links are not preserved after an explicit slug change, and the released slug may be reused; update those bookmarks. Permanent ping UUIDs and custom ping aliases remain independent of groups and never change when a group name or slug changes or a signal is moved.
+
 ## Group dashboards and signal transfers
 
 The **All groups** dashboard shows only accessible groups. Group-specific URLs identify the scope independently of browser session preferences. Signal ping slugs are generated as random UUIDs and cannot be changed. Use **Move** in the signal editor to choose another group you manage and select its receivers in a dialog. Move is disabled when no other eligible group exists. Unsaved editor changes must be explicitly discarded before moving. A transfer preserves the ping URL, token, schedule, state and history; keeps global receivers; and detaches old group receivers and their pending deliveries. Deliveries already in flight may complete before the transfer commits. Rotate the ping token after transfer if former members must no longer be able to authenticate pings.
