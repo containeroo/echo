@@ -34,9 +34,10 @@ func TestSecretForms(t *testing.T) {
 			CanWrite:  true,
 			Secrets: []secret.Entry{
 				{
-					Name:   "token",
-					Source: secret.Encrypted,
-					UsedBy: 1,
+					Name:      "token",
+					Source:    secret.Encrypted,
+					UsedBy:    1,
+					Receivers: []secret.ReceiverReference{{ID: "receiver-id", Name: "Ops"}},
 				},
 				{
 					Name:   "external",
@@ -50,6 +51,12 @@ func TestSecretForms(t *testing.T) {
 		root := parseRenderedHTML(t, body.String())
 
 		assert.Contains(t, body.String(), `${token}`)
+		assert.Contains(t, body.String(), "<th>Reference</th>")
+		requireElement(t, root, "button", map[string]string{"data-copy": `${token}`, "aria-label": "Copy reference for token"})
+		requireElement(t, root, "button", map[string]string{"data-open-dialog": "secret-usage-token"})
+		usage := requireElement(t, root, "dialog", map[string]string{"id": "secret-usage-token"})
+		requireElement(t, usage, "a", map[string]string{"href": "/echo/groups/group/receivers?edit=receiver-id"})
+		assert.Nil(t, findElement(root, "dialog", map[string]string{"id": "secret-usage-external"}))
 
 		requireElement(
 			t,

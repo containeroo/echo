@@ -39,9 +39,12 @@ func (s *Store) readSecrets(ctx context.Context, name string) ([]secret.Entry, e
 		return nil, err
 	}
 	query := `
-SELECT s.name, s.source, count(ref.receiver_id)
+SELECT s.name, s.source, count(r.id),
+       jsonb_agg(jsonb_build_object('id', r.id, 'name', r.name) ORDER BY r.name, r.id)
+           FILTER (WHERE r.id IS NOT NULL)
 FROM secrets s
 LEFT JOIN receiver_secret_refs ref ON ref.secret_id = s.id
+LEFT JOIN receivers r ON r.id = ref.receiver_id AND r.group_id IS NOT DISTINCT FROM s.group_id
 WHERE s.group_id IS NOT DISTINCT FROM nullif($1, '')
 `
 	args := []any{scope.GroupID}

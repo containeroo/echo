@@ -47,6 +47,16 @@ type Entry struct {
 	Source Source
 	// UsedBy counts receivers referencing the credential.
 	UsedBy int64
+	// Receivers identifies the referencing receivers within the authorized scope.
+	Receivers []ReceiverReference
+}
+
+// ReceiverReference contains only the metadata needed to navigate to a referencing receiver.
+type ReceiverReference struct {
+	// ID identifies the receiver.
+	ID string `json:"id"`
+	// Name is the receiver's display name.
+	Name string `json:"name"`
 }
 
 // Input holds a new value or deployment binding supplied by an authorized editor.

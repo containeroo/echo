@@ -16,9 +16,10 @@ func TestSecretView(t *testing.T) {
 		t.Parallel()
 
 		encoded, err := json.Marshal(secretView(secret.Entry{
-			Name:   "token",
-			Source: secret.Encrypted,
-			UsedBy: 2,
+			Name:      "token",
+			Source:    secret.Encrypted,
+			UsedBy:    2,
+			Receivers: []secret.ReceiverReference{{ID: "receiver-id", Name: "Ops"}},
 		}))
 		require.NoError(t, err)
 		assert.JSONEq(t, `{"name":"token","source":"encrypted","used_by":2}`, string(encoded))
