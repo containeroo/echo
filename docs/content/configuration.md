@@ -41,16 +41,17 @@ Echo rejects unauthenticated mode. The optional external group allowlist is a si
 
 ### OIDC and trusted proxy
 
-| Flag                         | Environment variable             | Purpose                               |
-| ---------------------------- | -------------------------------- | ------------------------------------- |
-| `--oidc-issuer`              | `ECHO__OIDC_ISSUER`              | OpenID Connect issuer URL             |
-| `--oidc-client-id`           | `ECHO__OIDC_CLIENT_ID`           | Registered client identifier          |
-| `--oidc-client-secret`       | `ECHO__OIDC_CLIENT_SECRET`       | Confidential client credential        |
-| `--oidc-session-secret`      | `ECHO__OIDC_SESSION_SECRET`      | Secret protecting authorization state |
-| `--oidc-group-claim`         | `ECHO__OIDC_GROUP_CLAIM`         | Claim containing external group names |
-| `--trusted-proxy-cidrs`      | `ECHO__TRUSTED_PROXY_CIDRS`      | Trusted immediate proxy peers         |
-| `--trusted-username-headers` | `ECHO__TRUSTED_USERNAME_HEADERS` | Verified username header names        |
-| `--trusted-group-headers`    | `ECHO__TRUSTED_GROUP_HEADERS`    | Verified group header names           |
+| Flag                         | Environment variable             | Purpose                                                   |
+| ---------------------------- | -------------------------------- | --------------------------------------------------------- |
+| `--oidc-issuer`              | `ECHO__OIDC_ISSUER`              | OpenID Connect issuer URL                                 |
+| `--oidc-client-id`           | `ECHO__OIDC_CLIENT_ID`           | Registered client identifier                              |
+| `--oidc-client-secret`       | `ECHO__OIDC_CLIENT_SECRET`       | Confidential client credential                            |
+| `--oidc-session-secret`      | `ECHO__OIDC_SESSION_SECRET`      | Secret protecting authorization state                     |
+| `--oidc-group-claim`         | `ECHO__OIDC_GROUP_CLAIM`         | Claim containing external group names                     |
+| `--trusted-proxy-cidrs`      | `ECHO__TRUSTED_PROXY_CIDRS`      | Trusted immediate proxy peers                             |
+| `--trusted-subject-headers`  | `ECHO__TRUSTED_SUBJECT_HEADERS`  | Optional stable subject headers; required when configured |
+| `--trusted-username-headers` | `ECHO__TRUSTED_USERNAME_HEADERS` | Verified username header names                            |
+| `--trusted-group-headers`    | `ECHO__TRUSTED_GROUP_HEADERS`    | Verified group header names                               |
 
 These settings are mode-specific. An external group allowlist requires the corresponding group claim or trusted group header configuration. Generate and persist the OIDC session secret separately from the receiver encryption key. See [Authentication](authentication.md) for complete examples, Keycloak setup and recovery. The installed binary's help is the authoritative reference for additional AppKit options.
 

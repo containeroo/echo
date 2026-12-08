@@ -32,12 +32,12 @@
             <tbody>
               {{range .Users}}
                 <tr
-                  data-table-search-value="{{.Username}} {{if .Enabled}}Active{{else}}Disabled{{end}} {{if .Admin}}Administrator{{else}}User{{end}} {{if .HasExternalIdentity}}External identity{{end}} {{if .HasLocalCredentials}}Local password{{end}}"
+                  data-table-search-value="{{.Profile.Label .Username}} {{.Username}} {{.Profile.Email}} {{if .Enabled}}Active{{else}}Disabled{{end}} {{if .Admin}}Administrator{{else}}User{{end}} {{if .HasExternalIdentity}}External identity{{end}} {{if .HasLocalCredentials}}Local password{{end}}"
                 >
                   <th
                     scope="row"
                     class="wrap-cell"
-                  >{{.Username}}</th>
+                  >{{.Profile.Label .Username}}{{if ne (.Profile.Label .Username) .Username}}<div class="muted">{{.Username}}</div>{{end}}</th>
                   <td>
                     <span
                       class="

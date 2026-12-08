@@ -44,6 +44,7 @@ func registerAdminRoutes(mux routeRegistrar, config Config) {
 	mux.Handle("GET /maintenance", protected(admin(endpoint.Maintenance(config.Maintenance, config.Pages))))
 	mux.Handle("POST /maintenance", protected(admin(endpoint.RunMaintenance(config.Maintenance, config.Pages))))
 
+	mux.Handle("POST /preferences/profile", protected(endpoint.SaveProfile(config.Identity, config.Pages)))
 	mux.Handle("POST /preferences/theme", protected(http.HandlerFunc(config.Pages.SaveTheme)))
 	mux.Handle("GET /preferences", protected(endpoint.Preferences(config.Pages)))
 	mux.Handle("GET /account/password", protected(endpoint.PasswordPage(config.Identity, config.Pages)))

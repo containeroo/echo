@@ -57,6 +57,8 @@ type Membership struct {
 	Username string
 	// Role is the account's group permission.
 	Role Role
+	// DisplayName is the optional effective human-readable account name.
+	DisplayName string
 }
 
 // Scope identifies the authenticated actor and explicit resource scope of a browser request.

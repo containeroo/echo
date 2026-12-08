@@ -53,7 +53,9 @@ type layoutData struct {
 	ActiveNav string
 	// WorkspaceContext describes the current administrative scope.
 	WorkspaceContext string
-	// User is the authenticated administrator's display label.
+	// Profile contains the authenticated account presentation fields.
+	Profile accounts.Profile
+	// User is the authenticated account username.
 	User string
 	// Mode is the configured browser authentication mechanism.
 	Mode appkitauth.Mode

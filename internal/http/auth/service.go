@@ -3,6 +3,7 @@ package auth
 import (
 	"context"
 	"crypto/sha256"
+	"errors"
 	"log/slog"
 	"net/http"
 	"sync"
@@ -73,7 +74,18 @@ func (s *Service) Authenticate(r *http.Request) (User, error) {
 		provider.Primary = appkitauth.AuthenticatorFunc[User](s.authenticateProxy)
 	}
 
-	return provider.Authenticate(r)
+	user, err := provider.Authenticate(r)
+	if err != nil {
+		return User{}, err
+	}
+	user.Profile, err = s.repository.AccountProfile(r.Context(), user.Name)
+	if errors.Is(err, accounts.ErrNotFound) {
+		return User{}, appkitauth.ErrUnauthenticated
+	}
+	if err != nil {
+		return User{}, err
+	}
+	return user, nil
 }
 
 // policy returns the effective deployment authentication settings.

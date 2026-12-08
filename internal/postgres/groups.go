@@ -307,7 +307,8 @@ func (s *Store) Members(ctx context.Context, actor, id string) ([]group.Membersh
 		return nil, err
 	}
 	rows, err := s.db.Query(ctx, `
-SELECT u.username, m.role
+SELECT u.username, m.role,
+       COALESCE(NULLIF(u.display_name_override, ''), NULLIF(u.display_name, ''), '')
 FROM group_members m
 JOIN local_users u ON u.id = m.user_id
 WHERE m.group_id = $1

@@ -15,6 +15,9 @@ func (s *Store) LocalUsers(ctx context.Context) ([]accounts.LocalUser, error) {
 	rows, err := s.db.Query(ctx, `
 SELECT
     u.username,
+    u.email,
+    u.display_name,
+    u.display_name_override,
     u.enabled,
     u.id = 1,
     u.is_admin,
@@ -38,6 +41,9 @@ ORDER BY username
 		var u accounts.LocalUser
 		if err := rows.Scan(
 			&u.Username,
+			&u.Profile.Email,
+			&u.Profile.DisplayName,
+			&u.Profile.DisplayNameOverride,
 			&u.Enabled,
 			&u.Founder,
 			&u.Admin,

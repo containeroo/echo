@@ -66,8 +66,8 @@
           </thead>
           <tbody>
             {{range .Members}}
-              <tr data-table-search-value="{{.Username}} {{.Role}}">
-                <td>{{.Username}}</td>
+              <tr data-table-search-value="{{.DisplayName}} {{.Username}} {{.Role}}">
+                <td>{{if .DisplayName}}{{.DisplayName}}<div class="muted">{{.Username}}</div>{{else}}{{.Username}}{{end}}</td>
                 <td>
                   <form
                     method="post"

@@ -1,0 +1,33 @@
+package endpoint
+
+import (
+	"errors"
+	"net/http"
+
+	"github.com/containeroo/echo/internal/accounts"
+	"github.com/containeroo/echo/internal/http/auth"
+)
+
+// SaveProfile updates the authenticated user's display name without changing identity or permissions.
+func SaveProfile(identity *auth.Service, pages *Pages) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if err := parseForm(w, r); err != nil {
+			pages.Problem(r, w, http.StatusBadRequest, "Invalid profile form.")
+			return
+		}
+		if !r.PostForm.Has("displayName") {
+			pages.Problem(r, w, http.StatusBadRequest, "Display name field is required.")
+			return
+		}
+		err := identity.Accounts.UpdateDisplayName(r.Context(), currentUser(r), r.PostForm.Get("displayName"))
+		if errors.Is(err, accounts.ErrInvalidLocalInput) {
+			pages.Problem(r, w, http.StatusBadRequest, "Display name must contain at most 100 characters and no control characters.")
+			return
+		}
+		if err != nil {
+			pages.failure(r, w, err, "Unable to update the display name.")
+			return
+		}
+		pages.redirect(w, r, "/preferences")
+	}
+}

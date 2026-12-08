@@ -27,6 +27,8 @@ func (s *Service) authenticateProxy(r *http.Request) (User, error) {
 	switch {
 	case errors.Is(err, proxy.ErrUntrustedProxy):
 		reason = "untrusted_proxy"
+	case errors.Is(err, proxy.ErrMissingSubject):
+		reason = "missing_subject_header"
 	case errors.Is(err, proxy.ErrMissingIdentity):
 		reason = "missing_identity_headers"
 	default:
@@ -37,6 +39,7 @@ func (s *Service) authenticateProxy(r *http.Request) (User, error) {
 	s.logger.DebugContext(r.Context(), "trusted proxy authentication rejected",
 		"event", "proxy_authentication_rejected",
 		"reason", reason,
+		"subject_headers", s.proxy.SubjectHeaders,
 		"username_headers", s.proxy.UsernameHeaders,
 		"email_headers", s.proxy.EmailHeaders,
 	)

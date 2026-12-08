@@ -176,6 +176,7 @@ func (p *Pages) render(r *http.Request, w http.ResponseWriter, status int, view 
 	user, _ := auth.CurrentUser(r)
 
 	data.LocalUser = user.Local
+	data.Profile = user.Profile
 	p.navigation(r, data)
 
 	if editor, ok := view.(*signalFormData); ok {

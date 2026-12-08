@@ -92,13 +92,13 @@
           "
           data-menu
         >
-          <summary aria-label="Account menu for {{.User}}">
+          <summary aria-label="Account menu for {{.Profile.Label .User}}">
             <span
               class="avatar"
               aria-hidden="true"
             >{{template "ui-user"}}
             </span>
-            <span class="account-name">{{.User}}</span>
+            <span class="account-name">{{.Profile.Label .User}}</span>
             {{template "ui-chevron"}}</summary>
           <div
             class="

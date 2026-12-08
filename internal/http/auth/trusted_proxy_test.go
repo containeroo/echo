@@ -517,3 +517,34 @@ func TestAuthenticateProxyDiagnostics(t *testing.T) {
 		assert.Empty(t, logs.String())
 	})
 }
+
+func TestProxyStableSubjectAndProfile(t *testing.T) {
+	t.Parallel()
+	service := proxyService(t, testLogger())
+	service.proxy.SubjectHeaders = []string{"X-Auth-Request-Subject"}
+	request := httptest.NewRequest(http.MethodGet, "/", nil)
+	request.RemoteAddr = "127.0.0.1:12345"
+	request.Header.Set("X-Auth-Request-User", "changed-username")
+	request.Header.Set("X-Forwarded-Groups", "platform-admins")
+	request.Header.Set("X-Auth-Request-Email", "operator@example.test")
+	request.Header.Set("X-Auth-Request-Name", "Original Name")
+	_, err := service.Authenticate(request)
+	require.ErrorIs(t, err, proxy.ErrMissingSubject)
+	request.Header.Set("X-Auth-Request-Subject", "operator")
+	user, err := service.Authenticate(request)
+	require.NoError(t, err)
+	assert.Equal(t, "local-admin", user.Name)
+	assert.Equal(t, "operator@example.test", user.Profile.Email)
+	assert.Equal(t, "Original Name", user.Profile.Label(user.Name))
+	require.NoError(t, service.Accounts.UpdateDisplayName(t.Context(), user, "  My Name  "))
+	request.Header.Set("X-Auth-Request-Name", "New Provider Name")
+	user, err = service.Authenticate(request)
+	require.NoError(t, err)
+	assert.Equal(t, "New Provider Name", user.Profile.DisplayName)
+	assert.Equal(t, "My Name", user.Profile.Label(user.Name))
+	require.ErrorIs(t, service.Accounts.UpdateDisplayName(t.Context(), user, "bad\x00name"), accounts.ErrInvalidLocalInput)
+	require.NoError(t, service.Accounts.UpdateDisplayName(t.Context(), user, ""))
+	user, err = service.Authenticate(request)
+	require.NoError(t, err)
+	assert.Equal(t, "New Provider Name", user.Profile.Label(user.Name))
+}
