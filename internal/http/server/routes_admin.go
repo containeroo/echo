@@ -75,6 +75,8 @@ func registerAdminRoutes(mux routeRegistrar, config Config) {
 	mux.Handle("GET /groups/{group}/signals/preview", protected(scoped(group.Member, http.HandlerFunc(endpoint.CronPreview))))
 	mux.Handle("GET /groups/{group}/signals/configure", protected(scoped(group.Member, endpoint.SignalForm(config.Signals, config.Pages))))
 	mux.Handle("POST /groups/{group}/signals", protected(scoped(group.Member, endpoint.SaveSignal(config.Signals, config.Pages))))
+	mux.Handle("POST /groups/{group}/signals/{id}/pause", protected(scoped(group.Member, endpoint.PauseSignal(config.Signals, config.Pages))))
+	mux.Handle("POST /groups/{group}/signals/{id}/resume", protected(scoped(group.Member, endpoint.ResumeSignal(config.Signals, config.Pages))))
 	mux.Handle("POST /groups/{group}/signals/delete", protected(scoped(group.Member, endpoint.DeleteSignal(config.Signals, config.Pages))))
 	mux.Handle("GET /groups/{group}/signals/move/receivers", protected(scoped(group.Manager, endpoint.MoveSignalReceivers(config.Groups, config.Signals, config.Pages))))
 	mux.Handle("POST /groups/{group}/signals/move", protected(scoped(group.Manager, endpoint.MoveSignal(config.Signals, config.Pages))))

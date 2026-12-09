@@ -52,11 +52,12 @@ A check-in at 02:07 does not move tomorrow's occurrence to 02:07. Echo calculate
 
 ## Signal states
 
-| State   | Meaning                                                                                               |
-| ------- | ----------------------------------------------------------------------------------------------------- |
-| Waiting | The signal is not armed and has not received its first ping.                                          |
-| Active  | The signal is armed and the expected deadline plus grace period has not expired.                      |
+| State   | Meaning                                                                                                                               |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Waiting | The signal is not armed and has not received its first ping.                                                                          |
+| Active  | The signal is armed and the expected deadline plus grace period has not expired.                                                      |
 | Missing | A failure was reported explicitly, a runtime limit was exceeded, or the expected deadline plus grace period expired without a report. |
+| Paused  | Schedule and runtime monitoring are suspended until resumption.                                                                       |
 
 ### Health transitions
 
@@ -96,13 +97,13 @@ Both GET and POST are accepted and return the same plain-text status codes as re
 
 Start pings are optional. Existing success-only jobs do not need to change. Each start opens an execution and each completion closes it. Runtime is measured on the server, between receipt of the start and receipt of the completion.
 
-| Path | Meaning |
-| --- | --- |
-| `/ping/{id}/start` | Start a run |
-| `/ping/{id}` | Successful completion without a numeric exit code |
-| `/ping/{id}/fail` | Failed completion without a numeric exit code |
-| `/ping/{id}/0` | Successful completion with exit code 0 |
-| `/ping/{id}/1` through `/ping/{id}/255` | Failed completion with the supplied exit code |
+| Path                                    | Meaning                                           |
+| --------------------------------------- | ------------------------------------------------- |
+| `/ping/{id}/start`                      | Start a run                                       |
+| `/ping/{id}`                            | Successful completion without a numeric exit code |
+| `/ping/{id}/fail`                       | Failed completion without a numeric exit code     |
+| `/ping/{id}/0`                          | Successful completion with exit code 0            |
+| `/ping/{id}/1` through `/ping/{id}/255` | Failed completion with the supplied exit code     |
 
 Both permanent IDs and ping aliases work. All paths accept GET and POST, use the same signal bearer credential, and return the existing plain-text responses. Invalid action paths, malformed UUIDs and repeated `rid` parameters return 400. Run IDs are not credentials.
 
@@ -233,6 +234,26 @@ Add an optional description (up to 2048 characters) and up to 32 key/value label
 The dashboard shows descriptions and label chips beneath the signal name. Search includes both fields. Click a label or select it from the label filter to match that exact key/value pair; the status and text filters combine with it. These filters operate on all accessible dashboard records, not on a separate global label catalog. The dashboard displays 25 matching signals per page by default; search, labels and status counts cover all accessible signals. Choose 10, 25, 50 or 100 rows in the compact pagination footer. The browser remembers the page-size preference across resource tables. The All groups view includes a linked Group column. Receiver assignments appear as compact icons; hover or focus an icon to see the receiver name. Receiver names remain searchable. The signal editor shows selectable receiver rows with names and global ownership labels. Use the copy action to copy a signal’s ping URL, or select its name to view the full URL and activity.
 
 Descriptions and labels are also available as `.Description` and `.Labels` in notification title and body templates. Changes apply to subsequent delivery attempts, including queued notifications, and survive moves between groups.
+
+## Pause and resume monitoring
+
+Members and managers can pause a signal from its detail page. Choose one hour, 24 hours, until the next accepted ping, or until manually resumed. The dashboard has a separate Paused filter. Unlike receiver muting, pausing suspends both schedule and maximum-runtime deadlines and cancels pending notifications for this signal. An already leased send may finish before pausing commits. Manual retries are unavailable while paused.
+
+Reports still require the signal's normal credentials. Starts, failures and completions remain in execution history, but manual and timed pauses suppress health transitions and notifications. In next-ping mode, the first accepted new start or completion resumes monitoring **before** applying that report. Invalid or duplicate reports do not resume a next-ping pause. A failure that resumes monitoring can immediately mark the signal Missing.
+
+```mermaid
+flowchart TB
+    A[Waiting, Active or Missing] --> P[Pause monitoring]
+    P --> S[Paused: retain reports, suspend alerts and deadlines]
+    S --> R{Resume condition met?}
+    R -->|No| S
+    R -->|Manual, timer or next accepted ping| N[Restart monitoring]
+    N --> W{Previously armed or report received?}
+    W -->|No| B[Waiting]
+    W -->|Yes| C[Active with fresh schedule deadline]
+```
+
+Resumption does not fabricate a successful ping or send a restoration notification. A previously armed signal gets a new interval from resumption or the next cron occurrence. A never-armed signal without reports returns to Waiting. Running executions keep their remaining runtime budget: their deadlines move forward by the time they spent paused. Measured execution duration still reflects actual wall-clock time. Timed pauses resume from their stored deadline even after a worker restart. A previous outage closes when pausing, without declaring a successful job. Availability excludes paused intervals, including partially paused days. Completed pause intervals are retained according to the history policy. Pause and resume operations are recorded in Activity and do not change ping aliases, credentials or receiver assignments. Signal edits preserve the pause. API reads expose `status: paused` and `pause_mode` (with `pause_until` for timed pauses); controls are browser-only.
 
 ## Temporarily mute notifications
 

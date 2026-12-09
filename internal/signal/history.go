@@ -216,6 +216,8 @@ type AvailabilityDay struct {
 	Until time.Time `json:"until"`
 	// MeasuredFrom is the first covered timestamp or nil when unknown.
 	MeasuredFrom *time.Time `json:"measured_from"`
+	// CoveredSeconds accounts for suspended intervals within a partially measured day.
+	CoveredSeconds *float64 `json:"covered_seconds,omitempty"`
 	// Percent is nil when no measurement exists.
 	Percent *float64 `json:"percent"`
 }
@@ -237,7 +239,11 @@ func (d AvailabilityDay) Description() string {
 	if d.Percent == nil || d.MeasuredFrom == nil {
 		return interval + ": No monitoring coverage"
 	}
-	return fmt.Sprintf("%s: %.2f%% available · %.2f%% downtime over %s of measured coverage", interval, *d.Percent, 100-*d.Percent, d.Until.Sub(*d.MeasuredFrom).Round(time.Second))
+	covered := d.Until.Sub(*d.MeasuredFrom)
+	if d.CoveredSeconds != nil {
+		covered = time.Duration(*d.CoveredSeconds * float64(time.Second))
+	}
+	return fmt.Sprintf("%s: %.2f%% available · %.2f%% downtime over %s of measured coverage", interval, *d.Percent, 100-*d.Percent, covered.Round(time.Second))
 }
 
 // HistoryRepository exposes the browser operational timeline and explicit retries.

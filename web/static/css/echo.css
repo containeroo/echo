@@ -355,7 +355,7 @@ main > section + section {
 }
 .overview {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 0.75rem;
   margin-bottom: 1rem;
 }
@@ -420,6 +420,7 @@ main > section + section {
 .event-missing {
   color: var(--echo-danger);
 }
+.status-paused,
 .status-waiting {
   color: var(--echo-muted);
 }
@@ -4168,4 +4169,17 @@ input[type="checkbox"]:disabled {
 @media (max-width: 380px) {
   .execution-statistics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .signal-configuration-list > div { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+
+/* Keep monitoring controls compact and wrap them independently of the signal title. */
+.signal-heading-actions,
+.signal-pause-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.signal-pause-form select {
+  width: auto;
+  min-width: 0;
 }

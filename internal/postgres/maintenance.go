@@ -129,6 +129,9 @@ func (s *Store) pruneAndVacuum(ctx context.Context, conn *pgx.Conn) error {
 		if _, err := tx.Exec(ctx, `DELETE FROM signal_runs WHERE finished_at < $1`, cutoff); err != nil {
 			return err
 		}
+		if _, err := tx.Exec(ctx, `DELETE FROM signal_pauses WHERE ended_at < $1`, cutoff); err != nil {
+			return err
+		}
 		// Record the earliest trustworthy availability boundary even when an older event remains for delivery history.
 		if _, err := tx.Exec(ctx, `
 UPDATE signals
@@ -188,6 +191,7 @@ WHERE singleton
 VACUUM (ANALYZE)
     signal_events,
     signal_runs,
+    signal_pauses,
     deliveries,
     notification_deliveries,
     delivery_attempts,

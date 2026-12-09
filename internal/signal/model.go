@@ -39,6 +39,10 @@ type Record struct {
 	Schedule
 	// MaxRuntime limits time between a start and completion; zero disables runtime deadlines.
 	MaxRuntime time.Duration
+	// PauseMode describes the active suspension, if any.
+	PauseMode PauseMode `json:"-"`
+	// PauseUntil is the automatic resumption deadline for a timed suspension.
+	PauseUntil *time.Time `json:"-"`
 	// RunningCount counts currently unfinished executions.
 	RunningCount int64 `json:"-"`
 	// ObservedAt is the timestamp of the status snapshot.
@@ -229,6 +233,10 @@ func (e Event) Label() string {
 		return "Missing"
 	case EventRestored:
 		return "Signal restored"
+	case EventPaused:
+		return "Monitoring paused"
+	case EventResumed:
+		return "Monitoring resumed"
 	default:
 		return string(e.Kind)
 	}

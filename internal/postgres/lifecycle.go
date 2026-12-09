@@ -181,9 +181,12 @@ func (s *Store) MarkMissing(ctx context.Context) error {
 	return pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `
 SELECT id FROM signals
-WHERE (NOT alerting AND (`+signalDeadline+`) <= $1)
-   OR EXISTS (SELECT 1 FROM signal_runs r WHERE r.signal_id = signals.id
-              AND r.outcome = 'running' AND r.deadline <= $1)
+WHERE pause_until <= $1
+   OR (pause_mode = '' AND (
+       (NOT alerting AND (`+signalDeadline+`) <= $1)
+       OR EXISTS (SELECT 1 FROM signal_runs r WHERE r.signal_id = signals.id
+                  AND r.outcome = 'running' AND r.deadline <= $1)
+   ))
 ORDER BY id
 FOR UPDATE
 `, time.Now())
@@ -224,9 +227,12 @@ const signalDeadline = signalExpected + `
 func (s *Store) NextSignalDeadline(ctx context.Context) (time.Time, error) {
 	return s.nextDeadline(ctx, `
 SELECT min(deadline) FROM (
-    SELECT (`+signalDeadline+`) AS deadline FROM signals WHERE NOT alerting
+    SELECT (`+signalDeadline+`) AS deadline FROM signals WHERE NOT alerting AND pause_mode = ''
     UNION ALL
-    SELECT deadline FROM signal_runs WHERE outcome = 'running' AND deadline IS NOT NULL
+    SELECT r.deadline FROM signal_runs r JOIN signals s ON s.id = r.signal_id
+    WHERE r.outcome = 'running' AND r.deadline IS NOT NULL AND s.pause_mode = ''
+    UNION ALL
+    SELECT pause_until FROM signals WHERE pause_mode = 'timed'
 ) deadlines
 `)
 }

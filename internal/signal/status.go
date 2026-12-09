@@ -13,6 +13,8 @@ const (
 	Active Status = "active"
 	// Missing indicates an explicit failure or an absent ping beyond its grace period.
 	Missing Status = "missing"
+	// Paused indicates that schedule and runtime monitoring are suspended.
+	Paused Status = "paused"
 )
 
 // Label returns the human-readable signal status.
@@ -24,6 +26,8 @@ func (s Status) Label() string {
 		return "Active"
 	case Missing:
 		return "Missing"
+	case Paused:
+		return "Paused"
 	default:
 		return string(s)
 	}

@@ -74,6 +74,7 @@ type Operations interface {
 	Reporter
 	ExecutionReporter
 	ExecutionQueries
+	PauseControls
 	HistoryRepository
 	// Receiver loads editable settings in the receiver's authorized owning scope.
 	Receiver(context.Context, string) (Receiver, error)

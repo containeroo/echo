@@ -186,6 +186,7 @@ func lockAssignedReceiver(ctx context.Context, tx pgx.Tx, groupID string, target
 SELECT r.id
 FROM receivers r
 JOIN signal_receivers sr ON sr.receiver_id = r.id
+JOIN signals m ON m.id = sr.signal_id AND m.pause_mode = ''
 WHERE r.id = $1
     AND sr.signal_id = $2 AND sr.enabled
     AND (r.group_id IS NULL OR r.group_id = $3)
@@ -239,6 +240,7 @@ WITH visible AS (
         m.slug,
         m.group_id,
         m.title,
+        m.pause_mode,
         g.name AS group_name,
         (u.is_admin OR coalesce(gm.role = 'manager', false)) AS can_manage
     FROM signals m
@@ -308,6 +310,7 @@ const historyTimelineSQLSuffix = `
         END,
         (
             m.can_manage
+            AND m.pause_mode = ''
             AND h.status = 'exhausted'
             AND EXISTS (
                 SELECT 1
@@ -397,6 +400,7 @@ WITH coverage AS (
             )
         END AS since,
         CASE
+            WHEN pause_mode <> '' THEN NULL
             WHEN alerting THEN missing_since
             ELSE least(
                 CASE WHEN (` + signalDeadline + `) <= now() THEN (` + signalDeadline + `) END,
@@ -417,7 +421,7 @@ const availabilitySQLSuffix = `
         least(e.occurred_at, c.measured_until) AS outage_until
     FROM coverage c
     JOIN signal_events e ON e.signal_id = c.id
-    WHERE e.kind = 'restored'
+    WHERE e.kind IN ('restored', 'paused')
         AND e.outage_start IS NOT NULL
         AND e.occurred_at > c.since
         AND e.outage_start < c.measured_until
@@ -430,56 +434,49 @@ const availabilitySQLSuffix = `
     WHERE c.open_outage IS NOT NULL
         AND c.open_outage < c.measured_until
         AND c.since IS NOT NULL
+), segments AS (
+    -- Subtract suspended intervals from the retained monitoring range. Active pauses
+    -- are clipped to this snapshot, and closed pauses survive history event pruning.
+    SELECT unnest(
+        tstzmultirange(tstzrange(c.since, c.measured_until, '[)')) - coalesce((
+            SELECT range_agg(tstzrange(p.started_at, coalesce(p.ended_at, c.measured_until), '[)'))
+            FROM signal_pauses p WHERE p.signal_id = c.id AND p.started_at < c.measured_until
+        ), '{}'::tstzmultirange)
+    ) AS span
+    FROM coverage c WHERE c.since < c.measured_until
+), outage_segments AS (
+    SELECT s.span * tstzrange(o.outage_from, o.outage_until, '[)') AS span
+    FROM segments s JOIN outages o
+      ON s.span && tstzrange(o.outage_from, o.outage_until, '[)')
 ), measured AS (
     SELECT
-        c.*,
-        extract(epoch FROM (c.measured_until - c.since)) AS covered,
-        coalesce((
-            SELECT sum(extract(epoch FROM (outage_until - outage_from)))
-            FROM outages
-        ), 0) AS downtime,
-        (
-            SELECT count(*)
-            FROM signal_events e
-            WHERE e.signal_id = c.id
-                AND e.kind = 'missing'
-                AND e.occurred_at >= c.since
-                AND e.occurred_at <= c.measured_until
-        ) AS incidents
+        (SELECT min(lower(span)) FROM segments) AS since,
+        c.measured_until,
+        coalesce((SELECT sum(extract(epoch FROM upper(span) - lower(span))) FROM segments), 0) AS covered,
+        coalesce((SELECT sum(extract(epoch FROM upper(span) - lower(span))) FROM outage_segments), 0) AS downtime,
+        (SELECT count(*) FROM signal_events e
+         WHERE e.signal_id = c.id AND e.kind = 'missing'
+           AND e.occurred_at >= c.since AND e.occurred_at <= c.measured_until) AS incidents
     FROM coverage c
 ), buckets AS (
     SELECT
-        c.since,
         c.measured_until - n * interval '24 hours' AS bucket_until,
         c.measured_until - (n + 1) * interval '24 hours' AS bucket_from
-    FROM coverage c
-    CROSS JOIN generate_series(0, $5::integer - 1) AS n
+    FROM coverage c CROSS JOIN generate_series(0, $5::integer - 1) AS n
+), bucket_ranges AS (
+    SELECT b.*, tstzrange(bucket_from, bucket_until, '[)') AS span FROM buckets b
+), bucket_coverage AS (
+    SELECT b.*,
+        (SELECT min(lower(s.span * b.span)) FROM segments s WHERE s.span && b.span) AS measured_from,
+        coalesce((SELECT sum(extract(epoch FROM upper(s.span * b.span) - lower(s.span * b.span)))
+                  FROM segments s WHERE s.span && b.span), 0) AS covered,
+        coalesce((SELECT sum(extract(epoch FROM upper(o.span * b.span) - lower(o.span * b.span)))
+                  FROM outage_segments o WHERE o.span && b.span), 0) AS downtime
+    FROM bucket_ranges b
 ), daily AS (
-    SELECT
-        bucket_from,
-        bucket_until,
-        CASE
-            WHEN since < bucket_until THEN greatest(bucket_from, since)
-        END AS measured_from,
-        CASE
-            WHEN since < bucket_until THEN greatest(
-                0,
-                least(
-                    100,
-                    100 * (1 - coalesce((
-                        SELECT sum(greatest(
-                            0,
-                            extract(epoch FROM (
-                                least(o.outage_until, b.bucket_until)
-                                - greatest(o.outage_from, b.bucket_from, b.since)
-                            ))
-                        ))
-                        FROM outages o
-                    ), 0) / extract(epoch FROM (bucket_until - greatest(bucket_from, since))))
-                )
-            )::float8
-        END AS percent
-    FROM buckets b
+    SELECT bucket_from, bucket_until, measured_from, covered,
+        CASE WHEN covered > 0 THEN greatest(0, least(100, 100 * (covered - downtime) / covered))::float8 END AS percent
+    FROM bucket_coverage
 )
 SELECT
     since,
@@ -496,6 +493,7 @@ SELECT
                     'from', bucket_from,
                     'until', bucket_until,
                     'measured_from', measured_from,
+                    'covered_seconds', covered,
                     'percent', percent
                 ) ORDER BY bucket_from
             ),

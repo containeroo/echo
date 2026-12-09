@@ -12,6 +12,10 @@ Back up PostgreSQL and the original encryption key separately. Store deployment 
 
 Databases created with the earlier development migrations (`001_initial.sql` through `009_notification_context.sql`) are not automatically upgraded to this baseline. Echo rejects the old migration history at startup. Use a fresh database for disposable development data, or plan and validate a manual migration if existing data must be retained. Never delete a populated production database or edit its migration records simply to bypass this check. Back up and review migration changes before deploying a new release.
 
+### Pause and resume
+
+Migration `008_signal_pauses.sql` adds durable pause state and excluded monitoring intervals. Existing signals are not paused automatically. Stop old replicas before upgrading; they do not respect pause state or timed resumption. Keep the history and database backups as usual.
+
 ### Execution monitoring
 
 Migration `007_execution_monitoring.sql` adds execution tracking and independent maximum runtime settings. Existing signal IDs, ping aliases, schedules and receiver assignments are preserved. Runtime limits default to disabled and existing jobs continue to use their original ping endpoints. Execution history begins after the migration; existing historical events are not backfilled. Stop older replicas during rollout to prevent them bypassing the new execution lifecycle. Back up the database before applying the migration.

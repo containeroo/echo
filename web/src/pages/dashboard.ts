@@ -83,12 +83,12 @@ export function initDashboard(): void {
         "tbody tr[data-status]",
       ),
     ];
-    const counts = { active: 0, missing: 0, waiting: 0 };
+    const counts = { active: 0, missing: 0, waiting: 0, paused: 0 };
     const matches: HTMLTableRowElement[] = [];
     const search = signalSearch.value.trim().toLowerCase();
     for (const row of rows) {
       const status = row.dataset.status;
-      if (status === "active" || status === "missing" || status === "waiting")
+      if (status === "active" || status === "missing" || status === "waiting" || status === "paused")
         counts[status]++; // summary counts cover all rows, regardless of search and pagination
       row.hidden =
         !(signalFilter === "all" || row.dataset.status === signalFilter) ||

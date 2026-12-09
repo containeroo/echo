@@ -26,7 +26,11 @@
           {{if .Late}}<span class="execution-late">Late · within grace</span>{{end}}
           {{if .RunningCount}}<span class="execution-running">{{.RunningCount}} running{{if .RunningSince}} · <time data-run-elapsed datetime="{{.RunningSince.UTC.Format "2006-01-02T15:04:05Z07:00"}}">{{.ElapsedRuntime .ObservedAt}}</time>{{end}}</span>{{end}}
         </div>
-        <div data-signal-live="reason">{{if .FailureReason}}<p class="execution-reason">{{.FailureReason}}</p>{{end}}</div>
+        <div data-signal-live="reason">
+          {{if eq .Status "paused"}}
+            <p class="muted">Monitoring paused {{if .PauseUntil}}until {{fmtTime .PauseUntil}}{{else if eq .PauseMode "ping"}}until the next accepted ping{{else}}until manually resumed{{end}}. Reports are retained; alerts are suspended.</p>
+          {{else if .FailureReason}}<p class="execution-reason">{{.FailureReason}}</p>{{end}}
+        </div>
         {{if .Description}}
           <p class="muted">{{.Description}}</p>
         {{end}}
@@ -42,10 +46,24 @@
         {{end}}
       </div>
       {{if .CanEdit}}
-        <a
-          class="secondary-action"
-          href="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/{{.PathIdentifier}}/edit"
-        >{{template "ui-edit"}} Edit signal</a>
+        <div class="signal-heading-actions" data-signal-live="controls">
+          {{if eq .Status "paused"}}
+            <form method="post" action="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/{{.PathIdentifier}}/resume">
+              <button type="submit" class="secondary-action">Resume monitoring</button>
+            </form>
+          {{else}}
+            <form class="signal-pause-form" method="post" action="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/{{.PathIdentifier}}/pause">
+              <select name="pause" aria-label="Pause duration">
+                <option value="1h">For 1 hour</option>
+                <option value="24h">For 24 hours</option>
+                <option value="ping">Until next ping</option>
+                <option value="manual">Until resumed</option>
+              </select>
+              <button type="submit" class="secondary-action">Pause</button>
+            </form>
+          {{end}}
+          <a class="secondary-action" href="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/{{.PathIdentifier}}/edit">{{template "ui-edit"}} Edit signal</a>
+        </div>
       {{end}}
     </div>
   {{end}}
@@ -76,7 +94,7 @@
         "
       >
         <h2>Next expected ping</h2>
-        {{with .NextExpected}}
+        {{if eq .Status "paused"}}<strong>Paused</strong>{{else}}{{with .NextExpected}}
           {{template "overview-time" .}}
           {{$deadline := .Add $.HistorySignal.GracePeriod}}
           {{if and (eq $.HistorySignal.Status "missing") (not ($.Availability.Until.Before $deadline))}}
@@ -89,7 +107,7 @@
           {{end}}
         {{else}}
           <strong>—</strong>
-        {{end}}
+        {{end}}{{end}}
       </section>
       <section
         class="
@@ -315,7 +333,7 @@
               <tr>
                 <td>{{if .StartedAt}}{{fmtTime .StartedAt}}{{else}}—{{end}}</td>
                 <td>{{if .FinishedAt}}{{fmtTime .FinishedAt}}{{else}}—{{end}}</td>
-                <td>{{if and (eq .Outcome "running") .StartedAt}}<time data-run-elapsed datetime="{{.StartedAt.UTC.Format "2006-01-02T15:04:05Z07:00"}}">{{.Duration $.Executions.Now}}</time> <small class="muted">elapsed</small>{{else}}{{.Duration $.Executions.Now}}{{end}}{{if .Deadline}}<small class="execution-runtime muted" title="{{fmtTime .Deadline}}">Deadline: {{fmtTime .Deadline}}</small>{{end}}</td>
+                <td>{{if and (eq .Outcome "running") .StartedAt}}<time data-run-elapsed datetime="{{.StartedAt.UTC.Format "2006-01-02T15:04:05Z07:00"}}">{{.Duration $.Executions.Now}}</time> <small class="muted">elapsed</small>{{else}}{{.Duration $.Executions.Now}}{{end}}{{if and .Deadline (ne $.HistorySignal.Status "paused")}}<small class="execution-runtime muted" title="{{fmtTime .Deadline}}">Deadline: {{fmtTime .Deadline}}</small>{{end}}</td>
                 <td>{{if .ExitCode}}{{.ExitCode}}{{else}}—{{end}}</td>
                 <td><span class="execution-{{.Outcome}}">{{.Outcome.Label}}</span></td>
                 <td>{{if .RunID}}<button class="icon-action" type="button" data-copy="{{.RunID}}" data-copy-label="{{printf "%.8s" .RunID}}…" data-copy-title="Copy run ID" aria-label="Copy run ID" title="{{.RunID}}">{{template "ui-copy"}} <span class="copy-feedback">{{printf "%.8s" .RunID}}…</span></button>{{else}}—{{end}}</td>

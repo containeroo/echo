@@ -26,6 +26,12 @@ type reportState struct {
 	missingSince *time.Time
 	// lastFailure is the latest failed execution or deadline within an outage.
 	lastFailure *time.Time
+	// pauseMode selects how suspended monitoring resumes.
+	pauseMode signal.PauseMode
+	// pausedAt begins the current suspended interval.
+	pausedAt *time.Time
+	// pauseUntil is the timed resumption deadline.
+	pauseUntil *time.Time
 	// digest authenticates secured reports.
 	digest []byte
 }
@@ -36,6 +42,7 @@ func loadReportState(ctx context.Context, tx pgx.Tx, address string, aliases boo
 	err := tx.QueryRow(ctx, `
 SELECT id, alerting, expected_every_ns, grace_period_ns, cron, timezone,
        max_runtime_ns, ping_token_hash, missing_since, last_failure_at,
+       pause_mode, paused_at, pause_until,
        (`+signalExpected+`)
 FROM signals
 WHERE id = $1 OR ($2 AND ping_alias = $1)
@@ -43,7 +50,8 @@ FOR UPDATE
 `, address, aliases).Scan(
 		&state.id, &state.alerting, (*int64)(&state.schedule.ExpectedEvery),
 		(*int64)(&state.schedule.GracePeriod), &state.schedule.Cron, &state.schedule.Timezone,
-		(*int64)(&state.maxRuntime), &state.digest, &state.missingSince, &state.lastFailure, &state.due,
+		(*int64)(&state.maxRuntime), &state.digest, &state.missingSince, &state.lastFailure,
+		&state.pauseMode, &state.pausedAt, &state.pauseUntil, &state.due,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return reportState{}, signal.ErrUnknown
@@ -64,23 +72,39 @@ func (s *Store) ReportExecution(ctx context.Context, address, token string, repo
 		if !security.Matches(state.digest, token) {
 			return signal.ErrUnauthorized
 		}
-		now := time.Now().Truncate(time.Microsecond)
-		// Expire runtimes before looking up the report, so a late completion cannot erase a timeout.
-		if err := expireRuns(ctx, tx, &state, now); err != nil {
-			return err
-		}
-		run, err := findRun(ctx, tx, state.id, report)
-		if err != nil {
-			return err
-		}
-		if run.ID != 0 && (run.Outcome != signal.RunRunning || report.Action == signal.RunStart) {
-			return nil // terminal IDs and duplicate starts are idempotent within the retention window
-		}
-		if report.Action == signal.RunStart {
-			return startRun(ctx, tx, &state, report, now)
-		}
-		return completeRun(ctx, tx, &state, run, report, now)
+		return applyRunReport(ctx, tx, &state, report, time.Now().Truncate(time.Microsecond))
 	})
+}
+
+// applyRunReport advances timed pauses and expires runtimes before accepting a new execution report.
+func applyRunReport(ctx context.Context, tx pgx.Tx, state *reportState, report signal.RunReport, now time.Time) error {
+	if err := resumeExpiredPause(ctx, tx, state, now); err != nil {
+		return err
+	}
+	if err := expireRuns(ctx, tx, state, now); err != nil {
+		return err
+	}
+	run, err := findRun(ctx, tx, state.id, report)
+	if err != nil {
+		return err
+	}
+	if duplicateRunReport(run, report) {
+		return nil
+	}
+	if state.pauseMode == signal.PauseUntilPing {
+		if err := resumeSignal(ctx, tx, state, now); err != nil {
+			return err
+		}
+	}
+	if report.Action == signal.RunStart {
+		return startRun(ctx, tx, state, report, now)
+	}
+	return completeRun(ctx, tx, state, run, report, now)
+}
+
+// duplicateRunReport recognizes retained terminal IDs and repeated starts.
+func duplicateRunReport(run signal.Run, report signal.RunReport) bool {
+	return run.ID != 0 && (run.Outcome != signal.RunRunning || report.Action == signal.RunStart)
 }
 
 // findRun finds an explicit run ID or the latest implicit execution.
@@ -145,6 +169,9 @@ func completeRun(ctx context.Context, tx pgx.Tx, state *reportState, run signal.
 	if err := persistCompletion(ctx, tx, state.id, run.ID, report, outcome, now); err != nil {
 		return err
 	}
+	if state.pauseMode != "" {
+		return recordPausedCompletion(ctx, tx, state, report, now)
+	}
 	if outcome == signal.RunFailed {
 		if report.ExitCode == nil && run.ID == 0 {
 			return reportFailure(ctx, tx, state.id, state.alerting, state.schedule, state.due, now)
@@ -201,6 +228,9 @@ func canRestoreRun(started time.Time, missingSince, lastFailure *time.Time) bool
 
 // processDeadlines records schedule and runtime breaches without creating duplicate missing transitions.
 func processDeadlines(ctx context.Context, tx pgx.Tx, state *reportState, now time.Time) error {
+	if err := resumeExpiredPause(ctx, tx, state, now); err != nil {
+		return err
+	}
 	if err := expireRuns(ctx, tx, state, now); err != nil {
 		return err
 	}
@@ -209,7 +239,7 @@ func processDeadlines(ctx context.Context, tx pgx.Tx, state *reportState, now ti
 
 // recordScheduleBreach records a missed expected ping once, at the end of grace.
 func recordScheduleBreach(ctx context.Context, tx pgx.Tx, state *reportState, now time.Time) error {
-	if !shouldRecordMissingOnPing(state.alerting, state.schedule, state.due, now) {
+	if state.pauseMode != "" || !shouldRecordMissingOnPing(state.alerting, state.schedule, state.due, now) {
 		return nil
 	}
 	at := state.due.Add(state.schedule.GracePeriod)
@@ -224,6 +254,14 @@ UPDATE signals SET alerting = true, missing_since = $2, last_failure_at = $2, fa
 
 // expireRuns marks every overdue execution terminal and records the outage using the earliest breach.
 func expireRuns(ctx context.Context, tx pgx.Tx, state *reportState, now time.Time) error {
+	if state.pauseMode != "" {
+		return nil
+	}
+	return expireActiveRuns(ctx, tx, state, now)
+}
+
+// expireActiveRuns processes overdue runtimes only when monitoring is enabled.
+func expireActiveRuns(ctx context.Context, tx pgx.Tx, state *reportState, now time.Time) error {
 	var first, latest *time.Time
 	err := tx.QueryRow(ctx, `
 WITH expired AS (

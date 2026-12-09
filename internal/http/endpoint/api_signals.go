@@ -155,6 +155,10 @@ type signalResponse struct {
 	LastPing *time.Time `json:"last_ping"`
 	// Status describes current signal health.
 	Status signal.Status `json:"status"`
+	// PauseMode indicates why monitoring is suspended, if applicable.
+	PauseMode signal.PauseMode `json:"pause_mode,omitempty"`
+	// PauseUntil is the deadline for a timed pause.
+	PauseUntil *time.Time `json:"pause_until,omitempty"`
 	// Secure indicates whether ping authentication is required.
 	Secure bool `json:"secure"`
 	// ReceiverIDs lists assigned receiver identifiers.
@@ -191,6 +195,8 @@ func signalView(r signal.Record) signalResponse {
 		MaxRuntime:          r.MaxRuntime.String(),
 		LastPing:            r.LastPing,
 		Status:              r.Status,
+		PauseMode:           r.PauseMode,
+		PauseUntil:          r.PauseUntil,
 		Secure:              r.Secure,
 		ReceiverIDs:         r.Receivers,
 		DisabledReceiverIDs: append([]string{}, r.DisabledReceivers...),

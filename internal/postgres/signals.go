@@ -275,6 +275,8 @@ SELECT
     m.ping_token_hash IS NOT NULL,
     m.alerting,
     m.max_runtime_ns,
+    m.pause_mode,
+    m.pause_until,
     (SELECT count(*) FROM signal_runs r WHERE r.signal_id = m.id AND r.outcome = 'running'),
     (SELECT min(started_at) FROM signal_runs r WHERE r.signal_id = m.id AND r.outcome = 'running'),
     (SELECT (extract(epoch FROM (finished_at - started_at)) * 1000000000)::bigint
@@ -343,6 +345,8 @@ func scanSignal(row pgx.CollectableRow, now time.Time) (signal.Record, error) {
 		&m.Secure,
 		&alerting,
 		(*int64)(&m.MaxRuntime),
+		&m.PauseMode,
+		&m.PauseUntil,
 		&m.RunningCount,
 		&m.RunningSince,
 		&runtime,
@@ -370,6 +374,7 @@ func scanSignal(row pgx.CollectableRow, now time.Time) (signal.Record, error) {
 	slices.Sort(m.DisabledReceivers)
 
 	applyExecutionState(&m, expected, now, alerting, runtimeOverdue, runtime)
+	applyPausedState(&m)
 	return m, nil
 }
 
@@ -396,6 +401,17 @@ func applyExecutionState(m *signal.Record, expected *time.Time, now time.Time, a
 	if alerting {
 		m.Status = signal.Missing // an explicit failure remains missing even before its next deadline
 	}
+}
+
+// applyPausedState hides suspended deadlines and unresolved health while retaining execution activity.
+func applyPausedState(m *signal.Record) {
+	if m.PauseMode == "" {
+		return
+	}
+	m.Status = signal.Paused
+	m.NextExpected = nil
+	m.Late = false
+	m.FailureReason = ""
 }
 
 // Receivers lists safe receiver metadata for an authorized group or global administration.

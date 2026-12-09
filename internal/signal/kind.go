@@ -27,6 +27,10 @@ const (
 	EventMissing EventKind = "missing"
 	// EventRestored records a transition out of missing.
 	EventRestored EventKind = "restored"
+	// EventPaused records suspension without a restoration notification.
+	EventPaused EventKind = "paused"
+	// EventResumed records the restart of monitoring.
+	EventResumed EventKind = "resumed"
 	// EventNotification identifies a projected delivery entry in operational history, not a persisted signal event.
 	EventNotification EventKind = "notification"
 )
