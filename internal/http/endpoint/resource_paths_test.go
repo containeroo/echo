@@ -2,6 +2,7 @@ package endpoint
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -53,12 +54,14 @@ func (f pathFixture) ReceiverByPath(ctx context.Context, path string) (signal.Re
 
 func TestResourcePaths(t *testing.T) {
 	t.Parallel()
+	pages, err := NewPages(testPagesConfig(t, "", slog.Default(), ""))
+	require.NoError(t, err)
 	t.Run("legacy signal editor preserves query parameters", func(t *testing.T) {
 		t.Parallel()
 		r := httptest.NewRequest(http.MethodGet, "/groups/hq/signals/configure?edit=uuid&keep=1", nil)
 		r = r.WithContext(group.WithScope(r.Context(), group.Scope{GroupID: "group-id", GroupSlug: "hq"}))
 		w := httptest.NewRecorder()
-		assert.False(t, loadSignalEdit(pathFixture{}, &Pages{}, w, r, &signalFormData{}))
+		require.False(t, loadSignalEdit(pathFixture{}, pages, w, r, &signalFormData{}))
 		assert.Equal(t, http.StatusSeeOther, w.Code)
 		assert.Equal(t, "/groups/hq/signals/backup/edit?keep=1", w.Header().Get("Location"))
 	})
@@ -70,7 +73,7 @@ func TestResourcePaths(t *testing.T) {
 		r = r.WithContext(group.WithScope(r.Context(), group.Scope{GroupID: "group-id", GroupSlug: "hq"}))
 		w := httptest.NewRecorder()
 		var data signalFormData
-		require.True(t, loadSignalEdit(pathFixture{}, &Pages{}, w, r, &data))
+		require.True(t, loadSignalEdit(pathFixture{}, pages, w, r, &data))
 		require.NotNil(t, data.SignalEdit)
 		assert.Equal(t, "uuid", data.SignalEdit.ID)
 	})
@@ -81,7 +84,7 @@ func TestResourcePaths(t *testing.T) {
 		r = r.WithContext(group.WithScope(r.Context(), group.Scope{Global: true}))
 		w := httptest.NewRecorder()
 		var data receiversData
-		require.True(t, loadReceiverEdit(pathFixture{}, &Pages{}, w, r, &data))
+		require.True(t, loadReceiverEdit(pathFixture{}, pages, w, r, &data))
 		require.NotNil(t, data.ReceiverEdit)
 		assert.Equal(t, "uuid", data.ReceiverEdit.ID)
 	})
@@ -90,7 +93,7 @@ func TestResourcePaths(t *testing.T) {
 		r := httptest.NewRequest(http.MethodGet, "/admin/receivers?edit=uuid", nil)
 		r = r.WithContext(group.WithScope(r.Context(), group.Scope{Global: true}))
 		w := httptest.NewRecorder()
-		assert.False(t, loadReceiverEdit(pathFixture{}, &Pages{}, w, r, &receiversData{}))
+		require.False(t, loadReceiverEdit(pathFixture{}, pages, w, r, &receiversData{}))
 		assert.Equal(t, http.StatusSeeOther, w.Code)
 		assert.Equal(t, "/admin/receivers/slack/edit", w.Header().Get("Location"))
 	})
@@ -101,7 +104,7 @@ func TestResourcePaths(t *testing.T) {
 		r = r.WithContext(group.WithScope(r.Context(), group.Scope{GroupID: "group-id", GroupSlug: "hq"}))
 		w := httptest.NewRecorder()
 		var data signalFormData
-		assert.False(t, loadSignalEdit(pathFixture{}, &Pages{}, w, r, &data))
+		require.False(t, loadSignalEdit(pathFixture{}, pages, w, r, &data))
 		assert.Nil(t, data.SignalEdit)
 		assert.Equal(t, http.StatusSeeOther, w.Code)
 		assert.Equal(t, "/groups/hq/signals/new?keep=1", w.Header().Get("Location"))
@@ -115,7 +118,7 @@ func TestResourcePaths(t *testing.T) {
 		r = r.WithContext(group.WithScope(r.Context(), group.Scope{GroupID: "group-id", GroupSlug: "hq"}))
 		w := httptest.NewRecorder()
 		var data signalFormData
-		assert.False(t, loadSignalEdit(pathFixture{}, &Pages{}, w, r, &data))
+		require.False(t, loadSignalEdit(pathFixture{}, pages, w, r, &data))
 		assert.Nil(t, data.SignalEdit)
 		assert.Equal(t, http.StatusSeeOther, w.Code)
 		assert.Equal(t, "/groups/hq/signals/backup/edit?keep=1", w.Header().Get("Location"))
@@ -129,12 +132,54 @@ func TestResourcePaths(t *testing.T) {
 		r = r.WithContext(group.WithScope(r.Context(), group.Scope{Global: true}))
 		w := httptest.NewRecorder()
 		var data receiversData
-		assert.False(t, loadReceiverEdit(pathFixture{}, &Pages{}, w, r, &data))
+		require.False(t, loadReceiverEdit(pathFixture{}, pages, w, r, &data))
 		assert.Nil(t, data.ReceiverEdit)
 		assert.Equal(t, http.StatusSeeOther, w.Code)
 		assert.Equal(t, "/admin/receivers/slack/edit?keep=1", w.Header().Get("Location"))
 	})
 
+	t.Run("new receiver route opens creation editor", func(t *testing.T) {
+		t.Parallel()
+		r := httptest.NewRequest(http.MethodGet, "/admin/receivers/new", nil)
+		r = r.WithContext(group.WithScope(r.Context(), group.Scope{Global: true}))
+		w := httptest.NewRecorder()
+		var data receiversData
+		require.True(t, loadReceiverEdit(pathFixture{}, pages, w, r, &data))
+		assert.True(t, data.ReceiverCreate)
+		assert.Nil(t, data.ReceiverEdit)
+	})
+	t.Run("receiver list does not open creation editor", func(t *testing.T) {
+		t.Parallel()
+		r := httptest.NewRequest(http.MethodGet, "/admin/receivers", nil)
+		r = r.WithContext(group.WithScope(r.Context(), group.Scope{Global: true}))
+		w := httptest.NewRecorder()
+		var data receiversData
+		require.True(t, loadReceiverEdit(pathFixture{}, pages, w, r, &data))
+		assert.False(t, data.ReceiverCreate)
+		assert.Nil(t, data.ReceiverEdit)
+	})
+	t.Run("unknown signal returns not found", func(t *testing.T) {
+		t.Parallel()
+		r := httptest.NewRequest(http.MethodGet, "/groups/hq/signals/unknown/edit", nil)
+		r.SetPathValue("id", "unknown")
+		r = r.WithContext(group.WithScope(r.Context(), group.Scope{GroupID: "group-id", GroupSlug: "hq"}))
+		w := httptest.NewRecorder()
+		var data signalFormData
+		require.False(t, loadSignalEdit(pathFixture{}, pages, w, r, &data))
+		assert.Equal(t, http.StatusNotFound, w.Code)
+		assert.Nil(t, data.SignalEdit)
+	})
+	t.Run("unknown receiver returns not found", func(t *testing.T) {
+		t.Parallel()
+		r := httptest.NewRequest(http.MethodGet, "/admin/receivers/unknown/edit", nil)
+		r.SetPathValue("id", "unknown")
+		r = r.WithContext(group.WithScope(r.Context(), group.Scope{Global: true}))
+		w := httptest.NewRecorder()
+		var data receiversData
+		require.False(t, loadReceiverEdit(pathFixture{}, pages, w, r, &data))
+		assert.Equal(t, http.StatusNotFound, w.Code)
+		assert.Nil(t, data.ReceiverEdit)
+	})
 	t.Run("automatic alias is requested only on creation", func(t *testing.T) {
 		t.Parallel()
 		form := url.Values{"title": {"Backup"}, "every": {"1m"}, "grace-period": {"0s"}, "custom_ping": {"on"}, "ping_alias_auto": {"on"}, "ping_alias": {"backup"}}

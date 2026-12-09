@@ -27,13 +27,8 @@ func (s *Store) History(ctx context.Context, q signal.HistoryQuery) (signal.Hist
 		return signal.HistoryPage{}, err
 	}
 	scope := group.FromContext(ctx)
-	if scope.Global || apitoken.FromContext(ctx).TokenID != "" {
-		return signal.HistoryPage{}, group.ErrForbidden
-	}
-	if scope.GroupID != "" {
-		if err := requireGroup(ctx, s.db, scope.Actor, scope.GroupID, group.Viewer); err != nil {
-			return signal.HistoryPage{}, err
-		}
+	if err := authorizeHistoryRead(ctx, s.db, scope); err != nil {
+		return signal.HistoryPage{}, err
 	}
 	_, where, args, err := signalReadScope(ctx, scope)
 	if err != nil {
@@ -71,6 +66,18 @@ func (s *Store) History(ctx context.Context, q signal.HistoryQuery) (signal.Hist
 	}
 
 	return result, nil
+}
+
+// authorizeHistoryRead permits browser history across accessible groups or within one authorized group.
+func authorizeHistoryRead(ctx context.Context, db organizationQuery, scope group.Scope) error {
+	if scope.Global || apitoken.FromContext(ctx).TokenID != "" {
+		return group.ErrForbidden
+	}
+	if scope.GroupID == "" {
+		// The all-groups query applies the actor's current access to each row.
+		return nil
+	}
+	return requireGroup(ctx, db, scope.Actor, scope.GroupID, group.Viewer)
 }
 
 // Availability computes observed time outside persisted outages within retained coverage.

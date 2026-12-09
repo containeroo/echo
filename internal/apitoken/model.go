@@ -115,23 +115,25 @@ func (i Input) Validate(now time.Time) error {
 	if !i.validMetadata() || !i.validExpiration(now) {
 		return ErrInvalid
 	}
-	switch i.Kind {
-	case Personal:
-		if i.GroupID != "" || i.AllGroups == (len(i.GroupIDs) > 0) {
-			return ErrInvalid
-		}
-	case Group:
-		if i.GroupID == "" || i.hasPersonalGroupScope() {
-			return ErrInvalid
-		}
-	case Instance:
-		if i.GroupID != "" || i.hasPersonalGroupScope() {
-			return ErrInvalid
-		}
-	default:
+	if !i.validOwnerScope() {
 		return ErrInvalid
 	}
 	return nil
+}
+
+// validOwnerScope checks the group selection allowed by each token ownership kind.
+func (i Input) validOwnerScope() bool {
+	switch i.Kind {
+	case Personal:
+		// A personal token must choose either all groups or an explicit nonempty selection.
+		return i.GroupID == "" && i.AllGroups != (len(i.GroupIDs) > 0)
+	case Group:
+		return i.GroupID != "" && !i.hasPersonalGroupScope()
+	case Instance:
+		return i.GroupID == "" && !i.hasPersonalGroupScope()
+	default:
+		return false
+	}
 }
 
 // Generate creates a random opaque API token and its SHA-256 digest.

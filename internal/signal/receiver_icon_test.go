@@ -3,6 +3,8 @@ package signal
 import (
 	"testing"
 
+	"github.com/containeroo/echo/internal/icon"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -44,6 +46,38 @@ func TestReceiverPreferences(t *testing.T) {
 		validationErr := ValidateReceiverPreferences(Receiver{Icon: "<svg onload=alert(1)>"}, testIconCatalog(t))
 		require.Error(t, validationErr)
 		require.Error(t, ValidateReceiverPreferences(Receiver{Icon: "not-an-icon"}, testIconCatalog(t)))
+	})
+}
+
+func TestCustomReceiverIconPreferences(t *testing.T) {
+	t.Parallel()
+
+	t.Run("requires upload for new custom icon", func(t *testing.T) {
+		t.Parallel()
+		err := ValidateReceiverPreferences(Receiver{Icon: icon.Custom}, testIconCatalog(t))
+		assert.ErrorIs(t, err, ErrInvalid)
+	})
+
+	t.Run("retains existing custom icon without upload", func(t *testing.T) {
+		t.Parallel()
+		require.NoError(t, ValidateReceiverPreferences(Receiver{ID: "existing", Icon: icon.Custom}, testIconCatalog(t)))
+	})
+
+	t.Run("rejects upload for catalog icon", func(t *testing.T) {
+		t.Parallel()
+		err := ValidateReceiverPreferences(Receiver{Icon: "slack", IconData: []byte("image")}, testIconCatalog(t))
+		assert.ErrorIs(t, err, ErrInvalid)
+	})
+
+	t.Run("accepts upload at size limit", func(t *testing.T) {
+		t.Parallel()
+		require.NoError(t, ValidateReceiverPreferences(Receiver{Icon: icon.Custom, IconData: make([]byte, icon.MaxUploadBytes)}, testIconCatalog(t)))
+	})
+
+	t.Run("rejects oversized upload", func(t *testing.T) {
+		t.Parallel()
+		err := ValidateReceiverPreferences(Receiver{Icon: icon.Custom, IconData: make([]byte, icon.MaxUploadBytes+1)}, testIconCatalog(t))
+		assert.ErrorIs(t, err, ErrInvalid)
 	})
 }
 

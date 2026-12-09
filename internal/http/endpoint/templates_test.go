@@ -180,3 +180,56 @@ func TestFindElement(t *testing.T) {
 		assert.False(t, selected2)
 	})
 }
+
+func TestPageNavigation(t *testing.T) {
+	t.Parallel()
+
+	t.Run("group receivers", func(t *testing.T) {
+		t.Parallel()
+		nav, context := pageNavigation(&layoutData{Page: "receivers", GroupID: "group"})
+		assert.Equal(t, "receivers", nav)
+		assert.Empty(t, context)
+	})
+
+	t.Run("global receivers", func(t *testing.T) {
+		t.Parallel()
+		nav, context := pageNavigation(&layoutData{Page: "receivers", Global: true})
+		assert.Empty(t, nav)
+		assert.Equal(t, "Instance / Global receivers", context)
+	})
+
+	t.Run("group secrets", func(t *testing.T) {
+		t.Parallel()
+		nav, context := pageNavigation(&layoutData{Page: "secrets", GroupID: "group"})
+		assert.Equal(t, "secrets", nav)
+		assert.Empty(t, context)
+	})
+
+	t.Run("global secrets", func(t *testing.T) {
+		t.Parallel()
+		nav, context := pageNavigation(&layoutData{Page: "secrets", Global: true})
+		assert.Empty(t, nav)
+		assert.Equal(t, "Instance / Global secrets", context)
+	})
+
+	t.Run("group tokens", func(t *testing.T) {
+		t.Parallel()
+		nav, context := pageNavigation(&tokenData{layoutData: layoutData{Page: "api-tokens", GroupID: "group"}})
+		assert.Equal(t, "settings", nav)
+		assert.Empty(t, context)
+	})
+
+	t.Run("instance tokens", func(t *testing.T) {
+		t.Parallel()
+		nav, context := pageNavigation(&tokenData{layoutData: layoutData{Page: "api-tokens"}})
+		assert.Empty(t, nav)
+		assert.Equal(t, "Instance / API tokens", context)
+	})
+
+	t.Run("personal tokens", func(t *testing.T) {
+		t.Parallel()
+		nav, context := pageNavigation(&tokenData{layoutData: layoutData{Page: "api-tokens"}, TokenKind: "user"})
+		assert.Empty(t, nav)
+		assert.Equal(t, "Account / API tokens", context)
+	})
+}

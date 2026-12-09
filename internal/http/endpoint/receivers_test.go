@@ -677,6 +677,43 @@ func TestReceiverTestButton(t *testing.T) {
 	})
 }
 
+func TestReceiverEditorTestButton(t *testing.T) {
+	t.Parallel()
+
+	p, err := NewPages(testPagesConfig(t, "/hb", slog.Default(), ""))
+	require.NoError(t, err)
+
+	t.Run("group webhook editor", func(t *testing.T) {
+		t.Parallel()
+
+		var body bytes.Buffer
+		data := receiversData{layoutData: layoutData{Prefix: "/hb", ScopePath: "/groups/group", CanWrite: true}, ReceiverEdit: &signal.Receiver{ID: "ops", Name: "Slack", Kind: "webhook"}}
+		require.NoError(t, p.templates["receivers"].ExecuteTemplate(&body, "content", data))
+		root := parseRenderedHTML(t, body.String())
+		form := requireElement(t, root, "form", map[string]string{"data-kind": "webhook"})
+		requireElement(t, form, "button", map[string]string{"type": "button", "data-test-receiver": "/hb/groups/group/receivers/ops/test"})
+	})
+
+	t.Run("global email editor", func(t *testing.T) {
+		t.Parallel()
+
+		var body bytes.Buffer
+		data := receiversData{layoutData: layoutData{Prefix: "/hb", ScopePath: "/admin", CanWrite: true}, ReceiverEdit: &signal.Receiver{ID: "mail", Name: "Mail", Kind: "email"}}
+		require.NoError(t, p.templates["receivers"].ExecuteTemplate(&body, "content", data))
+		root := parseRenderedHTML(t, body.String())
+		form := requireElement(t, root, "form", map[string]string{"data-kind": "email"})
+		requireElement(t, form, "button", map[string]string{"type": "button", "data-test-receiver": "/hb/admin/receivers/mail/test"})
+	})
+
+	t.Run("new receiver has no test button", func(t *testing.T) {
+		t.Parallel()
+
+		var body bytes.Buffer
+		require.NoError(t, p.templates["receivers"].ExecuteTemplate(&body, "content", receiversData{layoutData: layoutData{CanWrite: true}}))
+		assert.NotContains(t, body.String(), "data-test-receiver=")
+	})
+}
+
 func TestReceiverSettings(t *testing.T) {
 	t.Parallel()
 

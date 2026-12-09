@@ -22,7 +22,7 @@ import (
 // receiverEditorQueries reads metadata and explicitly authorized editable settings.
 type receiverEditorQueries interface {
 	signal.ReceiverQueries
-	Receiver(context.Context, string) (signal.Receiver, error)
+	ReceiverByPath(context.Context, string) (signal.Receiver, error)
 }
 
 // signalEditorQueries supplies signal definitions and receiver choices.
@@ -84,10 +84,11 @@ func editorResourceID(r *http.Request) string {
 func loadReceiverEdit(repo receiverEditorQueries, p *Pages, w http.ResponseWriter, r *http.Request, data *receiversData) bool {
 	id := editorResourceID(r)
 	if id == "" {
+		data.ReceiverCreate = strings.HasSuffix(r.URL.Path, "/receivers/new")
 		return true
 	}
 
-	receiver, err := repo.Receiver(r.Context(), id)
+	receiver, err := repo.ReceiverByPath(r.Context(), id)
 	switch {
 	case errors.Is(err, group.ErrForbidden):
 		p.Problem(r, w, http.StatusForbidden, "Receiver access denied.")
@@ -96,6 +97,9 @@ func loadReceiverEdit(repo receiverEditorQueries, p *Pages, w http.ResponseWrite
 	case err != nil:
 		p.failure(r, w, err, "Unable to load receiver settings.")
 	default:
+		if canonicalResourceRedirect(p, w, r, scopePath(r)+"/receivers/"+receiver.PathIdentifier()+"/edit") {
+			return false
+		}
 		data.ReceiverEdit = &receiver
 		return true
 	}
@@ -138,13 +142,17 @@ func loadSignalEdit(repo signal.SignalQueries, p *Pages, w http.ResponseWriter, 
 		return true
 	}
 
-	record, err := repo.Signal(r.Context(), id)
+	record, err := repo.SignalByPath(r.Context(), id)
 	if errors.Is(err, signal.ErrUnknown) {
 		p.Problem(r, w, http.StatusNotFound, "Signal not found.")
 		return false
 	}
 	if err != nil {
 		p.failure(r, w, err, "Unable to load signal.")
+		return false
+	}
+
+	if canonicalResourceRedirect(p, w, r, scopePath(r)+"/signals/"+record.PathIdentifier()+"/edit") {
 		return false
 	}
 

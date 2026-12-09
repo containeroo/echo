@@ -31,7 +31,7 @@ func APITokens(repo apitoken.Repository, p *Pages, kind apitoken.Kind) http.Hand
 				User:  actor,
 			},
 			TokenKind: kind,
-			TokenPath: tokenPagePath(kind, groupID),
+			TokenPath: tokenPagePath(kind, scopePath(r)),
 		}
 
 		if r.Method == http.MethodPost {
@@ -112,12 +112,12 @@ func mutateAPITokens(w http.ResponseWriter, r *http.Request, repo apitoken.Repos
 }
 
 // tokenPagePath chooses a server-controlled browser token management route.
-func tokenPagePath(kind apitoken.Kind, groupID string) string {
+func tokenPagePath(kind apitoken.Kind, scope string) string {
 	switch kind {
 	case apitoken.Personal:
 		return "/account/api-tokens"
 	case apitoken.Group:
-		return "/groups/" + groupID + "/settings/api-tokens"
+		return scope + "/settings/api-tokens"
 	default:
 		return "/admin/api-tokens"
 	}

@@ -235,14 +235,8 @@ func validateSchedule(schedule Schedule) error {
 
 // validateReceiverInput checks submitted settings without persisting them.
 func (s *Service) validateReceiverInput(r Receiver) error {
-	if err := validateOptionalID(r.ID); err != nil {
+	if err := validateReceiverMetadata(r); err != nil {
 		return err
-	}
-	if strings.TrimSpace(r.Name) == "" || len(r.Name) > maxReceiverNameLength {
-		return InvalidField("name", fmt.Sprintf("Enter a receiver name of 1–%d characters.", maxReceiverNameLength))
-	}
-	if len(r.Description) > maxReceiverDescriptionLength {
-		return InvalidField("description", fmt.Sprintf("Use at most %d characters.", maxReceiverDescriptionLength))
 	}
 	if err := ValidateReceiverPreferences(r, s.icons); err != nil {
 		return err
@@ -263,6 +257,20 @@ func (s *Service) validateReceiverInput(r Receiver) error {
 
 	if err := s.validateReceiver(sample); err != nil {
 		return fmt.Errorf("%w: %w", ErrInvalid, err)
+	}
+	return nil
+}
+
+// validateReceiverMetadata checks the receiver identifier, name and description.
+func validateReceiverMetadata(r Receiver) error {
+	if err := validateOptionalID(r.ID); err != nil {
+		return err
+	}
+	if strings.TrimSpace(r.Name) == "" || len(r.Name) > maxReceiverNameLength {
+		return InvalidField("name", fmt.Sprintf("Enter a receiver name of 1–%d characters.", maxReceiverNameLength))
+	}
+	if len(r.Description) > maxReceiverDescriptionLength {
+		return InvalidField("description", fmt.Sprintf("Use at most %d characters.", maxReceiverDescriptionLength))
 	}
 	return nil
 }

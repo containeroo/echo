@@ -53,25 +53,13 @@ func pageNavigation(view pageView) (activeNav, workspaceContext string) {
 	case "dashboard", "signal-detail", "signal-form", "ping-token":
 		return "signals", ""
 	case "receivers":
-		if data.Global {
-			return "", "Instance / Global receivers"
-		}
-		return "receivers", ""
+		return scopedPageNavigation(data.Global, "receivers", "Instance / Global receivers")
 	case "secrets":
-		if data.Global {
-			return "", "Instance / Global secrets"
-		}
-		return "secrets", ""
+		return scopedPageNavigation(data.Global, "secrets", "Instance / Global secrets")
 	case "history":
 		return "history", ""
 	case "api-tokens":
-		if data.GroupID != "" {
-			return "settings", ""
-		}
-		if tokens, ok := view.(*tokenData); ok && tokens.TokenKind == "" {
-			return "", "Instance / API tokens"
-		}
-		return "", "Account / API tokens"
+		return tokenPageNavigation(view)
 	case "group-settings":
 		return "settings", ""
 	case "groups":
@@ -83,6 +71,25 @@ func pageNavigation(view pageView) (activeNav, workspaceContext string) {
 	default:
 		return "", ""
 	}
+}
+
+// scopedPageNavigation distinguishes group resources from instance administration.
+func scopedPageNavigation(global bool, tab, workspaceContext string) (string, string) {
+	if global {
+		return "", workspaceContext
+	}
+	return tab, ""
+}
+
+// tokenPageNavigation distinguishes group, instance and personal token management.
+func tokenPageNavigation(view pageView) (string, string) {
+	if view.layout().GroupID != "" {
+		return "settings", ""
+	}
+	if tokens, ok := view.(*tokenData); ok && tokens.TokenKind == "" {
+		return "", "Instance / API tokens"
+	}
+	return "", "Account / API tokens"
 }
 
 // hasPageContent reports whether the page defines a nonempty content block.

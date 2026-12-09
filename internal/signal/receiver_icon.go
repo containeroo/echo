@@ -2,11 +2,16 @@ package signal
 
 import "github.com/containeroo/echo/internal/icon"
 
-// ValidateReceiverPreferences requires at least one event and a catalog icon.
+// ValidateReceiverPreferences requires at least one event and a valid icon selection.
 func ValidateReceiverPreferences(r Receiver, catalog *icon.Catalog) error {
 	if r.SkipMissing && r.SkipRestored {
 		return InvalidField("notify_on", "Select at least one notification event.")
 	}
+	return validateReceiverIcon(r, catalog)
+}
+
+// validateReceiverIcon checks catalog selections and custom image upload requirements.
+func validateReceiverIcon(r Receiver, catalog *icon.Catalog) error {
 	if r.Icon != "" && r.Icon != icon.Custom && !catalog.Contains(r.Icon) {
 		return InvalidField("icon", "Select an available receiver icon.")
 	}

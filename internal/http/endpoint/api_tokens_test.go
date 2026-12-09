@@ -138,3 +138,19 @@ func TestTokenInput(t *testing.T) {
 		require.ErrorIs(t, err, apitoken.ErrInvalid)
 	})
 }
+
+func TestTokenPagePath(t *testing.T) {
+	t.Parallel()
+	t.Run("group uses canonical scope", func(t *testing.T) {
+		t.Parallel()
+		assert.Equal(t, "/groups/hq/settings/api-tokens", tokenPagePath(apitoken.Group, "/groups/hq"))
+	})
+	t.Run("personal", func(t *testing.T) {
+		t.Parallel()
+		assert.Equal(t, "/account/api-tokens", tokenPagePath(apitoken.Personal, ""))
+	})
+	t.Run("instance", func(t *testing.T) {
+		t.Parallel()
+		assert.Equal(t, "/admin/api-tokens", tokenPagePath(apitoken.Instance, "/admin"))
+	})
+}

@@ -43,7 +43,9 @@ type svgState struct {
 
 // validateSVGDocument decodes the XML and requires one complete SVG root.
 func validateSVGDocument(data []byte) error {
-	decoder := xml.NewDecoder(bytes.NewReader(bytes.TrimPrefix(data, []byte{0xef, 0xbb, 0xbf})))
+	// Strip the UTF-8 BOM before decoding so the XML declaration can be the first token.
+	data = bytes.TrimPrefix(data, []byte{0xef, 0xbb, 0xbf})
+	decoder := xml.NewDecoder(bytes.NewReader(data))
 	var state svgState
 	for {
 		first := decoder.InputOffset() == 0
