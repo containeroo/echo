@@ -19,6 +19,30 @@ func TestWorkerLeadership(t *testing.T) {
 
 		testWorkerLeadership(t, testStore(t))
 	})
+	t.Run("returning worker releases leadership without another notification", func(t *testing.T) {
+		t.Parallel()
+
+		s := testStore(t)
+		ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+		defer cancel()
+
+		called := false
+		run := func(context.Context, <-chan struct{}, <-chan struct{}) {
+			called = true
+		}
+		require.NoError(t, s.WithWorkerLeadership(ctx, run))
+		require.True(t, called)
+
+		called = false
+		// The backend may still be closing its session after the client returns.
+		for !called && ctx.Err() == nil {
+			require.NoError(t, s.WithWorkerLeadership(ctx, run))
+			if !called {
+				time.Sleep(10 * time.Millisecond)
+			}
+		}
+		require.True(t, called, "the previous session must release its advisory lock")
+	})
 }
 
 func testWorkerLeadership(t *testing.T, s *Store) {

@@ -91,7 +91,7 @@ type Repository interface {
 
 // ReportMetrics records accepted signal reports without exposing signal identity.
 type ReportMetrics interface {
-	// RecordReport counts one committed ping or explicit failure.
+	// RecordReport counts one committed execution start, success or failure.
 	RecordReport(kind ReportKind)
 }
 

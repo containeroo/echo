@@ -88,7 +88,10 @@ func RunWorkers(ctx context.Context, q Queue, send func(context.Context, Receive
 func runScheduled(ctx context.Context, wake <-chan struct{}, logger *slog.Logger, cycle func() (time.Time, error)) {
 	for ctx.Err() == nil {
 		deadline, err := cycle()
-		if err != nil && ctx.Err() == nil {
+		if ctx.Err() != nil {
+			return
+		}
+		if err != nil {
 			logger.Error("worker cycle failed",
 				"event", "worker_cycle_failed",
 				"error_kind", security.ErrorKind(err),

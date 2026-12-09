@@ -47,12 +47,28 @@ LISTEN echo_delivery
 	leader, cancel := context.WithCancel(ctx)
 	schedule, delivery := make(chan struct{}, 1), make(chan struct{}, 1)
 	done := make(chan struct{})
-	go func() { defer close(done); run(leader, schedule, delivery) }()
-	defer func() { cancel(); <-done }() // stop workers before releasing the session lock on close
+	go func() {
+		defer close(done)
+		// A returned worker callback must also wake the listener and release leadership.
+		defer cancel()
+		run(leader, schedule, delivery)
+	}()
+	defer func() {
+		// Stop workers before releasing the dedicated session lock on close.
+		cancel()
+		<-done
+	}()
 
 	for {
-		n, err := conn.WaitForNotification(ctx)
+		n, err := conn.WaitForNotification(leader)
 		if err != nil {
+			// Parent cancellation is a shutdown; callback completion is a normal session exit.
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			if leader.Err() != nil {
+				return nil
+			}
 			return err
 		}
 
