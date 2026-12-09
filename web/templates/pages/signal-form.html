@@ -258,6 +258,14 @@
           </div>
         </div>
       </div>
+      <div class="form-section">
+        <h2>Execution monitoring</h2>
+        <label>
+          Maximum runtime
+          <input name="max_runtime" placeholder="2h" value="{{with .SignalEdit}}{{if .MaxRuntime}}{{.MaxRuntime}}{{end}}{{end}}" aria-describedby="runtime-help" />
+          <small id="runtime-help">Optional. Time allowed between start and completion pings. Leave empty to disable runtime alerts.</small>
+        </label>
+      </div>
       <div
         class="
           form-section

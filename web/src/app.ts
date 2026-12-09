@@ -11,7 +11,7 @@ import { initSecrets } from "./pages/secrets";
 import { initSecretInputs } from "./components/secret-input";
 import { initDashboard } from "./pages/dashboard";
 import { initSchedules } from "./pages/schedule";
-import { initHistory } from "./pages/history";
+import { initHistory, initRunElapsed } from "./pages/history";
 import { initAPITokens } from "./pages/api-tokens";
 
 initUI();
@@ -28,3 +28,4 @@ initSchedules();
 initSignalMove();
 initAPITokens();
 initHistory();
+initRunElapsed();

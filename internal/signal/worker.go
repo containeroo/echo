@@ -62,8 +62,8 @@ type Queue interface {
 	DeliverNext(context.Context, func(context.Context, Receiver, Event) error) (DeliveryResult, error)
 }
 
-// Run competes for leadership until shutdown and resumes durable work after each election.
-func Run(ctx context.Context, q Queue, send func(context.Context, Receiver, Event) error, logger *slog.Logger, deliveryWorkers int) {
+// RunWorkers competes for leadership until shutdown and resumes durable work after each election.
+func RunWorkers(ctx context.Context, q Queue, send func(context.Context, Receiver, Event) error, logger *slog.Logger, deliveryWorkers int) {
 	for ctx.Err() == nil {
 		err := q.WithWorkerLeadership(ctx, func(leader context.Context, schedule, delivery <-chan struct{}) {
 			runLeader(leader, q, send, logger, schedule, delivery, deliveryWorkers)

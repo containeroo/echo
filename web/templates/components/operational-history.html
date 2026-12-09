@@ -15,6 +15,7 @@
       method="get"
       data-history-filters
     >
+      {{if .Executions.Range}}<input type="hidden" name="runs" value="{{.Executions.Range}}" />{{end}}
       <div
         class="
           search-field

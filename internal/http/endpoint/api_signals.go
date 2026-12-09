@@ -26,6 +26,8 @@ type signalInput struct {
 	Timezone string `json:"timezone"`
 	// GracePeriod is the allowed delay as a Go duration.
 	GracePeriod string `json:"grace_period"`
+	// MaxRuntime is the optional maximum execution duration.
+	MaxRuntime string `json:"max_runtime"`
 	// StartImmediately arms a signal without waiting for its first ping.
 	StartImmediately bool `json:"start_immediately"`
 	// Secure requires ping authentication.
@@ -45,6 +47,11 @@ func (i signalInput) record(id string) (signal.Record, error) {
 		return signal.Record{}, err
 	}
 
+	maxRuntime, err := runtimeFromInput(i.MaxRuntime)
+	if err != nil {
+		return signal.Record{}, err
+	}
+
 	digest, err := i.pingDigest()
 	if err != nil {
 		return signal.Record{}, err
@@ -57,6 +64,7 @@ func (i signalInput) record(id string) (signal.Record, error) {
 		Labels:            i.Labels,
 		PingAlias:         i.PingAlias,
 		Schedule:          schedule,
+		MaxRuntime:        maxRuntime,
 		StartImmediately:  i.StartImmediately,
 		Secure:            i.Secure,
 		PingTokenHash:     digest,
@@ -141,6 +149,8 @@ type signalResponse struct {
 	Timezone string `json:"timezone"`
 	// GracePeriod is the allowed delay as a Go duration.
 	GracePeriod string `json:"grace_period"`
+	// MaxRuntime is the configured maximum execution duration.
+	MaxRuntime string `json:"max_runtime"`
 	// LastPing records the last successful ping.
 	LastPing *time.Time `json:"last_ping"`
 	// Status describes current signal health.
@@ -178,6 +188,7 @@ func signalView(r signal.Record) signalResponse {
 		Cron:                r.Cron,
 		Timezone:            r.Timezone,
 		GracePeriod:         r.GracePeriod.String(),
+		MaxRuntime:          r.MaxRuntime.String(),
 		LastPing:            r.LastPing,
 		Status:              r.Status,
 		Secure:              r.Secure,

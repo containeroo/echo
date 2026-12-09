@@ -103,6 +103,11 @@ func SaveSignal(repo signal.SignalMutations, p *Pages) http.HandlerFunc {
 			return "", err
 		}
 
+		maxRuntime, err := runtimeFromInput(r.PostForm.Get("max_runtime"))
+		if err != nil {
+			return "", err
+		}
+
 		secure := r.PostForm.Get("secure") == "on"
 		token, err := pingTokenFromForm(r.PostForm, secure)
 		if err != nil {
@@ -135,6 +140,7 @@ func SaveSignal(repo signal.SignalMutations, p *Pages) http.HandlerFunc {
 			Description:       r.PostForm.Get("description"),
 			Labels:            labels,
 			Schedule:          schedule,
+			MaxRuntime:        maxRuntime,
 			StartImmediately:  r.PostForm.Get("start") == "now",
 			Receivers:         r.PostForm["receiver"],
 			DisabledReceivers: mutedFromForm(r.PostForm),
@@ -245,12 +251,73 @@ func scheduleFromForm(form url.Values) (signal.Schedule, error) {
 
 // Ping accepts GET and POST and returns plain-text responses without browser rendering.
 func Ping(repo signal.Reporter) http.HandlerFunc {
-	return pingHandler(repo.Ping)
+	return correlatedPing(repo, "", repo.Ping)
 }
 
 // Fail accepts an explicit failure report using the same protocol as a successful ping.
 func Fail(repo signal.Reporter) http.HandlerFunc {
-	return pingHandler(repo.Fail)
+	return correlatedPing(repo, "fail", repo.Fail)
+}
+
+// runtimeFromInput parses an optional nonnegative Go duration.
+func runtimeFromInput(value string) (time.Duration, error) {
+	if strings.TrimSpace(value) == "" {
+		return 0, nil
+	}
+	duration, err := time.ParseDuration(strings.TrimSpace(value))
+	if err != nil || duration < 0 {
+		return 0, signal.InvalidField("max_runtime", "Enter a nonnegative duration such as 2h or 30m.")
+	}
+	return duration, nil
+}
+
+// correlatedPing preserves legacy reports while accepting optional execution identifiers.
+func correlatedPing(repo signal.Reporter, action string, legacy func(context.Context, string, string) error) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		values, err := url.ParseQuery(r.URL.RawQuery)
+		if err != nil {
+			pingHandler(func(context.Context, string, string) error { return signal.ErrInvalidRun })(w, r)
+			return
+		}
+		if !values.Has("rid") {
+			pingHandler(legacy)(w, r)
+			return
+		}
+		reporter, ok := repo.(signal.ExecutionReporter)
+		if !ok {
+			http.Error(w, "Ping unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		executionPing(reporter, action)(w, r)
+	}
+}
+
+// ExecutionPing accepts start and numeric exit-code reports through the existing ping protocol.
+func ExecutionPing(repo signal.ExecutionReporter) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		executionPing(repo, r.PathValue("action"))(w, r)
+	}
+}
+
+// executionPing validates the action and run ID before invoking the authenticated repository.
+func executionPing(repo signal.ExecutionReporter, action string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		pingHandler(func(ctx context.Context, id, token string) error {
+			query, err := url.ParseQuery(r.URL.RawQuery)
+			if err != nil {
+				return signal.ErrInvalidRun
+			}
+			values := query["rid"]
+			if len(values) > 1 || (len(values) == 1 && values[0] == "") {
+				return signal.ErrInvalidRun
+			}
+			report, err := signal.ParseRunReport(action, query.Get("rid"))
+			if err != nil {
+				return err
+			}
+			return repo.ReportExecution(ctx, id, token, report)
+		})(w, r)
+	}
 }
 
 // pingHandler handles the common public signal reporting protocol.
@@ -277,6 +344,10 @@ func pingHandler(report func(context.Context, string, string) error) http.Handle
 			return
 		}
 
+		if errors.Is(err, signal.ErrInvalidRun) {
+			http.Error(w, "Invalid run ID or exit code", http.StatusBadRequest)
+			return
+		}
 		if err != nil {
 			http.Error(w, "Ping unavailable", http.StatusServiceUnavailable)
 			return

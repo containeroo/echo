@@ -191,6 +191,9 @@
                         {{.Status}}
                       "
                     ></i>{{.Status.Label}}</span>
+                  {{if .Late}}<small class="execution-late">Late · within grace</small>{{end}}
+                  {{if .RunningCount}}<small class="execution-running">{{.RunningCount}} running{{if .RunningSince}} · <time data-run-elapsed datetime="{{.RunningSince.UTC.Format "2006-01-02T15:04:05Z07:00"}}">{{.ElapsedRuntime .ObservedAt}}</time>{{end}}</small>{{end}}
+                  {{if .FailureReason}}<small class="execution-reason" title="{{.FailureReason}}">{{.FailureReason}}</small>{{end}}
                 </td>
                 <td
                   data-label="Last ping"
@@ -205,6 +208,7 @@
                   {{else}}
                     <span class="muted">Never</span>
                   {{end}}
+                  {{with .LastRuntime}}<small class="muted execution-runtime">Runtime: {{.}}</small>{{end}}
                 </td>
                 <td
                   data-label="Schedule"

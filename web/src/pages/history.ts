@@ -225,3 +225,29 @@ export function initHistory(): void {
     );
   });
 }
+
+// Initialize elapsed runtime counters in both dashboard rows and execution history.
+export function initRunElapsed(): void {
+  // Requery elements on each tick because the dashboard replaces its rows during refresh.
+  function update(): void {
+    for (const time of document.querySelectorAll<HTMLTimeElement>("time[data-run-elapsed]")) {
+      const started = Date.parse(time.dateTime);
+      if (!Number.isFinite(started)) continue;
+      const seconds = Math.max(0, Math.floor((Date.now() - started) / 1000));
+      time.textContent = formatElapsed(seconds);
+    }
+  }
+  if (!document.querySelector("#signal-status, .execution-history")) return;
+  update();
+  window.setInterval(update, 1000);
+}
+
+// Format elapsed duration using hours, minutes and seconds without a relative-time suffix.
+function formatElapsed(seconds: number): string {
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const remainder = seconds % 60;
+  if (hours) return `${hours}h ${minutes}m`;
+  if (minutes) return `${minutes}m ${remainder}s`;
+  return `${remainder}s`;
+}

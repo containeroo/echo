@@ -37,6 +37,20 @@ type Record struct {
 	StartImmediately bool
 	// Schedule sets the expected ping cadence and grace period.
 	Schedule
+	// MaxRuntime limits time between a start and completion; zero disables runtime deadlines.
+	MaxRuntime time.Duration
+	// RunningCount counts currently unfinished executions.
+	RunningCount int64 `json:"-"`
+	// ObservedAt is the timestamp of the status snapshot.
+	ObservedAt time.Time `json:"-"`
+	// RunningSince is the oldest unfinished execution start.
+	RunningSince *time.Time `json:"-"`
+	// LastRuntime is the last measured terminal execution duration, when known.
+	LastRuntime *time.Duration `json:"-"`
+	// FailureReason describes the latest unresolved failure.
+	FailureReason string `json:"-"`
+	// Late indicates an expected ping has not arrived but its grace period remains.
+	Late bool `json:"-"`
 	// LastPing records the most recent successfully received ping.
 	LastPing *time.Time
 	// NextExpected is the next expected ping timestamp, if monitoring has started.

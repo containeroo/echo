@@ -12,6 +12,10 @@ Back up PostgreSQL and the original encryption key separately. Store deployment 
 
 Databases created with the earlier development migrations (`001_initial.sql` through `009_notification_context.sql`) are not automatically upgraded to this baseline. Echo rejects the old migration history at startup. Use a fresh database for disposable development data, or plan and validate a manual migration if existing data must be retained. Never delete a populated production database or edit its migration records simply to bypass this check. Back up and review migration changes before deploying a new release.
 
+### Execution monitoring
+
+Migration `007_execution_monitoring.sql` adds execution tracking and independent maximum runtime settings. Existing signal IDs, ping aliases, schedules and receiver assignments are preserved. Runtime limits default to disabled and existing jobs continue to use their original ping endpoints. Execution history begins after the migration; existing historical events are not backfilled. Stop older replicas during rollout to prevent them bypassing the new execution lifecycle. Back up the database before applying the migration.
+
 ### Signal and receiver browser URLs
 
 Migration `006_resource_slugs.sql` assigns scope-local readable identifiers to existing signals and receivers without changing their UUIDs or ping aliases. Legacy UUID detail and editor links redirect after authorization. Stop older application replicas before upgrading because old binaries cannot insert records with the new required slug columns. Existing data and ping clients need no changes. New browser-created signals suggest a custom ping alias by default.

@@ -4062,3 +4062,30 @@ input[type="checkbox"]:disabled {
     ),
     var(--echo-accent);
 }
+
+/* Execution activity remains separate from the signal's health. */
+.execution-running { color: var(--echo-accent); }
+.execution-late { color: var(--echo-muted); }
+.execution-reason, .execution-failed, .execution-timed_out { color: var(--echo-danger); }
+.execution-success { color: var(--echo-success); }
+#signal-status .execution-running,
+#signal-status .execution-late,
+#signal-status .execution-reason,
+.execution-runtime { display: block; font-size: 0.78rem; margin-top: 0.15rem; }
+.execution-history { margin-block: 1rem; }
+.execution-ranges { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.execution-ranges .secondary-action { padding: 0.3rem 0.6rem; }
+.execution-range-selected { border-color: var(--echo-accent); color: var(--echo-accent); }
+.execution-statistics { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 1rem; margin-block: 1rem; }
+.execution-statistics div { display: grid; gap: 0.2rem; }
+.execution-statistics small { color: var(--echo-muted); }
+.execution-statistics strong { font-variant-numeric: tabular-nums; }
+.execution-chart { margin-block: 1rem; }
+.execution-chart svg { display: block; width: 100%; max-height: 210px; }
+.execution-axis { stroke: var(--echo-border); stroke-width: 1; }
+.execution-line { stroke: var(--echo-accent); }
+.execution-point { fill: currentColor; }
+.execution-chart-labels { display: flex; justify-content: space-between; font-size: 0.8rem; }
+.execution-table { width: 100%; }
+.execution-table td { vertical-align: top; white-space: nowrap; }
+.execution-table .icon-action { display: inline-flex; align-items: center; gap: 0.35rem; }

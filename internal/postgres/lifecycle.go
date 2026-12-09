@@ -2,12 +2,10 @@ package postgres
 
 import (
 	"context"
-	"errors"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/containeroo/echo/internal/security"
 	"github.com/containeroo/echo/internal/signal"
 )
 
@@ -68,57 +66,13 @@ func (s *Store) Fail(ctx context.Context, address, token string) error {
 	return s.reportSignal(ctx, address, token, true)
 }
 
-// reportSignal serializes authenticated success and failure reports with deadline processing.
+// reportSignal routes legacy success and failure pings through execution tracking.
 func (s *Store) reportSignal(ctx context.Context, address, token string, failed bool) error {
-	return pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
-		var id string
-		var alerting bool
-		var schedule signal.Schedule
-		var due, missingSince *time.Time
-		var digest []byte
-		err := tx.QueryRow(ctx, `
-SELECT
-    id,
-    alerting,
-    expected_every_ns,
-    grace_period_ns,
-    cron,
-    timezone,
-    ping_token_hash,
-    missing_since,
-`+signalExpected+`
-FROM signals
-WHERE id = $1 OR ping_alias = $1
-FOR UPDATE
-`, address).Scan(
-			&id,
-			&alerting,
-			(*int64)(&schedule.ExpectedEvery),
-			(*int64)(&schedule.GracePeriod),
-			&schedule.Cron,
-			&schedule.Timezone,
-			&digest,
-			&missingSince,
-			&due,
-		)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return signal.ErrUnknown
-		}
-
-		if err != nil {
-			return err
-		}
-
-		if !security.Matches(digest, token) {
-			return signal.ErrUnauthorized
-		}
-
-		now := time.Now() // sample time after acquiring the signal lock, not before waiting for it
-		if failed {
-			return reportFailure(ctx, tx, id, alerting, schedule, due, now)
-		}
-		return reportSuccess(ctx, tx, id, alerting, schedule, due, now, missingSince)
-	})
+	report := signal.RunReport{Action: signal.RunSuccess}
+	if failed {
+		report.Action = signal.RunFailure
+	}
+	return s.ReportExecution(ctx, address, token, report)
 }
 
 // reportFailure records an explicit failure at the earliest known missed deadline.
@@ -159,9 +113,12 @@ func reportSuccess(
 	_, err = tx.Exec(ctx, `
 UPDATE signals
 SET last_ping = $2,
+    schedule_anchor = NULL,
     cron_due = $3,
     alerting = false,
-    missing_since = NULL
+    missing_since = NULL,
+    last_failure_at = NULL,
+    failure_reason = ''
 WHERE id = $1
 `, id, now, nextDue)
 	if err != nil {
@@ -190,7 +147,10 @@ func nextCronDue(schedule signal.Schedule, now time.Time) (*time.Time, error) {
 // failSignal records a missing transition once while preserving the last successful ping.
 func failSignal(ctx context.Context, tx pgx.Tx, id string, alerting bool, now, missingAt time.Time, reason string) error {
 	if alerting {
-		return recordEvent(ctx, tx, id, signal.EventFailure, "Explicit failure report", now, nil)
+		if _, err := tx.Exec(ctx, `UPDATE signals SET last_failure_at = greatest(last_failure_at, $2), failure_reason = $3 WHERE id = $1`, id, missingAt, reason); err != nil {
+			return err
+		}
+		return recordEvent(ctx, tx, id, signal.EventFailure, reason, now, nil)
 	}
 
 	// Arm a previously waiting signal to satisfy the persisted lifecycle constraint.
@@ -198,73 +158,60 @@ func failSignal(ctx context.Context, tx pgx.Tx, id string, alerting bool, now, m
 UPDATE signals
 SET alerting = true,
     missing_since = $3,
+    last_failure_at = $3,
+    failure_reason = $4,
     armed_at = CASE
         WHEN last_ping IS NULL THEN coalesce(armed_at, $2)
         ELSE armed_at
     END
 WHERE id = $1
-`, id, now, missingAt)
+`, id, now, missingAt, reason)
 	if err != nil {
 		return err
 	}
 
-	if err := recordEvent(ctx, tx, id, signal.EventFailure, "Explicit failure report", now, nil); err != nil {
+	if err := recordEvent(ctx, tx, id, signal.EventFailure, reason, now, nil); err != nil {
 		return err
 	}
 	return recordEvent(ctx, tx, id, signal.EventMissing, reason, missingAt, nil)
 }
 
-// MarkMissing persists missing transitions and their pending deliveries.
+// MarkMissing persists runtime and schedule deadline breaches under the same signal lock as pings.
 func (s *Store) MarkMissing(ctx context.Context) error {
 	return pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
-		now := time.Now()
 		rows, err := tx.Query(ctx, `
-UPDATE signals
-SET alerting = true,
-    missing_since = `+signalDeadline+`
-WHERE NOT alerting
-AND
-`+signalDeadline+`
-<= $1
-RETURNING id, missing_since
-`, now)
+SELECT id FROM signals
+WHERE (NOT alerting AND (`+signalDeadline+`) <= $1)
+   OR EXISTS (SELECT 1 FROM signal_runs r WHERE r.signal_id = signals.id
+              AND r.outcome = 'running' AND r.deadline <= $1)
+ORDER BY id
+FOR UPDATE
+`, time.Now())
 		if err != nil {
 			return err
 		}
-
-		// Consume the UPDATE result before issuing further commands on the same transaction connection.
-		transitions, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (missingTransition, error) {
-			var transition missingTransition
-			err := row.Scan(&transition.id, &transition.at)
-			return transition, err
-		})
+		ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
 		if err != nil {
 			return err
 		}
-
-		for _, transition := range transitions {
-			if err := recordEvent(ctx, tx, transition.id, signal.EventMissing, "Ping deadline exceeded", transition.at, nil); err != nil {
+		for _, id := range ids {
+			state, err := loadReportState(ctx, tx, id, false)
+			if err != nil {
+				return err
+			}
+			if err := processDeadlines(ctx, tx, &state, time.Now().Truncate(time.Microsecond)); err != nil {
 				return err
 			}
 		}
-
 		return nil
 	})
-}
-
-// missingTransition describes a newly committed deadline breach.
-type missingTransition struct {
-	// id identifies the signal.
-	id string
-	// at is the grace-period deadline.
-	at time.Time
 }
 
 // signalExpected calculates the next expected ping timestamp in SQL.
 const signalExpected = `
 CASE
     WHEN cron <> '' THEN cron_due
-    ELSE coalesce(last_ping, armed_at) + (expected_every_ns::float8 / 1000) * interval '1 microsecond'
+    ELSE coalesce(schedule_anchor, last_ping, armed_at) + (expected_every_ns::float8 / 1000) * interval '1 microsecond'
 END
 `
 
@@ -273,14 +220,14 @@ const signalDeadline = signalExpected + `
 + (grace_period_ns::float8 / 1000) * interval '1 microsecond'
 `
 
-// NextSignalDeadline excludes signals waiting for their first ping or already alerting.
+// NextSignalDeadline returns the earliest pending schedule or execution deadline.
 func (s *Store) NextSignalDeadline(ctx context.Context) (time.Time, error) {
 	return s.nextDeadline(ctx, `
-SELECT min(
-`+signalDeadline+`
-)
-FROM signals
-WHERE NOT alerting
+SELECT min(deadline) FROM (
+    SELECT (`+signalDeadline+`) AS deadline FROM signals WHERE NOT alerting
+    UNION ALL
+    SELECT deadline FROM signal_runs WHERE outcome = 'running' AND deadline IS NOT NULL
+) deadlines
 `)
 }
 

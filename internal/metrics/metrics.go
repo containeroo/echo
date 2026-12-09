@@ -75,6 +75,7 @@ func NewRegistry(enabled bool, version string, counts func(context.Context) (sig
 		ConstLabels: prometheus.Labels{"version": version},
 	})
 	buildInfo.Set(1)
+	r.reports.WithLabelValues(string(signal.ReportStart))
 	r.reports.WithLabelValues(string(signal.ReportPing))
 	r.reports.WithLabelValues(string(signal.ReportFailure))
 

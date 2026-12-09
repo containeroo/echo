@@ -38,6 +38,8 @@ type recorder struct {
 	failed string
 	// token stores the credential submitted to the failure endpoint.
 	token string
+	// run captures the latest correlated execution report.
+	run signal.RunReport
 	// err is the result returned by the ping repository.
 	err error
 }

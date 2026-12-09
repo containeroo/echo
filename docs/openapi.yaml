@@ -1357,6 +1357,9 @@ components:
         grace_period:
           type: string
           description: Go duration, defaults to 0s.
+        max_runtime:
+          type: string
+          description: Optional Go duration from start to completion; defaults to 0s (disabled).
         start_immediately:
           type: boolean
         secure:
@@ -1410,6 +1413,9 @@ components:
           type: string
         grace_period:
           type: string
+        max_runtime:
+          type: string
+          description: Configured execution time limit (0s disables runtime deadlines).
         last_ping:
           type: string
           format: date-time

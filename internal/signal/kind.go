@@ -38,6 +38,8 @@ func (k EventKind) Notifies() bool { return k == EventMissing || k == EventResto
 type ReportKind string
 
 const (
+	// ReportStart identifies an execution start request.
+	ReportStart ReportKind = "start"
 	// ReportPing identifies a successful ping request.
 	ReportPing ReportKind = "ping"
 	// ReportFailure identifies an explicit failure request.
@@ -45,7 +47,7 @@ const (
 )
 
 // Valid reports whether the report kind belongs to the bounded metrics vocabulary.
-func (k ReportKind) Valid() bool { return k == ReportPing || k == ReportFailure }
+func (k ReportKind) Valid() bool { return k == ReportPing || k == ReportFailure || k == ReportStart }
 
 // DeliveryStatus describes a durable notification delivery or completed attempt outcome.
 type DeliveryStatus string

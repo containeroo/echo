@@ -22,7 +22,10 @@
                 {{.Status}}
               "
             ></i>{{.Status.Label}}</span>
+          {{if .Late}}<span class="execution-late">Late · within grace</span>{{end}}
+          {{if .RunningCount}}<span class="execution-running">{{.RunningCount}} running</span>{{end}}
         </div>
+        {{if .FailureReason}}<p class="execution-reason">{{.FailureReason}}</p>{{end}}
         {{if .Description}}
           <p class="muted">{{.Description}}</p>
         {{end}}
@@ -103,9 +106,8 @@
       >
         <h2>Schedule</h2>
         {{if .Cron}}
-          <strong><code>{{.Cron}}</code>
-          </strong>
-          <small>Cron · {{.Timezone}}</small>
+          <strong>{{.Cron}} {{.Timezone}}</strong>
+          <small>Cron</small>
         {{else}}
           <strong>Every {{.ExpectedEvery}}</strong>
           <small>Interval</small>
@@ -120,6 +122,7 @@
         <h2>Grace period</h2>
         <strong>{{.GracePeriod}}</strong>
         <small>Before alerting</small>
+        {{if .MaxRuntime}}<small>Maximum runtime: {{.MaxRuntime}}</small>{{end}}
       </section>
       <section
         class="
@@ -196,6 +199,9 @@
         </details>
       {{end}}
     </section>
+  {{end}}
+  {{if .HistorySignal}}
+    {{template "execution-history" .}}
   {{end}}
   {{if .Availability.Days}}
     <section
@@ -285,4 +291,64 @@
     <strong>{{.UTC.Format "15:04:05"}}</strong>
     <small>{{.UTC.Format "Jan 2, 2006"}} · UTC</small>
   </time>
+{{end}}
+
+{{define "execution-history"}}
+  <section class="panel overview-card execution-history" aria-label="Execution history">
+    <div class="signal-section-heading">
+      <h2>Execution history</h2>
+      <nav class="execution-ranges" aria-label="Execution statistics range">
+        <a href="?runs=24h" class="secondary-action{{if eq .Executions.Range "24h"}} execution-range-selected{{end}}" {{if eq .Executions.Range "24h"}}aria-current="true"{{end}}>24h</a>
+        <a href="?runs=7d" class="secondary-action{{if eq .Executions.Range "7d"}} execution-range-selected{{end}}" {{if eq .Executions.Range "7d"}}aria-current="true"{{end}}>7d</a>
+        <a href="?runs=30d" class="secondary-action{{if eq .Executions.Range "30d"}} execution-range-selected{{end}}" {{if eq .Executions.Range "30d"}}aria-current="true"{{end}}>30d</a>
+      </nav>
+    </div>
+    {{with .Executions.Statistics}}
+      <div class="execution-statistics">
+        <div><small>Executions</small><strong>{{.Total}}</strong></div>
+        <div><small>Success rate</small><strong>{{if .Total}}{{printf "%.1f" .SuccessRate}}%{{else}}—{{end}}</strong></div>
+        <div><small>Average</small><strong>{{if .Measured}}{{.Average}}{{else}}—{{end}}</strong></div>
+        <div><small>Median</small><strong>{{if .Measured}}{{.Median}}{{else}}—{{end}}</strong></div>
+        <div><small>95th percentile</small><strong>{{if .Measured}}{{.P95}}{{else}}—{{end}}</strong></div>
+        <div><small>Minimum</small><strong>{{if .Measured}}{{.Minimum}}{{else}}—{{end}}</strong></div>
+        <div><small>Maximum</small><strong>{{if .Measured}}{{.Maximum}}{{else}}—{{end}}</strong></div>
+      </div>
+      <p class="muted">{{.Measured}} measured completions. Timeouts and completions without a start are excluded from runtime statistics.</p>
+    {{end}}
+    {{if .Executions.Points}}
+      <div class="execution-chart">
+        <div class="signal-section-heading"><h3>Runtime over time</h3><small class="muted">Scale: 0 – {{.Executions.ChartMaximum}}</small></div>
+        <svg viewBox="0 0 600 120" role="img" aria-label="Runtime chart showing the latest measured completions">
+          <path class="execution-axis" d="M10 10V110H590 M10 60H590" fill="none" />
+          <polyline class="execution-line" points="{{.Executions.RuntimeChartLine}}" fill="none" stroke-width="2" />
+          {{range .Executions.Points}}
+            <circle class="execution-point execution-{{.Outcome}}" cx="{{.X}}" cy="{{.Y}}" r="3.5"><title>{{fmtTime .At}} · {{.Duration}} · {{.Outcome.Label}}</title></circle>
+          {{end}}
+        </svg>
+        <div class="execution-chart-labels muted"><span>{{.Executions.Range}} ago</span><span>Now</span></div>
+      </div>
+    {{end}}
+    {{if .Executions.Runs}}
+      <div class="table-scroll">
+        <table class="execution-table">
+          <thead><tr><th>Started</th><th>Finished</th><th>Runtime</th><th>Exit code</th><th>Result</th><th>Run ID</th></tr></thead>
+          <tbody>
+            {{range .Executions.Runs}}
+              <tr>
+                <td>{{if .StartedAt}}{{fmtTime .StartedAt}}{{else}}—{{end}}</td>
+                <td>{{if .FinishedAt}}{{fmtTime .FinishedAt}}{{else}}—{{end}}</td>
+                <td>{{if and (eq .Outcome "running") .StartedAt}}<time data-run-elapsed datetime="{{.StartedAt.UTC.Format "2006-01-02T15:04:05Z07:00"}}">{{.Duration $.Executions.Now}}</time> <small class="muted">elapsed</small>{{else}}{{.Duration $.Executions.Now}}{{end}}{{if .Deadline}}<small class="execution-runtime muted" title="{{fmtTime .Deadline}}">Deadline: {{fmtTime .Deadline}}</small>{{end}}</td>
+                <td>{{if .ExitCode}}{{.ExitCode}}{{else}}—{{end}}</td>
+                <td><span class="execution-{{.Outcome}}">{{.Outcome.Label}}</span></td>
+                <td>{{if .RunID}}<button class="icon-action" type="button" data-copy="{{.RunID}}" aria-label="Copy run ID" title="{{.RunID}}">{{template "ui-copy"}} {{printf "%.8s" .RunID}}…</button>{{else}}—{{end}}</td>
+              </tr>
+            {{end}}
+          </tbody>
+        </table>
+      </div>
+      <p class="muted">Showing up to 100 executions, running first. Statistics cover all retained completions in the selected window.</p>
+    {{else}}
+      <p class="muted">No executions recorded in this time range.</p>
+    {{end}}
+  </section>
 {{end}}

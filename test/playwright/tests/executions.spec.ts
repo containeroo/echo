@@ -1,0 +1,31 @@
+import { randomUUID } from "node:crypto";
+import { test, expect } from "../fixtures/echo";
+
+test("track concurrent runs and display execution statistics", async ({ page, stack, dashboard: _dashboard }) => {
+  const backup = page.getByRole("link", { name: "Database backup", exact: true });
+  await backup.click();
+  await page.getByRole("link", { name: "Edit signal", exact: true }).click();
+  await page.getByLabel("Maximum runtime").fill("2h");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await backup.click();
+  const ping = await page.getByRole("button", { name: "Copy ping URL", exact: true }).getAttribute("data-copy");
+  if (!ping) throw new Error("Missing signal ping URL");
+  const path = new URL(ping).pathname;
+  const rid = randomUUID();
+  const other = randomUUID();
+  expect((await page.request.post(`${stack.origin}${path}/start?rid=${rid}`)).status()).toBe(200);
+  expect((await page.request.post(`${stack.origin}${path}/start?rid=${other}`)).status()).toBe(200);
+  await page.reload();
+  const history = page.getByRole("region", { name: "Execution history" });
+  await expect(history.getByText("Running", { exact: true })).toHaveCount(2);
+  expect((await page.request.post(`${stack.origin}${path}/9?rid=${other}`)).status()).toBe(200);
+  expect((await page.request.post(`${stack.origin}${path}/0?rid=${rid}`)).status()).toBe(200);
+  await page.reload();
+  await expect(page.getByText("Non-zero exit code (9)", { exact: true }).first()).toBeVisible();
+  await expect(history.getByText("Failed", { exact: true })).toBeVisible();
+  await expect(history.getByText("Success", { exact: true }).first()).toBeVisible();
+  await history.getByRole("link", { name: "24h", exact: true }).click();
+  await expect(page).toHaveURL(/runs=24h/);
+  await expect(history.getByRole("img", { name: /Runtime chart/ })).toBeVisible();
+  await expect(history.getByRole("link", { name: "24h", exact: true })).toHaveAttribute("aria-current", "true");
+});

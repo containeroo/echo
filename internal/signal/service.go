@@ -71,6 +71,8 @@ type Operations interface {
 	SignalMutations
 	ReceiverMutations
 	Reporter
+	ExecutionReporter
+	ExecutionQueries
 	HistoryRepository
 	// Receiver loads editable settings in the receiver's authorized owning scope.
 	Receiver(context.Context, string) (Receiver, error)
@@ -173,6 +175,9 @@ func validateSignal(m Record) error {
 	}
 	if err := validateMetadata(m); err != nil {
 		return err
+	}
+	if m.MaxRuntime < 0 {
+		return InvalidField("max_runtime", "Maximum runtime must be zero or greater.")
 	}
 	if err := validateSchedule(m.Schedule); err != nil {
 		return err

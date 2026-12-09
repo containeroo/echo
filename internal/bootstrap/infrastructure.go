@@ -94,7 +94,7 @@ func (i *Infrastructure) RunWorker(ctx context.Context, logger *slog.Logger) *Wo
 
 	go func() {
 		defer close(done)
-		signal.Run(workerCtx, i.metrics.InstrumentQueue(i.store), i.metrics.InstrumentSender(i.notifications.Send), logger, i.deliveryWorkers)
+		signal.RunWorkers(workerCtx, i.metrics.InstrumentQueue(i.store), i.metrics.InstrumentSender(i.notifications.Send), logger, i.deliveryWorkers)
 	}()
 
 	return &Workers{

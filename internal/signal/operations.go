@@ -90,3 +90,27 @@ func (s *Service) MoveSignal(ctx context.Context, actor, source, destination, id
 
 // Service implements the application contract without exposing credential resolution.
 var _ Operations = (*Service)(nil)
+
+// ReportExecution validates and persists an incoming execution report.
+func (s *Service) ReportExecution(ctx context.Context, address, token string, report RunReport) error {
+	if err := report.Validate(); err != nil {
+		return err
+	}
+	if err := s.repository.ReportExecution(ctx, address, token, report); err != nil {
+		return err
+	}
+	switch report.Action {
+	case RunStart:
+		s.metrics.RecordReport(ReportStart)
+	case RunSuccess:
+		s.metrics.RecordReport(ReportPing)
+	case RunFailure:
+		s.metrics.RecordReport(ReportFailure)
+	}
+	return nil
+}
+
+// ExecutionHistory returns the authorized execution history for a signal.
+func (s *Service) ExecutionHistory(ctx context.Context, id, window string) (ExecutionHistory, error) {
+	return s.repository.ExecutionHistory(ctx, id, window)
+}

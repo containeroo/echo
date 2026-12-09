@@ -108,6 +108,7 @@ func browserMiddleware(config Config) func(http.Handler) http.Handler {
 func registerPingRoutes(mux *http.ServeMux, config Config) {
 	mux.HandleFunc("/ping/{id}", endpoint.Ping(config.Signals))
 	mux.HandleFunc("/ping/{id}/fail", endpoint.Fail(config.Signals))
+	mux.HandleFunc("/ping/{id}/{action}", endpoint.ExecutionPing(config.Signals))
 	mux.HandleFunc("/ping/", http.NotFound)
 	mux.HandleFunc("/ping", http.NotFound)
 }

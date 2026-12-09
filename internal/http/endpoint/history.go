@@ -40,6 +40,9 @@ func historyQuery(values url.Values, id string) (signal.HistoryQuery, error) {
 // historyLinks prepares prefix-independent query links while retaining only supported filters.
 func historyLinks(data *historyData, q signal.HistoryQuery) {
 	values := url.Values{"kind": {string(q.Kind)}}
+	if data.Executions.Range != "" {
+		values.Set("runs", data.Executions.Range)
+	}
 
 	if q.SignalID != "" && data.Page != "signal-detail" {
 		values.Set("signal", q.SignalID)
@@ -60,6 +63,7 @@ func historyLinks(data *historyData, q signal.HistoryQuery) {
 type historyQueries interface {
 	signal.SignalQueries
 	signal.HistoryRepository
+	signal.ExecutionQueries
 }
 
 // History renders the authorized, paginated operational timeline.
@@ -172,6 +176,16 @@ func loadSignalOverview(
 		return false
 	}
 
+	window := r.URL.Query().Get("runs")
+	if _, err := signal.ExecutionWindow(window); err != nil {
+		p.Problem(r, w, http.StatusBadRequest, "Invalid execution statistics window.")
+		return false
+	}
+	data.Executions, err = repo.ExecutionHistory(r.Context(), id, window)
+	if err != nil {
+		p.failure(r, w, err, "Unable to load execution history.")
+		return false
+	}
 	return true
 }
 

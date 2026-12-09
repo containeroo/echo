@@ -391,7 +391,11 @@ WITH coverage AS (
         END AS since,
         CASE
             WHEN alerting THEN missing_since
-            WHEN (` + signalDeadline + `) <= now() THEN (` + signalDeadline + `)
+            ELSE least(
+                CASE WHEN (` + signalDeadline + `) <= now() THEN (` + signalDeadline + `) END,
+                (SELECT min(r.deadline) FROM signal_runs r
+                 WHERE r.signal_id = m.id AND r.outcome = 'running' AND r.deadline <= now())
+            )
         END AS open_outage
     FROM signals m
     JOIN groups g ON g.id = m.group_id

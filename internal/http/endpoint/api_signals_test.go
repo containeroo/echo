@@ -62,6 +62,25 @@ func TestSignalAPIInput(t *testing.T) {
 		assert.Equal(t, signal.Labels{}, signalView(signal.Record{}).Labels)
 	})
 
+	t.Run("maximum runtime round trip", func(t *testing.T) {
+		t.Parallel()
+
+		var input signalInput
+		require.NoError(t, json.Unmarshal([]byte(`{"title":"Backup","every":"24h","max_runtime":"2h"}`), &input))
+
+		record, err := input.record("")
+		require.NoError(t, err)
+		assert.Equal(t, 2*time.Hour, record.MaxRuntime)
+		assert.Equal(t, "2h0m0s", signalView(record).MaxRuntime)
+	})
+
+	t.Run("negative maximum runtime is invalid", func(t *testing.T) {
+		t.Parallel()
+
+		_, err := (signalInput{Title: "Backup", Every: "24h", MaxRuntime: "-1s"}).record("")
+		assert.ErrorIs(t, err, signal.ErrInvalid)
+	})
+
 	t.Run("cron excludes interval", func(t *testing.T) {
 		t.Parallel()
 
@@ -87,33 +106,31 @@ func TestSignalView(t *testing.T) {
 			Description:       "Daily backup",
 			Labels:            signal.Labels{"environment": "production"},
 			PingAlias:         "backup",
-			ExpectedEvery:     24 * time.Hour,
-			GracePeriod:       30 * time.Minute,
 			Status:            signal.Active,
 			Secure:            true,
 			PingTokenHash:     []byte("private"),
 			Receivers:         []string{"receiver"},
 			DisabledReceivers: []string{"receiver"},
 		}
+		record.ExpectedEvery = 24 * time.Hour
+		record.GracePeriod = 30 * time.Minute
 		encoded, err := json.Marshal(signalView(record))
 		require.NoError(t, err)
 
-		expectedJSON := `{"id":"id","group_id":"group","title":"Backup","description":"Daily backup","labels":{"environment":"production"},"ping_alias":"backup","ping_path":"/ping/backup","permanent_ping_path":"/ping/id","every":"24h0m0s","cron":"","timezone":"","grace_period":"30m0s","last_ping":null,"status":"active","secure":true,"receiver_ids":["receiver"],"disabled_receiver_ids":["receiver"]}`
+		expectedJSON := `{"id":"id","group_id":"group","title":"Backup","description":"Daily backup","labels":{"environment":"production"},"ping_alias":"backup","ping_path":"/ping/backup","permanent_ping_path":"/ping/id","every":"24h0m0s","cron":"","timezone":"","grace_period":"30m0s","max_runtime":"0s","last_ping":null,"status":"active","secure":true,"receiver_ids":["receiver"],"disabled_receiver_ids":["receiver"]}`
 		assert.JSONEq(t, expectedJSON, string(encoded))
 	})
 
 	t.Run("preserves cron response contract and empty labels", func(t *testing.T) {
 		t.Parallel()
 
-		record := signal.Record{
-			ID:       "id",
-			Cron:     "0 8 * * 1",
-			Timezone: "UTC",
-		}
+		record := signal.Record{ID: "id"}
+		record.Cron = "0 8 * * 1"
+		record.Timezone = "UTC"
 		encoded, err := json.Marshal(signalView(record))
 		require.NoError(t, err)
 
-		expectedJSON := `{"id":"id","group_id":"","title":"","description":"","labels":{},"ping_alias":"","ping_path":"/ping/id","permanent_ping_path":"/ping/id","every":"","cron":"0 8 * * 1","timezone":"UTC","grace_period":"0s","last_ping":null,"status":"","secure":false,"receiver_ids":null,"disabled_receiver_ids":[]}`
+		expectedJSON := `{"id":"id","group_id":"","title":"","description":"","labels":{},"ping_alias":"","ping_path":"/ping/id","permanent_ping_path":"/ping/id","every":"","cron":"0 8 * * 1","timezone":"UTC","grace_period":"0s","max_runtime":"0s","last_ping":null,"status":"","secure":false,"receiver_ids":null,"disabled_receiver_ids":[]}`
 		assert.JSONEq(t, expectedJSON, string(encoded))
 	})
 }

@@ -101,7 +101,8 @@ INSERT INTO signals (
     ping_alias,
     description,
     labels,
-    slug
+    slug,
+    max_runtime_ns
 )
 VALUES (
     $1,
@@ -115,9 +116,10 @@ VALUES (
     nullif($10, ''),
     $11,
     coalesce($12::jsonb, '{}'::jsonb),
-    $13
+    $13,
+    $14
 )
-RETURNING id, coalesce(last_ping, armed_at), ping_token_hash IS NOT NULL
+RETURNING id, coalesce(schedule_anchor, last_ping, armed_at), ping_token_hash IS NOT NULL
 `,
 			groupID,
 			m.Title,
@@ -132,6 +134,7 @@ RETURNING id, coalesce(last_ping, armed_at), ping_token_hash IS NOT NULL
 			m.Description,
 			m.Labels,
 			slug,
+			m.MaxRuntime.Nanoseconds(),
 		).Scan(&id, &baseline, &secured)
 		return id, baseline, secured, err
 	}
@@ -147,9 +150,10 @@ SET title = $3,
     ping_token_hash = CASE WHEN $9 THEN coalesce($10::bytea, ping_token_hash) END,
     ping_alias = nullif($11, ''),
     description = $12,
-    labels = coalesce($13::jsonb, '{}'::jsonb)
+    labels = coalesce($13::jsonb, '{}'::jsonb),
+    max_runtime_ns = $14
 WHERE id = $1 AND group_id = $2
-RETURNING id, coalesce(last_ping, armed_at), ping_token_hash IS NOT NULL
+RETURNING id, coalesce(schedule_anchor, last_ping, armed_at), ping_token_hash IS NOT NULL
 `,
 		m.ID,
 		groupID,
@@ -164,6 +168,7 @@ RETURNING id, coalesce(last_ping, armed_at), ping_token_hash IS NOT NULL
 		m.PingAlias,
 		m.Description,
 		m.Labels,
+		m.MaxRuntime.Nanoseconds(),
 	).Scan(&id, &baseline, &secured)
 	return id, baseline, secured, err
 }
@@ -269,6 +274,14 @@ SELECT
     m.timezone,
     m.ping_token_hash IS NOT NULL,
     m.alerting,
+    m.max_runtime_ns,
+    (SELECT count(*) FROM signal_runs r WHERE r.signal_id = m.id AND r.outcome = 'running'),
+    (SELECT min(started_at) FROM signal_runs r WHERE r.signal_id = m.id AND r.outcome = 'running'),
+    (SELECT (extract(epoch FROM (finished_at - started_at)) * 1000000000)::bigint
+     FROM signal_runs r WHERE r.signal_id = m.id AND r.started_at IS NOT NULL AND r.finished_at IS NOT NULL AND r.outcome <> 'timed_out'
+     ORDER BY finished_at DESC, id DESC LIMIT 1),
+    m.failure_reason,
+    EXISTS (SELECT 1 FROM signal_runs r WHERE r.signal_id = m.id AND r.outcome = 'running' AND r.deadline <= now()),
 ` + signalExpected + `,
     coalesce((
         SELECT jsonb_agg(jsonb_build_object(
@@ -313,6 +326,8 @@ func scanSignal(row pgx.CollectableRow, now time.Time) (signal.Record, error) {
 	var m signal.Record
 	var expected *time.Time
 	var alerting bool
+	var runtime *int64
+	var runtimeOverdue bool
 	err := row.Scan(
 		&m.ID,
 		&m.Slug,
@@ -327,6 +342,12 @@ func scanSignal(row pgx.CollectableRow, now time.Time) (signal.Record, error) {
 		&m.Timezone,
 		&m.Secure,
 		&alerting,
+		(*int64)(&m.MaxRuntime),
+		&m.RunningCount,
+		&m.RunningSince,
+		&runtime,
+		&m.FailureReason,
+		&runtimeOverdue,
 		&expected,
 		&m.ReceiverBadges,
 		&m.GroupID,
@@ -348,12 +369,33 @@ func scanSignal(row pgx.CollectableRow, now time.Time) (signal.Record, error) {
 	}
 	slices.Sort(m.DisabledReceivers)
 
+	applyExecutionState(&m, expected, now, alerting, runtimeOverdue, runtime)
+	return m, nil
+}
+
+// applyExecutionState projects current health without conflating it with running activity.
+func applyExecutionState(m *signal.Record, expected *time.Time, now time.Time, alerting, runtimeOverdue bool, runtime *int64) {
+	m.ObservedAt = now
 	m.NextExpected = expected
 	m.Status = m.StatusDue(expected, now)
+	if runtime != nil {
+		duration := time.Duration(*runtime).Round(time.Millisecond)
+		m.LastRuntime = &duration
+	}
+	if !alerting {
+		m.FailureReason = ""
+		if m.Status == signal.Missing {
+			m.FailureReason = "Ping deadline exceeded"
+		}
+	}
+	if runtimeOverdue && !alerting {
+		m.Status = signal.Missing
+		m.FailureReason = "Runtime exceeded"
+	}
+	m.Late = !alerting && m.Status == signal.Active && expected != nil && !now.Before(*expected)
 	if alerting {
 		m.Status = signal.Missing // an explicit failure remains missing even before its next deadline
 	}
-	return m, nil
 }
 
 // Receivers lists safe receiver metadata for an authorized group or global administration.
