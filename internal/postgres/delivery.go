@@ -88,6 +88,7 @@ SELECT
     g.name,
     m.group_id,
     e.reason,
+    e.failure_message,
     e.outage_start,
     e.next_expected_at,
     CASE
@@ -135,6 +136,7 @@ FOR SHARE OF r SKIP LOCKED
 		&leased.event.GroupName,
 		&leased.event.GroupID,
 		&leased.event.Reason,
+		&leased.event.FailureMessage,
 		&leased.event.OutageStart,
 		&leased.event.NextExpected,
 		&leased.event.LastPing,

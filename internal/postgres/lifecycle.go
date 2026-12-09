@@ -11,12 +11,17 @@ import (
 
 // recordEvent persists a signal event and enqueues notifications for missing and restored transitions.
 func recordEvent(ctx context.Context, tx pgx.Tx, id string, kind signal.EventKind, reason string, now time.Time, outageStart *time.Time) error {
+	return recordEventWithMessage(ctx, tx, id, kind, reason, "", now, outageStart)
+}
+
+// recordEventWithMessage snapshots a failure diagnostic together with the lifecycle event and its deliveries.
+func recordEventWithMessage(ctx context.Context, tx pgx.Tx, id string, kind signal.EventKind, reason, message string, now time.Time, outageStart *time.Time) error {
 	var event int64
 	err := tx.QueryRow(ctx, `
-INSERT INTO signal_events (signal_id, kind, occurred_at, reason, outage_start)
-VALUES ($1, $2, $3, $4, $5)
+INSERT INTO signal_events (signal_id, kind, occurred_at, reason, outage_start, failure_message)
+VALUES ($1, $2, $3, $4, $5, $6)
 RETURNING id
-`, id, kind, now, reason, outageStart).Scan(&event)
+`, id, kind, now, reason, outageStart, message).Scan(&event)
 	if err != nil {
 		return err
 	}
@@ -76,11 +81,11 @@ func (s *Store) reportSignal(ctx context.Context, address, token string, failed 
 }
 
 // reportFailure records an explicit failure at the earliest known missed deadline.
-func reportFailure(ctx context.Context, tx pgx.Tx, id string, alerting bool, schedule signal.Schedule, due *time.Time, now time.Time) error {
+func reportFailure(ctx context.Context, tx pgx.Tx, id string, alerting bool, schedule signal.Schedule, due *time.Time, now time.Time, message string) error {
 	if shouldRecordMissingOnPing(alerting, schedule, due, now) {
-		return failSignal(ctx, tx, id, alerting, now, due.Add(schedule.GracePeriod), "Ping deadline exceeded")
+		return failSignalWithMessage(ctx, tx, id, alerting, now, due.Add(schedule.GracePeriod), "Ping deadline exceeded", message)
 	}
-	return failSignal(ctx, tx, id, alerting, now, now, "Explicit failure report")
+	return failSignalWithMessage(ctx, tx, id, alerting, now, now, "Explicit failure report", message)
 }
 
 // reportSuccess advances the schedule and records any overdue and recovery transitions.
@@ -146,11 +151,16 @@ func nextCronDue(schedule signal.Schedule, now time.Time) (*time.Time, error) {
 
 // failSignal records a missing transition once while preserving the last successful ping.
 func failSignal(ctx context.Context, tx pgx.Tx, id string, alerting bool, now, missingAt time.Time, reason string) error {
+	return failSignalWithMessage(ctx, tx, id, alerting, now, missingAt, reason, "")
+}
+
+// failSignalWithMessage preserves the diagnostic for each explicit failure and the initial outage notification.
+func failSignalWithMessage(ctx context.Context, tx pgx.Tx, id string, alerting bool, now, missingAt time.Time, reason, message string) error {
 	if alerting {
 		if _, err := tx.Exec(ctx, `UPDATE signals SET last_failure_at = greatest(last_failure_at, $2), failure_reason = $3 WHERE id = $1`, id, missingAt, reason); err != nil {
 			return err
 		}
-		return recordEvent(ctx, tx, id, signal.EventFailure, reason, now, nil)
+		return recordEventWithMessage(ctx, tx, id, signal.EventFailure, reason, message, now, nil)
 	}
 
 	// Arm a previously waiting signal to satisfy the persisted lifecycle constraint.
@@ -170,10 +180,10 @@ WHERE id = $1
 		return err
 	}
 
-	if err := recordEvent(ctx, tx, id, signal.EventFailure, reason, now, nil); err != nil {
+	if err := recordEventWithMessage(ctx, tx, id, signal.EventFailure, reason, message, now, nil); err != nil {
 		return err
 	}
-	return recordEvent(ctx, tx, id, signal.EventMissing, reason, missingAt, nil)
+	return recordEventWithMessage(ctx, tx, id, signal.EventMissing, reason, message, missingAt, nil)
 }
 
 // MarkMissing persists runtime and schedule deadline breaches under the same signal lock as pings.

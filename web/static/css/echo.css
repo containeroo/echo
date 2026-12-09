@@ -4183,3 +4183,24 @@ input[type="checkbox"]:disabled {
   width: auto;
   min-width: 0;
 }
+
+/* Keep untrusted diagnostics readable without expanding the execution or activity table. */
+.failure-message {
+  margin-top: 0.35rem;
+  font-size: 0.8rem;
+  max-width: 30rem;
+}
+.failure-message summary {
+  cursor: pointer;
+  color: var(--echo-muted);
+}
+.failure-message pre {
+  margin: 0.35rem 0 0;
+  padding: 0.5rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+  color: var(--echo-text);
+  border: 1px solid var(--echo-border);
+  border-radius: 0.4rem;
+}

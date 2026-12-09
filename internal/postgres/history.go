@@ -262,6 +262,7 @@ const historyTimelineSQLSuffix = `
         m.title,
         e.kind,
         e.reason,
+        e.failure_message,
         e.outage_start,
         '' AS receiver,
         '' AS trigger_kind,
@@ -293,6 +294,7 @@ const historyTimelineSQLSuffix = `
                 THEN h.last_error
             ELSE ''
         END,
+        '',
         NULL::timestamptz,
         CASE
             WHEN h.receiver_group_id IS NULL OR h.receiver_group_id = m.group_id
@@ -334,7 +336,7 @@ const historyTimelineSQLSuffix = `
     WHERE (
         $4 = ''
         OR strpos(
-            lower(concat_ws(' ', title, group_name, kind, reason, receiver, trigger_kind, status)),
+            lower(concat_ws(' ', title, group_name, kind, reason, failure_message, receiver, trigger_kind, status)),
             lower($4)
         ) > 0
     )
@@ -353,6 +355,7 @@ SELECT
     title,
     kind,
     reason,
+    failure_message,
     outage_start,
     receiver,
     trigger_kind,
@@ -518,6 +521,7 @@ func scanHistoryEntry(row pgx.CollectableRow) (signal.HistoryEntry, error) {
 		&e.Title,
 		&e.Kind,
 		&e.Reason,
+		&e.FailureMessage,
 		&e.OutageStart,
 		&e.Receiver,
 		&e.Trigger,

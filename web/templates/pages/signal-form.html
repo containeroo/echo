@@ -372,6 +372,11 @@
               name disables the old custom URL. Use ping authentication with
               predictable names.</small>
           </div>
+          <label class="check">
+            <input type="checkbox" role="switch" name="failure_messages" {{if and .SignalEdit .SignalEdit.FailureMessages}}checked{{end}} />
+            Store failure messages
+          </label>
+          <small>Accept an optional plain-text diagnostic (up to 2 KiB) with failed POST reports. Do not send passwords, tokens or full logs.</small>
         </div>
       </div>
       <details

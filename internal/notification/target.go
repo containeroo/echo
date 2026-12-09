@@ -481,7 +481,11 @@ func testNotification(r signal.Receiver, id string, at time.Time, kind signal.Ev
 
 // sampleEvent supplies representative, non-secret data for validation and previews.
 func sampleEvent(kind signal.EventKind, test bool) signal.Event {
-	return sampleEventAt(kind, test, time.Now().UTC())
+	event := sampleEventAt(kind, test, time.Now().UTC())
+	if kind == signal.EventMissing {
+		event.FailureMessage = "Example diagnostic: destination filesystem is full"
+	}
+	return event
 }
 
 // sampleEventAt builds coherent example timestamps relative to the supplied event time.

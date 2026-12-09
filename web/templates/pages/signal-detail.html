@@ -129,6 +129,7 @@
         <div><dt>Schedule</dt><dd>{{if .Cron}}{{.Cron}} {{.Timezone}}{{else}}Every {{compactDuration .ExpectedEvery}}{{end}}</dd></div>
         <div><dt>Grace period</dt><dd>{{compactDuration .GracePeriod}}</dd></div>
         <div><dt>Maximum runtime</dt><dd>{{if .MaxRuntime}}{{compactDuration .MaxRuntime}}{{else}}Disabled{{end}}</dd></div>
+        {{if .FailureMessages}}<div><dt>Failure messages</dt><dd>Enabled</dd></div>{{end}}
         <div><dt>Receivers</dt><dd>{{if .ReceiverBadges}}
           <div class="overview-receivers">
             {{range $.HistorySignal.ReceiverBadges}}
@@ -335,7 +336,7 @@
                 <td>{{if .FinishedAt}}{{fmtTime .FinishedAt}}{{else}}—{{end}}</td>
                 <td>{{if and (eq .Outcome "running") .StartedAt}}<time data-run-elapsed datetime="{{.StartedAt.UTC.Format "2006-01-02T15:04:05Z07:00"}}">{{.Duration $.Executions.Now}}</time> <small class="muted">elapsed</small>{{else}}{{.Duration $.Executions.Now}}{{end}}{{if and .Deadline (ne $.HistorySignal.Status "paused")}}<small class="execution-runtime muted" title="{{fmtTime .Deadline}}">Deadline: {{fmtTime .Deadline}}</small>{{end}}</td>
                 <td>{{if .ExitCode}}{{.ExitCode}}{{else}}—{{end}}</td>
-                <td><span class="execution-{{.Outcome}}">{{.Outcome.Label}}</span></td>
+                <td><span class="execution-{{.Outcome}}">{{.Outcome.Label}}</span>{{if .FailureMessage}}<details class="failure-message" data-failure-message-id="{{.ID}}"><summary>Failure message</summary><pre>{{.FailureMessage}}</pre></details>{{end}}</td>
                 <td>{{if .RunID}}<button class="icon-action" type="button" data-copy="{{.RunID}}" data-copy-label="{{printf "%.8s" .RunID}}…" data-copy-title="Copy run ID" aria-label="Copy run ID" title="{{.RunID}}">{{template "ui-copy"}} <span class="copy-feedback">{{printf "%.8s" .RunID}}…</span></button>{{else}}—{{end}}</td>
               </tr>
             {{end}}

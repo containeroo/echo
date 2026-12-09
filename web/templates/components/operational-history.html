@@ -195,6 +195,7 @@
                         "
                       >{{.Reason}}</small>
                     {{end}}
+                    {{if .FailureMessage}}<details class="failure-message"><summary>Failure message</summary><pre>{{.FailureMessage}}</pre></details>{{end}}
                     {{if .OutageDuration}}
                       <small class="muted">Missing for {{.OutageDuration}}</small>
                     {{end}}

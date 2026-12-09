@@ -1,0 +1,60 @@
+package endpoint
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/containeroo/echo/internal/signal"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func TestRunReportFailureMessage(t *testing.T) {
+	t.Parallel()
+	t.Run("plain text and normalized line endings", func(t *testing.T) {
+		t.Parallel()
+		r := httptest.NewRequest(http.MethodPost, "/ping/backup/fail", strings.NewReader(" Disk full\r\nRetry later\n"))
+		report, err := runReportFromRequest(r, "fail")
+		require.NoError(t, err)
+		assert.Equal(t, signal.RunFailure, report.Action)
+		assert.Equal(t, "Disk full\nRetry later", report.FailureMessage)
+	})
+	t.Run("numeric exit code and correlation ID", func(t *testing.T) {
+		t.Parallel()
+		const rid = "00000000-0000-4000-8000-000000000001"
+		r := httptest.NewRequest(http.MethodPost, "/ping/backup/7?rid="+rid, strings.NewReader("Destination unavailable"))
+		report, err := runReportFromRequest(r, "7")
+		require.NoError(t, err)
+		assert.Equal(t, rid, report.ID)
+		require.NotNil(t, report.ExitCode)
+		assert.Equal(t, 7, *report.ExitCode)
+		assert.Equal(t, "Destination unavailable", report.FailureMessage)
+	})
+	t.Run("chunked oversized body", func(t *testing.T) {
+		t.Parallel()
+		r := httptest.NewRequest(http.MethodPost, "/ping/backup/fail", strings.NewReader(strings.Repeat("x", signal.MaxFailureMessageBytes+1)))
+		r.ContentLength = -1
+		_, err := runReportFromRequest(r, "fail")
+		assert.ErrorIs(t, err, signal.ErrFailureMessageTooLarge)
+	})
+	t.Run("success and GET ignore the body", func(t *testing.T) {
+		t.Parallel()
+		r := httptest.NewRequest(http.MethodPost, "/ping/backup/0", strings.NewReader("ignored"))
+		report, err := runReportFromRequest(r, "0")
+		require.NoError(t, err)
+		assert.Empty(t, report.FailureMessage)
+		r = httptest.NewRequest(http.MethodGet, "/ping/backup/fail", strings.NewReader("ignored"))
+		report, err = runReportFromRequest(r, "fail")
+		require.NoError(t, err)
+		assert.Empty(t, report.FailureMessage)
+	})
+	t.Run("empty legacy failure", func(t *testing.T) {
+		t.Parallel()
+		r := httptest.NewRequest(http.MethodPost, "/ping/backup/fail", nil)
+		report, err := runReportFromRequest(r, "fail")
+		require.NoError(t, err)
+		assert.Empty(t, report.FailureMessage)
+	})
+}

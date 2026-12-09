@@ -92,7 +92,7 @@ FROM terminal
 // recentRuns selects running executions first, followed by the latest terminal runs in the window.
 func recentRuns(ctx context.Context, tx pgx.Tx, id string, from, until time.Time) ([]signal.Run, error) {
 	rows, err := tx.Query(ctx, `
-SELECT id, coalesce(run_id::text, ''), started_at, finished_at, deadline, exit_code, outcome
+SELECT id, coalesce(run_id::text, ''), started_at, finished_at, deadline, exit_code, outcome, failure_message
 FROM signal_runs
 WHERE signal_id = $1 AND (outcome = 'running' OR finished_at BETWEEN $2 AND $3)
 ORDER BY finished_at DESC NULLS FIRST, started_at DESC NULLS LAST, id DESC
@@ -103,7 +103,7 @@ LIMIT $4
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (signal.Run, error) {
 		var r signal.Run
-		err := row.Scan(&r.ID, &r.RunID, &r.StartedAt, &r.FinishedAt, &r.Deadline, &r.ExitCode, &r.Outcome)
+		err := row.Scan(&r.ID, &r.RunID, &r.StartedAt, &r.FinishedAt, &r.Deadline, &r.ExitCode, &r.Outcome, &r.FailureMessage)
 		return r, err
 	})
 }

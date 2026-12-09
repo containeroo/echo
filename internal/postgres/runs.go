@@ -26,6 +26,8 @@ type reportState struct {
 	missingSince *time.Time
 	// lastFailure is the latest failed execution or deadline within an outage.
 	lastFailure *time.Time
+	// failureMessages controls retention of authenticated failure diagnostics.
+	failureMessages bool
 	// pauseMode selects how suspended monitoring resumes.
 	pauseMode signal.PauseMode
 	// pausedAt begins the current suspended interval.
@@ -42,7 +44,7 @@ func loadReportState(ctx context.Context, tx pgx.Tx, address string, aliases boo
 	err := tx.QueryRow(ctx, `
 SELECT id, alerting, expected_every_ns, grace_period_ns, cron, timezone,
        max_runtime_ns, ping_token_hash, missing_since, last_failure_at,
-       pause_mode, paused_at, pause_until,
+       pause_mode, paused_at, pause_until, failure_messages,
        (`+signalExpected+`)
 FROM signals
 WHERE id = $1 OR ($2 AND ping_alias = $1)
@@ -51,7 +53,7 @@ FOR UPDATE
 		&state.id, &state.alerting, (*int64)(&state.schedule.ExpectedEvery),
 		(*int64)(&state.schedule.GracePeriod), &state.schedule.Cron, &state.schedule.Timezone,
 		(*int64)(&state.maxRuntime), &state.digest, &state.missingSince, &state.lastFailure,
-		&state.pauseMode, &state.pausedAt, &state.pauseUntil, &state.due,
+		&state.pauseMode, &state.pausedAt, &state.pauseUntil, &state.failureMessages, &state.due,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return reportState{}, signal.ErrUnknown
@@ -71,6 +73,9 @@ func (s *Store) ReportExecution(ctx context.Context, address, token string, repo
 		}
 		if !security.Matches(state.digest, token) {
 			return signal.ErrUnauthorized
+		}
+		if !state.failureMessages {
+			report.FailureMessage = ""
 		}
 		return applyRunReport(ctx, tx, &state, report, time.Now().Truncate(time.Microsecond))
 	})
@@ -174,12 +179,12 @@ func completeRun(ctx context.Context, tx pgx.Tx, state *reportState, run signal.
 	}
 	if outcome == signal.RunFailed {
 		if report.ExitCode == nil && run.ID == 0 {
-			return reportFailure(ctx, tx, state.id, state.alerting, state.schedule, state.due, now)
+			return reportFailure(ctx, tx, state.id, state.alerting, state.schedule, state.due, now, report.FailureMessage)
 		}
 		if err := recordScheduleBreach(ctx, tx, state, now); err != nil {
 			return err
 		}
-		return failSignal(ctx, tx, state.id, state.alerting, now, now, report.FailureReason())
+		return failSignalWithMessage(ctx, tx, state.id, state.alerting, now, now, report.FailureReason(), report.FailureMessage)
 	}
 	if run.StartedAt == nil {
 		return reportSuccess(ctx, tx, state.id, state.alerting, state.schedule, state.due, now, state.missingSince)
@@ -191,14 +196,14 @@ func completeRun(ctx context.Context, tx pgx.Tx, state *reportState, run signal.
 func persistCompletion(ctx context.Context, tx pgx.Tx, id string, rowID int64, report signal.RunReport, outcome signal.RunOutcome, now time.Time) error {
 	if rowID == 0 {
 		_, err := tx.Exec(ctx, `
-INSERT INTO signal_runs (signal_id, run_id, finished_at, exit_code, outcome)
-VALUES ($1, nullif($2, '')::uuid, $3, $4, $5)
-`, id, report.ID, now, report.ExitCode, outcome)
+INSERT INTO signal_runs (signal_id, run_id, finished_at, exit_code, outcome, failure_message)
+VALUES ($1, nullif($2, '')::uuid, $3, $4, $5, $6)
+`, id, report.ID, now, report.ExitCode, outcome, report.FailureMessage)
 		return err
 	}
 	_, err := tx.Exec(ctx, `
-UPDATE signal_runs SET finished_at = $2, exit_code = $3, outcome = $4 WHERE id = $1
-`, rowID, now, report.ExitCode, outcome)
+UPDATE signal_runs SET finished_at = $2, exit_code = $3, outcome = $4, failure_message = $5 WHERE id = $1
+`, rowID, now, report.ExitCode, outcome, report.FailureMessage)
 	return err
 }
 

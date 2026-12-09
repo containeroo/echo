@@ -12,6 +12,10 @@ Back up PostgreSQL and the original encryption key separately. Store deployment 
 
 Databases created with the earlier development migrations (`001_initial.sql` through `009_notification_context.sql`) are not automatically upgraded to this baseline. Echo rejects the old migration history at startup. Use a fresh database for disposable development data, or plan and validate a manual migration if existing data must be retained. Never delete a populated production database or edit its migration records simply to bypass this check. Back up and review migration changes before deploying a new release.
 
+### Optional failure messages
+
+Migration `009_failure_messages.sql` adds opt-in diagnostic storage. Existing signals default to disabled; existing receiver templates and execution history are unchanged. Failure POST bodies are limited to 2048 bytes of valid plain text. Older replicas ignore these bodies, so deploy the same version on all replicas.
+
 ### Pause and resume
 
 Migration `008_signal_pauses.sql` adds durable pause state and excluded monitoring intervals. Existing signals are not paused automatically. Stop old replicas before upgrading; they do not respect pause state or timed resumption. Keep the history and database backups as usual.

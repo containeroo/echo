@@ -1364,6 +1364,10 @@ components:
         max_runtime:
           type: string
           description: Optional Go duration from start to completion; defaults to 0s (disabled).
+        failure_messages:
+          type: boolean
+          default: false
+          description: Retain bounded plain-text diagnostics submitted with failed reports.
         start_immediately:
           type: boolean
         secure:
@@ -1420,6 +1424,9 @@ components:
         max_runtime:
           type: string
           description: Configured execution time limit (0s disables runtime deadlines).
+        failure_messages:
+          type: boolean
+          description: Whether failure diagnostics are retained.
         last_ping:
           type: string
           format: date-time

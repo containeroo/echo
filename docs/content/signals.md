@@ -93,6 +93,36 @@ curl --fail -X POST https://echo.example.com/ping/nightly-backup/fail \
 
 Both GET and POST are accepted and return the same plain-text status codes as regular pings. POST is recommended. A failure transitions even a waiting signal to Missing, records a Missing event and queues notifications for receivers configured to notify on Missing. Repeated failure reports while Missing record failure activity without duplicate Missing transitions or deliveries. The last successful ping is preserved. A subsequent successful uncorrelated ping restores the signal and queues restoration notifications according to receiver preferences. A correlated completion must satisfy the execution recovery rules below. Failure reports do not require an API token or browser session; secured signals require their own ping token.
 
+### Optional failure messages
+
+Enable **Store failure messages** in the signal editor's Ping endpoint section (disabled by default). Send a short diagnostic as the raw UTF-8 POST body to `/fail` or a nonzero numeric exit-code endpoint. The message does not determine whether a report succeeds or fails.
+
+```sh
+curl -fsS -X POST --data-binary 'Destination filesystem is full' "$PING_URL/fail"
+
+# With a correlated execution and a numeric exit code:
+curl -fsS -X POST --data-binary 'Destination filesystem is full' "$PING_URL/7?rid=$RID"
+```
+
+Include the signal bearer credential when required. Keep messages short (at most 2048 bytes, not characters). Ordinary text whitespace is accepted; malformed UTF-8 and other control characters are rejected. An oversized failure body returns 413; an invalid body returns 400. Neither rejection records the report, so retry with a valid diagnostic or an empty body. GET and successful/start reports ignore bodies. Empty legacy failure reports continue to work.
+
+```mermaid
+flowchart TB
+    A[Failed POST report] --> B{Valid bounded text?}
+    B -->|No| C[Reject report]
+    B -->|Yes| D{Signal credential valid?}
+    D -->|No| E[Reject report]
+    D -->|Yes| F{Store failure messages enabled?}
+    F -->|No| G[Record failure without message]
+    F -->|Yes| H[Record failure and diagnostic]
+    G --> I[Apply existing health rules]
+    H --> I
+```
+
+Valid diagnostic bodies are discarded when storage is disabled. Retained diagnostics appear in expandable Failure message sections in Executions and Activity and can be found with Activity search. They follow existing execution and event retention, including event retention for pending deliveries. Turning the setting off does not erase earlier diagnostics. Duplicate correlated reports never replace retained messages. While manually or temporarily paused, failure diagnostics are retained if enabled but health alerts are suppressed. The original missing event snapshots its own diagnostic for delivery and retries; a later failure does not rewrite or resend the first notification. A missing event caused only by a schedule or runtime deadline has no script-supplied message.
+
+The optional notification-template variable `.FailureMessage` is separate from `.Reason`. Existing receiver templates are unchanged. Include it explicitly where appropriate, and use `json` when constructing JSON payloads. See [Notification templates](notification-templates.md). Never submit credentials, personally sensitive data or full process logs. Messages are escaped in the browser, but may be forwarded to receivers if their templates include the field. Use secured signals for untrusted networks. The REST setting is `failure_messages` (boolean, default false); full replacement requests must include it to keep it enabled.
+
 ## Execution monitoring
 
 Start pings are optional. Existing success-only jobs do not need to change. Each start opens an execution and each completion closes it. Runtime is measured on the server, between receipt of the start and receipt of the completion.

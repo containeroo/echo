@@ -139,7 +139,7 @@ func recordPausedCompletion(ctx context.Context, tx pgx.Tx, state *reportState, 
 		if _, err := tx.Exec(ctx, `UPDATE signals SET armed_at = coalesce(armed_at, $2) WHERE id = $1`, state.id, now); err != nil {
 			return err
 		}
-		return recordEvent(ctx, tx, state.id, signal.EventFailure, report.FailureReason(), now, nil)
+		return recordEventWithMessage(ctx, tx, state.id, signal.EventFailure, report.FailureReason(), report.FailureMessage, now, nil)
 	}
 	if _, err := tx.Exec(ctx, `UPDATE signals SET last_ping = $2 WHERE id = $1`, state.id, now); err != nil {
 		return err

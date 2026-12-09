@@ -39,6 +39,8 @@ type Record struct {
 	Schedule
 	// MaxRuntime limits time between a start and completion; zero disables runtime deadlines.
 	MaxRuntime time.Duration
+	// FailureMessages enables retention of short diagnostics submitted with failed reports.
+	FailureMessages bool
 	// PauseMode describes the active suspension, if any.
 	PauseMode PauseMode `json:"-"`
 	// PauseUntil is the automatic resumption deadline for a timed suspension.
@@ -152,6 +154,8 @@ type Event struct {
 	SignalURL string `db:"-" json:"-"`
 	// Reason describes the recorded lifecycle transition.
 	Reason string `db:"-" json:"-"`
+	// FailureMessage is the optional diagnostic attached to this event at report time.
+	FailureMessage string `db:"-" json:"-"`
 	// OutageStart records when the restored outage began, if known.
 	OutageStart *time.Time `db:"-" json:"-"`
 	// Downtime is the duration of a restored outage; OutageStart indicates coverage.

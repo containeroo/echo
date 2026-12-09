@@ -102,7 +102,8 @@ INSERT INTO signals (
     description,
     labels,
     slug,
-    max_runtime_ns
+    max_runtime_ns,
+    failure_messages
 )
 VALUES (
     $1,
@@ -117,7 +118,8 @@ VALUES (
     $11,
     coalesce($12::jsonb, '{}'::jsonb),
     $13,
-    $14
+    $14,
+    $15
 )
 RETURNING id, coalesce(schedule_anchor, last_ping, armed_at), ping_token_hash IS NOT NULL
 `,
@@ -135,6 +137,7 @@ RETURNING id, coalesce(schedule_anchor, last_ping, armed_at), ping_token_hash IS
 			m.Labels,
 			slug,
 			m.MaxRuntime.Nanoseconds(),
+			m.FailureMessages,
 		).Scan(&id, &baseline, &secured)
 		return id, baseline, secured, err
 	}
@@ -151,7 +154,8 @@ SET title = $3,
     ping_alias = nullif($11, ''),
     description = $12,
     labels = coalesce($13::jsonb, '{}'::jsonb),
-    max_runtime_ns = $14
+    max_runtime_ns = $14,
+    failure_messages = $15
 WHERE id = $1 AND group_id = $2
 RETURNING id, coalesce(schedule_anchor, last_ping, armed_at), ping_token_hash IS NOT NULL
 `,
@@ -169,6 +173,7 @@ RETURNING id, coalesce(schedule_anchor, last_ping, armed_at), ping_token_hash IS
 		m.Description,
 		m.Labels,
 		m.MaxRuntime.Nanoseconds(),
+		m.FailureMessages,
 	).Scan(&id, &baseline, &secured)
 	return id, baseline, secured, err
 }
@@ -275,6 +280,7 @@ SELECT
     m.ping_token_hash IS NOT NULL,
     m.alerting,
     m.max_runtime_ns,
+    m.failure_messages,
     m.pause_mode,
     m.pause_until,
     (SELECT count(*) FROM signal_runs r WHERE r.signal_id = m.id AND r.outcome = 'running'),
@@ -345,6 +351,7 @@ func scanSignal(row pgx.CollectableRow, now time.Time) (signal.Record, error) {
 		&m.Secure,
 		&alerting,
 		(*int64)(&m.MaxRuntime),
+		&m.FailureMessages,
 		&m.PauseMode,
 		&m.PauseUntil,
 		&m.RunningCount,

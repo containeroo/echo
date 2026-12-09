@@ -63,6 +63,8 @@ type RunReport struct {
 	Action RunAction
 	// ExitCode records the optional numeric process result.
 	ExitCode *int
+	// FailureMessage contains an optional caller-supplied diagnostic for a failed report.
+	FailureMessage string
 }
 
 // ParseRunReport validates an action path and optional caller-supplied UUID.
@@ -114,6 +116,17 @@ func (r RunReport) Validate() error {
 	if r.Action != RunStart && r.Action != RunSuccess && r.Action != RunFailure {
 		return ErrInvalidRun
 	}
+	if err := r.validateExitCode(); err != nil {
+		return err
+	}
+	if r.FailureMessage != "" && r.Action != RunFailure {
+		return ErrInvalidFailureMessage
+	}
+	return ValidateFailureMessage(r.FailureMessage)
+}
+
+// validateExitCode checks that a numeric result agrees with the report action.
+func (r RunReport) validateExitCode() error {
 	if r.ExitCode == nil {
 		return nil
 	}
@@ -155,6 +168,8 @@ type Run struct {
 	ExitCode *int
 	// Outcome identifies the execution state.
 	Outcome RunOutcome
+	// FailureMessage is the optional retained diagnostic for a failed execution.
+	FailureMessage string
 }
 
 // Duration returns measured runtime or current elapsed time when a start was received.

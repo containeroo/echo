@@ -74,6 +74,13 @@ function replaceLiveSection(current: HTMLElement, next: HTMLElement): void {
 
   const incomingDetails = next.querySelector<HTMLDetailsElement>("[data-execution-details]");
   if (details && incomingDetails) incomingDetails.open = details.open;
+  const openMessages = new Set(
+    [...current.querySelectorAll<HTMLDetailsElement>("[data-failure-message-id][open]")]
+      .map((message) => message.dataset.failureMessageId),
+  );
+  for (const message of next.querySelectorAll<HTMLDetailsElement>("[data-failure-message-id]")) {
+    message.open = openMessages.has(message.dataset.failureMessageId);
+  }
   const scrollLeft = current.querySelector(".table-scroll")?.scrollLeft ?? 0;
   current.replaceChildren(...next.childNodes);
   const table = current.querySelector(".table-scroll");

@@ -28,6 +28,8 @@ type signalInput struct {
 	GracePeriod string `json:"grace_period"`
 	// MaxRuntime is the optional maximum execution duration.
 	MaxRuntime string `json:"max_runtime"`
+	// FailureMessages enables retention of diagnostics submitted with failed reports.
+	FailureMessages bool `json:"failure_messages"`
 	// StartImmediately arms a signal without waiting for its first ping.
 	StartImmediately bool `json:"start_immediately"`
 	// Secure requires ping authentication.
@@ -65,6 +67,7 @@ func (i signalInput) record(id string) (signal.Record, error) {
 		PingAlias:         i.PingAlias,
 		Schedule:          schedule,
 		MaxRuntime:        maxRuntime,
+		FailureMessages:   i.FailureMessages,
 		StartImmediately:  i.StartImmediately,
 		Secure:            i.Secure,
 		PingTokenHash:     digest,
@@ -151,6 +154,8 @@ type signalResponse struct {
 	GracePeriod string `json:"grace_period"`
 	// MaxRuntime is the configured maximum execution duration.
 	MaxRuntime string `json:"max_runtime"`
+	// FailureMessages reports whether failure diagnostics are retained.
+	FailureMessages bool `json:"failure_messages"`
 	// LastPing records the last successful ping.
 	LastPing *time.Time `json:"last_ping"`
 	// Status describes current signal health.
@@ -193,6 +198,7 @@ func signalView(r signal.Record) signalResponse {
 		Timezone:            r.Timezone,
 		GracePeriod:         r.GracePeriod.String(),
 		MaxRuntime:          r.MaxRuntime.String(),
+		FailureMessages:     r.FailureMessages,
 		LastPing:            r.LastPing,
 		Status:              r.Status,
 		PauseMode:           r.PauseMode,

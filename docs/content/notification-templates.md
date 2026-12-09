@@ -28,6 +28,7 @@ Variables are strings, stored with the encrypted receiver settings. They are ava
 | `.At`, `.Timestamp`                                | Original event time                                                                                                             |
 | `.GroupID`, `.SignalURL`                           | Current owning group ID and authenticated browser overview URL (not a ping URL; absent for actual test sends)                   |
 | `.Reason`                                          | Recorded lifecycle reason, when available                                                                                       |
+| `.FailureMessage`                                  | Optional short diagnostic snapshotted with a failed report that caused this notification; empty for other events.               |
 | `.OutageStart`, `.Downtime`                        | Outage start (`*time.Time`, possibly nil) and restored outage duration (`time.Duration`); check `.OutageStart` before rendering |
 | `.LateAfter`, `.Cron`, `.Timezone`, `.GracePeriod` | Event-time interval, cron expression, IANA timezone and grace period                                                            |
 | `.LastPing`, `.NextExpected`                       | Event-time last successful ping and expected deadline (`*time.Time`, possibly nil)                                              |
@@ -54,6 +55,14 @@ The body receives the result:
 ```
 
 Echo prefixes the rendered title with `[TEST]` for simulated events unless it already has that prefix. Use the **Preview** controls to render unsaved title, body and variables against representative Missing or Restored data, optionally with `.Test` enabled. Preview never resolves credentials or contacts the receiver. The Test action sends using saved settings; see [Receivers](receivers.md).
+
+To include a diagnostic in a JSON webhook body, explicitly escape it with the JSON helper:
+
+```gotemplate
+{"text": {{ .Title | json }}{{if .FailureMessage}}, "failure_message": {{ .FailureMessage | json }}{{end}}}
+```
+
+For email bodies, use `{{if .FailureMessage}}Diagnostic: {{.FailureMessage}}{{end}}`. Avoid inserting caller-controlled messages into email subjects or HTTP headers. The Missing preview provides example diagnostic text; real test sends and ordinary deadline alerts have no script diagnostic. Existing saved templates are not rewritten.
 
 ## Custom presets
 

@@ -152,6 +152,7 @@ func signalFromForm(id string, form url.Values) (signal.Record, string, error) {
 		Labels:            labels,
 		Schedule:          schedule,
 		MaxRuntime:        maxRuntime,
+		FailureMessages:   form.Get("failure_messages") == "on",
 		StartImmediately:  form.Get("start") == "now",
 		Receivers:         form["receiver"],
 		DisabledReceivers: mutedFromForm(form),
@@ -284,7 +285,7 @@ func correlatedPing(repo signal.Reporter, action string, legacy func(context.Con
 			pingHandler(func(context.Context, string, string) error { return signal.ErrInvalidRun })(w, r)
 			return
 		}
-		if !values.Has("rid") {
+		if !requiresExecutionReport(r, values, action) {
 			pingHandler(legacy)(w, r)
 			return
 		}
@@ -295,6 +296,11 @@ func correlatedPing(repo signal.Reporter, action string, legacy func(context.Con
 		}
 		executionPing(reporter, action)(w, r)
 	}
+}
+
+// requiresExecutionReport keeps empty legacy reports compatible while routing diagnostic bodies to execution tracking.
+func requiresExecutionReport(r *http.Request, values url.Values, action string) bool {
+	return values.Has("rid") || (action == "fail" && r.Method == http.MethodPost && r.ContentLength != 0)
 }
 
 // ExecutionPing accepts start and numeric exit-code reports through the existing ping protocol.
@@ -308,15 +314,7 @@ func ExecutionPing(repo signal.ExecutionReporter) http.HandlerFunc {
 func executionPing(repo signal.ExecutionReporter, action string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		pingHandler(func(ctx context.Context, id, token string) error {
-			query, err := url.ParseQuery(r.URL.RawQuery)
-			if err != nil {
-				return signal.ErrInvalidRun
-			}
-			values := query["rid"]
-			if len(values) > 1 || (len(values) == 1 && values[0] == "") {
-				return signal.ErrInvalidRun
-			}
-			report, err := signal.ParseRunReport(action, query.Get("rid"))
+			report, err := runReportFromRequest(r, action)
 			if err != nil {
 				return err
 			}
@@ -339,22 +337,8 @@ func pingHandler(report func(context.Context, string, string) error) http.Handle
 
 		err := report(r.Context(), r.PathValue("id"), security.Bearer(r.Header.Values("Authorization")))
 
-		if errors.Is(err, signal.ErrUnauthorized) {
-			w.Header().Set("WWW-Authenticate", `Bearer realm="Echo"`)
-			http.Error(w, "Unauthorized", http.StatusUnauthorized)
-			return
-		}
-		if errors.Is(err, signal.ErrUnknown) {
-			http.Error(w, "Not found", http.StatusNotFound)
-			return
-		}
-
-		if errors.Is(err, signal.ErrInvalidRun) {
-			http.Error(w, "Invalid run ID or exit code", http.StatusBadRequest)
-			return
-		}
 		if err != nil {
-			http.Error(w, "Ping unavailable", http.StatusServiceUnavailable)
+			writePingError(w, err)
 			return
 		}
 

@@ -126,6 +126,8 @@ type HistoryEntry struct {
 	Kind EventKind
 	// Reason explains the lifecycle event or safe delivery failure.
 	Reason string
+	// FailureMessage contains the diagnostic stored with a failed report or missing event.
+	FailureMessage string
 	// OutageStart is the known start of a restored signal's outage.
 	OutageStart *time.Time
 	// Receiver is the captured receiver name, redacted across group moves.
