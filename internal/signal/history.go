@@ -112,6 +112,8 @@ type HistoryEntry struct {
 	HistoryCursor
 	// SignalID identifies the current signal.
 	SignalID string
+	// SignalSlug is the current browser identifier.
+	SignalSlug string `json:"-"`
 	// GroupID identifies the current owning group.
 	GroupID string
 	// GroupName is the current group name.

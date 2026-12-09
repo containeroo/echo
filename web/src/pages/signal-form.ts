@@ -91,6 +91,18 @@ export function initSignalForm(): void {
     const toggle = required(group, '[name="custom_ping"]', HTMLInputElement);
     const options = required(group, "[data-ping-alias]", HTMLElement);
     const field = required(options, '[name="ping_alias"]', HTMLInputElement);
+    const auto = optional(group, '[name="ping_alias_auto"]', HTMLInputElement);
+    if (auto) auto.value = "on";
+    const title = field.form?.querySelector<HTMLInputElement>('[name="title"]');
+    const suggest = () => {
+      if (!auto || auto.value !== "on" || !title) return;
+      field.value = title.value.trim() ? suggestPingAlias(title.value) : "";
+    };
+    title?.addEventListener("input", suggest);
+    field.addEventListener("input", () => {
+      if (auto) auto.value = "off";
+    });
+    suggest();
     const update = () => {
       options.hidden = !toggle.checked;
       field.disabled = !toggle.checked;
@@ -102,4 +114,18 @@ export function initSignalForm(): void {
     });
     update();
   }
+}
+
+// Match the server's lowercase ASCII name normalization and length limit.
+function suggestPingAlias(name: string): string {
+  let slug = "";
+  for (const character of name) {
+    const code = character.charCodeAt(0);
+    const valid = (code >= 65 && code <= 90) || (code >= 97 && code <= 122) || (code >= 48 && code <= 57);
+    if (valid) slug += character.toLowerCase();
+    else if (slug && !slug.endsWith("-")) slug += "-";
+    if (slug.length === 32) break;
+  }
+  if (slug.endsWith("-")) slug = slug.slice(0, -1);
+  return slug || "signal";
 }

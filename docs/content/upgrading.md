@@ -12,6 +12,10 @@ Back up PostgreSQL and the original encryption key separately. Store deployment 
 
 Databases created with the earlier development migrations (`001_initial.sql` through `009_notification_context.sql`) are not automatically upgraded to this baseline. Echo rejects the old migration history at startup. Use a fresh database for disposable development data, or plan and validate a manual migration if existing data must be retained. Never delete a populated production database or edit its migration records simply to bypass this check. Back up and review migration changes before deploying a new release.
 
+### Signal and receiver browser URLs
+
+Migration `006_resource_slugs.sql` assigns scope-local readable identifiers to existing signals and receivers without changing their UUIDs or ping aliases. Legacy UUID detail and editor links redirect after authorization. Stop older application replicas before upgrading because old binaries cannot insert records with the new required slug columns. Existing data and ping clients need no changes. New browser-created signals suggest a custom ping alias by default.
+
 ### Group URL slugs
 
 Migration `005_group_slugs.sql` assigns unique readable slugs to existing groups without changing group UUIDs or relationships. Browser UUID links remain valid. Stop older replicas before upgrading: older binaries cannot create groups after the new required slug column is added. Start all replicas with the new version. No data reset is needed. See [Groups and permissions](groups.md#group-urls).

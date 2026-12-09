@@ -38,17 +38,6 @@
       >Save</button>
     </form>
   </section>
-  <section class="panel editor">
-    <h2>Group URL</h2>
-    <form method="post" action="{{.Prefix}}{{.ScopePath}}/settings" class="group-form">
-      <input type="hidden" name="operation" value="slug" />
-      <label>URL slug
-        <input name="slug" value="{{.GroupSlug}}" maxlength="32" pattern="[a-z0-9](?:[a-z0-9\-]*[a-z0-9])?" required />
-      </label>
-      <button class="primary-action" type="submit">Save slug</button>
-    </form>
-    <p class="muted">Changing the slug changes browser links. UUID-based API and ping URLs remain unchanged.</p>
-  </section>
   <section
     class="
       panel

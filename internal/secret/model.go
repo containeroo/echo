@@ -57,6 +57,16 @@ type ReceiverReference struct {
 	ID string `json:"id"`
 	// Name is the receiver's display name.
 	Name string `json:"name"`
+	// Slug is the receiver browser identifier.
+	Slug string `json:"slug"`
+}
+
+// PathIdentifier prefers the receiver slug for navigation.
+func (r ReceiverReference) PathIdentifier() string {
+	if r.Slug != "" {
+		return r.Slug
+	}
+	return r.ID
 }
 
 // Input holds a new value or deployment binding supplied by an authorized editor.

@@ -12,6 +12,11 @@ func (s *Service) Signal(ctx context.Context, id string) (Record, error) {
 	return s.repository.Signal(ctx, id)
 }
 
+// SignalByPath resolves an authorized browser signal identifier.
+func (s *Service) SignalByPath(ctx context.Context, path string) (Record, error) {
+	return s.repository.SignalByPath(ctx, path)
+}
+
 // Receivers returns receiver metadata visible in the current scope.
 func (s *Service) Receivers(ctx context.Context) ([]ReceiverMetadata, error) {
 	return s.repository.Receivers(ctx)
@@ -25,6 +30,11 @@ func (s *Service) ReceiverMetadata(ctx context.Context, id string) (ReceiverMeta
 // Receiver loads editable receiver settings after repository authorization.
 func (s *Service) Receiver(ctx context.Context, id string) (Receiver, error) {
 	return s.repository.Receiver(ctx, id)
+}
+
+// ReceiverByPath resolves an editable receiver within its owning scope.
+func (s *Service) ReceiverByPath(ctx context.Context, path string) (Receiver, error) {
+	return s.repository.ReceiverByPath(ctx, path)
 }
 
 // Events returns the authorized recent signal events.

@@ -318,23 +318,23 @@
               type="checkbox"
               role="switch"
               name="custom_ping"
-              {{if and .SignalEdit .SignalEdit.PingAlias}}checked{{end}}
+              {{if or (not .SignalEdit) .SignalEdit.PingAlias}}checked{{end}}
             />
             Use custom ping URL
           </label>
           <div
             class="alias-fields"
             data-ping-alias
-            {{if not (and .SignalEdit .SignalEdit.PingAlias)}}hidden{{end}}
+            {{if and .SignalEdit (not .SignalEdit.PingAlias)}}hidden{{end}}
           >
-            <label for="ping-alias">Custom ping name</label>
+            <label for="ping-alias">Ping alias</label>
+            {{if not .SignalEdit}}<input type="hidden" name="ping_alias_auto" value="fallback" />{{end}}
             <div
               class="
                 input-action
                 alias-input
               "
             >
-              <span class="url-prefix">{{.PingBase}}/ping/</span>
               <input
                 id="ping-alias"
                 name="ping_alias"
@@ -344,7 +344,7 @@
                 spellcheck="false"
                 autocomplete="off"
                 value="{{with .SignalEdit}}{{.PingAlias}}{{end}}"
-                {{if and .SignalEdit .SignalEdit.PingAlias}}required{{else}}disabled{{end}}
+                {{if .SignalEdit}}{{if .SignalEdit.PingAlias}}required{{else}}disabled{{end}}{{end}}
               />
             </div>
             {{if and .SignalEdit .SignalEdit.PingAlias}}
@@ -358,6 +358,7 @@
                 <span>Copy saved custom URL</span>
               </button>
             {{end}}
+            {{if not .SignalEdit}}<small>Suggested from the signal name; a unique suffix is added if needed.</small>{{end}}
             <small>Globally unique. Use up to 32 lowercase letters, digits and
               hyphens. The permanent URL remains valid. Changing or removing this
               name disables the old custom URL. Use ping authentication with

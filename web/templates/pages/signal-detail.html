@@ -40,7 +40,7 @@
       {{if .CanEdit}}
         <a
           class="secondary-action"
-          href="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/configure?edit={{.ID}}"
+          href="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/{{.PathIdentifier}}/edit"
         >{{template "ui-edit"}} Edit signal</a>
       {{end}}
     </div>

@@ -21,6 +21,10 @@ type Record struct {
 	CanEdit bool
 	// ID is the stable identifier used by ping URLs and persistence.
 	ID string
+	// Slug is the stable group-local browser identifier.
+	Slug string `json:"-"`
+	// AutoPingAlias requests an automatically allocated alias on browser creation.
+	AutoPingAlias bool `json:"-"`
 	// PingAlias is an optional globally unique, readable alternative to the permanent ID.
 	PingAlias string
 	// Title is the administrator-facing signal label.
@@ -71,6 +75,8 @@ type ReceiverMetadata struct {
 	CanEdit bool
 	// ID is the unique identifier of the notification receiver.
 	ID string
+	// Slug is the stable scope-local browser identifier.
+	Slug string `json:"-"`
 	// Kind selects the webhook or email delivery adapter.
 	Kind ReceiverKind
 	// Icon is a catalog identifier or custom; empty uses the receiver kind.
@@ -93,6 +99,8 @@ type Receiver struct {
 	CanEdit bool
 	// ID is the unique identifier of the notification receiver.
 	ID string
+	// Slug is the stable scope-local browser identifier.
+	Slug string `json:"-"`
 	// Kind selects the webhook or email delivery adapter.
 	Kind ReceiverKind
 	// Icon is a catalog identifier or custom; empty uses the receiver kind.

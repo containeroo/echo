@@ -41,7 +41,7 @@ func historyQuery(values url.Values, id string) (signal.HistoryQuery, error) {
 func historyLinks(data *historyData, q signal.HistoryQuery) {
 	values := url.Values{"kind": {string(q.Kind)}}
 
-	if q.SignalID != "" {
+	if q.SignalID != "" && data.Page != "signal-detail" {
 		values.Set("signal", q.SignalID)
 	}
 
@@ -72,7 +72,19 @@ func History(repo historyQueries, p *Pages) http.HandlerFunc {
 // SignalDetail renders a scoped signal overview and its timeline.
 func SignalDetail(repo historyQueries, p *Pages) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		renderHistory(w, r, repo, p, r.PathValue("id"))
+		record, err := repo.SignalByPath(r.Context(), r.PathValue("id"))
+		if errors.Is(err, signal.ErrUnknown) {
+			p.Problem(r, w, http.StatusNotFound, "Signal not found.")
+			return
+		}
+		if err != nil {
+			p.failure(r, w, err, "Unable to load signal.")
+			return
+		}
+		if canonicalResourceRedirect(p, w, r, scopePath(r)+"/signals/"+record.PathIdentifier()) {
+			return
+		}
+		renderHistory(w, r, repo, p, record.ID)
 	}
 }
 
@@ -85,9 +97,11 @@ func renderHistory(w http.ResponseWriter, r *http.Request, repo historyQueries, 
 	}
 
 	data := historyData{
-		Page:         "history",
-		Title:        "History",
-		User:         currentUser(r).Name,
+		layoutData: layoutData{
+			Page:  "history",
+			Title: "History",
+			User:  currentUser(r).Name,
+		},
 		HistoryQuery: q,
 	}
 	if id == "" {

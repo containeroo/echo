@@ -29,15 +29,17 @@ func TestSecretForms(t *testing.T) {
 
 		var body bytes.Buffer
 		data := secretsData{
-			Prefix:    "/echo",
-			ScopePath: "/groups/group",
-			CanWrite:  true,
+			layoutData: layoutData{
+				Prefix:    "/echo",
+				ScopePath: "/groups/group",
+				CanWrite:  true,
+			},
 			Secrets: []secret.Entry{
 				{
 					Name:      "token",
 					Source:    secret.Encrypted,
 					UsedBy:    1,
-					Receivers: []secret.ReceiverReference{{ID: "receiver-id", Name: "Ops"}},
+					Receivers: []secret.ReceiverReference{{ID: "receiver-id", Name: "Ops", Slug: "ops"}},
 				},
 				{
 					Name:   "external",
@@ -55,7 +57,7 @@ func TestSecretForms(t *testing.T) {
 		requireElement(t, root, "button", map[string]string{"data-copy": `${token}`, "aria-label": "Copy reference for token"})
 		requireElement(t, root, "button", map[string]string{"data-open-dialog": "secret-usage-token"})
 		usage := requireElement(t, root, "dialog", map[string]string{"id": "secret-usage-token"})
-		requireElement(t, usage, "a", map[string]string{"href": "/echo/groups/group/receivers?edit=receiver-id"})
+		requireElement(t, usage, "a", map[string]string{"href": "/echo/groups/group/receivers/ops/edit"})
 		assert.Nil(t, findElement(root, "dialog", map[string]string{"id": "secret-usage-external"}))
 
 		requireElement(
@@ -103,10 +105,12 @@ func TestSecretForms(t *testing.T) {
 			&body,
 			"content",
 			secretsData{
-				Admin:     true,
-				Global:    true,
-				CanWrite:  true,
-				ScopePath: "/admin",
+				layoutData: layoutData{
+					Admin:     true,
+					Global:    true,
+					CanWrite:  true,
+					ScopePath: "/admin",
+				},
 			},
 		)
 		require.NoError(t, renderErr)

@@ -251,17 +251,9 @@ func validGroupName(name string) bool {
 
 // CreateGroup creates a group and returns its immutable identifier.
 func (s *Store) CreateGroup(ctx context.Context, actor, name string) (string, error) {
-	return s.CreateGroupWithSlug(ctx, actor, name, "")
-}
-
-// CreateGroupWithSlug creates a group with a unique browser route identifier.
-func (s *Store) CreateGroupWithSlug(ctx context.Context, actor, name, slug string) (string, error) {
 	name = strings.TrimSpace(name)
 	if !validGroupName(name) {
 		return "", group.ErrInvalid
-	}
-	if slug != "" && !group.ValidSlug(slug) {
-		return "", group.ErrInvalidSlug
 	}
 
 	var id string
@@ -269,14 +261,11 @@ func (s *Store) CreateGroupWithSlug(ctx context.Context, actor, name, slug strin
 		if err := requireAdministrator(ctx, tx, actor); err != nil {
 			return err
 		}
-		if slug == "" {
-			generated, err := availableGroupSlug(ctx, tx, name)
-			if err != nil {
-				return err
-			}
-			slug = generated
+		slug, err := availableGroupSlug(ctx, tx, name)
+		if err != nil {
+			return err
 		}
-		err := tx.QueryRow(ctx, `
+		err = tx.QueryRow(ctx, `
 INSERT INTO groups (name, slug)
 VALUES ($1, $2)
 RETURNING id
@@ -303,20 +292,6 @@ func availableGroupSlug(ctx context.Context, tx pgx.Tx, name string) (string, er
 			return candidate, nil
 		}
 	}
-}
-
-// SetGroupSlug changes the browser identifier without touching UUID relationships.
-func (s *Store) SetGroupSlug(ctx context.Context, actor, id, slug string) error {
-	if !group.ValidSlug(slug) {
-		return group.ErrInvalidSlug
-	}
-	return s.organizationWrite(ctx, actor, func(tx pgx.Tx) error {
-		if err := requireGroup(ctx, tx, actor, id, group.Manager); err != nil {
-			return err
-		}
-		_, err := tx.Exec(ctx, "UPDATE groups SET slug = $2 WHERE id = $1", id, slug)
-		return groupNameError(err)
-	})
 }
 
 // RenameGroup changes a group display name without changing its identifier.
@@ -457,9 +432,6 @@ const uniqueViolationSQLState = "23505"
 func groupNameError(err error) error {
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == uniqueViolationSQLState {
-		if pgErr.ConstraintName == "groups_slug_unique" {
-			return group.ErrSlugTaken
-		}
 		return group.ErrInvalid
 	}
 	return err

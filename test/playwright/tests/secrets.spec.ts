@@ -13,22 +13,31 @@ test("copy secret references and inspect scoped receiver usage", async ({
   const origin = new URL(page.url()).origin;
   const headers = { Origin: origin };
   const scopes = [
-    { path: "/admin", browserPath: "/admin", receiver: "Global consumer" },
-    { path: `/groups/${group.id}`, browserPath: "/groups/infrastructure", receiver: "Group consumer" },
+    {
+      apiPath: "/admin",
+      browserPath: "/admin",
+      receiver: "Global consumer",
+      receiverSlug: "global-consumer",
+    },
+    {
+      apiPath: `/groups/${group.id}`,
+      browserPath: "/groups/infrastructure",
+      receiver: "Group consumer",
+      receiverSlug: "group-consumer",
+    },
   ];
-  const receiverIDs = new Map<string, string>();
-  for (const { path, receiver } of scopes) {
-    const created = await page.request.post(`/api/v1${path}/secrets`, {
+  for (const { apiPath, receiver } of scopes) {
+    const created = await page.request.post(`/api/v1${apiPath}/secrets`, {
       headers,
       data: { name: "token", source: "encrypted", value: "private-fixture-value" },
     });
     expect(created.status()).toBe(201);
-    const unused = await page.request.post(`/api/v1${path}/secrets`, {
+    const unused = await page.request.post(`/api/v1${apiPath}/secrets`, {
       headers,
       data: { name: "unused", source: "encrypted", value: "unused-fixture-value" },
     });
     expect(unused.status()).toBe(201);
-    const saved = await page.request.post(`/api/v1${path}/receivers`, {
+    const saved = await page.request.post(`/api/v1${apiPath}/receivers`, {
       headers,
       data: {
         name: receiver,
@@ -41,15 +50,13 @@ test("copy secret references and inspect scoped receiver usage", async ({
       },
     });
     expect(saved.status()).toBe(201);
-    const { id } = (await saved.json()) as { id: string };
-    receiverIDs.set(path, id);
   }
 
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"], {
     origin,
   });
-  for (const { path, browserPath, receiver } of scopes) {
-    await page.goto(`${path}/secrets`);
+  for (const { browserPath, receiver, receiverSlug } of scopes) {
+    await page.goto(`${browserPath}/secrets`);
     await expect(
       page.getByRole("columnheader", { name: "Reference" }),
     ).toBeVisible();
@@ -70,7 +77,7 @@ test("copy secret references and inspect scoped receiver usage", async ({
     await expect(dialog.getByRole("link")).toHaveCount(1);
     await expect(dialog.getByRole("link", { name: receiver })).toHaveAttribute(
       "href",
-      `${browserPath}/receivers?edit=${receiverIDs.get(path)}`,
+      `${browserPath}/receivers/${receiverSlug}/edit`,
     );
     await dialog.getByRole("button", { name: "Close" }).click();
     await expect(dialog).not.toBeVisible();

@@ -96,7 +96,7 @@
       {{if eq .Page "signal-detail"}}
         <a
           class="row-link"
-          href="{{.Prefix}}{{.ScopePath}}/signals/{{.HistorySignal.ID}}"
+          href="{{.Prefix}}{{.ScopePath}}/signals/{{.HistorySignal.PathIdentifier}}"
         >Clear filters</a>
       {{else}}
         <a
@@ -162,7 +162,7 @@
                   <td data-label="Signal">
                     <a
                       class="signal-name"
-                      href="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/{{.SignalID}}"
+                      href="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/{{.PathIdentifier}}"
                     >{{.Title}}</a>
                   </td>
                   {{if not $.GroupID}}

@@ -13,7 +13,7 @@
       <button
         class="primary-action"
         type="button"
-        data-open-receiver
+        data-open-receiver="{{.Prefix}}{{.ScopePath}}/receivers/new"
         aria-haspopup="dialog"
       >{{template "ui-plus"}} New receiver</button>
     {{end}}
@@ -85,7 +85,7 @@
                   {{if .CanEdit}}
                     <a
                       class="row-link"
-                      href="{{$.Prefix}}{{$.ScopePath}}/receivers?edit={{.ID}}"
+                      href="{{$.Prefix}}{{$.ScopePath}}/receivers/{{.PathIdentifier}}/edit"
                       aria-label="Edit receiver {{.Name}}"
                     >{{template "ui-edit"}} Edit</a>
                     <button
@@ -178,7 +178,8 @@
     <dialog
       id="receiver-editor"
       aria-labelledby="receiver-heading"
-      {{if .ReceiverEdit}}data-editing{{end}}
+      data-receiver-list="{{.Prefix}}{{.ScopePath}}/receivers"
+      {{if or .ReceiverEdit .ReceiverCreate}}data-editing{{end}}
     >
       <header class="dialog-heading">
         <h2 id="receiver-heading">{{if .ReceiverEdit}}Edit receiver{{else}}Create receiver{{end}}</h2>

@@ -54,6 +54,10 @@ SELECT gen_random_uuid()::text
 
 // createReceiver encrypts settings with the previously generated receiver identity.
 func (s *Store) createReceiver(ctx context.Context, tx pgx.Tx, groupID string, r signal.Receiver, contentType string) error {
+	slug, err := availableResourceSlug(ctx, tx, receiverSlugQuery, groupID, group.SlugFromName(r.Name, "receiver"), true)
+	if err != nil {
+		return err
+	}
 	sealed, err := s.sealReceiver(r)
 	if err != nil {
 		return err
@@ -70,9 +74,10 @@ INSERT INTO receivers (
     skip_missing,
     skip_restored,
     icon_content,
-    icon_content_type
+    icon_content_type,
+    slug
 )
-VALUES ($1, nullif($2, ''), $3, $4, $5, $6, $7, $8, $9, $10, nullif($11, ''))
+VALUES ($1, nullif($2, ''), $3, $4, $5, $6, $7, $8, $9, $10, nullif($11, ''), $12)
 `,
 		r.ID,
 		groupID,
@@ -85,6 +90,7 @@ VALUES ($1, nullif($2, ''), $3, $4, $5, $6, $7, $8, $9, $10, nullif($11, ''))
 		r.SkipRestored,
 		r.IconData,
 		contentType,
+		slug,
 	)
 	if err != nil {
 		return err
@@ -176,7 +182,7 @@ func (s *Store) preserveReceiverSigningKey(r *signal.Receiver, previous signal.R
 func (s *Store) ReceiverForTest(ctx context.Context, id string) (signal.Receiver, error) {
 	var receiver signal.Receiver
 	err := pgx.BeginTxFunc(ctx, s.db, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
-		saved, err := s.receiver(ctx, tx, id)
+		saved, err := s.receiver(ctx, tx, id, false)
 		if err != nil {
 			return err
 		}

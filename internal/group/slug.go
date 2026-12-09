@@ -1,16 +1,9 @@
 package group
 
 import (
-	"fmt"
 	"strconv"
 	"strings"
 )
-
-// ErrInvalidSlug indicates that an explicit slug does not satisfy the URL format.
-var ErrInvalidSlug = fmt.Errorf("invalid group slug: %w", ErrInvalid)
-
-// ErrSlugTaken indicates that a group already uses the requested slug.
-var ErrSlugTaken = fmt.Errorf("group slug already in use: %w", ErrInvalid)
 
 // MaxSlugLength keeps slugs short and disjoint from 36-character UUIDs.
 const MaxSlugLength = 32
@@ -33,6 +26,11 @@ func ValidSlug(value string) bool {
 
 // SuggestSlug converts an arbitrary group name to an ASCII route identifier.
 func SuggestSlug(name string) string {
+	return SlugFromName(name, "group")
+}
+
+// SlugFromName normalizes a name and uses a resource-specific fallback.
+func SlugFromName(name, fallback string) string {
 	var b strings.Builder
 	for i := range len(name) {
 		c := name[i]
@@ -53,7 +51,7 @@ func SuggestSlug(name string) string {
 	}
 	slug = strings.Trim(slug, "-")
 	if slug == "" {
-		return "group"
+		return fallback
 	}
 	return slug
 }

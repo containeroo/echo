@@ -100,12 +100,8 @@ type Repository interface {
 	CreateGroup(context.Context, string, string) (string, error)
 	// GroupByPath resolves a visible group by browser slug or legacy UUID.
 	GroupByPath(context.Context, string, string) (Group, error)
-	// CreateGroupWithSlug creates a group with an explicit or automatically generated slug.
-	CreateGroupWithSlug(context.Context, string, string, string) (string, error)
 	// RenameGroup changes only the display name.
 	RenameGroup(context.Context, string, string, string) error
-	// SetGroupSlug changes only the browser route identifier.
-	SetGroupSlug(context.Context, string, string, string) error
 	DeleteGroup(context.Context, string, string) error
 	Members(context.Context, string, string) ([]Membership, error)
 	SetMembership(context.Context, string, string, string, Role) error

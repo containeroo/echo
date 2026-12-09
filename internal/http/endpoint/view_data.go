@@ -98,6 +98,8 @@ type receiversData struct {
 	Receivers []signal.ReceiverMetadata
 	// ReceiverEdit holds the selected receiver and its settings, if any.
 	ReceiverEdit *signal.Receiver
+	// ReceiverCreate opens the creation dialog on its dedicated route.
+	ReceiverCreate bool
 	// Secrets contains only scope-local credential metadata, never resolved values.
 	Secrets []secret.Entry
 	// Presets lists available receiver template presets.

@@ -40,7 +40,7 @@ func (s *Store) readSecrets(ctx context.Context, name string) ([]secret.Entry, e
 	}
 	query := `
 SELECT s.name, s.source, count(r.id),
-       jsonb_agg(jsonb_build_object('id', r.id, 'name', r.name) ORDER BY r.name, r.id)
+       jsonb_agg(jsonb_build_object('id', r.id, 'name', r.name, 'slug', r.slug) ORDER BY r.name, r.id)
            FILTER (WHERE r.id IS NOT NULL)
 FROM secrets s
 LEFT JOIN receiver_secret_refs ref ON ref.secret_id = s.id

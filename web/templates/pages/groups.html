@@ -29,7 +29,6 @@
                     class="signal-name"
                     href="{{$.Prefix}}/groups/{{.PathIdentifier}}/signals"
                   >{{.Name}}</a>
-                  <div class="muted">{{.Slug}}</div>
                 </td>
                 <td class="action-column">
                   <div class="table-actions">
@@ -103,10 +102,6 @@
           autofocus
         />
       </label>
-      <label>URL slug
-        <input name="slug" maxlength="32" pattern="[a-z0-9](?:[a-z0-9\-]*[a-z0-9])?" placeholder="Generated from name" data-group-slug />
-      </label>
-      <p class="muted">Leave empty to generate a unique slug from the group name.</p>
       <div class="dialog-actions">
         {{template "cancel-dialog" .}}
         <button

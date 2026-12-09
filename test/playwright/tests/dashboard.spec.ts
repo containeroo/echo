@@ -83,8 +83,13 @@ test("paginate signals and filter across pages", async ({
   const table = page.locator("#signal-status");
   const rows = table.locator("tbody tr[data-status]");
   const group = rows.first().locator('td[data-label="Group"] a');
-  const groupPath = await group.getAttribute("href");
-  if (!groupPath) throw new Error("Missing group link");
+  const groupName = (await group.innerText()).trim();
+  const groups = await page.request.get(`${stack.origin}/api/v1/groups`);
+  expect(groups.ok()).toBeTruthy();
+  const entries = (await groups.json()) as { id: string; name: string }[];
+  // Browser links contain slugs, but REST API paths require immutable IDs.
+  const selectedGroup = entries.find((entry) => entry.name === groupName);
+  if (!selectedGroup) throw new Error(`Missing API group: ${groupName}`);
   await expect(
     table.getByRole("columnheader", { name: "Group", exact: true }),
   ).toBeVisible();
@@ -98,11 +103,9 @@ test("paginate signals and filter across pages", async ({
   await expect(
     table.getByRole("columnheader", { name: "Group", exact: true }),
   ).toHaveCount(0);
-  const id = groupPath.split("/").at(-2);
-  if (!id) throw new Error("Missing group ID");
   for (let index = 0; index < 25; index++) {
     const response = await page.request.post(
-      `${stack.origin}/api/v1/groups/${id}/signals`,
+      `${stack.origin}/api/v1/groups/${selectedGroup.id}/signals`,
       {
         headers: { Origin: stack.origin },
         data: {

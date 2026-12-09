@@ -25,9 +25,11 @@ func Groups(repo group.Repository, p *Pages) http.HandlerFunc {
 		}
 
 		p.render(r, w, http.StatusOK, &groupsData{
-			Title:         "Groups",
-			Page:          "groups",
-			User:          actor,
+			layoutData: layoutData{
+				Title: "Groups",
+				Page:  "groups",
+				User:  actor,
+			},
 			ManagedGroups: groups,
 		})
 	}
@@ -43,7 +45,7 @@ func mutateGroups(w http.ResponseWriter, r *http.Request, repo group.Repository,
 	var err error
 	switch r.PostForm.Get("operation") {
 	case "create":
-		_, err = repo.CreateGroupWithSlug(r.Context(), actor, r.PostForm.Get("name"), r.PostForm.Get("slug"))
+		_, err = repo.CreateGroup(r.Context(), actor, r.PostForm.Get("name"))
 	case "delete":
 		if r.PostForm.Get("confirm") != "yes" {
 			err = group.ErrInvalid
@@ -74,9 +76,11 @@ func GroupSettings(repo group.Repository, p *Pages) http.HandlerFunc {
 		}
 
 		p.render(r, w, http.StatusOK, &groupSettingsData{
-			Title:   "Group settings",
-			Page:    "group-settings",
-			User:    scope.Actor,
+			layoutData: layoutData{
+				Title: "Group settings",
+				Page:  "group-settings",
+				User:  scope.Actor,
+			},
 			Members: members,
 		})
 	}
@@ -92,12 +96,6 @@ func mutateGroupSettings(w http.ResponseWriter, r *http.Request, repo group.Repo
 	var err error
 	destination := scopePath(r) + "/settings"
 	switch r.PostForm.Get("operation") {
-	case "slug":
-		slug := r.PostForm.Get("slug")
-		err = repo.SetGroupSlug(r.Context(), scope.Actor, scope.GroupID, slug)
-		if err == nil {
-			destination = "/groups/" + slug + "/settings"
-		}
 	case "rename":
 		err = repo.RenameGroup(r.Context(), scope.Actor, scope.GroupID, r.PostForm.Get("name"))
 	case "membership":
@@ -145,10 +143,6 @@ func finishGroupMutation(p *Pages, w http.ResponseWriter, r *http.Request, err e
 		p.formProblem(r, w, http.StatusForbidden, "Access denied.", nil)
 	case errors.Is(err, signal.ErrUnknown):
 		p.formProblem(r, w, http.StatusNotFound, "Resource not found.", nil)
-	case errors.Is(err, group.ErrSlugTaken):
-		p.formProblem(r, w, http.StatusBadRequest, "This group URL slug is already in use.", nil)
-	case errors.Is(err, group.ErrInvalidSlug):
-		p.formProblem(r, w, http.StatusBadRequest, "Use 1–32 lowercase letters, digits or hyphens, starting and ending with a letter or digit.", nil)
 	case errors.Is(err, group.ErrInvalid), errors.Is(err, signal.ErrInvalid):
 		p.formProblem(r, w, http.StatusBadRequest, "Invalid operation. Check the submitted values.", nil)
 	default:

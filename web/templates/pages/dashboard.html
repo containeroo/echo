@@ -6,7 +6,7 @@
     {{if .CanWrite}}
       <a
         class="primary-action"
-        href="{{.Prefix}}{{.ScopePath}}/signals/configure"
+        href="{{.Prefix}}{{.ScopePath}}/signals/new"
       >{{template "ui-plus"}} New signal</a>
     {{else if .Admin}}
       {{if not .GroupID}}
@@ -137,7 +137,7 @@
                   <div class="signal-title">
                     <a
                       class="signal-name"
-                      href="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/{{.ID}}"
+                      href="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/{{.PathIdentifier}}"
                     >{{.Title}}</a>
                     {{if .Secure}}
                       <span
@@ -285,7 +285,7 @@
                     {{if .CanEdit}}
                       <a
                         class="row-link"
-                        href="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/configure?edit={{.ID}}"
+                        href="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/{{.PathIdentifier}}/edit"
                         aria-label="Edit signal {{.Title}}"
                         title="Edit signal"
                       >{{template "ui-edit"}}
@@ -308,7 +308,7 @@
                   {{if $.CanWrite}}
                     <a
                       class="primary-action"
-                      href="{{$.Prefix}}{{$.ScopePath}}/signals/configure"
+                      href="{{$.Prefix}}{{$.ScopePath}}/signals/new"
                     >{{template "ui-plus"}} New signal</a>
                   {{else if $.Admin}}
                     {{if not $.GroupID}}

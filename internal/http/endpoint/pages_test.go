@@ -185,26 +185,27 @@ func TestSignalDetailOverview(t *testing.T) {
 	from := now.Add(-time.Hour)
 	percent := 75.0
 	data := historyData{
-		Page:      "signal-detail",
-		Prefix:    "/echo",
-		ScopePath: "/groups/hq",
-		GroupID:   "hq",
-		PingBase:  "https://echo.example.com/echo",
-		Theme:     p.catalog[0],
-		Mode:      auth.ModeLocal,
+		layoutData: layoutData{
+			Page:      "signal-detail",
+			Prefix:    "/echo",
+			ScopePath: "/groups/hq",
+			GroupID:   "hq",
+			PingBase:  "https://echo.example.com/echo",
+			Theme:     p.catalog[0],
+			Mode:      auth.ModeLocal,
+		},
 		HistorySignal: &signal.Record{
-			ID:            "signal-id",
-			GroupID:       "hq",
-			GroupName:     "HQ",
-			Title:         "Backup",
-			PingAlias:     "backup",
-			Secure:        true,
-			CanEdit:       true,
-			Status:        signal.Missing,
-			LastPing:      &lastPing,
-			NextExpected:  &nextExpected,
-			ExpectedEvery: 10 * time.Second,
-			GracePeriod:   2 * time.Second,
+			ID:           "signal-id",
+			GroupID:      "hq",
+			GroupName:    "HQ",
+			Title:        "Backup",
+			PingAlias:    "backup",
+			Secure:       true,
+			CanEdit:      true,
+			Status:       signal.Missing,
+			LastPing:     &lastPing,
+			NextExpected: &nextExpected,
+			Schedule:     signal.Schedule{ExpectedEvery: 10 * time.Second, GracePeriod: 2 * time.Second},
 			ReceiverBadges: []signal.ReceiverBadge{
 				{ID: "receiver-id", Name: "Slack", Icon: "slack", Kind: signal.ReceiverWebhook},
 			},
@@ -229,11 +230,11 @@ func TestSignalDetailOverview(t *testing.T) {
 		Timeline: signal.HistoryPage{
 			Entries: []signal.HistoryEntry{
 				{
-					At:       now,
-					SignalID: "signal-id",
-					GroupID:  "hq",
-					Title:    "Backup",
-					Kind:     signal.EventMissing,
+					HistoryCursor: signal.HistoryCursor{At: now},
+					SignalID:      "signal-id",
+					GroupID:       "hq",
+					Title:         "Backup",
+					Kind:          signal.EventMissing,
 				},
 			},
 		},
@@ -284,7 +285,7 @@ func TestGroupBrowserLinks(t *testing.T) {
 			Groups: []group.Group{{ID: id, Name: "HQ", Slug: "hq", Role: group.Manager}},
 		},
 		Signals: []signal.Record{{
-			ID: "signal", GroupID: id, GroupName: "HQ", Title: "Backup", Status: signal.Active, CanEdit: true,
+			ID: "signal", Slug: "backup", GroupID: id, GroupName: "HQ", Title: "Backup", Status: signal.Active, CanEdit: true,
 			Receivers:      []string{"receiver"},
 			ReceiverBadges: []signal.ReceiverBadge{{ID: "receiver", Name: "Slack", Kind: signal.ReceiverWebhook, Icon: "slack"}},
 		}},
@@ -292,7 +293,7 @@ func TestGroupBrowserLinks(t *testing.T) {
 	var body bytes.Buffer
 	require.NoError(t, p.templates["dashboard"].ExecuteTemplate(&body, "base", &data))
 	root := parseRenderedHTML(t, body.String())
-	requireElement(t, root, "a", map[string]string{"href": "/echo/groups/hq/signals/signal"})
-	requireElement(t, root, "a", map[string]string{"href": "/echo/groups/hq/signals/configure?edit=signal"})
+	requireElement(t, root, "a", map[string]string{"href": "/echo/groups/hq/signals/backup"})
+	requireElement(t, root, "a", map[string]string{"href": "/echo/groups/hq/signals/backup/edit"})
 	requireElement(t, root, "button", map[string]string{"data-receiver-url": "/echo/api/v1/groups/" + id + "/signals/signal/receivers/receiver"})
 }

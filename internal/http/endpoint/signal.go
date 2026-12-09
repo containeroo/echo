@@ -18,9 +18,11 @@ import (
 func Dashboard(repo signal.SignalQueries, p *Pages) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		data := dashboardData{
-			Title: "Signals",
-			Page:  "dashboard",
-			User:  currentUser(r).Name,
+			layoutData: layoutData{
+				Title: "Signals",
+				Page:  "dashboard",
+				User:  currentUser(r).Name,
+			},
 		}
 
 		var err error
@@ -111,7 +113,11 @@ func SaveSignal(repo signal.SignalMutations, p *Pages) http.HandlerFunc {
 			digest = security.Digest(token)
 		}
 
-		alias, err := pingAliasFromForm(r.PostForm)
+		autoAlias := automaticPingAlias(id, r.PostForm)
+		var alias string
+		if !autoAlias {
+			alias, err = pingAliasFromForm(r.PostForm)
+		}
 		if err != nil {
 			return "", err
 		}
@@ -124,6 +130,7 @@ func SaveSignal(repo signal.SignalMutations, p *Pages) http.HandlerFunc {
 		_, err = repo.SaveSignal(r.Context(), signal.Record{
 			ID:                id,
 			PingAlias:         alias,
+			AutoPingAlias:     autoAlias,
 			Title:             r.PostForm.Get("title"),
 			Description:       r.PostForm.Get("description"),
 			Labels:            labels,
@@ -151,6 +158,18 @@ func mutedFromForm(form url.Values) []string {
 		}
 	}
 	return muted
+}
+
+// automaticPingAlias distinguishes untouched suggestions from manually edited aliases.
+func automaticPingAlias(id string, form url.Values) bool {
+	if id != "" || form.Get("custom_ping") != "on" {
+		return false
+	}
+	if form.Get("ping_alias_auto") == "on" {
+		return true
+	}
+	// Without JavaScript, an empty untouched field still requests a generated alias.
+	return form.Get("ping_alias_auto") == "fallback" && strings.TrimSpace(form.Get("ping_alias")) == ""
 }
 
 // pingAliasFromForm parses a custom ping name only when enabled.

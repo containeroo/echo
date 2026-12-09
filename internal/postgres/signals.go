@@ -83,6 +83,11 @@ func writeSignal(ctx context.Context, tx pgx.Tx, groupID string, m signal.Record
 		m.Labels = signal.Labels{}
 	}
 	if m.ID == "" {
+		slug, alias, slugErr := allocateSignalSlugs(ctx, tx, groupID, m)
+		if slugErr != nil {
+			return "", nil, false, slugErr
+		}
+		m.PingAlias = alias
 		err = tx.QueryRow(ctx, `
 INSERT INTO signals (
     group_id,
@@ -95,7 +100,8 @@ INSERT INTO signals (
     ping_token_hash,
     ping_alias,
     description,
-    labels
+    labels,
+    slug
 )
 VALUES (
     $1,
@@ -108,7 +114,8 @@ VALUES (
     CASE WHEN $8 THEN $9::bytea END,
     nullif($10, ''),
     $11,
-    coalesce($12::jsonb, '{}'::jsonb)
+    coalesce($12::jsonb, '{}'::jsonb),
+    $13
 )
 RETURNING id, coalesce(last_ping, armed_at), ping_token_hash IS NOT NULL
 `,
@@ -124,6 +131,7 @@ RETURNING id, coalesce(last_ping, armed_at), ping_token_hash IS NOT NULL
 			m.PingAlias,
 			m.Description,
 			m.Labels,
+			slug,
 		).Scan(&id, &baseline, &secured)
 		return id, baseline, secured, err
 	}
@@ -198,7 +206,7 @@ WHERE id = $1
 
 // Signals lists signals from the current group or all groups accessible to the actor.
 func (s *Store) Signals(ctx context.Context) ([]signal.Record, error) {
-	return s.readSignals(ctx, "")
+	return s.readSignals(ctx, "", false)
 }
 
 // Signal returns one visible signal without reading every signal in its group.
@@ -206,7 +214,22 @@ func (s *Store) Signal(ctx context.Context, id string) (signal.Record, error) {
 	if id == "" {
 		return signal.Record{}, signal.ErrUnknown
 	}
-	rows, err := s.readSignals(ctx, id)
+	rows, err := s.readSignals(ctx, id, false)
+	if err != nil {
+		return signal.Record{}, err
+	}
+	if len(rows) == 0 {
+		return signal.Record{}, signal.ErrUnknown
+	}
+	return rows[0], nil
+}
+
+// SignalByPath resolves a browser slug or legacy ID within an authorized group.
+func (s *Store) SignalByPath(ctx context.Context, path string) (signal.Record, error) {
+	if path == "" || group.FromContext(ctx).GroupID == "" {
+		return signal.Record{}, signal.ErrUnknown
+	}
+	rows, err := s.readSignals(ctx, path, true)
 	if err != nil {
 		return signal.Record{}, err
 	}
@@ -217,7 +240,7 @@ func (s *Store) Signal(ctx context.Context, id string) (signal.Record, error) {
 }
 
 // readSignals shares the authorized projection for list and single-record queries.
-func (s *Store) readSignals(ctx context.Context, id string) ([]signal.Record, error) {
+func (s *Store) readSignals(ctx context.Context, id string, browser bool) ([]signal.Record, error) {
 	scope := group.FromContext(ctx)
 	if scope.Global {
 		return nil, group.ErrForbidden
@@ -234,6 +257,7 @@ func (s *Store) readSignals(ctx context.Context, id string) ([]signal.Record, er
 	query := `
 SELECT
     m.id,
+    m.slug,
     coalesce(m.ping_alias, ''),
     m.title,
     m.description,
@@ -266,9 +290,9 @@ JOIN groups g ON g.id = m.group_id
 ` + where
 	if id != "" {
 		query += `
-AND m.id = $3
+AND (m.id = $3 OR ($4 AND m.slug = $3))
 `
-		args = append(args, id)
+		args = append(args, id, browser)
 	}
 	query += `
 ORDER BY g.name, m.title, m.id
@@ -291,6 +315,7 @@ func scanSignal(row pgx.CollectableRow, now time.Time) (signal.Record, error) {
 	var alerting bool
 	err := row.Scan(
 		&m.ID,
+		&m.Slug,
 		&m.PingAlias,
 		&m.Title,
 		&m.Description,
@@ -362,6 +387,7 @@ func (s *Store) readReceivers(ctx context.Context, id string) ([]signal.Receiver
 	query := `
 SELECT
     id,
+    slug,
     kind,
     coalesce(group_id, ''),
     name,
@@ -391,6 +417,7 @@ ORDER BY group_id NULLS FIRST, name, id
 		var r signal.ReceiverMetadata
 		err := row.Scan(
 			&r.ID,
+			&r.Slug,
 			&r.Kind,
 			&r.GroupID,
 			&r.Name,
@@ -406,11 +433,16 @@ ORDER BY group_id NULLS FIRST, name, id
 
 // Receiver decrypts settings only for a writer in the receiver's actual owning scope.
 func (s *Store) Receiver(ctx context.Context, id string) (signal.Receiver, error) {
-	return s.receiver(ctx, s.db, id)
+	return s.receiver(ctx, s.db, id, false)
+}
+
+// ReceiverByPath loads settings only in the authorized owning scope.
+func (s *Store) ReceiverByPath(ctx context.Context, path string) (signal.Receiver, error) {
+	return s.receiver(ctx, s.db, path, true)
 }
 
 // receiver loads authorized settings using the supplied database snapshot.
-func (s *Store) receiver(ctx context.Context, db organizationQuery, id string) (signal.Receiver, error) {
+func (s *Store) receiver(ctx context.Context, db organizationQuery, id string, browser bool) (signal.Receiver, error) {
 	scope := group.FromContext(ctx)
 	if apitoken.FromContext(ctx).TokenID != "" {
 		return signal.Receiver{}, group.ErrForbidden
@@ -423,6 +455,7 @@ func (s *Store) receiver(ctx context.Context, db organizationQuery, id string) (
 	err := db.QueryRow(ctx, `
 SELECT
     id,
+    slug,
     kind,
     encrypted_settings,
     coalesce(group_id, ''),
@@ -432,9 +465,10 @@ SELECT
     skip_missing,
     skip_restored
 FROM receivers
-WHERE id = $1 AND group_id IS NOT DISTINCT FROM nullif($2, '')
-`, id, scope.GroupID).Scan(
+WHERE (id = $1 OR ($3 AND slug = $1)) AND group_id IS NOT DISTINCT FROM nullif($2, '')
+`, id, scope.GroupID, browser).Scan(
 		&r.ID,
+		&r.Slug,
 		&r.Kind,
 		&sealed,
 		&r.GroupID,

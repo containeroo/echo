@@ -50,14 +50,22 @@ WHERE sr.receiver_id = r.id AND sr.signal_id = $1 AND r.group_id IS NOT NULL
 			return err
 		}
 
-		if _, err := tx.Exec(ctx, `
-UPDATE signals
-SET group_id = $2
-WHERE id = $1
-`, id, destination); err != nil {
+		var previousSlug string
+		if err := tx.QueryRow(ctx, "SELECT slug FROM signals WHERE id = $1", id).Scan(&previousSlug); err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx, `
+		slug, err := availableResourceSlug(ctx, tx, signalSlugQuery, destination, previousSlug, true)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `
+UPDATE signals
+SET group_id = $2, slug = $3
+WHERE id = $1
+`, id, destination, slug); err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, `
 INSERT INTO signal_receivers (signal_id, receiver_id)
 SELECT $1, unnest($2::text[])
 ON CONFLICT DO NOTHING

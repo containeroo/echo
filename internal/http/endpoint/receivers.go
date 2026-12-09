@@ -23,6 +23,7 @@ import (
 type receiverEditorQueries interface {
 	signal.ReceiverQueries
 	Receiver(context.Context, string) (signal.Receiver, error)
+	ReceiverByPath(context.Context, string) (signal.Receiver, error)
 }
 
 // signalEditorQueries supplies signal definitions and receiver choices.
@@ -41,11 +42,12 @@ func Receivers(repo receiverEditorQueries, p *Pages) http.HandlerFunc {
 		}
 
 		data := receiversData{
-			Page:      "receivers",
-			Title:     "Receivers",
-			User:      currentUser(r).Name,
-			Receivers: receivers,
-			Presets:   p.presets,
+			Page:           "receivers",
+			Title:          "Receivers",
+			User:           currentUser(r).Name,
+			Receivers:      receivers,
+			Presets:        p.presets,
+			ReceiverCreate: strings.HasSuffix(r.URL.Path, "/receivers/new"),
 		}
 
 		if !loadReceiverSecrets(p, w, r, &data) {
@@ -72,14 +74,28 @@ func loadReceiverSecrets(p *Pages, w http.ResponseWriter, r *http.Request, data 
 	return true
 }
 
+// editorResourceID prefers the matched browser path over a legacy edit query parameter.
+func editorResourceID(r *http.Request) string {
+	if id := r.PathValue("id"); id != "" {
+		return id
+	}
+	return r.URL.Query().Get("edit")
+}
+
 // loadReceiverEdit loads the selected receiver or writes the appropriate error response.
 func loadReceiverEdit(repo receiverEditorQueries, p *Pages, w http.ResponseWriter, r *http.Request, data *receiversData) bool {
-	id := r.URL.Query().Get("edit")
+<<<<<<< HEAD
+	id := r.PathValue("id")
+	if id == "" {
+		id = r.URL.Query().Get("edit")
+	}
+=======
+	id := editorResourceID(r)
+>>>>>>> a333fe9 (fixup! feat(resources): generate browser slugs and default ping aliases automatically)
 	if id == "" {
 		return true
 	}
-
-	receiver, err := repo.Receiver(r.Context(), id)
+	receiver, err := repo.ReceiverByPath(r.Context(), id)
 	switch {
 	case errors.Is(err, group.ErrForbidden):
 		p.Problem(r, w, http.StatusForbidden, "Receiver access denied.")
@@ -88,6 +104,9 @@ func loadReceiverEdit(repo receiverEditorQueries, p *Pages, w http.ResponseWrite
 	case err != nil:
 		p.failure(r, w, err, "Unable to load receiver settings.")
 	default:
+		if canonicalResourceRedirect(p, w, r, scopePath(r)+"/receivers/"+receiver.PathIdentifier()+"/edit") {
+			return false
+		}
 		data.ReceiverEdit = &receiver
 		return true
 	}
@@ -105,9 +124,17 @@ func SignalForm(repo signalEditorQueries, p *Pages) http.HandlerFunc {
 		}
 
 		data := signalFormData{
+<<<<<<< HEAD
+			layoutData: layoutData{
+				Page:  "signal-form",
+				Title: "Create signal",
+				User:  currentUser(r).Name,
+			},
+=======
 			Page:      "signal-form",
 			Title:     "Create signal",
 			User:      currentUser(r).Name,
+>>>>>>> a333fe9 (fixup! feat(resources): generate browser slugs and default ping aliases automatically)
 			Receivers: receivers,
 		}
 
@@ -121,12 +148,23 @@ func SignalForm(repo signalEditorQueries, p *Pages) http.HandlerFunc {
 
 // loadSignalEdit loads the selected signal and switches the editor to edit mode.
 func loadSignalEdit(repo signal.SignalQueries, p *Pages, w http.ResponseWriter, r *http.Request, data *signalFormData) bool {
-	id := r.URL.Query().Get("edit")
+<<<<<<< HEAD
+	id := r.PathValue("id")
 	if id == "" {
+		id = r.URL.Query().Get("edit")
+	}
+	if id == "" {
+=======
+	id := editorResourceID(r)
+	if id == "" {
+>>>>>>> a333fe9 (fixup! feat(resources): generate browser slugs and default ping aliases automatically)
+		if strings.HasSuffix(r.URL.Path, "/signals/configure") {
+			canonicalResourceRedirect(p, w, r, scopePath(r)+"/signals/new")
+			return false
+		}
 		return true
 	}
-
-	record, err := repo.Signal(r.Context(), id)
+	record, err := repo.SignalByPath(r.Context(), id)
 	if errors.Is(err, signal.ErrUnknown) {
 		p.Problem(r, w, http.StatusNotFound, "Signal not found.")
 		return false
@@ -136,6 +174,9 @@ func loadSignalEdit(repo signal.SignalQueries, p *Pages, w http.ResponseWriter, 
 		return false
 	}
 
+	if canonicalResourceRedirect(p, w, r, scopePath(r)+"/signals/"+record.PathIdentifier()+"/edit") {
+		return false
+	}
 	data.SignalEdit = &record
 	data.Title = "Edit signal"
 
