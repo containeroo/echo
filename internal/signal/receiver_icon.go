@@ -12,7 +12,7 @@ func ValidateReceiverPreferences(r Receiver, catalog *icon.Catalog) error {
 
 // validateReceiverIcon checks catalog selections and custom image upload requirements.
 func validateReceiverIcon(r Receiver, catalog *icon.Catalog) error {
-	if r.Icon != "" && r.Icon != icon.Custom && (catalog == nil || !catalog.Contains(r.Icon)) {
+	if !validReceiverIconSelection(r.Icon, catalog) {
 		return InvalidField("icon", "Select an available receiver icon.")
 	}
 	if len(r.IconData) > 0 && (r.Icon != icon.Custom || len(r.IconData) > icon.MaxUploadBytes) {
@@ -22,6 +22,14 @@ func validateReceiverIcon(r Receiver, catalog *icon.Catalog) error {
 		return InvalidField("icon_data", "Choose an image to upload.")
 	}
 	return nil
+}
+
+// validReceiverIconSelection accepts default, custom, or installed catalog icons.
+func validReceiverIconSelection(id string, catalog *icon.Catalog) bool {
+	if id == "" || id == icon.Custom {
+		return true
+	}
+	return catalog != nil && catalog.Contains(id)
 }
 
 // ReceiverBadge is non-sensitive metadata for one assigned receiver.

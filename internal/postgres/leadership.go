@@ -59,6 +59,11 @@ LISTEN echo_delivery
 		<-done
 	}()
 
+	return listenWorkerNotifications(ctx, leader, conn, schedule, delivery)
+}
+
+// listenWorkerNotifications forwards committed changes until the leader session ends.
+func listenWorkerNotifications(ctx, leader context.Context, conn *pgx.Conn, schedule, delivery chan<- struct{}) error {
 	for {
 		n, err := conn.WaitForNotification(leader)
 		if err != nil {

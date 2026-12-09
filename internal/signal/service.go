@@ -180,7 +180,7 @@ func validateSignal(m Record) error {
 	if m.MaxRuntime < 0 {
 		return InvalidField("max_runtime", "Maximum runtime must be zero or greater.")
 	}
-	if err := m.Schedule.Validate(); err != nil {
+	if err := m.Validate(); err != nil {
 		return err
 	}
 

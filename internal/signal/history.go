@@ -60,7 +60,12 @@ func ParseHistoryCursor(raw string) (HistoryCursor, error) {
 	if err != nil {
 		return HistoryCursor{}, ErrInvalid
 	}
-	parts := strings.Split(string(decoded), "|")
+	return parseHistoryCursorKey(string(decoded))
+}
+
+// parseHistoryCursorKey validates the decoded timestamp, source and ID tuple.
+func parseHistoryCursorKey(key string) (HistoryCursor, error) {
+	parts := strings.Split(key, "|")
 	if len(parts) != 3 {
 		return HistoryCursor{}, ErrInvalid
 	}
