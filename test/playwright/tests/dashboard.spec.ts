@@ -197,7 +197,7 @@ test("toggle ping settings in the signal editor", async ({
   dashboard: _dashboard,
 }) => {
   await page.getByRole("link", { name: "Edit signal Database backup" }).click();
-  const alias = page.getByRole("switch", { name: "Use custom ping URL" });
+  const alias = page.getByRole("switch", { name: "Use ping alias" });
   const aliasName = page.locator('[name="ping_alias"]');
   await expect(alias).toBeChecked();
   await expect(aliasName).toBeVisible();

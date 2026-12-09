@@ -320,7 +320,7 @@
               name="custom_ping"
               {{if or (not .SignalEdit) .SignalEdit.PingAlias}}checked{{end}}
             />
-            Use custom ping URL
+            Use ping alias
           </label>
           <div
             class="alias-fields"
@@ -359,8 +359,8 @@
               </button>
             {{end}}
             {{if not .SignalEdit}}<small>Suggested from the signal name; a unique suffix is added if needed.</small>{{end}}
-            <small>Globally unique. Use up to 32 lowercase letters, digits and
-              hyphens. The permanent URL remains valid. Changing or removing this
+            <small>The alias is the part after /ping/. Use up to 32 lowercase letters, digits and
+              hyphens; it must be globally unique. The permanent URL remains valid. Changing or removing this
               name disables the old custom URL. Use ping authentication with
               predictable names.</small>
           </div>

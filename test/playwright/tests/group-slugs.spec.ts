@@ -39,16 +39,34 @@ test("new signal suggests an editable ping alias without a slug field", async ({
   await page.goto("/groups/infrastructure/signals/new");
   const name = page.locator('[name="title"]');
   const alias = page.getByLabel("Ping alias", { exact: true });
-  await expect(page.getByRole("switch", { name: "Use custom ping URL" })).toBeChecked();
+  await expect(page.getByRole("switch", { name: "Use ping alias" })).toBeChecked();
   await expect(page.getByLabel("URL slug")).toHaveCount(0);
   await name.fill("SnapRAID / Backup!");
   await expect(alias).toHaveValue("snapraid-backup");
+  await name.fill("  NAS_Backup / Daily!  ");
+  await expect(alias).toHaveValue("nas-backup-daily");
   await name.fill("Database backup");
   await expect(alias).toHaveValue("database-backup");
   await alias.fill("my-backup");
   await name.fill("Other name");
   await expect(alias).toHaveValue("my-backup");
   await expect(page.locator('[name="ping_alias_auto"]')).toHaveValue("off");
+});
+
+test("enabling a ping alias on an existing signal suggests its name", async ({ page, dashboard: _dashboard }) => {
+  await page.goto("/groups/infrastructure/signals/database-backup/edit");
+  const toggle = page.getByRole("switch", { name: "Use ping alias" });
+  await toggle.uncheck();
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await page.goto("/groups/infrastructure/signals/database-backup/edit");
+  const alias = page.getByLabel("Ping alias", { exact: true });
+  await expect(toggle).not.toBeChecked();
+  await expect(alias).toBeHidden();
+  await toggle.check();
+  await expect(alias).toHaveValue("database-backup");
+  await alias.fill("my-backup");
+  await page.getByLabel("Name", { exact: true }).fill("Renamed backup");
+  await expect(alias).toHaveValue("my-backup");
 });
 
 test("receiver edit URLs use the receiver slug and retain modal behavior", async ({ page, dashboard: _dashboard }) => {

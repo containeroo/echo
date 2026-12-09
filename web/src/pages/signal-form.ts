@@ -92,14 +92,16 @@ export function initSignalForm(): void {
     const options = required(group, "[data-ping-alias]", HTMLElement);
     const field = required(options, '[name="ping_alias"]', HTMLInputElement);
     const auto = optional(group, '[name="ping_alias_auto"]', HTMLInputElement);
-    if (auto) auto.value = "on";
+    let suggesting = field.value === "";
+    if (auto) auto.value = suggesting ? "on" : "off";
     const title = field.form?.querySelector<HTMLInputElement>('[name="title"]');
     const suggest = () => {
-      if (!auto || auto.value !== "on" || !title) return;
+      if (!suggesting || !toggle.checked || !title) return;
       field.value = title.value.trim() ? suggestPingAlias(title.value) : "";
     };
     title?.addEventListener("input", suggest);
     field.addEventListener("input", () => {
+      suggesting = false;
       if (auto) auto.value = "off";
     });
     suggest();
@@ -110,7 +112,10 @@ export function initSignalForm(): void {
     };
     toggle.addEventListener("change", () => {
       update();
-      if (toggle.checked) field.focus();
+      if (toggle.checked) {
+        suggest();
+        field.focus();
+      }
     });
     update();
   }
