@@ -88,3 +88,35 @@ test("copy secret references and inspect scoped receiver usage", async ({
     expect(await page.content()).not.toContain("private-fixture-value");
   }
 });
+
+// Explicit reveal and reset actions must not silently erase a replacement credential.
+test("protect an edited secret from reset actions", async ({
+  page,
+  stack,
+  dashboard: _dashboard,
+}) => {
+  const created = await page.request.post("/groups/infrastructure/secrets", {
+    headers: { Origin: stack.origin, Accept: "application/json" },
+    form: { operation: "create-inline", name: "draft-token", source: "encrypted", value: "stored-fixture-value" },
+  });
+  expect(created.status()).toBe(204);
+  await page.goto("/groups/infrastructure/secrets");
+  await page.locator('[data-open-dialog="edit-secret-draft-token"]').click();
+  const editor = page.locator("#edit-secret-draft-token");
+  const warning = page.getByRole("dialog", { name: "Unsaved changes" });
+  const value = editor.locator('[name="value"]');
+  await editor.getByRole("button", { name: "Replace", exact: true }).click();
+  await value.fill("unsaved-fixture-value");
+  await editor.getByRole("button", { name: "Show current value" }).click();
+  await expect(warning).toBeVisible();
+  await warning.getByRole("button", { name: "Keep editing" }).click();
+  await expect(value).toHaveValue("unsaved-fixture-value");
+  await editor.getByRole("button", { name: "Show current value" }).click();
+  await warning.getByRole("button", { name: "Discard changes" }).click();
+  await expect(value).toHaveValue("stored-fixture-value");
+  await value.fill("another-unsaved-value");
+  await editor.getByRole("button", { name: "Hide and clear" }).click();
+  await warning.getByRole("button", { name: "Discard changes" }).click();
+  await expect(value).toBeHidden();
+  await expect(value).toHaveValue("");
+});

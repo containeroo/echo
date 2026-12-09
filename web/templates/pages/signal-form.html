@@ -18,7 +18,7 @@
     "
   >
     <form
-      class="signal-editor-form" data-unsaved-form
+      class="signal-editor-form" data-editor-family="signal" data-unsaved-form
       data-signal-schedule="{{.Prefix}}{{.ScopePath}}/signals/preview"
       action="{{.Prefix}}{{.ScopePath}}/signals"
       method="post"
@@ -518,6 +518,7 @@
       <form
         method="post"
         action="{{.Prefix}}{{.ScopePath}}/signals/delete"
+        data-replaces-editor="signal"
       >
         <input
           type="hidden"

@@ -23,5 +23,6 @@ export function initAPITokens(): void {
   };
   scope.addEventListener("change", update);
   groups.addEventListener("change", update);
+  scope.form?.addEventListener("editor-discard", update);
   update();
 }

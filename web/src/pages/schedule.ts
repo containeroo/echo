@@ -1,9 +1,12 @@
 import { required, optional, field } from "../lib/dom";
 import { object } from "../lib/api";
 
+// Debounce preview requests while editing schedule fields.
 const previewDelay = 300;
+// Fields whose edits invalidate the current cron preview.
 const scheduleFields = ["cron", "timezone", "grace-period"];
 
+// PreviewRun contains a server-calculated occurrence and its display labels.
 type PreviewRun = {
   expected: string;
   deadline: string;
@@ -21,11 +24,10 @@ export function renderCronDescriptions(root: ParentNode = document): void {
     const label = expression.nextElementSibling;
     const cron = expression.dataset.cronDescription ?? "";
     const description = describeCron(cron);
-    if (!(label instanceof HTMLElement) || description === `Cron: ${cron}`) continue;
-    label.textContent = description;
-    label.hidden = false;
+    if (!(label instanceof HTMLElement) || !label.hasAttribute("data-cron-label")) continue;
+    label.hidden = description === `Cron: ${cron}`;
+    label.textContent = label.hidden ? "" : description;
   }
-
 }
 
 // Initialize the interval and cron editor.
@@ -184,7 +186,9 @@ function renderRun(template: HTMLTemplateElement, run: PreviewRun, index: number
 
 // Describe common validated cron patterns without guessing about complex expressions.
 function describeCron(expression: string): string {
-  const [minute, hour, day, month, weekday] = expression.split(/\s+/);
+  const parts = expression.trim().split(/\s+/);
+  if (parts.length !== 5) return `Cron: ${expression}`;
+  const [minute, hour, day, month, weekday] = parts;
   if (day !== "*" || month !== "*" || minute === undefined || hour === undefined || weekday === undefined) return `Cron: ${expression}`;
   if (hour === "*" && weekday === "*") {
     if (minute === "*") return "Every minute";
