@@ -121,6 +121,8 @@ flowchart TB
 
 Valid diagnostic bodies are discarded when storage is disabled. Retained diagnostics appear in expandable Failure message sections in Executions and Activity and can be found with Activity search. They follow existing execution and event retention, including event retention for pending deliveries. Turning the setting off does not erase earlier diagnostics. Duplicate correlated reports never replace retained messages. While manually or temporarily paused, failure diagnostics are retained if enabled but health alerts are suppressed. The original missing event snapshots its own diagnostic for delivery and retries; a later failure does not rewrite or resend the first notification. A missing event caused only by a schedule or runtime deadline has no script-supplied message.
 
+![Signal activity with an expanded failure diagnostic](/assets/signal-activity.png)
+
 The optional notification-template variable `.FailureMessage` is separate from `.Reason`. Existing receiver templates are unchanged. Include it explicitly where appropriate, and use `json` when constructing JSON payloads. See [Notification templates](notification-templates.md). Never submit credentials, personally sensitive data or full process logs. Messages are escaped in the browser, but may be forwarded to receivers if their templates include the field. Use secured signals for untrusted networks. The REST setting is `failure_messages` (boolean, default false); full replacement requests must include it to keep it enabled.
 
 ## Execution monitoring
@@ -186,6 +188,8 @@ For start-based monitoring, a start satisfies the scheduled check-in and advance
 
 Running and Late (within grace) are activity indicators, independent of the Waiting, Active and Missing health states. A start never restores an outage. A successful correlated run restores a Missing signal only if it started after the latest failure and the next expected check-in has not already expired. An older concurrent success cannot conceal a newer failure. An uncorrelated success-only report retains its existing recovery semantics.
 
+![Signal editor with maximum runtime and failure-message storage enabled](/assets/signal-configuration.png)
+
 ### Schedule deadlines and runtime deadlines
 
 For an interval of `1h`, grace of `5m` and maximum runtime of `20m`, a start at 10:00 creates two independent obligations:
@@ -224,7 +228,9 @@ This prevents an older concurrent run from hiding a newer failure. An uncorrelat
 
 Open the signal details and select **Executions** to see running executions, completion times, runtime, numeric exit codes, outcomes and run IDs. Overview shows health, configuration, ping URLs and availability; Activity contains the filterable operational timeline. Each tab has a bookmarkable URL. The signal header and execution results refresh every 10 seconds while the page is visible, with elapsed counters updating locally every second. Activity filtering and pagination remain independent. Select 24h, 7d or 30d for the execution history and aggregate statistics. Expand **Detailed statistics** to see the median, 95th percentile, minimum and maximum when measured runs exist. The table shows up to 100 rows with running executions first; the chart shows the latest 60 measured completions. Statistics cover every retained terminal execution in the selected window, not only displayed rows. The success rate includes failed and timed-out runs; average, median, p95, minimum and maximum runtime exclude timeouts and reports without starts. Existing historical pings are not reconstructed into runs.
 
-Completed executions follow the existing history retention policy. Active executions are never deleted by retention; set a maximum runtime to avoid indefinitely open runs. No request body or process output is retained by these endpoints.
+![Execution statistics, runtime chart and expanded failure message for a database backup](/assets/signal-executions.png)
+
+Completed executions follow the existing history retention policy. Active executions are never deleted by retention; set a maximum runtime to avoid indefinitely open runs. Only opt-in failure diagnostics are retained from request bodies, as described above; process output is not collected automatically.
 
 ## Custom ping URLs
 
@@ -285,6 +291,8 @@ flowchart TB
 
 Resumption does not fabricate a successful ping or send a restoration notification. A previously armed signal gets a new interval from resumption or the next cron occurrence. A never-armed signal without reports returns to Waiting. Running executions keep their remaining runtime budget: their deadlines move forward by the time they spent paused. Measured execution duration still reflects actual wall-clock time. Timed pauses resume from their stored deadline even after a worker restart. A previous outage closes when pausing, without declaring a successful job. Availability excludes paused intervals, including partially paused days. Completed pause intervals are retained according to the history policy. Pause and resume operations are recorded in Activity and do not change ping aliases, credentials or receiver assignments. Signal edits preserve the pause. API reads expose `status: paused` and `pause_mode` (with `pause_until` for timed pauses); controls are browser-only.
 
+![Paused certificate renewal signal with a resume action](/assets/signal-paused.png)
+
 ## Temporarily mute notifications
 
 Select a receiver icon on the dashboard to open its notification switch. Enabled receivers display their normal icon; muted receivers appear gray with a slash. Hover or focus to read the receiver name and state. Viewers can inspect the state but cannot change it. Members, managers and instance administrators can mute an assigned receiver for the signal. In the editor, select the receiver and use its Mute checkbox to save the same state. Removing the assignment is different from muting it.
@@ -302,3 +310,5 @@ The signal history records pings and lifecycle transitions independently of rece
 Select a signal name to open its detail page. The overview shows current status, last ping, next expected ping, schedule, grace period, receiver assignments and up to 30 days of measured availability. Click the full ping URL to copy it; if a custom alias is configured, expand **Permanent ping URL** to copy the immutable address. Receiver names link to their entries on the group Receivers page. The daily bars are rolling 24-hour intervals: green means no recorded downtime in the measured portion, red means downtime, and gray means no coverage. Time before monitoring starts or outside retained history is excluded rather than counted as uptime.
 
 The timeline includes monitoring starts, successful reports, explicit failures, missing transitions with reasons, recovery duration and notification delivery details. Repeated failure reports do not create duplicate missing transitions or notifications. See [History and availability](history.md) for timeline filters, pagination and retries, and [Maintenance](maintenance.md) for retention.
+
+![Signal overview showing health, schedule, maximum runtime, ping URLs and availability](/assets/signal-overview.png)

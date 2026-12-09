@@ -3,6 +3,7 @@ import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Page } from "@playwright/test";
 import { test, expect } from "../fixtures/echo";
+import { openSignal, seedScreenshots } from "./seed";
 
 // Capture the current view, replacing an existing image only after success.
 async function capture(page: Page, name: string): Promise<void> {
@@ -29,22 +30,59 @@ async function capture(page: Page, name: string): Promise<void> {
 }
 
 // Capture real user workflows using one disposable, seeded application.
-test("documentation screenshots", async ({ page, dashboard: _dashboard }) => {
+test("documentation screenshots", async ({ page, stack }) => {
+  await seedScreenshots(page, stack);
   await capture(page, "dashboard");
 
-  await page
-    .getByRole("link", { name: "Database backup", exact: true })
-    .click();
-  await expect(
-    page.getByRole("heading", { name: "Database backup", exact: true }),
-  ).toBeVisible();
+  await openSignal(page, "Database backup");
+  const configuration = page.getByRole("region", { name: "Signal configuration" });
+  await expect(configuration).toContainText("Maximum runtime");
+  await expect(configuration).toContainText("Failure messages");
   await capture(page, "signal-overview");
+
+  await page
+    .getByRole("navigation", { name: "Signal details" })
+    .getByRole("link", { name: "Executions", exact: true })
+    .click();
+  const executions = page.getByRole("region", { name: "Execution history" });
+  await expect(executions.locator(".execution-table tbody tr")).toHaveCount(14);
+  await executions.getByRole("link", { name: "7d", exact: true }).click();
+  await expect(executions.getByRole("img", { name: /Runtime chart/ })).toBeVisible();
+  const statistics = executions.locator("[data-execution-details]");
+  await statistics.locator("summary").click();
+  await expect(statistics).toHaveAttribute("open", "");
+  const failedRun = executions.locator("details.failure-message").first();
+  await failedRun.locator("summary").click();
+  await expect(failedRun.locator("pre")).toBeVisible();
+  await capture(page, "signal-executions");
 
   await page.getByRole("link", { name: "Edit signal", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Edit signal", exact: true }),
   ).toBeVisible();
+  await expect(page.getByLabel("Maximum runtime")).toHaveValue("2h0m0s");
+  await expect(page.getByRole("switch", { name: "Store failure messages" })).toBeChecked();
   await capture(page, "signal-configuration");
+
+  await openSignal(page, "Nightly snapshots");
+  await page
+    .getByRole("navigation", { name: "Signal details" })
+    .getByRole("link", { name: "Activity", exact: true })
+    .click();
+  const failure = page
+    .getByRole("region", { name: "Operational history" })
+    .locator("details.failure-message")
+    .first();
+  await failure.locator("summary").click();
+  await expect(failure.locator("pre")).toHaveText(
+    "Snapshot aborted: insufficient space on destination filesystem.",
+  );
+  await capture(page, "signal-activity");
+
+  await openSignal(page, "Certificate renewal");
+  await expect(page.locator(".signal-detail-title .status")).toHaveText("Paused");
+  await expect(page.getByRole("button", { name: "Resume monitoring" })).toBeVisible();
+  await capture(page, "signal-paused");
 
   const response = await page.request.get("/api/v1/groups");
   expect(response.ok()).toBeTruthy();

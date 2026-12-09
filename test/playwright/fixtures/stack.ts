@@ -26,6 +26,8 @@ export type AuthMode = "local" | "proxy" | "oidc";
 
 // EchoStack identifies a disposable application instance.
 export interface EchoStack {
+  // Execute SQL only in this disposable stack's PostgreSQL service.
+  execPostgres: (sql: string) => Promise<void>;
   origin: string;
   setupToken: string;
   directOrigin: string;
@@ -111,6 +113,25 @@ export async function withEchoStack(
   const project = `echo-playwright-${randomBytes(PROJECT_SUFFIX_BYTES).toString("hex")}`;
   const port = await freePort();
   const stack: EchoStack = {
+    execPostgres: (sql) =>
+      compose(
+        project,
+        env,
+        mode,
+        "exec",
+        "-T",
+        "postgres",
+        "psql",
+        "-X",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-U",
+        "echo",
+        "-d",
+        "echo",
+        "-c",
+        sql,
+      ),
     origin: `http://127.0.0.1:${port}`,
     directOrigin: `http://127.0.0.1:${port}`,
     setupToken: randomBytes(CREDENTIAL_BYTES).toString("hex"),

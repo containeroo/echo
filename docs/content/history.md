@@ -8,6 +8,8 @@ Failed deliveries retry with capped exponential backoff. Exhausted deliveries le
 
 Availability coverage begins when monitoring starts and is limited by retained history. If the beginning of an ongoing outage is no longer retained, its displayed duration is a lower bound. See [Maintenance](maintenance.md) for retention settings.
 
+![Notification history with delivery-attempt details expanded](/assets/history.png)
+
 ## Availability
 
 Open a signal overview to see up to 30 days of measured availability. The daily bars represent rolling 24-hour intervals: green indicates no recorded downtime in the measured portion, red indicates downtime, and gray indicates no coverage. Time before monitoring starts or outside retained history is excluded. See [Signals](signals.md#signal-overview-and-history) for the overview and [Operations](operations.md) for delivery retry policy.

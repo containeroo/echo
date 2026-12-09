@@ -12,6 +12,8 @@ Choose Webhook and configure a name, destination URL, HTTP method, optional head
 
 For example, set `Content-Type` to `application/json` and use `Authorization: Bearer ${slack-token}` when the target requires a bearer credential. Create the named [secret](secrets.md) in the same scope first. Literal header values remain supported.
 
+![Webhook receiver configuration with the saved Slack receiver](/assets/receiver-configuration.png)
+
 ## Email
 
 Configure the SMTP host, port, sender, recipients and optional username/password. Email defaults to STARTTLS. The title (email subject) and body are Go templates. Select a TLS mode appropriate for the SMTP server; avoid sending credentials over unencrypted transport.

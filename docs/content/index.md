@@ -2,6 +2,8 @@
 
 Echo is a self-hosted dead man's switch for scheduled jobs, scripts, backups and monitoring systems. It expects periodic pings and sends notifications when a signal goes missing or is restored.
 
+![Signals dashboard with active, running, missing, waiting and paused signals](/assets/dashboard.png)
+
 ## How it works
 
 1. Create a group and a signal with an interval or cron schedule.

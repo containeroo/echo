@@ -1,0 +1,83 @@
+import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { expect, type Page } from "@playwright/test";
+import { seed, setup } from "../fixtures/seed";
+import type { EchoStack } from "../fixtures/stack";
+
+// Open a seeded signal from the all-groups dashboard.
+export async function openSignal(page: Page, title: string): Promise<void> {
+  await page.goto("/");
+  await page.getByRole("link", { name: title, exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: title, exact: true }),
+  ).toBeVisible();
+}
+
+// Enable the execution features through the real signal editor.
+async function configureSignal(
+  page: Page,
+  title: string,
+  runtime: string,
+): Promise<void> {
+  await openSignal(page, title);
+  await page.getByRole("link", { name: "Edit signal", exact: true }).click();
+  await page.getByLabel("Maximum runtime").fill(runtime);
+  await page.getByRole("switch", { name: "Store failure messages" }).check();
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Signals", exact: true }),
+  ).toBeVisible();
+}
+
+// Insert illustrative historical completions into the current disposable PostgreSQL container.
+async function seedHistory(stack: EchoStack): Promise<void> {
+  const sql = await readFile(
+    new URL("./seed-history.sql", import.meta.url),
+    "utf8",
+  );
+  await stack.execPostgres(sql);
+}
+
+// Populate richer screenshot examples without changing the ordinary E2E fixtures.
+export async function seedScreenshots(page: Page, stack: EchoStack): Promise<void> {
+  await setup(page, stack);
+  await seed(page, stack);
+  await configureSignal(page, "Database backup", "2h");
+  await configureSignal(page, "Nightly snapshots", "1h");
+  await configureSignal(page, "Search index", "20m");
+  await seedHistory(stack);
+
+  const failure = await page.request.post(
+    `${stack.origin}/ping/nightly-snapshots/7`,
+    {
+      headers: { "Content-Type": "text/plain" },
+      data: "Snapshot aborted: insufficient space on destination filesystem.",
+    },
+  );
+  expect(failure.status()).toBe(200);
+  const start = await page.request.post(
+    `${stack.origin}/ping/search-index/start?rid=${randomUUID()}`,
+  );
+  expect(start.status()).toBe(200);
+
+  await openSignal(page, "Certificate renewal");
+  await page.getByLabel("Pause duration").selectOption("ping");
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await expect(page.locator(".signal-detail-title .status")).toHaveText("Paused");
+
+  await page.goto("/", { waitUntil: "load" });
+  await expect(page.locator("#signal-status tbody tr[data-status]")).toHaveCount(6);
+  for (const [name, count] of Object.entries({
+    total: 6,
+    active: 3,
+    missing: 1,
+    waiting: 1,
+    paused: 1,
+  })) {
+    await expect(page.locator(`[data-count="${name}"]`)).toHaveText(String(count));
+  }
+  const running = page.locator("#signal-status tbody tr").filter({
+    has: page.getByRole("link", { name: "Search index", exact: true }),
+  });
+  await expect(running.locator(".execution-running")).toContainText("1 running");
+}

@@ -6,6 +6,8 @@ The elected worker runs housekeeping every 24 hours by default. Signal events an
 
 After pruning, Echo runs PostgreSQL `VACUUM (ANALYZE)` on the affected monitoring, delivery and session tables. A failed scheduled run retries after one hour. Open **Maintenance** to inspect the configured intervals, next run, result and deleted record counts, or run housekeeping immediately. Scheduled and manual runs share a PostgreSQL advisory lock across replicas. A manual run keeps the existing schedule.
 
+![Maintenance page showing housekeeping schedule and retention settings](/assets/maintenance.png)
+
 | Flag                       | Default | Purpose                                            |
 | -------------------------- | ------- | -------------------------------------------------- |
 | `--history-retention`      | `720h`  | Signal event retention (1h–8760h)                  |

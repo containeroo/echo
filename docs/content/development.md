@@ -125,6 +125,23 @@ Keep `docs/openapi.yaml` synchronized with the actual REST routes and schemas. T
 
 Run `make screenshots` from the repository root to regenerate documentation screenshots in `docs/assets/`. The dashboard image is used by the root README. It requires Node.js, npm, and Docker Compose. Playwright installs its own Chromium browser; the screenshot target does not require a separately running Echo instance.
 
-The TypeScript Playwright fixtures under `test/playwright/` reuse the image built in global setup and run the current application in a uniquely named Compose project with its own PostgreSQL volume and loopback port. It creates a temporary administrator, seeds example groups, receivers and signals via the actual API, and sends success and failure pings. Playwright captures the real dashboard, signal overview and configuration, receiver configuration, a rendered notification preview, expanded delivery history and maintenance after the relevant controls and assets load. The preview does not send a notification. Example receiver destinations point to the isolated application's own health endpoint; no external notification services are contacted. The fixture removes its containers and database volume when finished, leaving the development database untouched.
+The TypeScript Playwright fixtures under `test/playwright/` reuse the image built in global setup and run one screenshot test in a uniquely named Compose project with its own PostgreSQL volume and loopback port. The screenshot-specific fixture reuses the ordinary example groups, receivers and signals, then enables execution monitoring and failure diagnostics, starts an execution, reports a failure and pauses a signal through the actual application. It adds illustrative daily execution records directly to this disposable database so the runtime chart and statistics are populated without waiting for jobs to finish. The synthetic records affect execution history only; the operational events and notifications come from real reports. The ordinary E2E seed fixture is unchanged.
 
-The generated files are `dashboard.png`, `signal-overview.png`, `signal-configuration.png`, `receiver-configuration.png`, `notification-preview.png`, `history.png` and `maintenance.png`. Review the images before committing them. Each existing image is replaced only after its capture succeeds.
+Example receiver destinations point to the isolated application's own health endpoint; no external notification services are contacted. Rendering a notification preview does not send it. The fixture removes its containers and database volume when finished, leaving the development database untouched. All screenshots use the same application instance.
+
+The generated files are:
+
+| File                         | Content                                                                  |
+| ---------------------------- | ------------------------------------------------------------------------ |
+| `dashboard.png`              | Active, running, missing, waiting and paused example signals             |
+| `signal-overview.png`        | Health, availability, schedule and execution configuration               |
+| `signal-configuration.png`   | Signal editor with runtime monitoring and failure messages enabled       |
+| `signal-executions.png`      | Runtime chart, statistics and an expanded failure message (7-day window) |
+| `signal-activity.png`        | Operational events and a stored failure diagnostic                       |
+| `signal-paused.png`          | Paused signal and resume controls                                        |
+| `receiver-configuration.png` | Saved receiver editor                                                    |
+| `notification-preview.png`   | Rendered Slack Bot template preview                                      |
+| `history.png`                | Expanded notification delivery attempts                                  |
+| `maintenance.png`            | Housekeeping and retention settings                                      |
+
+Review the images before committing them. Each existing image is replaced only after its capture succeeds. Run `make screenshots` before building the documentation if the generated images are missing, and commit the new and updated files in `docs/assets/` together with their documentation references.
