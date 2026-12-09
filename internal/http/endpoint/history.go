@@ -204,16 +204,18 @@ func signalDetailTab(values url.Values) string {
 // loadExecutionHistory reads the selected execution statistics window.
 func loadExecutionHistory(p *Pages, w http.ResponseWriter, r *http.Request, repo signal.ExecutionQueries, data *historyData, id string) bool {
 	window := r.URL.Query().Get("runs")
-	if _, err := signal.ExecutionWindow(window); err != nil {
+	period, err := signal.ExecutionWindow(window)
+	if err != nil {
 		p.Problem(r, w, http.StatusBadRequest, "Invalid execution statistics window.")
 		return false
 	}
-	var err error
-	data.Executions, err = repo.ExecutionHistory(r.Context(), id, window)
+	history, err := repo.ExecutionHistory(r.Context(), id, window)
 	if err != nil {
 		p.failure(r, w, err, "Unable to load execution history.")
 		return false
 	}
+
+	data.Executions = newExecutionHistoryView(history, history.Now.Add(-period))
 	return true
 }
 

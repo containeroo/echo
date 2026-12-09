@@ -57,3 +57,47 @@ func (s Schedule) StatusDue(expected *time.Time, now time.Time) Status {
 
 	return Missing
 }
+
+// HealthObservation describes persisted and deadline-derived facts at a single observation time.
+type HealthObservation struct {
+	// Now is the reference instant used to evaluate the schedule.
+	Now time.Time
+	// Expected is the next scheduled check-in, if monitoring has been armed.
+	Expected *time.Time
+	// Alerting indicates that a missing transition has already been persisted.
+	Alerting bool
+	// RuntimeOverdue reports an unfinished execution beyond its runtime deadline.
+	RuntimeOverdue bool
+}
+
+// ApplyHealth derives visible health from persisted facts without changing the monitoring lifecycle.
+func (m *Record) ApplyHealth(o HealthObservation) {
+	m.ObservedAt = o.Now
+	m.NextExpected = o.Expected
+	m.Late = false
+
+	if m.PauseMode != "" {
+		m.Status = Paused
+		m.NextExpected = nil
+		m.FailureReason = ""
+		return
+	}
+	if o.Alerting {
+		// A persisted explicit failure remains missing even before the next scheduled deadline.
+		m.Status = Missing
+		return
+	}
+	if o.RuntimeOverdue {
+		m.Status = Missing
+		m.FailureReason = "Runtime exceeded"
+		return
+	}
+
+	m.Status = m.StatusDue(o.Expected, o.Now)
+	m.FailureReason = ""
+	if m.Status == Missing {
+		m.FailureReason = "Ping deadline exceeded"
+		return
+	}
+	m.Late = m.Status == Active && o.Expected != nil && !o.Now.Before(*o.Expected)
+}

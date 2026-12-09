@@ -139,7 +139,7 @@ type historyData struct {
 	// Availability contains observed monitoring coverage for the signal overview.
 	Availability signal.Availability
 	// Executions contains the selected rolling window of run history and runtime statistics.
-	Executions signal.ExecutionHistory
+	Executions executionHistoryView
 }
 
 // secretsData contains data for the secret management.

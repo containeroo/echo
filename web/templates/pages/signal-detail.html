@@ -313,13 +313,13 @@
       </details>
       {{end}}
     {{end}}
-    {{if .Executions.Points}}
+    {{if .Executions.ChartPoints}}
       <div class="execution-chart">
         <div class="signal-section-heading"><h3>Runtime over time</h3><small class="muted">Scale: 0 – {{.Executions.ChartMaximum}}</small></div>
         <svg viewBox="0 0 600 120" role="img" aria-label="Runtime chart showing the latest measured completions">
           <path class="execution-axis" d="M10 10V110H590 M10 60H590" fill="none" />
           <polyline class="execution-line" points="{{.Executions.RuntimeChartLine}}" fill="none" stroke-width="2" />
-          {{range .Executions.Points}}
+          {{range .Executions.ChartPoints}}
             <circle class="execution-point execution-{{.Outcome}}" cx="{{.X}}" cy="{{.Y}}" r="3.5"><title>{{fmtTime .At}} · {{.Duration}} · {{.Outcome.Label}}</title></circle>
           {{end}}
         </svg>

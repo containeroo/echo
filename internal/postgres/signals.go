@@ -380,45 +380,14 @@ func scanSignal(row pgx.CollectableRow, now time.Time) (signal.Record, error) {
 	}
 	slices.Sort(m.DisabledReceivers)
 
-	applyExecutionState(&m, expected, now, alerting, runtimeOverdue, runtime)
-	applyPausedState(&m)
-	return m, nil
-}
-
-// applyExecutionState projects current health without conflating it with running activity.
-func applyExecutionState(m *signal.Record, expected *time.Time, now time.Time, alerting, runtimeOverdue bool, runtime *int64) {
-	m.ObservedAt = now
-	m.NextExpected = expected
-	m.Status = m.StatusDue(expected, now)
 	if runtime != nil {
 		duration := time.Duration(*runtime).Round(time.Millisecond)
 		m.LastRuntime = &duration
 	}
-	if !alerting {
-		m.FailureReason = ""
-		if m.Status == signal.Missing {
-			m.FailureReason = "Ping deadline exceeded"
-		}
-	}
-	if runtimeOverdue && !alerting {
-		m.Status = signal.Missing
-		m.FailureReason = "Runtime exceeded"
-	}
-	m.Late = !alerting && m.Status == signal.Active && expected != nil && !now.Before(*expected)
-	if alerting {
-		m.Status = signal.Missing // an explicit failure remains missing even before its next deadline
-	}
-}
-
-// applyPausedState hides suspended deadlines and unresolved health while retaining execution activity.
-func applyPausedState(m *signal.Record) {
-	if m.PauseMode == "" {
-		return
-	}
-	m.Status = signal.Paused
-	m.NextExpected = nil
-	m.Late = false
-	m.FailureReason = ""
+	m.ApplyHealth(signal.HealthObservation{
+		Now: now, Expected: expected, Alerting: alerting, RuntimeOverdue: runtimeOverdue,
+	})
+	return m, nil
 }
 
 // Receivers lists safe receiver metadata for an authorized group or global administration.

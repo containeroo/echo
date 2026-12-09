@@ -212,7 +212,7 @@ func (s RunStatistics) SuccessRate() float64 {
 	return 100 * float64(s.Succeeded) / float64(s.Total)
 }
 
-// RunPoint describes a measured execution for the runtime chart.
+// RunPoint describes a measured execution independently of its presentation.
 type RunPoint struct {
 	// At is the completion timestamp.
 	At time.Time
@@ -220,10 +220,6 @@ type RunPoint struct {
 	Duration time.Duration
 	// Outcome identifies the completion result.
 	Outcome RunOutcome
-	// X is the normalized horizontal chart position.
-	X float64
-	// Y is the normalized vertical chart position.
-	Y float64
 }
 
 // ExecutionHistory contains bounded execution rows and whole-window statistics.
@@ -260,47 +256,10 @@ func ExecutionWindow(window string) (time.Duration, error) {
 	}
 }
 
-// ScaleRunPoints positions runtime measurements within a normalized chart viewport.
-func ScaleRunPoints(points []RunPoint, from, until time.Time) {
-	var peak time.Duration
-	for _, p := range points {
-		peak = max(peak, p.Duration)
-	}
-	// Keep denominators nonzero when the window or all measured runtimes are zero.
-	window := float64(max(time.Nanosecond, until.Sub(from)))
-	maximum := float64(max(time.Nanosecond, peak))
-	for i := range points {
-		p := &points[i]
-		// Map the timestamp into the chart's horizontal bounds, clipping points outside the window.
-		p.X = 10 + 580*float64(p.At.Sub(from))/window
-		p.X = min(590, max(10, p.X))
-		// SVG's vertical axis grows downwards, so longer runtimes move towards the top.
-		p.Y = 110 - 100*float64(p.Duration)/maximum
-	}
-}
-
 // ElapsedRuntime returns the age of the oldest running execution for the dashboard.
 func (m Record) ElapsedRuntime(now time.Time) string {
 	if m.RunningSince == nil {
 		return "—"
 	}
 	return max(0, now.Sub(*m.RunningSince)).Round(time.Second).String()
-}
-
-// ChartMaximum returns the largest visible measured runtime for the chart axis.
-func (h ExecutionHistory) ChartMaximum() time.Duration {
-	var maximum time.Duration
-	for _, point := range h.Points {
-		maximum = max(maximum, point.Duration)
-	}
-	return maximum
-}
-
-// RuntimeChartLine returns the chronological polyline for a runtime chart.
-func (h ExecutionHistory) RuntimeChartLine() string {
-	var points []string
-	for _, point := range h.Points {
-		points = append(points, fmt.Sprintf("%.2f,%.2f", point.X, point.Y))
-	}
-	return strings.Join(points, " ")
 }

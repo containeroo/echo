@@ -59,25 +59,6 @@ func TestRunStatistics(t *testing.T) {
 		assert.Equal(t, 75.0, (RunStatistics{Total: 4, Succeeded: 3}).SuccessRate())
 		assert.Equal(t, "—", (Run{}).Duration(time.Now()))
 	})
-	t.Run("runtime chart", func(t *testing.T) {
-		t.Parallel()
-		from := time.Now()
-		points := []RunPoint{
-			{
-				At:       from,
-				Duration: time.Minute,
-			}, {
-				At:       from.Add(time.Hour),
-				Duration: 2 * time.Minute,
-			},
-		}
-		ScaleRunPoints(points, from, from.Add(time.Hour))
-		assert.Equal(t, 10.0, points[0].X)
-		assert.Equal(t, 590.0, points[1].X)
-		assert.Equal(t, 60.0, points[0].Y)
-		assert.Equal(t, 10.0, points[1].Y)
-		assert.Equal(t, "10.00,60.00 590.00,10.00", (ExecutionHistory{Points: points}).RuntimeChartLine())
-	})
 	t.Run("time windows", func(t *testing.T) {
 		t.Parallel()
 		window, err := ExecutionWindow("7d")

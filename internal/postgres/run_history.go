@@ -59,7 +59,6 @@ func (s *Store) ExecutionHistory(ctx context.Context, id, window string) (signal
 	if err != nil {
 		return signal.ExecutionHistory{}, err
 	}
-	signal.ScaleRunPoints(result.Points, from, result.Now)
 	return result, nil
 }
 
