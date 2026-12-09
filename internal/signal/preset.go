@@ -6,6 +6,8 @@ import (
 	"math"
 	"strconv"
 	"strings"
+
+	"github.com/containeroo/echo/internal/ascii"
 )
 
 const (
@@ -144,7 +146,7 @@ func (d VariableDefinition) validValue(value string) bool {
 		if len(value) != colorHexLength || value[0] != '#' {
 			return false
 		}
-		return strings.Trim(value[1:], "0123456789abcdefABCDEF") == ""
+		return ascii.All(value[1:], ascii.IsHexDigit[byte], "")
 	case VariableBoolean:
 		return value == "true" || value == "false"
 	case VariableNumber:
@@ -164,7 +166,7 @@ func (d VariableDefinition) validValue(value string) bool {
 // validPresetNumber accepts finite decimal and exponent forms supported by numeric HTML inputs.
 func validPresetNumber(value string) bool {
 	// ParseFloat also accepts hexadecimal floats, underscores and a leading plus.
-	if strings.Trim(value, "0123456789.eE+-") != "" || strings.HasPrefix(value, "+") {
+	if !ascii.All(value, ascii.IsDigit[byte], ".eE+-") || strings.HasPrefix(value, "+") {
 		return false
 	}
 

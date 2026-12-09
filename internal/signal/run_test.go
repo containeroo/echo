@@ -62,7 +62,15 @@ func TestRunStatistics(t *testing.T) {
 	t.Run("runtime chart", func(t *testing.T) {
 		t.Parallel()
 		from := time.Now()
-		points := []RunPoint{{At: from, Duration: time.Minute}, {At: from.Add(time.Hour), Duration: 2 * time.Minute}}
+		points := []RunPoint{
+			{
+				At:       from,
+				Duration: time.Minute,
+			}, {
+				At:       from.Add(time.Hour),
+				Duration: 2 * time.Minute,
+			},
+		}
 		ScaleRunPoints(points, from, from.Add(time.Hour))
 		assert.Equal(t, 10.0, points[0].X)
 		assert.Equal(t, 590.0, points[1].X)

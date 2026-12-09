@@ -25,11 +25,9 @@ func Groups(repo group.Repository, p *Pages) http.HandlerFunc {
 		}
 
 		p.render(r, w, http.StatusOK, &groupsData{
-			layoutData: layoutData{
-				Title: "Groups",
-				Page:  "groups",
-				User:  actor,
-			},
+			Title:         "Groups",
+			Page:          "groups",
+			User:          actor,
 			ManagedGroups: groups,
 		})
 	}
@@ -76,11 +74,9 @@ func GroupSettings(repo group.Repository, p *Pages) http.HandlerFunc {
 		}
 
 		p.render(r, w, http.StatusOK, &groupSettingsData{
-			layoutData: layoutData{
-				Title: "Group settings",
-				Page:  "group-settings",
-				User:  scope.Actor,
-			},
+			Title:   "Group settings",
+			Page:    "group-settings",
+			User:    scope.Actor,
 			Members: members,
 		})
 	}

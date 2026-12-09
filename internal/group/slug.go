@@ -3,25 +3,22 @@ package group
 import (
 	"strconv"
 	"strings"
+
+	"github.com/containeroo/echo/internal/ascii"
 )
 
 // MaxSlugLength keeps slugs short and disjoint from 36-character UUIDs.
 const MaxSlugLength = 32
 
-// slugCharacter reports whether a byte is a lowercase ASCII letter or digit.
-func slugCharacter(c byte) bool { return c >= 'a' && c <= 'z' || c >= '0' && c <= '9' }
-
 // ValidSlug accepts only short lowercase URL identifiers with alphanumeric ends.
 func ValidSlug(value string) bool {
-	if len(value) == 0 || len(value) > MaxSlugLength || !slugCharacter(value[0]) || !slugCharacter(value[len(value)-1]) {
+	if len(value) == 0 || len(value) > MaxSlugLength {
 		return false
 	}
-	for i := range len(value) {
-		if !slugCharacter(value[i]) && value[i] != '-' {
-			return false
-		}
+	if !ascii.IsLowerAlphanumeric(value[0]) || !ascii.IsLowerAlphanumeric(value[len(value)-1]) {
+		return false
 	}
-	return true
+	return ascii.All(value, ascii.IsLowerAlphanumeric[byte], "-")
 }
 
 // SuggestSlug converts an arbitrary group name to an ASCII route identifier.
@@ -34,13 +31,14 @@ func SlugFromName(name, fallback string) string {
 	var b strings.Builder
 	for i := range len(name) {
 		c := name[i]
-		if c >= 'A' && c <= 'Z' {
+		if ascii.IsUpper(c) {
 			c += 'a' - 'A'
 		}
-		if slugCharacter(c) {
+		if ascii.IsLowerAlphanumeric(c) {
 			b.WriteByte(c)
 			continue
 		}
+		// Replace each sequence of unsupported bytes with a single separator, without a leading hyphen.
 		if b.Len() != 0 && b.String()[b.Len()-1] != '-' {
 			b.WriteByte('-')
 		}
@@ -49,6 +47,7 @@ func SlugFromName(name, fallback string) string {
 	if len(slug) > MaxSlugLength {
 		slug = slug[:MaxSlugLength]
 	}
+	// Truncation may leave a separator at the end of the slug.
 	slug = strings.Trim(slug, "-")
 	if slug == "" {
 		return fallback
@@ -62,7 +61,9 @@ func SlugCandidate(base string, number int) string {
 		return base
 	}
 	suffix := "-" + strconv.Itoa(number)
-	return strings.TrimRight(base[:min(len(base), MaxSlugLength-len(suffix))], "-") + suffix
+	// Reserve room for the suffix, then remove any trailing separator left by truncation.
+	prefixLength := min(len(base), MaxSlugLength-len(suffix))
+	return strings.TrimRight(base[:prefixLength], "-") + suffix
 }
 
 // PathIdentifier returns the browser slug, falling back to the immutable ID.

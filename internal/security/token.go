@@ -7,6 +7,8 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 	"strings"
+
+	"github.com/containeroo/echo/internal/ascii"
 )
 
 const (
@@ -30,10 +32,9 @@ func Generate() (string, error) {
 
 // ValidSecret accepts bounded URL-safe credentials without whitespace.
 func ValidSecret(value string) bool {
-	const alphabet = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_"
 	return len(value) >= minSecretLength &&
 		len(value) <= maxSecretLength &&
-		strings.Trim(value, alphabet) == ""
+		ascii.All(value, ascii.IsAlphanumeric[byte], "-_")
 }
 
 // Digest hashes a signal token without retaining its plaintext.

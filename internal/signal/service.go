@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/containeroo/echo/internal/ascii"
 	"github.com/containeroo/echo/internal/icon"
 	"github.com/containeroo/echo/internal/security"
 )
@@ -158,8 +159,7 @@ func validIDLength(id string) bool { return len(id) > 0 && len(id) <= maxResourc
 
 // validIDCharacters accepts only ASCII letters, digits, underscores, and hyphens.
 func validIDCharacters(id string) bool {
-	const allowed = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-"
-	return strings.Trim(id, allowed) == ""
+	return ascii.All(id, ascii.IsAlphanumeric[byte], "_-")
 }
 
 // validateSignal checks a submitted signal without persisting it.
@@ -345,9 +345,8 @@ func validPingTokenConfiguration(m Record) bool {
 
 // validPingAlias checks the syntax and size of a nonempty custom ping alias.
 func validPingAlias(alias string) bool {
-	const allowed = "abcdefghijklmnopqrstuvwxyz0123456789-"
 	return len(alias) <= maxPingAliasLength &&
-		strings.Trim(alias, allowed) == "" &&
+		ascii.All(alias, ascii.IsLowerAlphanumeric[byte], "-") &&
 		!strings.HasPrefix(alias, "-") && !strings.HasSuffix(alias, "-")
 }
 

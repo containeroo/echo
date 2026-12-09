@@ -30,18 +30,16 @@ func TestSignalEditForm(t *testing.T) {
 
 		var body bytes.Buffer
 		data := signalFormData{
-			layoutData: layoutData{
-				Prefix:   "/hb",
-				PingBase: "/hb",
-			},
+			Prefix:   "/hb",
+			PingBase: "/hb",
 			SignalEdit: &signal.Record{
 				ID:          "backup",
 				Title:       "Nightly backup",
 				Description: "Daily backup",
 				Labels:      signal.Labels{"service": "postgresql"},
 				Secure:      true,
-				Schedule:    signal.Schedule{Cron: "0 8 * * 1", Timezone: "Europe/Zurich", GracePeriod: time.Minute},
-				Receivers:   []string{"ops"},
+				Cron:        "0 8 * * 1", Timezone: "Europe/Zurich", GracePeriod: time.Minute,
+				Receivers: []string{"ops"},
 			},
 			Receivers: []signal.ReceiverMetadata{
 				{
@@ -216,12 +214,10 @@ func TestDashboardPingURL(t *testing.T) {
 
 		var body bytes.Buffer
 		data := dashboardData{
-			layoutData: layoutData{
-				Page:     "dashboard",
-				Prefix:   "/echo",
-				PingBase: "https://echo.example.com/echo",
-				Theme:    p.catalog[0],
-			},
+			Page:     "dashboard",
+			Prefix:   "/echo",
+			PingBase: "https://echo.example.com/echo",
+			Theme:    p.catalog[0],
 			Signals: []signal.Record{
 				{
 					ID:        "permanent-id",
@@ -262,11 +258,9 @@ func TestDashboardPingURL(t *testing.T) {
 		t.Parallel()
 		var body bytes.Buffer
 		data := dashboardData{
-			layoutData: layoutData{
-				Page:   "dashboard",
-				Prefix: "/echo",
-				Theme:  p.catalog[0],
-			},
+			Page:   "dashboard",
+			Prefix: "/echo",
+			Theme:  p.catalog[0],
 			Signals: []signal.Record{{
 				ID: "signal", GroupID: "hq", Title: "Backup", Status: signal.Active, CanEdit: true,
 				Receivers: []string{"receiver"}, DisabledReceivers: []string{"receiver"},
@@ -287,12 +281,10 @@ func TestDashboardPingURL(t *testing.T) {
 
 		var body bytes.Buffer
 		data := dashboardData{
-			layoutData: layoutData{
-				Page:     "dashboard",
-				Prefix:   "/echo",
-				PingBase: "https://echo.example.com/echo",
-				Theme:    p.catalog[0],
-			},
+			Page:     "dashboard",
+			Prefix:   "/echo",
+			PingBase: "https://echo.example.com/echo",
+			Theme:    p.catalog[0],
 			Signals: []signal.Record{
 				{
 					ID:     "permanent-id",

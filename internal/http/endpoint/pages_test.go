@@ -186,27 +186,25 @@ func TestSignalDetailOverview(t *testing.T) {
 	from := now.Add(-time.Hour)
 	percent := 75.0
 	data := historyData{
-		layoutData: layoutData{
-			Page:      "signal-detail",
-			Prefix:    "/echo",
-			ScopePath: "/groups/hq",
-			GroupID:   "hq",
-			PingBase:  "https://echo.example.com/echo",
-			Theme:     p.catalog[0],
-			Mode:      auth.ModeLocal,
-		},
+		Page:      "signal-detail",
+		Prefix:    "/echo",
+		ScopePath: "/groups/hq",
+		GroupID:   "hq",
+		PingBase:  "https://echo.example.com/echo",
+		Theme:     p.catalog[0],
+		Mode:      auth.ModeLocal,
 		HistorySignal: &signal.Record{
-			ID:           "signal-id",
-			GroupID:      "hq",
-			GroupName:    "HQ",
-			Title:        "Backup",
-			PingAlias:    "backup",
-			Secure:       true,
-			CanEdit:      true,
-			Status:       signal.Missing,
-			LastPing:     &lastPing,
-			NextExpected: &nextExpected,
-			Schedule:     signal.Schedule{ExpectedEvery: 10 * time.Second, GracePeriod: 2 * time.Second},
+			ID:            "signal-id",
+			GroupID:       "hq",
+			GroupName:     "HQ",
+			Title:         "Backup",
+			PingAlias:     "backup",
+			Secure:        true,
+			CanEdit:       true,
+			Status:        signal.Missing,
+			LastPing:      &lastPing,
+			NextExpected:  &nextExpected,
+			ExpectedEvery: 10 * time.Second, GracePeriod: 2 * time.Second,
 			ReceiverBadges: []signal.ReceiverBadge{
 				{ID: "receiver-id", Name: "Slack", Icon: "slack", Kind: signal.ReceiverWebhook},
 			},
@@ -231,11 +229,11 @@ func TestSignalDetailOverview(t *testing.T) {
 		Timeline: signal.HistoryPage{
 			Entries: []signal.HistoryEntry{
 				{
-					HistoryCursor: signal.HistoryCursor{At: now},
-					SignalID:      "signal-id",
-					GroupID:       "hq",
-					Title:         "Backup",
-					Kind:          signal.EventMissing,
+					At:       now,
+					SignalID: "signal-id",
+					GroupID:  "hq",
+					Title:    "Backup",
+					Kind:     signal.EventMissing,
 				},
 			},
 		},
@@ -302,10 +300,8 @@ func TestGroupBrowserLinks(t *testing.T) {
 	require.NoError(t, err)
 	id := "3bd0b52b-c198-425a-ba1c-3606c75d7e6e"
 	data := dashboardData{
-		layoutData: layoutData{
-			Page: "dashboard", Prefix: "/echo", Theme: p.catalog[0],
-			Groups: []group.Group{{ID: id, Name: "HQ", Slug: "hq", Role: group.Manager}},
-		},
+		Page: "dashboard", Prefix: "/echo", Theme: p.catalog[0],
+		Groups: []group.Group{{ID: id, Name: "HQ", Slug: "hq", Role: group.Manager}},
 		Signals: []signal.Record{{
 			ID: "signal", Slug: "backup", GroupID: id, GroupName: "HQ", Title: "Backup", Status: signal.Active, CanEdit: true,
 			Receivers:      []string{"receiver"},
@@ -342,7 +338,7 @@ func TestSignalDetailTab(t *testing.T) {
 	})
 	t.Run("activity pagination retains tab", func(t *testing.T) {
 		t.Parallel()
-		data := historyData{layoutData: layoutData{Page: "signal-detail"}, Timeline: signal.HistoryPage{Next: "cursor"}}
+		data := historyData{Page: "signal-detail", Timeline: signal.HistoryPage{Next: "cursor"}}
 		historyLinks(&data, signal.HistoryQuery{Kind: signal.HistorySignificant, SignalID: "internal-id", Search: "backup"})
 		assert.Equal(t, "?kind=significant&q=backup&tab=activity", data.HistoryNewest)
 		assert.Equal(t, "?before=cursor&kind=significant&q=backup&tab=activity", data.HistoryOlder)

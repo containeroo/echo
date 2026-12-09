@@ -8,6 +8,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/containeroo/echo/internal/ascii"
 )
 
 const (
@@ -94,8 +96,7 @@ func validateMetadata(m Record) error {
 
 // validLabelKey accepts bounded ASCII label keys.
 func validLabelKey(key string) bool {
-	const allowed = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-"
-	return len(key) > 0 && len(key) <= maxLabelKeyLength && strings.Trim(key, allowed) == ""
+	return len(key) > 0 && len(key) <= maxLabelKeyLength && ascii.All(key, ascii.IsAlphanumeric[byte], "_.-")
 }
 
 // validLabelValue permits empty values but rejects oversized or control-containing text.

@@ -362,6 +362,7 @@ export function initSecretInputs(): void {
         this.close();
         return;
       }
+      // Include the remainder of an existing reference so autocomplete replaces it instead of duplicating it.
       const suffix = this.input.value.slice(end).match(/^[a-z0-9_-]*\}/);
       this.open("auto", match[1] ?? "", [
         start - match[0].length,

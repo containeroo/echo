@@ -89,6 +89,7 @@ func readSecretFile(directory, name string) (string, error) {
 	if err != nil || len(data) > MaxValueSize {
 		return "", ErrUnavailable
 	}
+	// Drop trailing line endings from mounted files without stripping meaningful credential spaces.
 	return strings.TrimRight(string(data), "\r\n"), nil
 }
 

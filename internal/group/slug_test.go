@@ -36,4 +36,16 @@ func TestSlug(t *testing.T) {
 		assert.True(t, ValidSlug(next))
 		assert.True(t, strings.HasSuffix(next, "-2"))
 	})
+	t.Run("collision removes separator left by truncation", func(t *testing.T) {
+		t.Parallel()
+		base := strings.Repeat("a", 29) + "-bc"
+		assert.Equal(t, strings.Repeat("a", 29)+"-2", SlugCandidate(base, 2))
+	})
+	t.Run("reject unicode and malformed UTF-8", func(t *testing.T) {
+		t.Parallel()
+		assert.False(t, ValidSlug("cafÉ"))
+		assert.False(t, ValidSlug("backup-١"))
+		assert.False(t, ValidSlug("a\xffb"))
+		assert.Equal(t, "a-b", SlugFromName("A🌍B", "signal"))
+	})
 }

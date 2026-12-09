@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/containeroo/echo/icons"
+	"github.com/containeroo/echo/internal/ascii"
 )
 
 // Custom identifies a receiver-owned uploaded image rather than a catalog entry.
@@ -107,7 +108,7 @@ func (c *Catalog) loadEntry(source fs.FS, entry fs.DirEntry, trusted bool) error
 func validID(id string) bool {
 	return id != "" &&
 		len(id) <= 64 &&
-		strings.Trim(id, "abcdefghijklmnopqrstuvwxyz0123456789-") == "" &&
+		ascii.All(id, ascii.IsLowerAlphanumeric[byte], "-") &&
 		!strings.HasPrefix(id, "-") &&
 		!strings.HasSuffix(id, "-")
 }
@@ -117,6 +118,7 @@ func displayName(id string) string {
 	words := strings.Split(id, "-")
 	for i, word := range words {
 		if word != "" {
+			// Validated icon IDs are ASCII, so the first byte is a complete character.
 			words[i] = strings.ToUpper(word[:1]) + word[1:]
 		}
 	}

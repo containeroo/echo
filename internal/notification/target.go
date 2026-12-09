@@ -2,6 +2,7 @@
 package notification
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"errors"
@@ -18,6 +19,7 @@ import (
 	"github.com/containeroo/notifykit/templates"
 	"github.com/containeroo/tmplfuncs"
 
+	"github.com/containeroo/echo/internal/ascii"
 	"github.com/containeroo/echo/internal/security"
 	"github.com/containeroo/echo/internal/signal"
 	presets "github.com/containeroo/echo/templates"
@@ -589,7 +591,8 @@ func Preview(kind signal.ReceiverKind, settings signal.ReceiverSettings, event s
 	}
 
 	if kind == signal.ReceiverWebhook {
-		rendered = []byte(strings.TrimSpace(string(rendered)))
+		// Match delivery normalization without trimming whitespace from email bodies.
+		rendered = bytes.TrimSpace(rendered)
 	}
 
 	return renderedTitle, string(rendered), nil
@@ -620,11 +623,10 @@ func ValidatePresetTemplates(kind signal.ReceiverKind, preset presets.Preset) er
 
 // validDiagnosticCharacter accepts ASCII letters and, after the first character, digits, underscores and hyphens.
 func validDiagnosticCharacter(index int, c rune) bool {
-	switch {
-	case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z':
+	if ascii.IsLetter(c) {
 		return true
 	}
-	return index > 0 && ((c >= '0' && c <= '9') || c == '_' || c == '-')
+	return index > 0 && (ascii.IsDigit(c) || c == '_' || c == '-')
 }
 
 // hasTestTitlePrefix reports whether a title is already marked as a test notification.

@@ -5,6 +5,8 @@ import (
 	"context"
 	"errors"
 	"strings"
+
+	"github.com/containeroo/echo/internal/ascii"
 )
 
 const (
@@ -103,7 +105,7 @@ type Repository interface {
 
 // ValidName accepts a short lowercase reference name without path or expression syntax.
 func ValidName(name string) bool {
-	return len(name) > 0 && len(name) <= maxNameLength && strings.Trim(name, "abcdefghijklmnopqrstuvwxyz0123456789-_") == ""
+	return len(name) > 0 && len(name) <= maxNameLength && ascii.All(name, ascii.IsLowerAlphanumeric[byte], "-_")
 }
 
 // Validate checks the provider-specific definition without resolving external values.
@@ -134,10 +136,10 @@ func validInputValue(value string) bool {
 // validEnvironmentBinding accepts only explicitly named Echo secret variables.
 func validEnvironmentBinding(value string) bool {
 	const prefix = "ECHO_SECRET_"
-	return strings.HasPrefix(value, prefix) && len(value) > len(prefix) && strings.Trim(value, "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_") == ""
+	return strings.HasPrefix(value, prefix) && len(value) > len(prefix) && ascii.All(value, ascii.IsUpperAlphanumeric[byte], "_")
 }
 
 // validFileBinding accepts bounded, non-hidden filenames without directory separators.
 func validFileBinding(value string) bool {
-	return len(value) <= maxFileNameLength && !strings.HasPrefix(value, ".") && strings.Trim(value, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-") == ""
+	return len(value) <= maxFileNameLength && !strings.HasPrefix(value, ".") && ascii.All(value, ascii.IsAlphanumeric[byte], "_.-")
 }

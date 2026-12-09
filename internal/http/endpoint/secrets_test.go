@@ -29,11 +29,9 @@ func TestSecretForms(t *testing.T) {
 
 		var body bytes.Buffer
 		data := secretsData{
-			layoutData: layoutData{
-				Prefix:    "/echo",
-				ScopePath: "/groups/group",
-				CanWrite:  true,
-			},
+			Prefix:    "/echo",
+			ScopePath: "/groups/group",
+			CanWrite:  true,
 			Secrets: []secret.Entry{
 				{
 					Name:      "token",
@@ -105,12 +103,10 @@ func TestSecretForms(t *testing.T) {
 			&body,
 			"content",
 			secretsData{
-				layoutData: layoutData{
-					Admin:     true,
-					Global:    true,
-					CanWrite:  true,
-					ScopePath: "/admin",
-				},
+				Admin:     true,
+				Global:    true,
+				CanWrite:  true,
+				ScopePath: "/admin",
 			},
 		)
 		require.NoError(t, renderErr)

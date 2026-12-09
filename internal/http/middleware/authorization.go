@@ -103,6 +103,7 @@ func authorizeGroupRequest(repo group.Repository, problem func(*http.Request, ht
 
 // canonicalGroupRedirect preserves authorized legacy bookmarks and query strings.
 func canonicalGroupRedirect(w http.ResponseWriter, r *http.Request, selected group.Group) bool {
+	// Redirect only navigation requests; redirecting writes would lose their submitted body.
 	if selected.Slug == "" || r.PathValue("group") == selected.Slug || (r.Method != http.MethodGet && r.Method != http.MethodHead) {
 		return false
 	}

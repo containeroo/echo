@@ -5,6 +5,8 @@ import (
 	"errors"
 	"io"
 	"net"
+
+	"github.com/containeroo/echo/internal/ascii"
 )
 
 // ErrorKind classifies operational failures without returning error messages that may contain credentials.
@@ -38,15 +40,5 @@ func validSQLState(code string) bool {
 	if len(code) != 5 {
 		return false
 	}
-	for _, ch := range code {
-		if !sqlStateCharacter(ch) {
-			return false
-		}
-	}
-	return true
-}
-
-// sqlStateCharacter reports whether a character belongs to a SQLSTATE code.
-func sqlStateCharacter(ch rune) bool {
-	return ch >= '0' && ch <= '9' || ch >= 'A' && ch <= 'Z'
+	return ascii.All(code, ascii.IsUpperAlphanumeric[byte], "")
 }

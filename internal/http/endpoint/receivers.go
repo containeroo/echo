@@ -124,17 +124,9 @@ func SignalForm(repo signalEditorQueries, p *Pages) http.HandlerFunc {
 		}
 
 		data := signalFormData{
-<<<<<<< HEAD
-			layoutData: layoutData{
-				Page:  "signal-form",
-				Title: "Create signal",
-				User:  currentUser(r).Name,
-			},
-=======
 			Page:      "signal-form",
 			Title:     "Create signal",
 			User:      currentUser(r).Name,
->>>>>>> a333fe9 (fixup! feat(resources): generate browser slugs and default ping aliases automatically)
 			Receivers: receivers,
 		}
 
@@ -148,16 +140,8 @@ func SignalForm(repo signalEditorQueries, p *Pages) http.HandlerFunc {
 
 // loadSignalEdit loads the selected signal and switches the editor to edit mode.
 func loadSignalEdit(repo signal.SignalQueries, p *Pages, w http.ResponseWriter, r *http.Request, data *signalFormData) bool {
-<<<<<<< HEAD
-	id := r.PathValue("id")
-	if id == "" {
-		id = r.URL.Query().Get("edit")
-	}
-	if id == "" {
-=======
 	id := editorResourceID(r)
 	if id == "" {
->>>>>>> a333fe9 (fixup! feat(resources): generate browser slugs and default ping aliases automatically)
 		if strings.HasSuffix(r.URL.Path, "/signals/configure") {
 			canonicalResourceRedirect(p, w, r, scopePath(r)+"/signals/new")
 			return false

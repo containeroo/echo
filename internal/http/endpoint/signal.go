@@ -18,11 +18,9 @@ import (
 func Dashboard(repo signal.SignalQueries, p *Pages) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		data := dashboardData{
-			layoutData: layoutData{
-				Title: "Signals",
-				Page:  "dashboard",
-				User:  currentUser(r).Name,
-			},
+			Title: "Signals",
+			Page:  "dashboard",
+			User:  currentUser(r).Name,
 		}
 
 		var err error

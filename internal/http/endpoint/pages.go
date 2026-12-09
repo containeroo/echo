@@ -263,6 +263,7 @@ func compactDuration(value time.Duration) string {
 	if value == 0 {
 		return "0s"
 	}
+	// Duration.String includes zero minutes and seconds for whole hours.
 	if value%time.Hour == 0 {
 		return strings.TrimSuffix(value.String(), "0m0s")
 	}

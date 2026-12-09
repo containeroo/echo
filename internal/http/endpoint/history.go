@@ -101,11 +101,9 @@ func renderHistory(w http.ResponseWriter, r *http.Request, repo historyQueries, 
 	}
 
 	data := historyData{
-		layoutData: layoutData{
-			Page:  "history",
-			Title: "History",
-			User:  currentUser(r).Name,
-		},
+		Page:         "history",
+		Title:        "History",
+		User:         currentUser(r).Name,
 		HistoryQuery: q,
 	}
 	if id == "" {

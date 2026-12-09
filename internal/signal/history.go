@@ -81,7 +81,9 @@ func ParseHistoryCursor(raw string) (HistoryCursor, error) {
 
 // Encode returns the cursor suitable for a pagination link.
 func (c HistoryCursor) Encode() string {
-	return base64.RawURLEncoding.EncodeToString([]byte(fmt.Sprintf("%s|%d|%d", c.At.UTC().Format(time.RFC3339Nano), c.Source, c.ID)))
+	// Include the source and ID to preserve ordering when multiple events share a timestamp.
+	key := fmt.Sprintf("%s|%d|%d", c.At.UTC().Format(time.RFC3339Nano), c.Source, c.ID)
+	return base64.RawURLEncoding.EncodeToString([]byte(key))
 }
 
 // Validate checks accepted timeline filters without interpreting user text as SQL.

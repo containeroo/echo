@@ -125,12 +125,21 @@ export function initSignalForm(): void {
 function suggestPingAlias(name: string): string {
   let slug = "";
   for (const character of name) {
-    const code = character.charCodeAt(0);
-    const valid = (code >= 65 && code <= 90) || (code >= 97 && code <= 122) || (code >= 48 && code <= 57);
+    const valid = isASCIIAlphanumeric(character);
     if (valid) slug += character.toLowerCase();
     else if (slug && !slug.endsWith("-")) slug += "-";
     if (slug.length === 32) break;
   }
+  // The length limit can leave a trailing separator; aliases must end with a letter or digit.
   if (slug.endsWith("-")) slug = slug.slice(0, -1);
   return slug || "signal";
+}
+
+// Accept the same ASCII letters and digits as the server's slug generator.
+function isASCIIAlphanumeric(character: string): boolean {
+  return character.length === 1 && (
+    (character >= "A" && character <= "Z") ||
+    (character >= "a" && character <= "z") ||
+    (character >= "0" && character <= "9")
+  );
 }

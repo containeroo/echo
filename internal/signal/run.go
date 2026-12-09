@@ -80,6 +80,7 @@ func ParseRunReport(action, id string) (RunReport, error) {
 		r.Action = RunFailure
 	default:
 		code, err := strconv.Atoi(action)
+		// Require canonical decimal paths; Atoi alone accepts signs and leading zeroes.
 		if err != nil || code < 0 || code > 255 || strconv.Itoa(code) != action {
 			return RunReport{}, ErrInvalidRun
 		}
@@ -100,6 +101,7 @@ func validRunID(id string) bool {
 	if len(id) != 36 || id[8] != '-' || id[13] != '-' || id[18] != '-' || id[23] != '-' {
 		return false
 	}
+	// Decoding exactly 16 bytes also rejects extra separators beyond the four required positions.
 	b, err := hex.DecodeString(strings.ReplaceAll(id, "-", ""))
 	return err == nil && len(b) == 16
 }
@@ -116,6 +118,7 @@ func (r RunReport) Validate() error {
 		return nil
 	}
 	code := *r.ExitCode
+	// Exit codes belong to completions only; zero must agree with success and nonzero with failure.
 	if code < 0 || code > 255 || r.Action == RunStart || (code == 0) != (r.Action == RunSuccess) {
 		return ErrInvalidRun
 	}
@@ -248,11 +251,16 @@ func ScaleRunPoints(points []RunPoint, from, until time.Time) {
 	for _, p := range points {
 		peak = max(peak, p.Duration)
 	}
+	// Keep denominators nonzero when the window or all measured runtimes are zero.
+	window := float64(max(time.Nanosecond, until.Sub(from)))
+	maximum := float64(max(time.Nanosecond, peak))
 	for i := range points {
 		p := &points[i]
-		p.X = 10 + 580*float64(p.At.Sub(from))/float64(max(time.Nanosecond, until.Sub(from)))
+		// Map the timestamp into the chart's horizontal bounds, clipping points outside the window.
+		p.X = 10 + 580*float64(p.At.Sub(from))/window
 		p.X = min(590, max(10, p.X))
-		p.Y = 110 - 100*float64(p.Duration)/float64(max(time.Nanosecond, peak))
+		// SVG's vertical axis grows downwards, so longer runtimes move towards the top.
+		p.Y = 110 - 100*float64(p.Duration)/maximum
 	}
 }
 

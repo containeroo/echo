@@ -29,6 +29,7 @@ func Normalize(data []byte) (normalizedData []byte, contentType string, err erro
 		return nil, "", errors.New("image must be at most 1 MiB")
 	}
 
+	// Ignore an optional UTF-8 BOM and leading whitespace only when detecting XML.
 	trimmed := bytes.TrimSpace(bytes.TrimPrefix(data, []byte{0xef, 0xbb, 0xbf}))
 	if len(trimmed) > 0 && trimmed[0] == '<' {
 		normalized, err := ValidateSVG(data)
@@ -81,9 +82,12 @@ func resizeRaster(src image.Image) image.Image {
 		return dst
 	}
 
-	width, height := max(1, w*storedRasterDimension/longest), max(1, h*storedRasterDimension/longest)
+	// Scale both axes by the same ratio, keeping both dimensions at least one pixel.
+	width := max(1, w*storedRasterDimension/longest)
+	height := max(1, h*storedRasterDimension/longest)
 	dst := image.NewNRGBA(image.Rect(0, 0, width, height))
 
+	// Map each destination pixel back to its nearest source pixel, respecting nonzero image origins.
 	for y := range height {
 		for x := range width {
 			dst.Set(x, y, src.At(bounds.Min.X+x*w/width, bounds.Min.Y+y*h/height))
