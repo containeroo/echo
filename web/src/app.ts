@@ -1,3 +1,4 @@
+import { initUnsavedChanges } from "./components/unsaved";
 // Initialize shared controls before page-specific editors.
 import { initPasswordVisibility } from "./components/password";
 import { initManagementTables } from "./components/table-filter";
@@ -31,3 +32,5 @@ initAPITokens();
 initHistory();
 initRunElapsed();
 initSignalDetail();
+
+initUnsavedChanges();

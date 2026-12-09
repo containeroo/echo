@@ -1,3 +1,5 @@
+import { object } from "../lib/api";
+import { markPristine } from "./unsaved";
 import { optional, target } from "../lib/dom";
 
 // Limit the number of visible masking dots.
@@ -13,21 +15,15 @@ export function initSecretInputs(): void {
   const catalog = optional(document, "#secret-catalog", HTMLTemplateElement);
   const icon = optional(document, "#secret-key-icon", HTMLTemplateElement);
   if (!catalog || !icon) return;
-  const entries = Array.from(
+  let entries = Array.from(
     catalog.content.querySelectorAll<HTMLElement>("[data-secret-name]"),
     (item) => ({
       name: item.dataset.secretName ?? "",
-      source:
-        {
-          encrypted: "Encrypted value",
-          env: "Environment variable",
-          file: "Mounted file",
-        }[item.dataset.secretSource as "encrypted" | "env" | "file"] ??
-        "Unknown source",
+      source: sourceLabel(item.dataset.secretSource ?? ""),
       used: item.dataset.secretUsed ?? "0",
     }),
   );
-  const byName = new Map(entries.map((entry) => [entry.name, entry]));
+  let byName = new Map(entries.map((entry) => [entry.name, entry]));
   type Entry = (typeof entries)[number];
   type OffsetRange = [number, number];
   type Snapshot = { value: string; offset: number };
@@ -36,6 +32,134 @@ export function initSecretInputs(): void {
   const editors = new WeakMap<HTMLInputElement, SecretInput>();
   let sequence = 0;
   let active: SecretInput | null = null;
+  const createDialog = optional(document, "#receiver-secret-create", HTMLDialogElement);
+  const createForm = createDialog?.querySelector<HTMLFormElement>("[data-inline-secret]");
+  let creatingFor: SecretInput | undefined;
+  let catalogRequest: AbortController | undefined;
+
+  // Refresh safe picker metadata without replacing the receiver form or its selection.
+  function updateCatalog(next: Entry[]): void {
+    entries = next;
+    byName = new Map(entries.map(entry => [entry.name, entry]));
+    for (const input of document.querySelectorAll<HTMLInputElement>("input[data-secret-input]")) {
+      const editor = editors.get(input);
+      if (!editor) continue;
+      for (const node of editor.surface.querySelectorAll<HTMLElement>("[data-reference]")) {
+        const ref = references(node.dataset.reference ?? "")[0];
+        if (!ref) continue;
+        const updated = chip(ref);
+        node.title = updated.title;
+        node.classList.toggle("secret-chip-unknown", !byName.has(ref.name));
+      }
+    }
+    if (active && active.mode !== "details") active.filter(active.search.value);
+  }
+
+  // Read metadata from the same authorized scope as the receiver.
+  async function refreshCatalog(): Promise<void> {
+    if (!catalog?.dataset.manageUrl || !document.querySelector("#receiver-editor[open]")) return;
+    catalogRequest?.abort();
+    const request = new AbortController();
+    catalogRequest = request;
+    try {
+      const response = await fetch(catalog.dataset.manageUrl, {
+        headers: { Accept: "application/json" }, cache: "no-store", redirect: "error", signal: request.signal,
+      });
+      if (!response.ok) return;
+      const result: unknown = await response.json();
+      if (catalogRequest !== request || !Array.isArray(result)) return;
+      const next: Entry[] = [];
+      for (const value of result) {
+        const item = object(value);
+        if (typeof item?.name !== "string" || typeof item.used_by !== "number" || typeof item.source !== "string") return;
+        next.push({ name: item.name, source: sourceLabel(item.source), used: String(item.used_by) });
+      }
+      updateCatalog(next);
+    } catch {
+      // Keep the current catalog on temporary failures; the next focus retries.
+    }
+  }
+
+  function sourceLabel(source: string): string {
+    return ({ encrypted: "Encrypted value", env: "Environment variable", file: "Mounted file" } as Record<string, string>)[source] ?? "Unknown source";
+  }
+
+  // Preserve the original insertion range while the nested creation dialog is open.
+  function openCreation(editor: SecretInput): void {
+    if (!createDialog || !createForm || createDialog.open) return;
+    creatingFor = editor;
+    const name = createForm.elements.namedItem("name");
+    createForm.reset();
+    createForm.dispatchEvent(new Event("editor-discard"));
+    const alert = createForm.querySelector("[data-secret-create-error]");
+    if (alert) alert.textContent = "";
+    if (name instanceof HTMLInputElement && editor.mode === "auto") name.value = editor.search.value;
+    markPristine(createForm);
+    editor.close();
+    createDialog.showModal();
+    if (name instanceof HTMLInputElement) name.focus();
+  }
+
+  if (createForm && createDialog) {
+    const form = createForm;
+    const dialog = createDialog;
+    const submit = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+    const alert = form.querySelector<HTMLElement>("[data-secret-create-error]");
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      if (!creatingFor || !submit || !alert || form.getAttribute("aria-busy") === "true") return;
+      const fields = new FormData(form);
+      const name = String(fields.get("name") ?? "");
+      const source = String(fields.get("source") ?? "encrypted");
+      form.setAttribute("aria-busy", "true");
+      submit.disabled = true;
+      form.inert = true;
+      alert.textContent = "";
+      try {
+        const response = await fetch(form.action, {
+          method: "POST", headers: { Accept: "application/json" }, redirect: "error",
+          body: new URLSearchParams(Array.from(fields, ([key, value]) => [key, String(value)])),
+        });
+        if (response.status !== 204) {
+          const problem = response.headers.get("content-type")?.includes("application/json") ? object(await response.json()) : undefined;
+          alert.textContent = typeof problem?.error === "string" ? problem.error : "Unable to create secret.";
+          return;
+        }
+        catalogRequest?.abort();
+        catalogRequest = undefined;
+        updateCatalog([...entries.filter(entry => entry.name !== name), { name, source: sourceLabel(source), used: "0" }].sort((a, b) => a.name.localeCompare(b.name)));
+        const editor = creatingFor;
+        creatingFor = undefined;
+        form.reset();
+        markPristine(form);
+        dialog.close();
+        editor.insert(name);
+        void refreshCatalog();
+      } catch {
+        alert.textContent = "Could not reach Echo. Check whether the secret was created before retrying.";
+      } finally {
+        form.inert = false;
+        form.removeAttribute("aria-busy");
+        submit.disabled = false;
+      }
+    });
+    dialog.addEventListener("close", () => {
+      // Do not reset a newly reopened dialog from an earlier queued close event.
+      if (dialog.open) return;
+      form.reset();
+      form.dispatchEvent(new Event("editor-discard"));
+      markPristine(form);
+      if (creatingFor) creatingFor.focus();
+      creatingFor = undefined;
+    });
+  }
+  if (createDialog) {
+    window.addEventListener("focus", () => void refreshCatalog());
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) void refreshCatalog();
+    });
+  }
+
 
   function element<K extends keyof HTMLElementTagNameMap>(
     tag: K,
@@ -257,6 +381,13 @@ export function initSecretInputs(): void {
       this.empty = element("p", "muted secret-input-empty");
       this.manage = element("a", "secret-input-manage", "Manage secrets");
       this.manage.href = catalog?.dataset.manageUrl ?? "";
+      this.manage.target = "_blank";
+      this.manage.rel = "noopener noreferrer";
+      this.manage.title = "Open Secrets in a new tab";
+      const create = element("button", "secret-input-create row-link", "Create secret");
+      create.type = "button";
+      create.hidden = !createDialog;
+      create.addEventListener("click", () => openCreation(this));
       this.details = element("div", "secret-input-details");
       this.details.hidden = true;
       this.panel.append(
@@ -264,6 +395,7 @@ export function initSecretInputs(): void {
         this.list,
         this.empty,
         this.details,
+        create,
         this.manage,
       );
       this.shell.append(this.panel);

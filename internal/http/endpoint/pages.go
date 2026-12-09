@@ -4,6 +4,7 @@ package endpoint
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"html/template"
 	"io/fs"
@@ -214,8 +215,15 @@ func (p *Pages) render(r *http.Request, w http.ResponseWriter, status int, view 
 	}
 }
 
-// redirect sends a prefix-free application path; the Appkit mount rewrites Location.
+// redirect confirms enhanced saves explicitly or sends a prefix-free browser redirect.
 func (p *Pages) redirect(w http.ResponseWriter, r *http.Request, path string) {
+	if r.Method == http.MethodPost && r.Header.Get("X-Echo-Form") == "1" && r.Header.Get("Accept") == "application/json" {
+		w.Header().Set("Cache-Control", "private, no-store")
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]string{"redirect": p.prefix + path})
+		return
+	}
+	// The Appkit mount rewrites Location for ordinary browser navigation.
 	http.Redirect(w, r, path, http.StatusSeeOther)
 }
 

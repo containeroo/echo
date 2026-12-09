@@ -4204,3 +4204,11 @@ input[type="checkbox"]:disabled {
   border: 1px solid var(--echo-border);
   border-radius: 0.4rem;
 }
+
+/* Keep the timezone attached to the expression and the description secondary. */
+.cron-timezone, .schedule-cell small.cron-timezone { display: inline; font-size: 0.8em; font-weight: 400; }
+.cron-description { display: block; font-weight: 400; }
+.cron-expression { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+.cron-description[hidden] { display: none; }
+.secret-input-create { display: block; width: 100%; text-align: left; padding: 0.45rem 0.5rem; font-size: 0.8rem; }
+#receiver-secret-create [data-secret-create-error]:empty { display: none; }

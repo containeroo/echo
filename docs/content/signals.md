@@ -14,7 +14,7 @@ Interval schedules measure time from the latest ping (or start when tracking exe
 
 The cron editor automatically previews the next three scheduled pings and their deadlines, including the configured grace period. The preview uses the same timezone and cron parser as the scheduler, including daylight-saving transitions. It describes common cron patterns in plain language and shows the exact expression for more complex schedules. Refresh manually using the icon in the preview header. These are hypothetical future occurrences, not a change to the saved signal or its current deadline.
 
-New signals remain Waiting until the first ping unless **Save and start now** is selected.
+New signals remain Waiting until the first ping unless **Save and start now** is selected. The browser editor shows `1m0s` as an example placeholder for new interval and cron signals. Leaving the field empty means no grace period, equivalent to `0s`; existing configured values are preserved. The REST API retains its existing defaults. Cron schedules show the configured timezone beside the expression and a plain-language description for common patterns.
 
 ### Interval schedules
 

@@ -154,7 +154,7 @@
       <h2 id="new-api-token-heading">New {{if eq .TokenKind ""}}instance {{end}}API token</h2>
       <form
         method="post"
-        action="{{.Prefix}}{{.TokenPath}}"
+        action="{{.Prefix}}{{.TokenPath}}" data-unsaved-form
       >
         <input
           type="hidden"

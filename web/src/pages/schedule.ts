@@ -15,8 +15,22 @@ type PreviewRun = {
   deadline_label: string;
 };
 
+// Render common cron patterns alongside their exact expressions.
+export function renderCronDescriptions(root: ParentNode = document): void {
+  for (const expression of root.querySelectorAll<HTMLElement>("[data-cron-description]")) {
+    const label = expression.nextElementSibling;
+    const cron = expression.dataset.cronDescription ?? "";
+    const description = describeCron(cron);
+    if (!(label instanceof HTMLElement) || description === `Cron: ${cron}`) continue;
+    label.textContent = description;
+    label.hidden = false;
+  }
+
+}
+
 // Initialize the interval and cron editor.
 export function initSchedules(): void {
+  renderCronDescriptions();
   const form = optional(document, "[data-signal-schedule]", HTMLFormElement);
   if (form) initSchedule(form);
 }

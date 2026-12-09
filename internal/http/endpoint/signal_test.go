@@ -510,3 +510,37 @@ func TestLabelsFromForm(t *testing.T) {
 		assert.ErrorIs(t, err, signal.ErrInvalid)
 	})
 }
+
+func TestScheduleFromFormGrace(t *testing.T) {
+	t.Parallel()
+
+	t.Run("empty interval grace", func(t *testing.T) {
+		t.Parallel()
+		schedule, err := scheduleFromForm(url.Values{"every": {"1h"}, "grace-period": {""}})
+		require.NoError(t, err)
+		assert.Equal(t, time.Hour, schedule.ExpectedEvery)
+		assert.Zero(t, schedule.GracePeriod)
+	})
+
+	t.Run("omitted cron grace", func(t *testing.T) {
+		t.Parallel()
+		schedule, err := scheduleFromForm(url.Values{"schedule": {"cron"}, "cron": {"0 2 * * *"}, "timezone": {"UTC"}})
+		require.NoError(t, err)
+		assert.Equal(t, "0 2 * * *", schedule.Cron)
+		assert.Zero(t, schedule.GracePeriod)
+	})
+
+	t.Run("explicit grace", func(t *testing.T) {
+		t.Parallel()
+		schedule, err := scheduleFromForm(url.Values{"every": {"1h"}, "grace-period": {"1m0s"}})
+		require.NoError(t, err)
+		assert.Equal(t, time.Minute, schedule.GracePeriod)
+	})
+
+	t.Run("explicit zero grace", func(t *testing.T) {
+		t.Parallel()
+		schedule, err := scheduleFromForm(url.Values{"every": {"1h"}, "grace-period": {"0s"}})
+		require.NoError(t, err)
+		assert.Zero(t, schedule.GracePeriod)
+	})
+}

@@ -57,7 +57,7 @@ func Users(identity *auth.Service, pages *Pages) http.HandlerFunc {
 // submitUserMutation handles account operations and maps their errors.
 func submitUserMutation(w http.ResponseWriter, r *http.Request, identity *auth.Service, pages *Pages, actor auth.User) {
 	if err := parseForm(w, r); err != nil {
-		pages.Problem(r, w, http.StatusBadRequest, "Invalid user form.")
+		pages.formProblem(r, w, http.StatusBadRequest, "Invalid user form.", nil)
 		return
 	}
 
@@ -69,13 +69,13 @@ func submitUserMutation(w http.ResponseWriter, r *http.Request, identity *auth.S
 
 	switch {
 	case errors.Is(err, appkitauth.ErrForbidden):
-		pages.Problem(r, w, http.StatusForbidden, "This operation is not available.")
+		pages.formProblem(r, w, http.StatusForbidden, "This operation is not available.", nil)
 	case errors.Is(err, accounts.ErrUsernameTaken):
-		pages.Problem(r, w, http.StatusConflict, "Username already exists.")
+		pages.formProblem(r, w, http.StatusConflict, "Username already exists.", nil)
 	case errors.Is(err, accounts.ErrAccountUnavailable):
-		pages.Problem(r, w, http.StatusConflict, "This account cannot be changed.")
+		pages.formProblem(r, w, http.StatusConflict, "This account cannot be changed.", nil)
 	case errors.Is(err, accounts.ErrInvalidLocalInput):
-		pages.Problem(r, w, http.StatusBadRequest, "Check the submitted account details and any password requirements.")
+		pages.formProblem(r, w, http.StatusBadRequest, "Check the submitted account details and any password requirements.", nil)
 	default:
 		pages.failure(r, w, err, "Unable to update user.")
 	}

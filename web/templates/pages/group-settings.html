@@ -16,7 +16,7 @@
     <form
       method="post"
       action="{{.Prefix}}{{.ScopePath}}/settings"
-      class="group-form"
+      class="group-form" data-unsaved-form
     >
       <input
         type="hidden"
@@ -72,7 +72,7 @@
                   <form
                     method="post"
                     action="{{$.Prefix}}{{$.ScopePath}}/settings"
-                    class="group-form"
+                    class="group-form" data-unsaved-form
                   >
                     <input
                       type="hidden"
@@ -168,7 +168,7 @@
     <h2 id="add-member-heading">Add member</h2>
     <form
       method="post"
-      action="{{.Prefix}}{{.ScopePath}}/settings"
+      action="{{.Prefix}}{{.ScopePath}}/settings" data-unsaved-form
     >
       <input
         type="hidden"

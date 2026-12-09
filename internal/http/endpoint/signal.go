@@ -246,7 +246,12 @@ func scheduleFromForm(form url.Values) (signal.Schedule, error) {
 		return schedule, signal.InvalidField("schedule", "Select Interval or Cron.")
 	}
 
-	grace, err := time.ParseDuration(form.Get("grace-period"))
+	graceInput := strings.TrimSpace(form.Get("grace-period"))
+	if graceInput == "" {
+		return schedule, nil
+	}
+
+	grace, err := time.ParseDuration(graceInput)
 	if err != nil {
 		return schedule, signal.InvalidField("grace-period", "Enter a grace period such as 0s or 30s.")
 	}

@@ -1,3 +1,4 @@
+import { savedDestination, cancelPendingNavigation } from "./unsaved";
 import { copySecret } from "./clipboard";
 import { object } from "../lib/api";
 
@@ -5,7 +6,7 @@ import { object } from "../lib/api";
 export function initForms(): void {
   // Reveal collapsed fields before native validation tries to focus them.
   for (const form of document.querySelectorAll<HTMLFormElement>(
-    "main:is(.page-groups, .page-receivers, .page-secrets, .page-signal-form) form",
+    "main:is(.page-groups, .page-group-settings, .page-users, .page-receivers, .page-secrets, .page-signal-form) form",
   )) {
     form.addEventListener(
       "invalid",
@@ -26,8 +27,9 @@ export function initForms(): void {
 
   // Keep entered settings in place when the server rejects a configuration form.
   for (const form of document.querySelectorAll<HTMLFormElement>(
-    "main:is(.page-groups, .page-receivers, .page-secrets, .page-signal-form) form[method=post]",
+    "main:is(.page-groups, .page-group-settings, .page-users, .page-receivers, .page-secrets, .page-signal-form) form[method=post]:not([data-inline-secret]), main.page-password form[data-enhanced-preference]",
   )) {
+    form.setAttribute("data-enhanced-save", "");
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
       if (form.getAttribute("aria-busy") === "true") return;
@@ -39,6 +41,7 @@ export function initForms(): void {
       const fields = new FormData(form, button);
       form.setAttribute("aria-busy", "true");
       if (button) button.disabled = true;
+      form.inert = true;
       let alert = form.querySelector("[role=alert]");
       if (!alert) {
         alert = document.createElement("p");
@@ -51,26 +54,26 @@ export function initForms(): void {
       try {
         const result = await fetch(form.action, {
           method: "POST",
-          headers: { Accept: "application/json" },
+          headers: { Accept: "application/json", "X-Echo-Form": "1" },
+          redirect: "error",
           body: new URLSearchParams(
             Array.from(fields, ([key, value]) => [key, String(value)]),
           ),
         });
-        if (result.redirected) {
-          location.assign(result.url);
-          return;
-        }
+        form.inert = false;
         if (!result.headers.get("content-type")?.includes("application/json")) {
           alert.textContent = result.statusText || "Unable to save changes.";
           return;
         }
         const problem = object(await result.json());
-        if (
-          result.ok &&
-          typeof problem?.ping_token === "string" &&
-          typeof problem.redirect === "string"
-        ) {
-          showPingToken(problem.ping_token, problem.redirect);
+        if (result.ok && typeof problem?.redirect === "string") {
+          const redirect = savedDestination(form, problem.redirect);
+          form.removeAttribute("aria-busy");
+          if (typeof problem.ping_token === "string") {
+            showPingToken(problem.ping_token, redirect);
+            return;
+          }
+          location.assign(redirect);
           return;
         }
         alert.textContent =
@@ -90,6 +93,8 @@ export function initForms(): void {
         alert.textContent =
           "Could not reach Echo. Your entries are still here.";
       } finally {
+        form.inert = false;
+        cancelPendingNavigation(form);
         form.removeAttribute("aria-busy");
         if (button) button.disabled = false;
       }

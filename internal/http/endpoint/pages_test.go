@@ -3,6 +3,8 @@ package endpoint
 import (
 	"bytes"
 	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"testing"
 	"time"
@@ -362,5 +364,36 @@ func TestCompactDuration(t *testing.T) {
 		t.Parallel()
 		assert.Equal(t, "1m0.5s", compactDuration(time.Minute+500*time.Millisecond))
 		assert.Equal(t, "10s", compactDuration(10*time.Second))
+	})
+}
+
+func TestEnhancedFormRedirect(t *testing.T) {
+	t.Parallel()
+
+	p := &Pages{prefix: "/echo"}
+	t.Run("explicit acknowledgement includes route prefix", func(t *testing.T) {
+		t.Parallel()
+
+		r := httptest.NewRequest(http.MethodPost, "/groups/hq/signals", nil)
+		r.Header.Set("Accept", "application/json")
+		r.Header.Set("X-Echo-Form", "1")
+		w := httptest.NewRecorder()
+		p.redirect(w, r, "/groups/hq/signals")
+
+		assert.Equal(t, http.StatusOK, w.Code)
+		assert.JSONEq(t, `{"redirect":"/echo/groups/hq/signals"}`, w.Body.String())
+		assert.Empty(t, w.Header().Get("Location"))
+		assert.Equal(t, "private, no-store", w.Header().Get("Cache-Control"))
+	})
+
+	t.Run("ordinary form keeps redirect", func(t *testing.T) {
+		t.Parallel()
+
+		r := httptest.NewRequest(http.MethodPost, "/groups/hq/signals", nil)
+		w := httptest.NewRecorder()
+		p.redirect(w, r, "/groups/hq/signals")
+
+		assert.Equal(t, http.StatusSeeOther, w.Code)
+		assert.Equal(t, "/groups/hq/signals", w.Header().Get("Location"))
 	})
 }

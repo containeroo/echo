@@ -34,13 +34,13 @@ func (p *Pages) accountTheme(ctx context.Context, name string) themes.Theme {
 // SaveTheme records a catalog selection for the authenticated local account.
 func (p *Pages) SaveTheme(w http.ResponseWriter, r *http.Request) {
 	if err := parseForm(w, r); err != nil {
-		p.Problem(r, w, http.StatusBadRequest, "Invalid theme form.")
+		p.formProblem(r, w, http.StatusBadRequest, "Invalid theme form.", nil)
 		return
 	}
 
 	theme, ok := themes.Find(p.catalog, r.PostForm.Get("theme"))
 	if !ok {
-		p.Problem(r, w, http.StatusBadRequest, "Unknown theme.")
+		p.formProblem(r, w, http.StatusBadRequest, "Unknown theme.", nil)
 		return
 	}
 

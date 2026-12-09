@@ -126,7 +126,7 @@
     <section class="panel overview-card signal-configuration" aria-label="Signal configuration">
       <div class="signal-section-heading"><h2>Configuration</h2></div>
       <dl class="signal-configuration-list">
-        <div><dt>Schedule</dt><dd>{{if .Cron}}{{.Cron}} {{.Timezone}}{{else}}Every {{compactDuration .ExpectedEvery}}{{end}}</dd></div>
+        <div><dt>Schedule</dt><dd>{{if .Cron}}<span data-cron-description="{{.Cron}}"><span class="cron-expression">{{.Cron}}</span> <small class="muted cron-timezone">{{.Timezone}}</small></span><small class="muted cron-description" data-cron-label hidden></small>{{else}}Every {{compactDuration .ExpectedEvery}}{{end}}</dd></div>
         <div><dt>Grace period</dt><dd>{{compactDuration .GracePeriod}}</dd></div>
         <div><dt>Maximum runtime</dt><dd>{{if .MaxRuntime}}{{compactDuration .MaxRuntime}}{{else}}Disabled{{end}}</dd></div>
         {{if .FailureMessages}}<div><dt>Failure messages</dt><dd>Enabled</dd></div>{{end}}

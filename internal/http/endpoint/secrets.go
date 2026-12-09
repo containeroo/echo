@@ -29,6 +29,11 @@ func Secrets(repo secret.Repository, p *Pages) http.HandlerFunc {
 			return
 		}
 
+		if r.Header.Get("Accept") == "application/json" {
+			writeSecretCatalog(w, entries)
+			return
+		}
+
 		p.render(r, w, http.StatusOK, &secretsData{
 			Page:    "secrets",
 			Title:   "Secrets",
@@ -47,6 +52,21 @@ func submitSecretMutation(w http.ResponseWriter, r *http.Request, repo secret.Re
 
 	if r.PostForm.Get("operation") == "reveal" {
 		revealSecret(repo, w, r)
+		return
+	}
+
+	if r.PostForm.Get("operation") == "create-inline" {
+		if r.Header.Get("Accept") != "application/json" {
+			p.formProblem(r, w, http.StatusNotAcceptable, "Request a JSON response.", nil)
+			return
+		}
+		err := mutateSecret(repo, r)
+		if err != nil {
+			finishSecretMutation(p, w, r, err)
+			return
+		}
+		w.Header().Set("Cache-Control", "private, no-store")
+		w.WriteHeader(http.StatusNoContent)
 		return
 	}
 
@@ -91,7 +111,7 @@ func mutateSecret(repo secret.Repository, r *http.Request) error {
 	value := r.PostForm.Get("value")
 
 	switch r.PostForm.Get("operation") {
-	case "create":
+	case "create", "create-inline":
 		return repo.CreateSecret(r.Context(), secret.Input{Name: name, Source: secret.Source(r.PostForm.Get("source")), Value: value})
 	case "rotate":
 		return repo.RotateSecret(r.Context(), name, value)
@@ -123,4 +143,26 @@ func finishSecretMutation(p *Pages, w http.ResponseWriter, r *http.Request, err 
 	default:
 		p.failure(r, w, errors.New("secret storage operation failed"), "Unable to complete secret operation.")
 	}
+}
+
+// secretCatalogEntry exposes only metadata required by the receiver's secret picker.
+type secretCatalogEntry struct {
+	// Name identifies the secret within the current scope.
+	Name string `json:"name"`
+	// Source identifies the credential provider.
+	Source secret.Source `json:"source"`
+	// UsedBy counts referencing receivers.
+	UsedBy int64 `json:"used_by"`
+}
+
+// writeSecretCatalog returns scoped metadata without credential values or receiver identities.
+func writeSecretCatalog(w http.ResponseWriter, entries []secret.Entry) {
+	catalog := make([]secretCatalogEntry, 0, len(entries))
+	for _, entry := range entries {
+		catalog = append(catalog, secretCatalogEntry{Name: entry.Name, Source: entry.Source, UsedBy: entry.UsedBy})
+	}
+	w.Header().Set("Cache-Control", "private, no-store")
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	_ = json.NewEncoder(w).Encode(catalog)
 }

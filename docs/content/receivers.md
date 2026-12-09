@@ -10,7 +10,7 @@ Create group receivers inside a group. Instance administrators can create global
 
 Choose Webhook and configure a name, destination URL, HTTP method, optional headers, title and body templates. POST is the default; GET, PUT, PATCH and DELETE are also supported. Configure the final URL because redirects are not followed. All outgoing webhook requests, including receiver tests and retries, send `User-Agent: echo/<version>` (for example `echo/v0.1.0` or `echo/dev`). Echo manages `User-Agent`, `Idempotency-Key`, `X-Echo-Test`, `X-Echo-Timestamp` and `X-Echo-Signature`; these names cannot be configured as custom headers, regardless of casing. Email notifications carry the same build identity in `X-Mailer`.
 
-For example, set `Content-Type` to `application/json` and use `Authorization: Bearer ${slack-token}` when the target requires a bearer credential. Create the named [secret](secrets.md) in the same scope first. Literal header values remain supported.
+For example, set `Content-Type` to `application/json` and use `Authorization: Bearer ${slack-token}` when the target requires a bearer credential. Create the named [secret](secrets.md) in the same scope first. Literal header values remain supported. Create a missing secret directly from the field’s secret picker; Echo inserts the reference and keeps the receiver editor open. Closing a changed receiver editor asks whether to keep editing, discard changes, or save and leave. Browser refresh and tab closure use the browser’s native unsaved-changes warning.
 
 ![Webhook receiver configuration with the saved Slack receiver](/assets/receiver-configuration.png)
 

@@ -219,3 +219,79 @@ func TestRevealSecret(t *testing.T) {
 		assert.Equal(t, http.StatusNotAcceptable, w.Code)
 	})
 }
+
+// catalogRepository records scoped mutations and returns metadata for picker requests.
+type catalogRepository struct {
+	secret.Repository
+	// entries contains only the visible scope's secret metadata.
+	entries []secret.Entry
+	// created receives the exact credential submitted to the repository.
+	created secret.Input
+	// err controls creation failure.
+	err error
+}
+
+// Secrets returns the metadata visible in the current scope.
+func (r *catalogRepository) Secrets(context.Context) ([]secret.Entry, error) {
+	return r.entries, nil
+}
+
+// CreateSecret records a creation attempt without exposing credentials in the response.
+func (r *catalogRepository) CreateSecret(_ context.Context, input secret.Input) error {
+	r.created = input
+	return r.err
+}
+
+func TestSecretPickerCatalog(t *testing.T) {
+	t.Parallel()
+
+	repo := &catalogRepository{entries: []secret.Entry{{
+		Name: "token", Source: secret.Encrypted, UsedBy: 1,
+		Receivers: []secret.ReceiverReference{{ID: "private-receiver-id", Name: "Private receiver"}},
+	}}}
+	r := httptest.NewRequest(http.MethodGet, "/groups/hq/secrets", nil)
+	r.Header.Set("Accept", "application/json")
+	w := httptest.NewRecorder()
+	Secrets(repo, nil)(w, r)
+
+	require.Equal(t, http.StatusOK, w.Code)
+	assert.Equal(t, "private, no-store", w.Header().Get("Cache-Control"))
+	assert.JSONEq(t, `[{"name":"token","source":"encrypted","used_by":1}]`, w.Body.String())
+	assert.NotContains(t, w.Body.String(), "private-receiver-id")
+}
+
+func TestInlineSecretCreation(t *testing.T) {
+	t.Parallel()
+
+	t.Run("success returns no credential or redirect", func(t *testing.T) {
+		t.Parallel()
+
+		repo := &catalogRepository{}
+		r := httptest.NewRequest(http.MethodPost, "/groups/hq/secrets", strings.NewReader("operation=create-inline&name=token&source=encrypted&value=private-value"))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		r.Header.Set("Accept", "application/json")
+		w := httptest.NewRecorder()
+		Secrets(repo, nil)(w, r)
+
+		require.Equal(t, http.StatusNoContent, w.Code)
+		assert.Empty(t, w.Body.String())
+		assert.Empty(t, w.Header().Get("Location"))
+		assert.Equal(t, "private, no-store", w.Header().Get("Cache-Control"))
+		assert.Equal(t, secret.Input{Name: "token", Source: secret.Encrypted, Value: "private-value"}, repo.created)
+	})
+
+	t.Run("duplicate retains safe validation error", func(t *testing.T) {
+		t.Parallel()
+
+		repo := &catalogRepository{err: secret.ErrExists}
+		r := httptest.NewRequest(http.MethodPost, "/groups/hq/secrets", strings.NewReader("operation=create-inline&name=token&source=encrypted&value=private-value"))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		r.Header.Set("Accept", "application/json")
+		w := httptest.NewRecorder()
+		Secrets(repo, &Pages{})(w, r)
+
+		require.Equal(t, http.StatusConflict, w.Code)
+		assert.Contains(t, w.Body.String(), "A secret with this name already exists.")
+		assert.NotContains(t, w.Body.String(), "private-value")
+	})
+}

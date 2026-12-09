@@ -18,7 +18,7 @@
     "
   >
     <form
-      class="signal-editor-form"
+      class="signal-editor-form" data-unsaved-form
       data-signal-schedule="{{.Prefix}}{{.ScopePath}}/signals/preview"
       action="{{.Prefix}}{{.ScopePath}}/signals"
       method="post"
@@ -211,13 +211,13 @@
           <label>
             Grace period
             <input
-              required
               name="grace-period"
               aria-describedby="grace-help grace-error"
-              value="{{if .SignalEdit}}{{.SignalEdit.GracePeriod}}{{else}}0s{{end}}"
+              placeholder="1m0s"
+              value="{{with .SignalEdit}}{{.GracePeriod}}{{end}}"
             />
             <small id="grace-help">Extra time after a scheduled ping before Echo marks the signal
-              Missing.</small>
+              Missing. Leave empty for no grace period.</small>
             <small class="schedule-error" id="grace-error" data-schedule-error="grace-period" hidden></small>
           </label>
           <div

@@ -1,3 +1,4 @@
+import { isDirty } from "../components/unsaved";
 import { optional, required } from "../lib/dom";
 
 // Initialize the signal transfer dialog without submitting the signal editor.
@@ -18,14 +19,8 @@ export function initSignalMove(): void {
   const submit = required(form, "[data-move-submit]", HTMLButtonElement);
   const warning = required(form, "[data-move-unsaved]", HTMLElement);
   const discard = required(form, "[data-move-discard]", HTMLInputElement);
-  let baseline = "";
   let pending: AbortController | undefined;
   let loadedDestination = "";
-
-  // Wait for other editor initializers to finish setting enabled form fields.
-  queueMicrotask(() => {
-    baseline = editorState(editor);
-  });
 
   // Keep submission disabled until the current destination has loaded and edits are acknowledged.
   function updateSubmit(): void {
@@ -47,7 +42,7 @@ export function initSignalMove(): void {
   }
 
   opener.addEventListener("click", () => {
-    const dirty = editorState(editor) !== baseline;
+    const dirty = isDirty(editor);
     warning.hidden = !dirty;
     discard.disabled = !dirty;
     discard.required = dirty;
@@ -122,7 +117,3 @@ export function initSignalMove(): void {
   );
 }
 
-// Capture the effective submitted fields, excluding action buttons and disabled inputs.
-function editorState(form: HTMLFormElement): string {
-  return JSON.stringify(Array.from(new FormData(form).entries()));
-}

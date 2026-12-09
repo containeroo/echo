@@ -34,6 +34,21 @@ func TestCronPreview(t *testing.T) {
 		assert.Equal(t, 24*time.Hour, runs[1].Expected.Sub(runs[0].Expected))
 	})
 
+	t.Run("empty grace means no grace period", func(t *testing.T) {
+		t.Parallel()
+		query := url.Values{"cron": {"0 2 * * *"}, "timezone": {"UTC"}, "grace-period": {""}}
+		recorder := httptest.NewRecorder()
+		CronPreview(recorder, httptest.NewRequest(http.MethodGet, "/preview?"+query.Encode(), nil))
+		require.Equal(t, http.StatusOK, recorder.Code)
+		var runs []cronPreviewRun
+		require.NoError(t, json.Unmarshal(recorder.Body.Bytes(), &runs))
+		require.Len(t, runs, 3)
+		for _, run := range runs {
+			assert.Equal(t, run.Expected, run.Deadline)
+			assert.Equal(t, "02:00 UTC", run.DeadlineLabel)
+		}
+	})
+
 	t.Run("invalid cron field", func(t *testing.T) {
 		t.Parallel()
 		assertCronPreviewError(t, "invalid", "UTC", "0s", "cron")

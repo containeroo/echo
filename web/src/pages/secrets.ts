@@ -1,3 +1,4 @@
+import { markPristine } from "../components/unsaved";
 import { required, optional, field as formField } from "../lib/dom";
 import { object } from "../lib/api";
 
@@ -10,8 +11,7 @@ export function initSecrets(): void {
     const source = optional(form, "[data-secret-source]", HTMLSelectElement);
     const field = required(form, '[name="value"]', HTMLInputElement);
     if (source && field) {
-      source.addEventListener("change", () => {
-        field.value = "";
+      const updateSource = () => {
         field.type = source.value === "encrypted" ? "password" : "text";
         const label = required(form, "[data-secret-value-label]", HTMLElement);
         const hint = required(form, "[data-secret-source-hint]", HTMLElement);
@@ -37,10 +37,14 @@ export function initSecrets(): void {
         };
         [label.textContent, hint.textContent, field.placeholder] =
           options[source.value as keyof typeof options] ?? options.encrypted;
-      });
+      };
+      source.addEventListener("change", () => { field.value = ""; updateSource(); });
+      form.addEventListener("editor-discard", updateSource);
     }
     form.closest("dialog")?.addEventListener("close", () => {
-      if (field) field.value = "";
+      form.reset();
+      form.dispatchEvent(new Event("editor-discard"));
+      markPristine(form);
     });
   }
 
@@ -76,6 +80,7 @@ export function initSecrets(): void {
       replace.disabled = false;
       hint.textContent = initialHint;
       copyLabel.textContent = "Copy";
+      markPristine(form);
     };
     const show = (value: string) => {
       field.value = value;
@@ -83,6 +88,7 @@ export function initSecrets(): void {
       fields.hidden = false;
       hint.textContent = "Changes take effect after saving.";
       save.disabled = false;
+      markPristine(form);
       field.focus();
     };
 

@@ -172,6 +172,21 @@
         ></span>
       {{end}}
     </template>
+    {{if .CanWrite}}
+      <dialog id="receiver-secret-create" class="compact-dialog" aria-labelledby="receiver-secret-heading">
+        <h2 id="receiver-secret-heading">Create secret</h2>
+        <p class="muted">Create a reusable secret in this scope without leaving the receiver editor.</p>
+        <form method="post" action="{{.Prefix}}{{.ScopePath}}/secrets" data-secret-form data-inline-secret data-unsaved-form>
+          <input type="hidden" name="operation" value="create-inline">
+          {{template "secret-create-fields" .}}
+          <p role="alert" data-secret-create-error></p>
+          <div class="dialog-actions">
+            {{template "cancel-dialog" .}}
+            <button type="submit" class="primary-action">{{template "ui-plus"}} Create and insert</button>
+          </div>
+        </form>
+      </dialog>
+    {{end}}
     <template id="secret-key-icon">
       {{template "ui-key"}}
     </template>
@@ -192,7 +207,7 @@
       </header>
       {{if or (not .ReceiverEdit) (eq .ReceiverEdit.Kind "webhook")}}
         <form
-          data-kind="webhook"
+          data-kind="webhook" data-unsaved-form
           method="post"
           action="{{.Prefix}}{{.ScopePath}}/receivers"
         >
@@ -557,7 +572,7 @@
       {{end}}
       {{if or (not .ReceiverEdit) (eq .ReceiverEdit.Kind "email")}}
         <form
-          data-kind="email"
+          data-kind="email" data-unsaved-form
           {{if not .ReceiverEdit}}hidden{{end}}
           method="post"
           action="{{.Prefix}}{{.ScopePath}}/receivers"

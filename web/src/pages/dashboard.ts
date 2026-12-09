@@ -1,3 +1,4 @@
+import { renderCronDescriptions } from "./schedule";
 import { required, optional, target } from "../lib/dom";
 import { createPagination } from "../components/pagination";
 import { initReceiverTooltips } from "../components/receiver-tooltip";
@@ -78,6 +79,7 @@ export function initDashboard(): void {
   // Update summary counts and apply the selected status and search without a reload.
   function filterSignals(reset = false): void {
     if (!signalTable || !signalSearch) return;
+    renderCronDescriptions(signalTable);
     const rows = [
       ...signalTable.querySelectorAll<HTMLTableRowElement>(
         "tbody tr[data-status]",
