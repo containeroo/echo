@@ -25,11 +25,9 @@ func APITokens(repo apitoken.Repository, p *Pages, kind apitoken.Kind) http.Hand
 		actor := currentUser(r).Name
 		groupID := group.FromContext(r.Context()).GroupID
 		data := tokenData{
-			layoutData: layoutData{
-				Page:  "api-tokens",
-				Title: "API tokens",
-				User:  actor,
-			},
+			Page:      "api-tokens",
+			Title:     "API tokens",
+			User:      actor,
 			TokenKind: kind,
 			TokenPath: tokenPagePath(kind, scopePath(r)),
 		}

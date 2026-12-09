@@ -214,21 +214,21 @@ func TestPageNavigation(t *testing.T) {
 
 	t.Run("group tokens", func(t *testing.T) {
 		t.Parallel()
-		nav, context := pageNavigation(&tokenData{layoutData: layoutData{Page: "api-tokens", GroupID: "group"}})
+		nav, context := pageNavigation(&tokenData{Page: "api-tokens", GroupID: "group"})
 		assert.Equal(t, "settings", nav)
 		assert.Empty(t, context)
 	})
 
 	t.Run("instance tokens", func(t *testing.T) {
 		t.Parallel()
-		nav, context := pageNavigation(&tokenData{layoutData: layoutData{Page: "api-tokens"}})
+		nav, context := pageNavigation(&tokenData{Page: "api-tokens"})
 		assert.Empty(t, nav)
 		assert.Equal(t, "Instance / API tokens", context)
 	})
 
 	t.Run("personal tokens", func(t *testing.T) {
 		t.Parallel()
-		nav, context := pageNavigation(&tokenData{layoutData: layoutData{Page: "api-tokens"}, TokenKind: "user"})
+		nav, context := pageNavigation(&tokenData{Page: "api-tokens", TokenKind: "user"})
 		assert.Empty(t, nav)
 		assert.Equal(t, "Account / API tokens", context)
 	})
