@@ -26,6 +26,24 @@ Personal tokens cannot exceed the owner's current access or token scope. Externa
 
 Each group has an immutable UUID, an editable display name and a unique automatically generated browser slug. Browser links use readable names such as `/groups/hq/signals`; REST API requests continue to use UUIDs. Slugs are lowercase ASCII letters, digits and hyphens, with numeric suffixes for collisions. Renaming a group does not change its slug. Existing UUID-based browser bookmarks redirect after authorization. Signal and receiver browser slugs are generated in their own group (global receivers have a separate namespace). A signal move preserves its browser slug when available, otherwise a suffix is assigned. Ping aliases and UUIDs remain independent of browser URLs.
 
+### How identifiers are resolved
+
+The same signal can be reached through three independent interfaces. The browser slug is scoped to the group, the REST API uses immutable IDs, and the ping alias is globally unique.
+
+```mermaid
+flowchart TB
+    Browser["Browser: /groups/hq/signals/snapraid"] --> BrowserAuth["Browser session and group access"]
+    BrowserAuth --> Slug["Resolve group and signal slugs"]
+    API["REST API: group UUID and signal UUID"] --> APIAuth["API principal and scope checks"]
+    APIAuth --> ID["Look up immutable IDs"]
+    Ping["Ping: UUID or ping alias"] --> PingAuth["Resolve signal and verify its ping credential if required"]
+    Slug --> DB[("PostgreSQL: immutable resource IDs")]
+    ID --> DB
+    PingAuth --> DB
+```
+
+Legacy UUID browser links resolve within the authorized group and redirect to the canonical slug URL. Browser paths are not API paths, and the browser slug need not match the ping alias. Moving or renaming a signal does not invalidate its permanent ping UUID.
+
 ## Group dashboards and signal transfers
 
 The **All groups** dashboard shows only accessible groups. Group-specific URLs identify the scope independently of browser session preferences. Permanent ping identifiers are generated as random UUIDs and cannot be changed. Use **Move** in the signal editor to choose another group you manage and select its receivers in a dialog. Move is disabled when no other eligible group exists. Unsaved editor changes must be explicitly discarded before moving. A transfer preserves the ping URL, token, schedule, state and history; keeps global receivers; and detaches old group receivers and their pending deliveries. Deliveries already in flight may complete before the transfer commits. Rotate the ping token after transfer if former members must no longer be able to authenticate pings.

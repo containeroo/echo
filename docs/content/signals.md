@@ -16,6 +16,40 @@ The cron editor automatically previews the next three scheduled pings and their 
 
 New signals remain Waiting until the first ping unless **Save and start now** is selected.
 
+### Interval schedules
+
+An interval is relative to the last accepted schedule check-in. For a success-only job, that is the successful ping. For an execution with a start report, it is the start. An armed signal without a report uses its arming time.
+
+For example, with an interval of `1h` and grace of `5m`:
+
+```mermaid
+flowchart TB
+    A["10:00 - First check-in or arm signal"] --> B["11:00 - Next expected check-in"]
+    B --> C{"Report received before 11:05?"}
+    C -->|Yes| D["Advance interval from report time"]
+    C -->|No| E["11:05 - Missing"]
+    D --> F["Next deadline = check-in + 1h + 5m"]
+    E --> G["Record Missing and notify eligible receivers"]
+```
+
+A successful standalone ping at 10:58 would move the next expected ping to 11:58, with a deadline of 12:03. The diagram shows the deadline path when no earlier report has already advanced the schedule. An explicit failure or execution timeout can mark the signal Missing before grace expires.
+
+### Cron schedules
+
+Cron uses calendar occurrences rather than a rolling interval. With `0 2 * * *`, timezone `UTC` and grace of `15m`, the daily scheduled check-in is at 02:00 UTC.
+
+```mermaid
+flowchart TB
+    A["02:00 UTC - Scheduled occurrence"] --> B["Grace window until 02:15"]
+    B --> C{"Check-in before 02:15?"}
+    C -->|"Yes, e.g. 02:07"| D["Next cron occurrence: tomorrow 02:00"]
+    C -->|No| E["02:15 - Missing"]
+    E --> F["Record Missing and notify eligible receivers"]
+    D --> G["Next deadline: tomorrow 02:15"]
+```
+
+A check-in at 02:07 does not move tomorrow's occurrence to 02:07. Echo calculates the next matching cron occurrence after the accepted report or arming time. The configured timezone determines calendar occurrences, including daylight-saving transitions. The grace period is added to each occurrence.
+
 ## Signal states
 
 | State   | Meaning                                                                                               |
@@ -23,6 +57,21 @@ New signals remain Waiting until the first ping unless **Save and start now** is
 | Waiting | The signal is not armed and has not received its first ping.                                          |
 | Active  | The signal is armed and the expected deadline plus grace period has not expired.                      |
 | Missing | A failure was reported explicitly, a runtime limit was exceeded, or the expected deadline plus grace period expired without a report. |
+
+### Health transitions
+
+```mermaid
+flowchart TB
+    W[Waiting] -->|"Arm, start or success"| A[Active]
+    W -->|"Explicit failure"| M[Missing]
+    A -->|"Expected check-in plus grace expires"| M
+    A -->|"Failure or runtime timeout"| M
+    A -->|"Accepted start or success"| A
+    M -->|"Successful standalone ping or eligible run recovery"| A
+    M -->|"Start or repeated failure"| M
+```
+
+This describes health transitions, not the execution outcome. A start alone does not restore an outage. A late standalone success can record a Missing event and a restoration in the same transaction if the scheduler has not recorded the missed deadline yet. See [Maximum runtime and scheduling](#maximum-runtime-and-scheduling) for correlated recovery.
 
 Both `GET /ping/{id}` (plain curl) and `POST /ping/{id}` return `200 OK` with the plain-text body `OK` on success. Unknown slugs return `404 Not found`, invalid credentials return `401 Unauthorized`, and unsupported methods (including HEAD) return `405 Method not allowed`, all as plain text. POST is recommended for scheduled jobs because GET can be triggered by link scanners or prefetchers; enable bearer authentication for sensitive signals. A successful uncorrelated ping received after a signal was missing records a **Signal restored** event and queues a notification. Correlated execution recovery follows the rules below. Signal restored is an event, not a fourth state.
 
@@ -77,6 +126,27 @@ exit "$status"
 
 For a secured signal, include `-H "Authorization: Bearer ${ECHO_PING_TOKEN}"` in both requests. With no run ID, only one implicit execution can be open at a time. Duplicate unkeyed starts while it is open are ignored; a completion closes that execution. Repeated standalone pings cannot be deduplicated without an ID. After an implicit timeout, unkeyed completions are ignored until a new implicit start (or until the terminal row is pruned). Use explicit IDs whenever runs may overlap or delayed completion reports are possible.
 
+### Execution lifecycle
+
+Each explicit run ID identifies one execution within a signal. Use distinct IDs for overlapping jobs. The diagram assumes valid, authorized reports and a previously unused run ID.
+
+```mermaid
+flowchart TB
+    A["Receive /start with run ID"] --> B["Open running execution and advance schedule"]
+    B --> C["Capture maximum runtime deadline if enabled"]
+    C --> D{"First terminal event"}
+    D -->|"Success or exit code 0"| S["Succeeded"]
+    D -->|"Failure or nonzero exit code"| F["Failed"]
+    D -->|"Runtime deadline reached"| T["Timed out"]
+    S --> E["Record completion and measured runtime"]
+    F --> E
+    T --> H["Record timeout and failure reason"]
+    E --> I["Update signal health"]
+    H --> I
+```
+
+A duplicate start leaves an open execution unchanged. A retained explicit run ID that is already terminal is not reopened by another start or completion. A completion without a start creates a terminal execution without a measured runtime. If no maximum runtime is configured, an unfinished run has no runtime deadline.
+
 ### Maximum runtime and scheduling
 
 Set **Maximum runtime** independently of grace, e.g. `2h`. Empty or `0s` disables runtime deadlines. The limit is captured when each run starts, so editing it affects future runs, not already-running executions. With runtime monitoring enabled, every unfinished execution has its own deadline, including when the signal is already Missing. A completion after timeout does not replace the recorded timeout. The scheduler wakes when the next schedule or run deadline changes; it does not poll.
@@ -84,6 +154,40 @@ Set **Maximum runtime** independently of grace, e.g. `2h`. Empty or `0s` disable
 For start-based monitoring, a start satisfies the scheduled check-in and advances the next expected start. A matching completion updates the last successful ping but does not advance that start-based schedule. The next expected start is still monitored while earlier executions run, allowing overlapping jobs. Without a start, successful completion retains the original success-only scheduling behavior.
 
 Running and Late (within grace) are activity indicators, independent of the Waiting, Active and Missing health states. A start never restores an outage. A successful correlated run restores a Missing signal only if it started after the latest failure and the next expected check-in has not already expired. An older concurrent success cannot conceal a newer failure. An uncorrelated success-only report retains its existing recovery semantics.
+
+### Schedule deadlines and runtime deadlines
+
+For an interval of `1h`, grace of `5m` and maximum runtime of `20m`, a start at 10:00 creates two independent obligations:
+
+```mermaid
+flowchart TB
+    Start["10:00 - Start accepted"] --> Schedule["Schedule: next start expected at 11:00"]
+    Start --> Runtime["Run: finish before 10:20"]
+    Schedule --> Grace["Grace until 11:05"]
+    Grace --> Miss["No next start: Missing at 11:05"]
+    Runtime --> Completion{"Completion before 10:20?"}
+    Completion -->|Yes| Finish["Record success or failure and runtime"]
+    Completion -->|No| Timeout["Timed out: Missing at 10:20"]
+```
+
+A successful completion at 10:12 records a 12-minute runtime but does not shift the next expected start to 11:12. If the next start arrives while an earlier execution is still running, its own runtime deadline is independent. The earliest pending deadline wakes the scheduler; already alerting signals still have their outstanding runtime deadlines monitored.
+
+### Recovery after a failed execution
+
+A successful execution with a matching start updates the last successful ping, but restores Missing health only when both recovery conditions are satisfied.
+
+```mermaid
+flowchart TB
+    A["Successful completion of a started run"] --> B{"Signal Missing after checking schedule?"}
+    B -->|No| C["Record successful execution"]
+    B -->|Yes| D{"Run started after outage start and latest failure?"}
+    D -->|No| E["Keep Missing; record successful execution"]
+    D -->|Yes| F{"Next expected check-in still within deadline?"}
+    F -->|No| E
+    F -->|Yes| G["Restore Active and notify eligible receivers"]
+```
+
+This prevents an older concurrent run from hiding a newer failure. An uncorrelated success-only ping instead follows the original recovery rules. A terminal run ID cannot be used to undo its timeout.
 
 ### Execution history and statistics
 

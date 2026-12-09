@@ -14,7 +14,7 @@ flowchart TB
         App --> Router[Application ServeMux]
         Router --> Web[Browser routes]
         Router --> JSON[JSON API routes]
-        Router --> Ping[Ping and failure routes]
+        Router --> Ping[Ping and execution routes]
 
         Web --> Auth[Principal authentication and authorization]
         JSON --> Auth
@@ -68,9 +68,48 @@ Ping routes use their own signal credential rather than a browser or API princip
 
 ## Lifecycle and delivery
 
-Signals start Waiting or are armed immediately. The scheduler records a Missing transition when a deadline plus grace period expires. An explicit failure ping uses the same transition. A successful ping restores an alerting signal. PostgreSQL stores events and queues notifications; repeated failures while Missing do not create duplicate transitions.
+Signals start Waiting or are armed immediately. The scheduler records a Missing transition when a schedule deadline plus grace period expires or an execution exceeds its runtime limit. Explicit failures also mark a signal Missing. Standalone successful pings restore an alerting signal; successful correlated executions must satisfy the recovery rules described in [Signals](signals.md#recovery-after-a-failed-execution). PostgreSQL stores execution outcomes and events and queues notifications for eligible Missing and Restored transitions. Repeated failures while Missing do not create duplicate Missing transitions.
+
+### Event-driven scheduling
+
+```mermaid
+flowchart TB
+    A["Replica acquires worker advisory lock"] --> B["Listen for committed schedule changes"]
+    B --> C["Process overdue schedule and runtime deadlines"]
+    C --> D["Read earliest pending deadline from PostgreSQL"]
+    D --> E{"Pending deadline?"}
+    E -->|Yes| F["Wait for timer, notification or cancellation"]
+    E -->|No| G["Wait for notification or cancellation"]
+    F -->|"Timer or notification"| C
+    G -->|Notification| C
+    F -->|Cancellation| H["Stop worker session"]
+    G -->|Cancellation| H
+```
+
+Schedule deadlines are considered for signals not already alerting; runtime deadlines are considered for every unfinished run with a limit. When there is no pending deadline the timer case is disabled. A committed change wakes the worker so it recalculates its next timer. A storage error triggers a short backoff before another cycle. Pings and deadline processing use the same signal row lock, so an overdue completion cannot overwrite an already expired execution.
 
 The elected worker wakes on PostgreSQL notifications or deadlines. The configurable delivery pool fans out notifications to independent loops; PostgreSQL leases serialize each receiver while allowing unrelated receivers to progress concurrently. Each lease remains transactional through the external send. Failed notifications are recorded and retried according to the configured budget. A committed failure does not pause unrelated deliveries; only storage or worker errors trigger the worker error backoff. A crash between delivery and its database commit can repeat a notification. The same event/receiver delivery retains its idempotency key.
+
+### Notification delivery and retries
+
+```mermaid
+flowchart TB
+    A["Missing or Restored transition"] --> B{"Receiver assigned, enabled and opted into event?"}
+    B -->|No| C["Keep event history without delivery"]
+    B -->|Yes| D["Commit event and queue entry together"]
+    D --> E["Wake delivery workers"]
+    E --> F["Lease earliest eligible event for a receiver"]
+    F --> G["Decrypt settings and resolve scoped secrets"]
+    G --> H["Render and send webhook or email"]
+    G -->|"Resolution failed"| I{"Retry budget remaining?"}
+    H -->|"Accepted"| J["Persist delivered outcome"]
+    H -->|"Failed"| I
+    I -->|Yes| K["Persist attempt and next retry deadline"]
+    I -->|No| L["Persist exhausted outcome"]
+    K -->|"Retry due"| F
+```
+
+The event and its queued notifications are committed together. Workers process notifications in event order for each receiver, while unrelated receivers can proceed concurrently. Storage failures roll back the attempt transaction; if the external request already succeeded, a retry may repeat it. The stable delivery ID lets webhook consumers deduplicate attempts. See [Operations](operations.md#delivery-policy) for retry settings and [History and availability](history.md) for attempt history.
 
 ## Web UI
 
