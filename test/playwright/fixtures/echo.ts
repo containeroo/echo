@@ -2,7 +2,7 @@ import { test as base, expect } from "@playwright/test";
 import { withEchoStack, type AuthMode, type EchoStack } from "./stack";
 import { setup, seed } from "./seed";
 
-// Allow the disposable Docker build and startup to finish.
+// Allow the disposable stack startup and teardown to finish.
 const STACK_FIXTURE_TIMEOUT_MS = 600_000;
 
 // Each test gets a fresh application and browser session; screenshots and E2E tests share the setup.
@@ -15,8 +15,8 @@ export const test = base.extend<{
   authMode: ["local", { option: true }],
   registration: [true, { option: true }],
   stack: [
-    async ({ authMode, registration }, use) => {
-      await withEchoStack(use, authMode, registration);
+    async ({ authMode, registration }, use, testInfo) => {
+      await withEchoStack(use, authMode, registration, () => testInfo.status !== testInfo.expectedStatus);
     },
     { timeout: STACK_FIXTURE_TIMEOUT_MS },
   ],

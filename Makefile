@@ -17,6 +17,8 @@ NPM ?= npm
 NPX ?= npx
 NODE_DEPS := node_modules/.echo-installed
 FRONTEND_BUNDLE := web/static/js/app.js web/static/js/scalar.js web/static/js/api-reference.js
+FRONTEND_STAMP := web/static/js/.echo-built
+FRONTEND_SOURCES := $(shell find web/src -type f -o -type d)
 
 SETUP_TOKEN ?= development-setup-token-0123456789abcdef
 
@@ -61,6 +63,7 @@ GO_PACKAGES := ./cmd/... ./internal/... ./docs/... ./icons/... ./templates/... .
 BUILD_VERSION ?= dev
 LDFLAGS ?= -s -w -X main.Version=$(BUILD_VERSION)
 RUN_ARGS ?=
+E2E_ARGS ?=
 
 ## Development
 
@@ -151,7 +154,7 @@ vet: frontend ## Run Go static analysis.
 
 .PHONY: clean
 clean: ## Clean generated application files.
-	rm -f $(BINARY) coverage.out coverage.html $(FRONTEND_BUNDLE)
+	rm -f $(BINARY) coverage.out coverage.html $(FRONTEND_BUNDLE) $(FRONTEND_STAMP)
 
 ##@ Documentation
 
@@ -193,7 +196,13 @@ test-reliability: ## Run race-enabled tests against an isolated PostgreSQL datab
 	sh test/reliability.sh
 
 .PHONY: test-frontend
-test-frontend: typecheck frontend ## Type-check and build the frontend.
+test-frontend: frontend typecheck-playwright ## Type-check the application and browser tests.
+
+.PHONY: check
+check: test lint ## Run unit tests, frontend checks and linting.
+
+.PHONY: check-all
+check-all: check test-reliability test-e2e ## Run every test suite and linting.
 
 .PHONY: cover
 cover: frontend ## Display Go test coverage.
@@ -203,7 +212,7 @@ cover: frontend ## Display Go test coverage.
 ##@ Assets
 
 .PHONY: screenshots
-screenshots: playwright typecheck ## Generate documentation screenshots against an isolated Echo stack.
+screenshots: playwright typecheck-playwright ## Generate documentation screenshots against an isolated Echo stack.
 	$(NPM) run screenshots
 
 .PHONY: playwright
@@ -211,16 +220,16 @@ playwright: node-deps ## Install Playwright Chromium.
 	$(NPX) --no-install playwright install chromium
 
 .PHONY: test-e2e
-test-e2e: playwright typecheck ## Run browser integration tests.
-	$(NPM) run test:e2e
+test-e2e: playwright typecheck-playwright ## Run browser integration tests (E2E_ARGS for filters and options).
+	$(NPM) run test:e2e -- $(E2E_ARGS)
 
 .PHONY: test-e2e-auth
-test-e2e-auth: playwright typecheck ## Run trusted-proxy and Keycloak OIDC browser integration tests.
-	$(NPM) run test:e2e -- proxy-auth.spec.ts oidc-auth.spec.ts
+test-e2e-auth: playwright typecheck-playwright ## Run trusted-proxy and Keycloak OIDC browser integration tests.
+	$(NPM) run test:e2e -- proxy-auth.spec.ts oidc-auth.spec.ts $(E2E_ARGS)
 
 .PHONY: test-e2e-ui
-test-e2e-ui: playwright typecheck ## Open the interactive Playwright test runner.
-	$(NPM) run test:e2e:ui
+test-e2e-ui: playwright typecheck-playwright ## Open the interactive Playwright test runner.
+	$(NPM) run test:e2e:ui -- $(E2E_ARGS)
 
 ##@ Frontend
 
@@ -231,9 +240,19 @@ $(NODE_DEPS): package.json package-lock.json
 .PHONY: node-deps
 node-deps: $(NODE_DEPS) ## Install pinned frontend and Playwright dependencies.
 
-.PHONY: frontend
-frontend: node-deps ## Type-check and bundle the embedded frontend.
+# Rebuild if a generated asset is missing, even when the stamp still exists.
+ifneq ($(words $(wildcard $(FRONTEND_BUNDLE))),$(words $(FRONTEND_BUNDLE)))
+.PHONY: frontend-missing
+$(FRONTEND_STAMP): frontend-missing
+endif
+
+# The source directories are prerequisites too, so deleting a file invalidates the stamp.
+$(FRONTEND_STAMP): $(NODE_DEPS) $(FRONTEND_SOURCES) package.json tsconfig.json Makefile
 	$(NPM) run build
+	@touch "$@"
+
+.PHONY: frontend
+frontend: $(FRONTEND_STAMP) ## Type-check and bundle the embedded frontend when changed.
 
 .PHONY: frontend-watch
 frontend-watch: node-deps ## Rebuild frontend assets as TypeScript changes (restart Go to re-embed).
@@ -242,6 +261,10 @@ frontend-watch: node-deps ## Rebuild frontend assets as TypeScript changes (rest
 .PHONY: typecheck
 typecheck: node-deps ## Check frontend and Playwright TypeScript.
 	$(NPM) run typecheck
+
+.PHONY: typecheck-playwright
+typecheck-playwright: node-deps ## Type-check the browser test code.
+	$(NPX) --no-install tsc -p test/playwright/tsconfig.json
 
 .PHONY: web
 web: frontend ## Build embedded frontend assets.

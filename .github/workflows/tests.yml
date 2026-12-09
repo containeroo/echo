@@ -65,15 +65,8 @@ jobs:
           node-version: "26"
           cache: npm
 
-      - name: Run Unit Tests
-        run: |
-          make test
-
-      - name: Run Go linters
-        run: make lint-go
-
-      - name: Run reliability tests with race detector
-        run: make test-reliability
+      - name: Run checks and reliability tests
+        run: make check test-reliability
 
   auth-e2e:
     name: Authentication E2E (proxy and Keycloak OIDC)

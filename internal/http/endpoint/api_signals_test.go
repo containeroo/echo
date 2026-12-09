@@ -121,9 +121,9 @@ func TestSignalView(t *testing.T) {
 			PingTokenHash:     []byte("private"),
 			Receivers:         []string{"receiver"},
 			DisabledReceivers: []string{"receiver"},
-		}
-		record.ExpectedEvery = 24 * time.Hour
-		record.GracePeriod = 30 * time.Minute
+
+			ExpectedEvery: 24 * time.Hour,
+			GracePeriod:   30 * time.Minute}
 		encoded, err := json.Marshal(signalView(record))
 		require.NoError(t, err)
 
@@ -134,9 +134,9 @@ func TestSignalView(t *testing.T) {
 	t.Run("preserves cron response contract and empty labels", func(t *testing.T) {
 		t.Parallel()
 
-		record := signal.Record{ID: "id"}
-		record.Cron = "0 8 * * 1"
-		record.Timezone = "UTC"
+		record := signal.Record{ID: "id",
+			Cron:     "0 8 * * 1",
+			Timezone: "UTC"}
 		encoded, err := json.Marshal(signalView(record))
 		require.NoError(t, err)
 

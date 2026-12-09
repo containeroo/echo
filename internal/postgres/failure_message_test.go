@@ -18,7 +18,7 @@ func TestFailureMessagePersistence(t *testing.T) {
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Messages"))
 		r := createReceiver(t, s, ctx, signal.Receiver{Name: "Ops", Kind: signal.ReceiverWebhook})
-		m := createSignal(t, s, ctx, signal.Record{Title: "Backup", Schedule: signal.Schedule{ExpectedEvery: time.Hour}, Receivers: []string{r.ID}, FailureMessages: true})
+		m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour, Receivers: []string{r.ID}, FailureMessages: true})
 		assert.True(t, m.FailureMessages)
 		report := signal.RunReport{Action: signal.RunFailure, ID: runA, FailureMessage: "Disk full"}
 		require.NoError(t, s.ReportExecution(ctx, m.ID, "", report))
@@ -52,7 +52,7 @@ func TestFailureMessagePersistence(t *testing.T) {
 		ctx := scoped(t, "admin", createGroup(t, s, "Disabled messages"))
 		token, err := security.Generate()
 		require.NoError(t, err)
-		m := createSignal(t, s, ctx, signal.Record{Title: "Backup", Schedule: signal.Schedule{ExpectedEvery: time.Hour}, Secure: true, PingTokenHash: security.Digest(token)})
+		m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour, Secure: true, PingTokenHash: security.Digest(token)})
 		report := signal.RunReport{Action: signal.RunFailure, FailureMessage: "Do not retain this"}
 		require.ErrorIs(t, s.ReportExecution(ctx, m.ID, "", report), signal.ErrUnauthorized)
 		require.NoError(t, s.ReportExecution(ctx, m.ID, token, report))
@@ -71,7 +71,7 @@ func TestFailureMessagePersistence(t *testing.T) {
 		t.Parallel()
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Paused messages"))
-		m := createSignal(t, s, ctx, signal.Record{Title: "Backup", Schedule: signal.Schedule{ExpectedEvery: time.Hour}, FailureMessages: true})
+		m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour, FailureMessages: true})
 		require.NoError(t, s.PauseSignal(ctx, m.ID, signal.PauseRequest{Mode: signal.PauseManual}))
 		require.NoError(t, s.ReportExecution(ctx, m.ID, "", signal.RunReport{Action: signal.RunFailure, FailureMessage: "Disk full"}))
 		state, err := s.Signal(ctx, m.ID)

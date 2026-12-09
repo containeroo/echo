@@ -6,7 +6,10 @@ const TEST_TIMEOUT_MS = 120_000;
 export default defineConfig({
   testDir: "./test/playwright",
   timeout: TEST_TIMEOUT_MS,
-  workers: 1,
+  globalSetup: "./test/playwright/global-setup.ts",
+  // Keep CI memory usage bounded while allowing faster local runs.
+  workers: process.env.CI ? 2 : 4,
+  fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   reporter: "list",
   use: {
@@ -22,6 +25,8 @@ export default defineConfig({
   projects: [
     {
       name: "screenshots",
+      fullyParallel: false,
+      workers: 1,
       testMatch: "**/screenshots/*.spec.ts",
       use: { trace: "off" },
     },

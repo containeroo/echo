@@ -15,6 +15,8 @@ Set `ECHO_TEST_DATABASE_URL` to exercise the PostgreSQL integration tests. CI su
 ```sh
 make run          # Start PostgreSQL and Echo on assigned local ports
 make test         # Go tests and TypeScript checks
+make check        # Unit tests, frontend checks and linting
+make check-all    # All checks, PostgreSQL reliability and browser tests
 make test-reliability # Race-enabled tests with disposable PostgreSQL
 make lint         # Go lint and frontend type checking
 make fmt          # Format Go and frontend source
@@ -80,10 +82,21 @@ make frontend
 make frontend-watch  # Rebuild on edits; restart Echo to re-embed changes
 make typecheck       # Frontend and Playwright strict TypeScript checking
 make test-e2e        # Browser integration tests in isolated Compose stacks
+make test-e2e E2E_ARGS="pause.spec.ts --workers=1" # Run a focused test file
 make test-e2e-ui     # Interactive Playwright runner
 ```
 
+The Makefile reuses the generated frontend bundle until its source files, build configuration or installed dependencies change. `make clean` removes the bundle and build stamp. `make check` shares prerequisites across tests and linting; `make check-all` adds the reliability and browser suites. The E2E targets type-check the test code on the host and build the application inside Docker, rather than building the host frontend again.
+
 Docker builds the frontend in a separate Node.js stage. The final runtime image and release binaries need no Node.js installation. Playwright is not part of the runtime.
+
+## Browser test isolation and performance
+
+Playwright builds a uniquely tagged Echo image once in global setup and removes it in global teardown. Every test still starts its own Compose project, PostgreSQL database volume, application and browser context. Tests can run in parallel without sharing persisted application state or credentials. The suite reserves loopback ports across its workers to avoid allocating the same port twice. Docker output is quiet during ordinary stack startup and cleanup; failed commands include their output and failed tests print service logs.
+
+Local runs default to four workers and CI to two. Override the count with `make test-e2e E2E_ARGS="--workers=2"` or use `E2E_ARGS="--workers=1"` for debugging. Screenshots remain non-parallel. OIDC and proxy tests retain their separate authentication stacks. If Docker runs short of memory, lower the worker count. In Playwright UI mode, rerun global setup (after global teardown) or restart the UI session after changing application code, so tests use a newly built image.
+
+Execution tests advance Playwright's browser clock to exercise periodic refresh without real-time sleeps; the real backend still receives the same HTTP reports. Other tests reload explicitly when they only need to verify persisted state.
 
 ## Authentication E2E tests
 
@@ -112,6 +125,6 @@ Keep `docs/openapi.yaml` synchronized with the actual REST routes and schemas. T
 
 Run `make screenshots` from the repository root to regenerate documentation screenshots in `docs/assets/`. The dashboard image is used by the root README. It requires Node.js, npm, and Docker Compose. Playwright installs its own Chromium browser; the screenshot target does not require a separately running Echo instance.
 
-The TypeScript Playwright fixtures under `test/playwright/` build the current application in a uniquely named Compose project with its own PostgreSQL volume and loopback port. It creates a temporary administrator, seeds example groups, receivers and signals via the actual API, and sends success and failure pings. Playwright captures the real dashboard, signal overview and configuration, receiver configuration, a rendered notification preview, expanded delivery history and maintenance after the relevant controls and assets load. The preview does not send a notification. Example receiver destinations point to the isolated application's own health endpoint; no external notification services are contacted. The fixture removes its containers and database volume when finished, leaving the development database untouched.
+The TypeScript Playwright fixtures under `test/playwright/` reuse the image built in global setup and run the current application in a uniquely named Compose project with its own PostgreSQL volume and loopback port. It creates a temporary administrator, seeds example groups, receivers and signals via the actual API, and sends success and failure pings. Playwright captures the real dashboard, signal overview and configuration, receiver configuration, a rendered notification preview, expanded delivery history and maintenance after the relevant controls and assets load. The preview does not send a notification. Example receiver destinations point to the isolated application's own health endpoint; no external notification services are contacted. The fixture removes its containers and database volume when finished, leaving the development database untouched.
 
 The generated files are `dashboard.png`, `signal-overview.png`, `signal-configuration.png`, `receiver-configuration.png`, `notification-preview.png`, `history.png` and `maintenance.png`. Review the images before committing them. Each existing image is replaced only after its capture succeeds.

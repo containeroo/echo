@@ -1,11 +1,10 @@
 import { randomBytes } from "node:crypto";
-import { spawn } from "node:child_process";
 import { createServer } from "node:net";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
+import { docker, root } from "./docker";
 
 // Maximum time allowed for the setup page to appear.
 const SETUP_TIMEOUT_MS = 90_000;
@@ -33,10 +32,26 @@ export interface EchoStack {
   issuer?: string;
 }
 
-const root = fileURLToPath(new URL("../../..", import.meta.url));
+// Reserve a free loopback port for the entire suite, preventing reuse by another worker.
+async function freePort(...excluded: number[]): Promise<number> {
+  const directory = process.env.ECHO_PLAYWRIGHT_PORTS;
+  if (!directory) throw new Error("Playwright global setup has not run");
 
-// Allocate a loopback port for the isolated Compose instance.
-async function freePort(): Promise<number> {
+  for (;;) {
+    const port = await availablePort();
+    if (excluded.includes(port)) continue;
+    try {
+      // The atomic directory creation coordinates independent worker processes.
+      await mkdir(join(directory, String(port)));
+      return port;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+    }
+  }
+}
+
+// Ask the operating system for an unused TCP port on the loopback interface.
+async function availablePort(): Promise<number> {
   const server = createServer();
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);
@@ -54,35 +69,17 @@ async function freePort(): Promise<number> {
   }
 }
 
-// Run a command in the disposable project, keeping build output visible.
+// Run Compose for one isolated stack, printing service logs only when requested.
 function compose(
   project: string,
   env: NodeJS.ProcessEnv,
   mode: AuthMode,
   ...args: string[]
 ): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const files = ["-f", "test/playwright/compose.yaml"];
-    if (mode !== "local")
-      files.push("-f", `test/playwright/compose.${mode}.yaml`);
-    const child = spawn(
-      "docker",
-      ["compose", ...files, "-p", project, ...args],
-      {
-        cwd: root,
-        env,
-        stdio: "inherit",
-      },
-    );
-    child.once("error", reject);
-    child.once("exit", (code, signal) => {
-      if (code === 0) resolve();
-      else
-        reject(
-          new Error(`Docker Compose ${args[0]} failed (${code ?? signal})`),
-        );
-    });
-  });
+  const files = ["-f", "test/playwright/compose.yaml"];
+  if (mode !== "local")
+    files.push("-f", `test/playwright/compose.${mode}.yaml`);
+  return docker(["compose", ...files, "-p", project, ...args], env, args[0] !== "logs");
 }
 
 // Wait for the real setup page to be available.
@@ -108,7 +105,9 @@ export async function withEchoStack(
   use: (stack: EchoStack) => Promise<void>,
   mode: AuthMode = "local",
   registration = true,
+  failed: () => boolean = () => false,
 ): Promise<void> {
+  if (!process.env.ECHO_PLAYWRIGHT_IMAGE) throw new Error("Playwright global setup has not run");
   const project = `echo-playwright-${randomBytes(PROJECT_SUFFIX_BYTES).toString("hex")}`;
   const port = await freePort();
   const stack: EchoStack = {
@@ -127,12 +126,12 @@ export async function withEchoStack(
   let started = false;
   try {
     if (mode === "proxy") {
-      const proxyPort = await distinctPort(port);
+      const proxyPort = await freePort(port);
       stack.origin = `http://127.0.0.1:${proxyPort}`;
       env.E2E_PROXY_PORT = String(proxyPort);
     }
     if (mode === "oidc") {
-      const keycloakPort = await distinctPort(port, 8080, 8081);
+      const keycloakPort = await freePort(port, 8080, 8081);
       stack.issuer = `http://127.0.0.1:${keycloakPort}/realms/echo-e2e`;
       env.E2E_KEYCLOAK_PORT = String(keycloakPort);
       env.E2E_OIDC_ISSUER = stack.issuer;
@@ -146,10 +145,12 @@ export async function withEchoStack(
       );
     }
     started = true;
-    await compose(project, env, mode, "up", "--build", "-d");
+    await compose(project, env, mode, "up", "--no-build", "-d");
     await waitForSetup(stack.origin);
     if (stack.issuer) await waitForOIDC(stack.issuer);
     await use(stack);
+    // Playwright reports assertion failures through testInfo during fixture teardown.
+    if (failed()) await compose(project, env, mode, "logs", "--no-color", "--tail=100").catch(() => {});
   } catch (error) {
     if (started) {
       await compose(project, env, mode, "logs", "--no-color", "--tail=100").catch(() => {});
@@ -161,14 +162,6 @@ export async function withEchoStack(
     } finally {
       if (realmDir) await rm(realmDir, { recursive: true, force: true });
     }
-  }
-}
-
-// Avoid allocating the same port for two services in one stack.
-async function distinctPort(...excluded: number[]): Promise<number> {
-  for (;;) {
-    const port = await freePort();
-    if (!excluded.includes(port)) return port;
   }
 }
 

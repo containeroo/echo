@@ -1,6 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { test, expect } from "../fixtures/echo";
 
+// Install the clock before the dashboard fixture navigates to the application.
+test.beforeEach(async ({ page }) => {
+  await page.clock.install();
+});
+
 test("track concurrent runs and display execution statistics", async ({ page, stack, dashboard: _dashboard }) => {
   const backup = page.getByRole("link", { name: "Database backup", exact: true });
   await backup.click();
@@ -23,8 +28,10 @@ test("track concurrent runs and display execution statistics", async ({ page, st
   await expect(history.getByText("Running", { exact: true })).toHaveCount(2);
   expect((await page.request.post(`${stack.origin}${path}/9?rid=${other}`)).status()).toBe(200);
   expect((await page.request.post(`${stack.origin}${path}/0?rid=${rid}`)).status()).toBe(200);
-  // Outcomes must arrive through live refresh without manually reloading the page.
-  await expect(page.getByText("Non-zero exit code (9)", { exact: true }).first()).toBeVisible({ timeout: 20_000 });
+  // Advance the actual browser refresh timer without waiting ten real seconds.
+  await page.waitForLoadState("load");
+  await page.clock.fastForward(10_000);
+  await expect(page.getByText("Non-zero exit code (9)", { exact: true }).first()).toBeVisible();
   await expect(history.getByText("Failed", { exact: true })).toBeVisible();
   await expect(history.getByText("Success", { exact: true }).first()).toBeVisible();
   await history.getByRole("link", { name: "24h", exact: true }).click();
@@ -37,7 +44,9 @@ test("track concurrent runs and display execution statistics", async ({ page, st
   await expect(details).toHaveAttribute("open", "");
   const later = randomUUID();
   expect((await page.request.post(`${stack.origin}${path}/start?rid=${later}`)).status()).toBe(200);
-  await expect(history.getByText("Running", { exact: true })).toHaveCount(1, { timeout: 20_000 });
+  await page.waitForLoadState("load");
+  await page.clock.fastForward(10_000);
+  await expect(history.getByText("Running", { exact: true })).toHaveCount(1);
   await expect(details).toHaveAttribute("open", "");
   await page.reload();
   await expect(history.getByRole("link", { name: "24h", exact: true })).toHaveAttribute("aria-current", "true");

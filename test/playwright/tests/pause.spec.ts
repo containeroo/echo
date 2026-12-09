@@ -17,7 +17,9 @@ test("pause a signal until the next ping and resume manually", async ({ page, st
   await page.getByRole("button", { name: "Pause", exact: true }).click();
   await expect(page.locator(".signal-detail-title .status")).toHaveText("Paused");
   expect((await page.request.post(`${stack.origin}${path}`)).status()).toBe(200);
-  await expect(page.locator(".signal-detail-title .status")).toHaveText("Active", { timeout: 20_000 });
+  // Execution tests cover automatic refresh; verify persisted resume state directly.
+  await page.reload();
+  await expect(page.locator(".signal-detail-title .status")).toHaveText("Active");
   await page.getByRole("navigation", { name: "Signal details" }).getByRole("link", { name: "Activity", exact: true }).click();
   await expect(page.getByText("Monitoring paused", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("Monitoring resumed", { exact: true }).first()).toBeVisible();

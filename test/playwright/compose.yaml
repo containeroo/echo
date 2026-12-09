@@ -15,8 +15,8 @@ services:
       - database:/var/lib/postgresql
 
   echo:
-    build:
-      context: ../..
+    image: ${ECHO_PLAYWRIGHT_IMAGE:?Run Playwright global setup first}
+    pull_policy: never
     depends_on:
       postgres:
         condition: service_healthy
