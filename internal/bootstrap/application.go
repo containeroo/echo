@@ -44,7 +44,12 @@ func NewApplication(
 
 	return &Application{
 		identity: identity,
-		signals:  signal.New(infrastructure.store, notification.Validate, infrastructure.metrics, infrastructure.icons),
+		signals: signal.New(
+			infrastructure.store,
+			notification.Validate,
+			infrastructure.metrics,
+			infrastructure.icons,
+		),
 	}, nil
 }
 

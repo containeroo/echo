@@ -1,4 +1,5 @@
 {{define "content"}}
+  {{$tab := or .DetailTab "overview"}}
   {{with .HistorySignal}}
     <div
       class="
@@ -9,7 +10,7 @@
       <div>
         <p class="eyebrow"><a href="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals">{{.GroupName}} / Signals</a>
         </p>
-        <div class="signal-detail-title">
+        <div class="signal-detail-title" data-signal-live="title">
           <h1>{{.Title}}</h1>
           <span
             class="
@@ -23,9 +24,9 @@
               "
             ></i>{{.Status.Label}}</span>
           {{if .Late}}<span class="execution-late">Late · within grace</span>{{end}}
-          {{if .RunningCount}}<span class="execution-running">{{.RunningCount}} running</span>{{end}}
+          {{if .RunningCount}}<span class="execution-running">{{.RunningCount}} running{{if .RunningSince}} · <time data-run-elapsed datetime="{{.RunningSince.UTC.Format "2006-01-02T15:04:05Z07:00"}}">{{.ElapsedRuntime .ObservedAt}}</time>{{end}}</span>{{end}}
         </div>
-        {{if .FailureReason}}<p class="execution-reason">{{.FailureReason}}</p>{{end}}
+        <div data-signal-live="reason">{{if .FailureReason}}<p class="execution-reason">{{.FailureReason}}</p>{{end}}</div>
         {{if .Description}}
           <p class="muted">{{.Description}}</p>
         {{end}}
@@ -47,7 +48,16 @@
         >{{template "ui-edit"}} Edit signal</a>
       {{end}}
     </div>
-    <div class="signal-overview">
+  {{end}}
+  <nav class="signal-detail-tabs" aria-label="Signal details" data-signal-detail>
+    <a href="?tab=overview" {{if eq $tab "overview"}}aria-current="page"{{end}}>Overview</a>
+    <a href="?tab=executions" {{if eq $tab "executions"}}aria-current="page"{{end}}>Executions</a>
+    <a href="?tab=activity" {{if eq $tab "activity"}}aria-current="page"{{end}}>Activity</a>
+    {{if eq $tab "executions"}}<span class="signal-detail-live muted" data-execution-refresh role="status">Live · 10s</span>{{end}}
+  </nav>
+  {{if eq $tab "overview"}}
+  {{with .HistorySignal}}
+    <div class="signal-overview" data-signal-live="health">
       <section
         class="
           panel
@@ -57,7 +67,6 @@
         <h2>Last ping</h2>
         {{with .LastPing}}{{template "overview-time" .}}{{else}}
           <strong>Never</strong>
-          <small>No successful ping yet</small>
         {{end}}
       </section>
       <section
@@ -80,7 +89,6 @@
           {{end}}
         {{else}}
           <strong>—</strong>
-          <small>No scheduled deadline</small>
         {{end}}
       </section>
       <section
@@ -92,46 +100,18 @@
         <h2>Availability</h2>
         {{if $.Availability.Measured}}
           <strong>{{printf "%.2f" $.Availability.Percent}}%</strong>
-          <small>Measured coverage · up to 30 days</small>
         {{else}}
           <strong>—</strong>
-          <small>No measured coverage yet</small>
         {{end}}
       </section>
-      <section
-        class="
-          panel
-          overview-card
-        "
-      >
-        <h2>Schedule</h2>
-        {{if .Cron}}
-          <strong>{{.Cron}} {{.Timezone}}</strong>
-          <small>Cron</small>
-        {{else}}
-          <strong>Every {{.ExpectedEvery}}</strong>
-          <small>Interval</small>
-        {{end}}
-      </section>
-      <section
-        class="
-          panel
-          overview-card
-        "
-      >
-        <h2>Grace period</h2>
-        <strong>{{.GracePeriod}}</strong>
-        <small>Before alerting</small>
-        {{if .MaxRuntime}}<small>Maximum runtime: {{.MaxRuntime}}</small>{{end}}
-      </section>
-      <section
-        class="
-          panel
-          overview-card
-        "
-      >
-        <h2>Receivers</h2>
-        {{if $.HistorySignal.ReceiverBadges}}
+    </div>
+    <section class="panel overview-card signal-configuration" aria-label="Signal configuration">
+      <div class="signal-section-heading"><h2>Configuration</h2></div>
+      <dl class="signal-configuration-list">
+        <div><dt>Schedule</dt><dd>{{if .Cron}}{{.Cron}} {{.Timezone}}{{else}}Every {{compactDuration .ExpectedEvery}}{{end}}</dd></div>
+        <div><dt>Grace period</dt><dd>{{compactDuration .GracePeriod}}</dd></div>
+        <div><dt>Maximum runtime</dt><dd>{{if .MaxRuntime}}{{compactDuration .MaxRuntime}}{{else}}Disabled{{end}}</dd></div>
+        <div><dt>Receivers</dt><dd>{{if .ReceiverBadges}}
           <div class="overview-receivers">
             {{range $.HistorySignal.ReceiverBadges}}
               <a
@@ -146,22 +126,9 @@
               </a>
             {{end}}
           </div>
-          <small>{{len $.HistorySignal.ReceiverBadges}} assigned</small>
-        {{else}}
-          <strong>None</strong>
-          <small>No notifications configured</small>
-        {{end}}
-      </section>
-    </div>
-    <section
-      class="
-        panel
-        overview-card
-        signal-ping-panel
-      "
-      aria-label="Ping URLs"
-    >
-      <div class="signal-section-heading">
+        {{else}}None{{end}}</dd></div>
+      </dl>
+      <div class="signal-section-heading signal-configuration-ping">
         <h2>Ping URL</h2>
         <small class="ping-auth">{{if .Secure}}{{template "ui-lock"}} Bearer token required{{else}}Public · no token required{{end}}</small>
       </div>
@@ -200,9 +167,6 @@
       {{end}}
     </section>
   {{end}}
-  {{if .HistorySignal}}
-    {{template "execution-history" .}}
-  {{end}}
   {{if .Availability.Days}}
     <section
       class="
@@ -210,6 +174,7 @@
         overview-card
         availability-chart
       "
+      data-signal-live="availability"
     >
       <div class="signal-section-heading">
         <h2>Availability · Last 30 days</h2>
@@ -245,6 +210,7 @@
         <span>30 days ago</span>
         <span>Today</span>
       </div>
+      {{if .Availability.Measured}}
       <div class="availability-footer">
         <div
           class="
@@ -276,10 +242,14 @@
         {{end}}
       </div>
       <small>{{if .Availability.Measured}}Measured since {{fmtTime .Availability.From}} · {{end}}Each bar covers up to 24 hours.</small>
+      {{else}}<small>No measured coverage yet.</small>{{end}}
     </section>
   {{end}}
-  <h2 class="history-heading">Activity</h2>
-  {{template "operational-history" .}}
+  {{else if eq $tab "executions"}}
+    {{template "execution-history" .}}
+  {{else if eq $tab "activity"}}
+    {{template "operational-history" .}}
+  {{end}}
 {{end}}
 
 {{define "overview-time"}}
@@ -298,22 +268,31 @@
     <div class="signal-section-heading">
       <h2>Execution history</h2>
       <nav class="execution-ranges" aria-label="Execution statistics range">
-        <a href="?runs=24h" class="secondary-action{{if eq .Executions.Range "24h"}} execution-range-selected{{end}}" {{if eq .Executions.Range "24h"}}aria-current="true"{{end}}>24h</a>
-        <a href="?runs=7d" class="secondary-action{{if eq .Executions.Range "7d"}} execution-range-selected{{end}}" {{if eq .Executions.Range "7d"}}aria-current="true"{{end}}>7d</a>
-        <a href="?runs=30d" class="secondary-action{{if eq .Executions.Range "30d"}} execution-range-selected{{end}}" {{if eq .Executions.Range "30d"}}aria-current="true"{{end}}>30d</a>
+        <a href="?tab=executions&amp;runs=24h" class="secondary-action{{if eq .Executions.Range "24h"}} execution-range-selected{{end}}" {{if eq .Executions.Range "24h"}}aria-current="true"{{end}}>24h</a>
+        <a href="?tab=executions&amp;runs=7d" class="secondary-action{{if eq .Executions.Range "7d"}} execution-range-selected{{end}}" {{if eq .Executions.Range "7d"}}aria-current="true"{{end}}>7d</a>
+        <a href="?tab=executions&amp;runs=30d" class="secondary-action{{if eq .Executions.Range "30d"}} execution-range-selected{{end}}" {{if eq .Executions.Range "30d"}}aria-current="true"{{end}}>30d</a>
       </nav>
     </div>
+    <div class="execution-content" data-signal-live="executions">
+    {{if .Executions.Runs}}
     {{with .Executions.Statistics}}
       <div class="execution-statistics">
         <div><small>Executions</small><strong>{{.Total}}</strong></div>
         <div><small>Success rate</small><strong>{{if .Total}}{{printf "%.1f" .SuccessRate}}%{{else}}—{{end}}</strong></div>
-        <div><small>Average</small><strong>{{if .Measured}}{{.Average}}{{else}}—{{end}}</strong></div>
-        <div><small>Median</small><strong>{{if .Measured}}{{.Median}}{{else}}—{{end}}</strong></div>
-        <div><small>95th percentile</small><strong>{{if .Measured}}{{.P95}}{{else}}—{{end}}</strong></div>
-        <div><small>Minimum</small><strong>{{if .Measured}}{{.Minimum}}{{else}}—{{end}}</strong></div>
-        <div><small>Maximum</small><strong>{{if .Measured}}{{.Maximum}}{{else}}—{{end}}</strong></div>
+        <div><small>Average runtime</small><strong>{{if .Measured}}{{compactDuration .Average}}{{else}}—{{end}}</strong></div>
       </div>
-      <p class="muted">{{.Measured}} measured completions. Timeouts and completions without a start are excluded from runtime statistics.</p>
+      {{if .Measured}}
+      <details class="execution-details" data-execution-details>
+        <summary>Detailed statistics</summary>
+        <div class="execution-statistics execution-statistics-detailed">
+          <div><small>Median</small><strong>{{compactDuration .Median}}</strong></div>
+          <div><small>95th percentile</small><strong>{{compactDuration .P95}}</strong></div>
+          <div><small>Minimum</small><strong>{{compactDuration .Minimum}}</strong></div>
+          <div><small>Maximum</small><strong>{{compactDuration .Maximum}}</strong></div>
+        </div>
+        <small>{{.Measured}} measured completions. Timeouts and completions without a start are excluded from runtime statistics.</small>
+      </details>
+      {{end}}
     {{end}}
     {{if .Executions.Points}}
       <div class="execution-chart">
@@ -328,7 +307,6 @@
         <div class="execution-chart-labels muted"><span>{{.Executions.Range}} ago</span><span>Now</span></div>
       </div>
     {{end}}
-    {{if .Executions.Runs}}
       <div class="table-scroll">
         <table class="execution-table">
           <thead><tr><th>Started</th><th>Finished</th><th>Runtime</th><th>Exit code</th><th>Result</th><th>Run ID</th></tr></thead>
@@ -340,7 +318,7 @@
                 <td>{{if and (eq .Outcome "running") .StartedAt}}<time data-run-elapsed datetime="{{.StartedAt.UTC.Format "2006-01-02T15:04:05Z07:00"}}">{{.Duration $.Executions.Now}}</time> <small class="muted">elapsed</small>{{else}}{{.Duration $.Executions.Now}}{{end}}{{if .Deadline}}<small class="execution-runtime muted" title="{{fmtTime .Deadline}}">Deadline: {{fmtTime .Deadline}}</small>{{end}}</td>
                 <td>{{if .ExitCode}}{{.ExitCode}}{{else}}—{{end}}</td>
                 <td><span class="execution-{{.Outcome}}">{{.Outcome.Label}}</span></td>
-                <td>{{if .RunID}}<button class="icon-action" type="button" data-copy="{{.RunID}}" aria-label="Copy run ID" title="{{.RunID}}">{{template "ui-copy"}} {{printf "%.8s" .RunID}}…</button>{{else}}—{{end}}</td>
+                <td>{{if .RunID}}<button class="icon-action" type="button" data-copy="{{.RunID}}" data-copy-label="{{printf "%.8s" .RunID}}…" data-copy-title="Copy run ID" aria-label="Copy run ID" title="{{.RunID}}">{{template "ui-copy"}} <span class="copy-feedback">{{printf "%.8s" .RunID}}…</span></button>{{else}}—{{end}}</td>
               </tr>
             {{end}}
           </tbody>
@@ -348,7 +326,15 @@
       </div>
       <p class="muted">Showing up to 100 executions, running first. Statistics cover all retained completions in the selected window.</p>
     {{else}}
-      <p class="muted">No executions recorded in this time range.</p>
+      <div class="execution-empty">
+        {{template "ui-activity"}}
+        <h3>No executions recorded</h3>
+        <p class="muted">Send a start ping followed by a completion ping to measure execution runtime.</p>
+        {{with .HistorySignal}}
+        <button type="button" class="secondary-action" data-copy="{{$.PingBase}}{{.PingPath}}/start" data-copy-label="Copy start URL" data-copy-title="Copy start URL" aria-label="Copy start URL">{{template "ui-copy"}} <span class="copy-feedback" aria-live="polite">Copy start URL</span></button>
+        {{end}}
+      </div>
     {{end}}
+    </div>
   </section>
 {{end}}

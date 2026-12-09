@@ -18,10 +18,10 @@ New signals remain Waiting until the first ping unless **Save and start now** is
 
 ## Signal states
 
-| State   | Meaning                                                                                                                               |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Waiting | The signal is not armed and has not received its first ping.                                                                          |
-| Active  | The signal is armed and the expected deadline plus grace period has not expired.                                                      |
+| State   | Meaning                                                                                               |
+| ------- | ----------------------------------------------------------------------------------------------------- |
+| Waiting | The signal is not armed and has not received its first ping.                                          |
+| Active  | The signal is armed and the expected deadline plus grace period has not expired.                      |
 | Missing | A failure was reported explicitly, a runtime limit was exceeded, or the expected deadline plus grace period expired without a report. |
 
 Both `GET /ping/{id}` (plain curl) and `POST /ping/{id}` return `200 OK` with the plain-text body `OK` on success. Unknown slugs return `404 Not found`, invalid credentials return `401 Unauthorized`, and unsupported methods (including HEAD) return `405 Method not allowed`, all as plain text. POST is recommended for scheduled jobs because GET can be triggered by link scanners or prefetchers; enable bearer authentication for sensitive signals. A successful uncorrelated ping received after a signal was missing records a **Signal restored** event and queues a notification. Correlated execution recovery follows the rules below. Signal restored is an event, not a fourth state.
@@ -47,13 +47,13 @@ Both GET and POST are accepted and return the same plain-text status codes as re
 
 Start pings are optional. Existing success-only jobs do not need to change. Each start opens an execution and each completion closes it. Runtime is measured on the server, between receipt of the start and receipt of the completion.
 
-| Path                                    | Meaning                                           |
-| --------------------------------------- | ------------------------------------------------- |
-| `/ping/{id}/start`                      | Start a run                                       |
-| `/ping/{id}`                            | Successful completion without a numeric exit code |
-| `/ping/{id}/fail`                       | Failed completion without a numeric exit code     |
-| `/ping/{id}/0`                          | Successful completion with exit code 0            |
-| `/ping/{id}/1` through `/ping/{id}/255` | Failed completion with the supplied exit code     |
+| Path | Meaning |
+| --- | --- |
+| `/ping/{id}/start` | Start a run |
+| `/ping/{id}` | Successful completion without a numeric exit code |
+| `/ping/{id}/fail` | Failed completion without a numeric exit code |
+| `/ping/{id}/0` | Successful completion with exit code 0 |
+| `/ping/{id}/1` through `/ping/{id}/255` | Failed completion with the supplied exit code |
 
 Both permanent IDs and ping aliases work. All paths accept GET and POST, use the same signal bearer credential, and return the existing plain-text responses. Invalid action paths, malformed UUIDs and repeated `rid` parameters return 400. Run IDs are not credentials.
 
@@ -87,7 +87,7 @@ Running and Late (within grace) are activity indicators, independent of the Wait
 
 ### Execution history and statistics
 
-Open the signal details to see running executions, completion times, runtime, numeric exit codes, outcomes and run IDs. The elapsed counter updates locally; reload the details to retrieve new outcomes. The dashboard refreshes its status snapshots automatically. Select 24h, 7d or 30d for the execution history and aggregate statistics. The table shows up to 100 rows with running executions first; the chart shows the latest 60 measured completions. Statistics cover every retained terminal execution in the selected window, not only displayed rows. The success rate includes failed and timed-out runs; average, median, p95, minimum and maximum runtime exclude timeouts and reports without starts. Existing historical pings are not reconstructed into runs.
+Open the signal details and select **Executions** to see running executions, completion times, runtime, numeric exit codes, outcomes and run IDs. Overview shows health, configuration, ping URLs and availability; Activity contains the filterable operational timeline. Each tab has a bookmarkable URL. The signal header and execution results refresh every 10 seconds while the page is visible, with elapsed counters updating locally every second. Activity filtering and pagination remain independent. Select 24h, 7d or 30d for the execution history and aggregate statistics. Expand **Detailed statistics** to see the median, 95th percentile, minimum and maximum when measured runs exist. The table shows up to 100 rows with running executions first; the chart shows the latest 60 measured completions. Statistics cover every retained terminal execution in the selected window, not only displayed rows. The success rate includes failed and timed-out runs; average, median, p95, minimum and maximum runtime exclude timeouts and reports without starts. Existing historical pings are not reconstructed into runs.
 
 Completed executions follow the existing history retention policy. Active executions are never deleted by retention; set a maximum runtime to avoid indefinitely open runs. No request body or process output is retained by these endpoints.
 

@@ -102,6 +102,7 @@ func NewPages(cfg PagesConfig) (*Pages, error) {
 
 	templates, err := parseTemplates(cfg.Assets, template.FuncMap{
 		"fmtTime":           formatTime,
+		"compactDuration":   compactDuration,
 		"contains":          slices.Contains[[]string, string],
 		"join":              strings.Join,
 		"receiverIcons":     cfg.Icons.Icons,
@@ -255,6 +256,20 @@ func formatTime(value any) string {
 	}
 
 	return timestamp.UTC().Format("2006-01-02 15:04:05 UTC")
+}
+
+// compactDuration omits trailing zero units without rounding the duration.
+func compactDuration(value time.Duration) string {
+	if value == 0 {
+		return "0s"
+	}
+	if value%time.Hour == 0 {
+		return strings.TrimSuffix(value.String(), "0m0s")
+	}
+	if value%time.Minute == 0 {
+		return strings.TrimSuffix(value.String(), "0s")
+	}
+	return value.String()
 }
 
 // navigation populates group links and current permissions from persisted account state.

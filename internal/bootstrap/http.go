@@ -83,7 +83,12 @@ func NewHTTPConfig(
 				return sendTest(ctx, receiver, kind)
 			})
 			if errors.Is(err, secret.ErrUnavailable) {
-				logger.WarnContext(ctx, "receiver test failed", "event", "receiver_test_failed", "receiver_id", id, "notification_event", kind, "reason", "secret_unavailable")
+				logger.WarnContext(ctx, "receiver test failed",
+					"event", "receiver_test_failed",
+					"receiver_id", id,
+					"notification_event", kind,
+					"reason", "secret_unavailable",
+				)
 			}
 			return err
 		},

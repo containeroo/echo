@@ -3512,16 +3512,13 @@ input[type="checkbox"]:disabled {
   margin: 1rem 0 0.55rem;
   font-size: 1.1rem;
 }
-@media (max-width: 900px) {
-  .signal-overview {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (max-width: 480px) {
+@media (max-width: 600px) {
   .signal-overview {
     grid-template-columns: 1fr;
     grid-auto-rows: auto;
   }
+}
+@media (max-width: 480px) {
   .history-table .history-time {
     width: 8rem;
   }
@@ -3531,7 +3528,7 @@ input[type="checkbox"]:disabled {
   }
 }
 
-.signal-ping-panel + .availability-chart {
+.signal-configuration + .availability-chart {
   margin-top: 0.65rem;
 }
 .availability-bars {
@@ -4072,11 +4069,11 @@ input[type="checkbox"]:disabled {
 #signal-status .execution-late,
 #signal-status .execution-reason,
 .execution-runtime { display: block; font-size: 0.78rem; margin-top: 0.15rem; }
-.execution-history { margin-block: 1rem; }
+.execution-history { margin-block: 0; }
 .execution-ranges { display: flex; flex-wrap: wrap; gap: 0.35rem; }
 .execution-ranges .secondary-action { padding: 0.3rem 0.6rem; }
 .execution-range-selected { border-color: var(--echo-accent); color: var(--echo-accent); }
-.execution-statistics { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 1rem; margin-block: 1rem; }
+.execution-statistics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin-block: 0.9rem; }
 .execution-statistics div { display: grid; gap: 0.2rem; }
 .execution-statistics small { color: var(--echo-muted); }
 .execution-statistics strong { font-variant-numeric: tabular-nums; }
@@ -4089,3 +4086,86 @@ input[type="checkbox"]:disabled {
 .execution-table { width: 100%; }
 .execution-table td { vertical-align: top; white-space: nowrap; }
 .execution-table .icon-action { display: inline-flex; align-items: center; gap: 0.35rem; }
+
+
+/* Signal detail navigation and compact configuration. */
+.signal-detail-tabs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.25rem;
+  border-bottom: 1px solid var(--echo-border);
+  margin-bottom: 0.9rem;
+}
+.signal-detail-tabs a {
+  padding: 0.6rem 0.15rem;
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+  color: var(--echo-muted);
+  font-weight: 550;
+  text-decoration: none;
+}
+.signal-detail-tabs a:hover,
+.signal-detail-tabs a[aria-current="page"] {
+  color: var(--echo-accent);
+}
+.signal-detail-tabs a[aria-current="page"] {
+  border-bottom-color: var(--echo-accent);
+}
+.signal-detail-live {
+  margin-left: auto;
+  font-size: 0.75rem;
+}
+.signal-configuration {
+  margin-bottom: 0.65rem;
+}
+.signal-configuration-list {
+  margin: 0;
+  display: grid;
+  gap: 0;
+}
+.signal-configuration-list > div {
+  display: grid;
+  grid-template-columns: minmax(8rem, 1fr) minmax(0, 2fr);
+  align-items: center;
+  gap: 0.5rem;
+  padding-block: 0.35rem;
+  font-size: 0.85rem;
+}
+.signal-configuration-list dt { color: var(--echo-muted); }
+.signal-configuration-list dd { margin: 0; text-align: right; font-weight: 550; }
+.signal-configuration-list .overview-receivers { justify-content: flex-end; }
+.signal-configuration-ping {
+  border-top: 1px solid var(--echo-border);
+  padding-top: 0.75rem;
+  margin-top: 0.35rem;
+}
+.execution-content { min-width: 0; }
+.execution-statistics strong { font-size: 1.2rem; }
+.execution-details {
+  border-top: 1px solid var(--echo-border);
+  border-bottom: 1px solid var(--echo-border);
+  padding: 0.6rem 0;
+}
+.execution-details summary { cursor: pointer; color: var(--echo-muted); font-size: 0.85rem; }
+.execution-statistics-detailed { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.execution-statistics-detailed strong { font-size: 1rem; }
+.execution-empty {
+  display: grid;
+  justify-items: center;
+  gap: 0.6rem;
+  text-align: center;
+  padding: 2rem 0.75rem;
+}
+.execution-empty > svg { width: 2rem; height: 2rem; color: var(--echo-muted); }
+.execution-empty h3, .execution-empty p { margin: 0; }
+.execution-empty p { max-width: 32rem; }
+@media (max-width: 600px) {
+  .signal-detail-tabs { gap: 0.25rem 0.85rem; }
+  .signal-detail-live { flex-basis: 100%; margin: 0 0 0.4rem; }
+  .execution-statistics-detailed { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 380px) {
+  .execution-statistics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .signal-configuration-list > div { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}

@@ -3,6 +3,7 @@ package endpoint
 import (
 	"bytes"
 	"log/slog"
+	"net/url"
 	"testing"
 	"time"
 
@@ -247,6 +248,27 @@ func TestSignalDetailOverview(t *testing.T) {
 	require.Contains(t, body.String(), "Overdue · grace expired 13:38:54")
 	require.Contains(t, body.String(), "25.00% downtime")
 	require.NotContains(t, body.String(), `<th scope="col">Signal</th>`)
+	require.NotContains(t, body.String(), `aria-label="Execution history"`)
+	require.NotContains(t, body.String(), `data-history-filters`)
+	require.Contains(t, body.String(), `aria-label="Signal configuration"`)
+
+	body.Reset()
+	data.DetailTab = "executions"
+	data.Executions.Range = "30d"
+	require.NoError(t, p.templates["signal-detail"].ExecuteTemplate(&body, "base", data))
+	assert.Contains(t, body.String(), "No executions recorded")
+	assert.Contains(t, body.String(), `data-copy="https://echo.example.com/echo/ping/backup/start"`)
+	assert.NotContains(t, body.String(), `class="execution-statistics"`)
+	assert.NotContains(t, body.String(), `aria-label="Signal configuration"`)
+	assert.NotContains(t, body.String(), `data-history-filters`)
+
+	body.Reset()
+	data.DetailTab = "activity"
+	require.NoError(t, p.templates["signal-detail"].ExecuteTemplate(&body, "base", data))
+	assert.Contains(t, body.String(), `name="tab" value="activity"`)
+	assert.Contains(t, body.String(), `data-history-filters`)
+	assert.NotContains(t, body.String(), `aria-label="Execution history"`)
+	assert.NotContains(t, body.String(), `aria-label="Signal configuration"`)
 
 	body.Reset()
 	data.Page = "history"
@@ -296,4 +318,53 @@ func TestGroupBrowserLinks(t *testing.T) {
 	requireElement(t, root, "a", map[string]string{"href": "/echo/groups/hq/signals/backup"})
 	requireElement(t, root, "a", map[string]string{"href": "/echo/groups/hq/signals/backup/edit"})
 	requireElement(t, root, "button", map[string]string{"data-receiver-url": "/echo/api/v1/groups/" + id + "/signals/signal/receivers/receiver"})
+}
+
+func TestSignalDetailTab(t *testing.T) {
+	t.Parallel()
+
+	t.Run("defaults to overview", func(t *testing.T) {
+		t.Parallel()
+		assert.Equal(t, "overview", signalDetailTab(url.Values{}))
+	})
+	t.Run("preserves legacy execution links", func(t *testing.T) {
+		t.Parallel()
+		assert.Equal(t, "executions", signalDetailTab(url.Values{"runs": {"7d"}}))
+	})
+	t.Run("preserves legacy activity links", func(t *testing.T) {
+		t.Parallel()
+		assert.Equal(t, "activity", signalDetailTab(url.Values{"kind": {"ping"}, "runs": {"30d"}}))
+		assert.Equal(t, "activity", signalDetailTab(url.Values{"before": {"cursor"}}))
+	})
+	t.Run("explicit tab takes precedence", func(t *testing.T) {
+		t.Parallel()
+		assert.Equal(t, "overview", signalDetailTab(url.Values{"tab": {"overview"}, "kind": {"ping"}}))
+	})
+	t.Run("activity pagination retains tab", func(t *testing.T) {
+		t.Parallel()
+		data := historyData{layoutData: layoutData{Page: "signal-detail"}, Timeline: signal.HistoryPage{Next: "cursor"}}
+		historyLinks(&data, signal.HistoryQuery{Kind: signal.HistorySignificant, SignalID: "internal-id", Search: "backup"})
+		assert.Equal(t, "?kind=significant&q=backup&tab=activity", data.HistoryNewest)
+		assert.Equal(t, "?before=cursor&kind=significant&q=backup&tab=activity", data.HistoryOlder)
+	})
+}
+
+func TestCompactDuration(t *testing.T) {
+	t.Parallel()
+
+	t.Run("zero", func(t *testing.T) {
+		t.Parallel()
+		assert.Equal(t, "0s", compactDuration(0))
+	})
+	t.Run("whole units", func(t *testing.T) {
+		t.Parallel()
+		assert.Equal(t, "1m", compactDuration(time.Minute))
+		assert.Equal(t, "2h", compactDuration(2*time.Hour))
+		assert.Equal(t, "1h30m", compactDuration(90*time.Minute))
+	})
+	t.Run("fractional units", func(t *testing.T) {
+		t.Parallel()
+		assert.Equal(t, "1m0.5s", compactDuration(time.Minute+500*time.Millisecond))
+		assert.Equal(t, "10s", compactDuration(10*time.Second))
+	})
 }

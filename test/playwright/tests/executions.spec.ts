@@ -15,17 +15,41 @@ test("track concurrent runs and display execution statistics", async ({ page, st
   const other = randomUUID();
   expect((await page.request.post(`${stack.origin}${path}/start?rid=${rid}`)).status()).toBe(200);
   expect((await page.request.post(`${stack.origin}${path}/start?rid=${other}`)).status()).toBe(200);
-  await page.reload();
+  await page.getByRole("navigation", { name: "Signal details" }).getByRole("link", { name: "Executions", exact: true }).click();
+  await expect(page).toHaveURL(/tab=executions/);
+  await expect(page.locator(".signal-overview")).toHaveCount(0);
+  await expect(page.locator("[data-history]")).toHaveCount(0);
   const history = page.getByRole("region", { name: "Execution history" });
   await expect(history.getByText("Running", { exact: true })).toHaveCount(2);
   expect((await page.request.post(`${stack.origin}${path}/9?rid=${other}`)).status()).toBe(200);
   expect((await page.request.post(`${stack.origin}${path}/0?rid=${rid}`)).status()).toBe(200);
-  await page.reload();
-  await expect(page.getByText("Non-zero exit code (9)", { exact: true }).first()).toBeVisible();
+  // Outcomes must arrive through live refresh without manually reloading the page.
+  await expect(page.getByText("Non-zero exit code (9)", { exact: true }).first()).toBeVisible({ timeout: 20_000 });
   await expect(history.getByText("Failed", { exact: true })).toBeVisible();
   await expect(history.getByText("Success", { exact: true }).first()).toBeVisible();
   await history.getByRole("link", { name: "24h", exact: true }).click();
   await expect(page).toHaveURL(/runs=24h/);
   await expect(history.getByRole("img", { name: /Runtime chart/ })).toBeVisible();
   await expect(history.getByRole("link", { name: "24h", exact: true })).toHaveAttribute("aria-current", "true");
+  const details = history.locator("[data-execution-details]");
+  await expect(details).not.toHaveAttribute("open", "");
+  await details.locator("summary").click();
+  await expect(details).toHaveAttribute("open", "");
+  const later = randomUUID();
+  expect((await page.request.post(`${stack.origin}${path}/start?rid=${later}`)).status()).toBe(200);
+  await expect(history.getByText("Running", { exact: true })).toHaveCount(1, { timeout: 20_000 });
+  await expect(details).toHaveAttribute("open", "");
+  await page.reload();
+  await expect(history.getByRole("link", { name: "24h", exact: true })).toHaveAttribute("aria-current", "true");
+});
+
+// A waiting signal should show an actionable empty state, not empty statistics.
+test("show an execution empty state", async ({ page, stack, dashboard: _dashboard }) => {
+  await page.getByRole("link", { name: "Weekly report", exact: true }).click();
+  await page.getByRole("navigation", { name: "Signal details" }).getByRole("link", { name: "Executions", exact: true }).click();
+  const history = page.getByRole("region", { name: "Execution history" });
+  await expect(history.getByRole("heading", { name: "No executions recorded" })).toBeVisible();
+  await expect(history.locator(".execution-statistics")).toHaveCount(0);
+  await expect(history.getByRole("button", { name: "Copy start URL" })).toHaveAttribute("data-copy", `${stack.origin}/ping/weekly-report/start`);
+  await expect(history.getByRole("img", { name: /Runtime chart/ })).toHaveCount(0);
 });

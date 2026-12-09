@@ -134,6 +134,8 @@ type historyData struct {
 	HistoryNewest string
 	// HistoryOlder links to the next page of matching entries.
 	HistoryOlder string
+	// DetailTab selects the visible signal detail section.
+	DetailTab string
 	// Availability contains observed monitoring coverage for the signal overview.
 	Availability signal.Availability
 	// Executions contains the selected rolling window of run history and runtime statistics.

@@ -40,8 +40,8 @@ func historyQuery(values url.Values, id string) (signal.HistoryQuery, error) {
 // historyLinks prepares prefix-independent query links while retaining only supported filters.
 func historyLinks(data *historyData, q signal.HistoryQuery) {
 	values := url.Values{"kind": {string(q.Kind)}}
-	if data.Executions.Range != "" {
-		values.Set("runs", data.Executions.Range)
+	if data.Page == "signal-detail" {
+		values.Set("tab", "activity")
 	}
 
 	if q.SignalID != "" && data.Page != "signal-detail" {
@@ -124,13 +124,14 @@ func renderHistory(w http.ResponseWriter, r *http.Request, repo historyQueries, 
 		return
 	}
 
-	data.Timeline, err = repo.History(r.Context(), q)
-	if err != nil {
-		p.failure(r, w, err, "Unable to load history.")
-		return
+	if id == "" || data.DetailTab == "activity" {
+		data.Timeline, err = repo.History(r.Context(), q)
+		if err != nil {
+			p.failure(r, w, err, "Unable to load history.")
+			return
+		}
+		historyLinks(&data, q)
 	}
-
-	historyLinks(&data, q)
 
 	p.render(r, w, http.StatusOK, &data)
 }
@@ -155,7 +156,7 @@ func loadHistorySignal(p *Pages, w http.ResponseWriter, r *http.Request, repo si
 	return true
 }
 
-// loadSignalOverview adds receivers and availability only for the signal detail page.
+// loadSignalOverview loads only the selected signal detail section.
 func loadSignalOverview(
 	p *Pages,
 	w http.ResponseWriter,
@@ -168,19 +169,48 @@ func loadSignalOverview(
 		return true
 	}
 	data.Page, data.Title = "signal-detail", data.HistorySignal.Title
-
-	var err error
-	data.Availability, err = repo.Availability(r.Context(), id)
-	if err != nil {
-		p.failure(r, w, err, "Unable to load signal availability.")
+	data.DetailTab = signalDetailTab(r.URL.Query())
+	switch data.DetailTab {
+	case "activity":
+		return true
+	case "overview":
+		var err error
+		data.Availability, err = repo.Availability(r.Context(), id)
+		if err != nil {
+			p.failure(r, w, err, "Unable to load signal availability.")
+			return false
+		}
+		return true
+	case "executions":
+		return loadExecutionHistory(p, w, r, repo, data, id)
+	default:
+		p.Problem(r, w, http.StatusBadRequest, "Invalid signal detail tab.")
 		return false
 	}
+}
 
+// signalDetailTab recognizes explicit tabs and legacy execution or activity links.
+func signalDetailTab(values url.Values) string {
+	if tab := values.Get("tab"); tab != "" {
+		return tab
+	}
+	if values.Has("kind") || values.Has("q") || values.Has("before") {
+		return "activity"
+	}
+	if values.Has("runs") {
+		return "executions"
+	}
+	return "overview"
+}
+
+// loadExecutionHistory reads the selected execution statistics window.
+func loadExecutionHistory(p *Pages, w http.ResponseWriter, r *http.Request, repo signal.ExecutionQueries, data *historyData, id string) bool {
 	window := r.URL.Query().Get("runs")
 	if _, err := signal.ExecutionWindow(window); err != nil {
 		p.Problem(r, w, http.StatusBadRequest, "Invalid execution statistics window.")
 		return false
 	}
+	var err error
 	data.Executions, err = repo.ExecutionHistory(r.Context(), id, window)
 	if err != nil {
 		p.failure(r, w, err, "Unable to load execution history.")

@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "../fixtures/echo";
 
-// Wait until the deferred application script has installed copy and history handlers.
+// Open the default overview without loading the activity table.
 async function openBackupDetail(page: Page): Promise<void> {
   await page
     .getByRole("link", { name: "Database backup", exact: true })
@@ -9,9 +9,14 @@ async function openBackupDetail(page: Page): Promise<void> {
   await expect(
     page.getByRole("heading", { name: "Database backup", exact: true }),
   ).toBeVisible();
-  await expect(page.locator("[data-history-filters]")).toHaveClass(
-    /\bhistory-enhanced\b/,
-  );
+  await expect(page.getByRole("navigation", { name: "Signal details" }).getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
+}
+
+// Select the Activity tab and wait until incremental filtering is installed.
+async function openActivity(page: Page): Promise<void> {
+  await page.getByRole("navigation", { name: "Signal details" }).getByRole("link", { name: "Activity", exact: true }).click();
+  await expect(page).toHaveURL(/tab=activity/);
+  await expect(page.locator("[data-history-filters]")).toHaveClass(/\bhistory-enhanced\b/);
 }
 
 // Exercise the compact overview, copy controls and scoped server-side history filters.
@@ -26,12 +31,15 @@ test("signal overview and activity", async ({
   });
   await openBackupDetail(page);
   const overview = page.locator(".signal-overview");
-  await expect(overview.locator(".overview-card")).toHaveCount(6);
+  await expect(overview.locator(".overview-card")).toHaveCount(3);
+  const config = page.getByRole("region", { name: "Signal configuration" });
+  await expect(page.getByRole("region", { name: "Execution history" })).toHaveCount(0);
+  await expect(page.locator("[data-history]")).toHaveCount(0);
   await expect(
-    overview.getByRole("heading", { name: "Grace period" }),
+    config.getByText("Grace period", { exact: true }),
   ).toBeVisible();
   await expect(
-    overview.getByRole("link", { name: "Slack", exact: true }),
+    config.getByRole("link", { name: "Slack", exact: true }),
   ).toHaveAttribute("href", /\/receivers#receiver-/);
 
   const copy = page.getByRole("button", { name: "Copy ping URL", exact: true });
@@ -55,16 +63,17 @@ test("signal overview and activity", async ({
     /\/ping\/[0-9a-f-]{36}$/,
   );
 
+  await expect(page.locator(".availability-bars .availability-day")).toHaveCount(30);
+  await openActivity(page);
   const activity = page.locator("#operational-events");
   await expect(activity.getByRole("columnheader")).toHaveCount(2);
   await expect(
     activity.getByRole("columnheader", { name: "Signal", exact: true }),
   ).toHaveCount(0);
-  await expect(
-    page.locator(".availability-bars .availability-day"),
-  ).toHaveCount(30);
+  await expect(page.locator(".availability-bars")).toHaveCount(0);
   await page.getByRole("combobox", { name: "Event type" }).selectOption("ping");
   await expect(page).toHaveURL(/kind=ping/);
+  await expect(page).toHaveURL(/tab=activity/);
   await expect(activity.locator('tbody tr[data-event="ping"]')).toHaveCount(1);
 
   const search = page.getByRole("searchbox", { name: "Search history" });
@@ -77,6 +86,13 @@ test("signal overview and activity", async ({
   await expect(
     page.getByRole("link", { name: "Refresh history" }),
   ).toHaveAttribute("href", /kind=ping/);
+
+  await page.reload();
+  await expect(page.getByRole("combobox", { name: "Event type" })).toHaveValue("ping");
+  await expect(activity.locator('tbody tr[data-event="ping"]')).toHaveCount(1);
+  await page.getByRole("link", { name: "Clear filters", exact: true }).click();
+  await expect(page).toHaveURL(/tab=activity$/);
+  await expect(page.getByRole("combobox", { name: "Event type" })).toHaveValue("significant");
 
   // The group history still identifies the signal on each row.
   await page.getByRole("link", { name: "History", exact: true }).click();
@@ -100,10 +116,12 @@ test("load more activity and reset pagination on filter changes", async ({
     expect(response.status()).toBe(200);
   }
   await openBackupDetail(page);
+  await openActivity(page);
   const rows = page.locator("#operational-events tbody tr[data-history-key]");
   const more = page.getByRole("link", { name: "Load more", exact: true });
   await page.getByRole("combobox", { name: "Event type" }).selectOption("ping");
   await expect(page).toHaveURL(/kind=ping/);
+  await expect(page).toHaveURL(/tab=activity/);
   await expect(rows).toHaveCount(20);
   const firstKeys = await rows.evaluateAll((items) =>
     items.map((item) => item.getAttribute("data-history-key")),

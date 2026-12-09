@@ -15,7 +15,7 @@
       method="get"
       data-history-filters
     >
-      {{if .Executions.Range}}<input type="hidden" name="runs" value="{{.Executions.Range}}" />{{end}}
+      {{if eq .Page "signal-detail"}}<input type="hidden" name="tab" value="activity" />{{end}}
       <div
         class="
           search-field
@@ -97,7 +97,7 @@
       {{if eq .Page "signal-detail"}}
         <a
           class="row-link"
-          href="{{.Prefix}}{{.ScopePath}}/signals/{{.HistorySignal.PathIdentifier}}"
+          href="{{.Prefix}}{{.ScopePath}}/signals/{{.HistorySignal.PathIdentifier}}?tab=activity"
         >Clear filters</a>
       {{else}}
         <a

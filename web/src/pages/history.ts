@@ -237,7 +237,7 @@ export function initRunElapsed(): void {
       time.textContent = formatElapsed(seconds);
     }
   }
-  if (!document.querySelector("#signal-status, .execution-history")) return;
+  if (!document.querySelector("#signal-status, [data-signal-detail]")) return;
   update();
   window.setInterval(update, 1000);
 }
@@ -247,7 +247,7 @@ function formatElapsed(seconds: number): string {
   const hours = Math.floor(seconds / 3600);
   const minutes = Math.floor((seconds % 3600) / 60);
   const remainder = seconds % 60;
-  if (hours) return `${hours}h ${minutes}m`;
-  if (minutes) return `${minutes}m ${remainder}s`;
+  if (hours) return `${hours}h${minutes ? ` ${minutes}m` : ""}`;
+  if (minutes) return `${minutes}m${remainder ? ` ${remainder}s` : ""}`;
   return `${remainder}s`;
 }
