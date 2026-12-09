@@ -5,16 +5,60 @@ import type { Page } from "@playwright/test";
 import { test, expect } from "../fixtures/echo";
 import { openSignal, seedScreenshots } from "./seed";
 
+// Wait for rendered assets, including images below the viewport in a full-page capture.
+async function waitForCaptureAssets(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    // Hidden dialogs and icon pickers contain lazy images that may never load.
+    const images = [...document.images].filter(
+      (image) =>
+        image.getClientRects().length > 0 &&
+        getComputedStyle(image).visibility === "visible",
+    );
+    const pending = new Set(images);
+    let fontsReady = false;
+    let timer = 0;
+
+    for (const image of images) {
+      image.loading = "eager";
+    }
+
+    const assets = Promise.all([
+      document.fonts.ready.then(() => {
+        fontsReady = true;
+      }),
+      ...images.map(async (image) => {
+        try {
+          await image.decode();
+          pending.delete(image);
+        } catch {
+          throw new Error(`Cannot decode screenshot image: ${image.currentSrc || image.src}`);
+        }
+      }),
+    ]);
+    const timeout = new Promise<never>((_, reject) => {
+      timer = window.setTimeout(() => {
+        const waiting = [...pending].map((image) => image.currentSrc || image.src);
+        if (!fontsReady) waiting.unshift("document fonts");
+        reject(new Error(`Screenshot assets not ready after 15s: ${waiting.join(", ")}`));
+      }, 15_000);
+    });
+
+    try {
+      await Promise.race([assets, timeout]);
+    } finally {
+      window.clearTimeout(timer);
+    }
+  });
+}
+
 // Capture the current view, replacing an existing image only after success.
 async function capture(page: Page, name: string): Promise<void> {
   const output = fileURLToPath(
     new URL(`../../../docs/assets/${name}.png`, import.meta.url),
   );
   const temporary = `${output}.tmp.png`;
-  await page.evaluate(async () => {
-    await document.fonts.ready;
-    await Promise.all([...document.images].map((image) => image.decode()));
-  });
+  console.log(`Capturing ${name}.png`);
+  await waitForCaptureAssets(page);
   await page.mouse.move(0, 0);
   await mkdir(dirname(output), { recursive: true });
   try {
@@ -22,6 +66,7 @@ async function capture(page: Page, name: string): Promise<void> {
       path: temporary,
       fullPage: true,
       animations: "disabled",
+      timeout: 20_000,
     });
     await rename(temporary, output);
   } finally {
