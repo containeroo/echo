@@ -10,68 +10,81 @@ import (
 	"github.com/containeroo/echo/internal/signal"
 )
 
-// MoveSignal preserves the ping slug and history while atomically replacing group-specific assignments.
+// MoveSignal preserves ping identifiers and history while atomically replacing group-specific assignments.
 func (s *Store) MoveSignal(ctx context.Context, actor, source, destination, id string, receivers []string) error {
 	if !validSignalTransfer(source, destination) {
 		return group.ErrInvalid
 	}
 	return s.organizationWrite(ctx, actor, func(tx pgx.Tx) error {
-		if err := requireGroup(ctx, tx, actor, source, group.Manager); err != nil {
+		if err := prepareSignalTransfer(ctx, tx, actor, source, destination, id, receivers); err != nil {
 			return err
 		}
-
-		if err := requireGroup(ctx, tx, actor, destination, group.Manager); err != nil {
+		if err := removeGroupReceiverAssignments(ctx, tx, id, destination); err != nil {
 			return err
 		}
-
-		if err := lockSignal(ctx, tx, source, id); err != nil {
+		if err := moveSignalToGroup(ctx, tx, id, destination); err != nil {
 			return err
 		}
-
-		if err := validateReceiverScope(ctx, tx, destination, receivers); err != nil {
-			return err
-		}
-
-		// Wait for already leased deliveries before dropping old group destinations.
-		if _, err := tx.Exec(ctx, `
-DELETE FROM deliveries d
-USING signal_events e, receivers r
-WHERE d.event_id = e.id AND d.receiver_id = r.id AND e.signal_id = $1
-  AND r.group_id IS NOT NULL AND r.group_id <> $2
-`, id, destination); err != nil {
-			return err
-		}
-
-		if _, err := tx.Exec(ctx, `
-DELETE FROM signal_receivers sr
-USING receivers r
-WHERE sr.receiver_id = r.id AND sr.signal_id = $1 AND r.group_id IS NOT NULL
-`, id); err != nil {
-			return err
-		}
-
-		var previousSlug string
-		if err := tx.QueryRow(ctx, "SELECT slug FROM signals WHERE id = $1", id).Scan(&previousSlug); err != nil {
-			return err
-		}
-		slug, err := availableResourceSlug(ctx, tx, signalSlugQuery, destination, previousSlug, true)
-		if err != nil {
-			return err
-		}
-		if _, err := tx.Exec(ctx, `
-UPDATE signals
-SET group_id = $2, slug = $3
-WHERE id = $1
-`, id, destination, slug); err != nil {
-			return err
-		}
-		_, err = tx.Exec(ctx, `
+		_, err := tx.Exec(ctx, `
 INSERT INTO signal_receivers (signal_id, receiver_id)
 SELECT $1, unnest($2::text[])
 ON CONFLICT DO NOTHING
 `, id, receivers)
 		return err
 	})
+}
+
+// prepareSignalTransfer checks both group roles, locks the signal and validates destination receivers.
+func prepareSignalTransfer(ctx context.Context, tx pgx.Tx, actor, source, destination, id string, receivers []string) error {
+	if err := requireGroup(ctx, tx, actor, source, group.Manager); err != nil {
+		return err
+	}
+	if err := requireGroup(ctx, tx, actor, destination, group.Manager); err != nil {
+		return err
+	}
+	if err := lockSignal(ctx, tx, source, id); err != nil {
+		return err
+	}
+	return validateReceiverScope(ctx, tx, destination, receivers)
+}
+
+// removeGroupReceiverAssignments cancels old group deliveries and detaches group-owned receivers.
+func removeGroupReceiverAssignments(ctx context.Context, tx pgx.Tx, id, destination string) error {
+	// Wait for already leased deliveries before dropping old group destinations.
+	if _, err := tx.Exec(ctx, `
+DELETE FROM deliveries d
+USING signal_events e, receivers r
+WHERE d.event_id = e.id AND d.receiver_id = r.id AND e.signal_id = $1
+  AND r.group_id IS NOT NULL AND r.group_id <> $2
+`, id, destination); err != nil {
+		return err
+	}
+
+	_, err := tx.Exec(ctx, `
+DELETE FROM signal_receivers sr
+USING receivers r
+WHERE sr.receiver_id = r.id AND sr.signal_id = $1 AND r.group_id IS NOT NULL
+`, id)
+	return err
+}
+
+// moveSignalToGroup retains the browser slug when available and updates the owning group.
+func moveSignalToGroup(ctx context.Context, tx pgx.Tx, id, destination string) error {
+	var previousSlug string
+	if err := tx.QueryRow(ctx, "SELECT slug FROM signals WHERE id = $1", id).Scan(&previousSlug); err != nil {
+		return err
+	}
+	slug, err := availableResourceSlug(ctx, tx, signalSlugQuery, destination, previousSlug, true)
+	if err != nil {
+		return err
+	}
+
+	_, err = tx.Exec(ctx, `
+UPDATE signals
+SET group_id = $2, slug = $3
+WHERE id = $1
+`, id, destination, slug)
+	return err
 }
 
 // lockSignal ensures a mutation addresses a signal in the selected group and serializes with pings.

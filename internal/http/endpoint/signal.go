@@ -96,61 +96,68 @@ const maxSignalFormBodySize = 256 * 1024
 // SaveSignal parses and persists an interval-based or cron-based signal.
 func SaveSignal(repo signal.SignalMutations, p *Pages) http.HandlerFunc {
 	return saveForm(p, "/", maxSignalFormBodySize, func(r *http.Request, id string) (string, error) {
-		schedule, err := scheduleFromForm(r.PostForm)
+		record, token, err := signalFromForm(id, r.PostForm)
 		if err != nil {
 			return "", err
 		}
-
-		maxRuntime, err := runtimeFromInput(r.PostForm.Get("max_runtime"))
-		if err != nil {
+		if _, err := repo.SaveSignal(r.Context(), record); err != nil {
 			return "", err
 		}
-
-		secure := r.PostForm.Get("secure") == "on"
-		token, err := pingTokenFromForm(r.PostForm, secure)
-		if err != nil {
-			return "", err
-		}
-		var digest []byte
-		if token != "" {
-			digest = security.Digest(token)
-		}
-
-		autoAlias := automaticPingAlias(id, r.PostForm)
-		var alias string
-		if !autoAlias {
-			alias, err = pingAliasFromForm(r.PostForm)
-		}
-		if err != nil {
-			return "", err
-		}
-
-		labels, err := labelsFromForm(r.PostForm)
-		if err != nil {
-			return "", err
-		}
-
-		_, err = repo.SaveSignal(r.Context(), signal.Record{
-			ID:                id,
-			PingAlias:         alias,
-			AutoPingAlias:     autoAlias,
-			Title:             r.PostForm.Get("title"),
-			Description:       r.PostForm.Get("description"),
-			Labels:            labels,
-			Schedule:          schedule,
-			MaxRuntime:        maxRuntime,
-			StartImmediately:  r.PostForm.Get("start") == "now",
-			Receivers:         r.PostForm["receiver"],
-			DisabledReceivers: mutedFromForm(r.PostForm),
-			Secure:            secure,
-			PingTokenHash:     digest,
-		})
-		if err != nil {
-			return "", err
-		}
-
 		return token, nil
 	})
+}
+
+// signalFromForm parses the schedule, credentials and metadata without persisting the signal.
+func signalFromForm(id string, form url.Values) (signal.Record, string, error) {
+	schedule, err := scheduleFromForm(form)
+	if err != nil {
+		return signal.Record{}, "", err
+	}
+
+	maxRuntime, err := runtimeFromInput(form.Get("max_runtime"))
+	if err != nil {
+		return signal.Record{}, "", err
+	}
+
+	secure := form.Get("secure") == "on"
+	token, err := pingTokenFromForm(form, secure)
+	if err != nil {
+		return signal.Record{}, "", err
+	}
+	var digest []byte
+	if token != "" {
+		digest = security.Digest(token)
+	}
+
+	autoAlias := automaticPingAlias(id, form)
+	var alias string
+	if !autoAlias {
+		alias, err = pingAliasFromForm(form)
+	}
+	if err != nil {
+		return signal.Record{}, "", err
+	}
+
+	labels, err := labelsFromForm(form)
+	if err != nil {
+		return signal.Record{}, "", err
+	}
+
+	return signal.Record{
+		ID:                id,
+		PingAlias:         alias,
+		AutoPingAlias:     autoAlias,
+		Title:             form.Get("title"),
+		Description:       form.Get("description"),
+		Labels:            labels,
+		Schedule:          schedule,
+		MaxRuntime:        maxRuntime,
+		StartImmediately:  form.Get("start") == "now",
+		Receivers:         form["receiver"],
+		DisabledReceivers: mutedFromForm(form),
+		Secure:            secure,
+		PingTokenHash:     digest,
+	}, token, nil
 }
 
 // mutedFromForm ignores mute controls for receivers that are no longer assigned.

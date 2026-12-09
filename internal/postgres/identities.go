@@ -205,9 +205,10 @@ SELECT EXISTS (
 }
 
 // linkedExternalAccount distinguishes an unlinked identity from a disabled linked account.
-func linkedExternalAccount(ctx context.Context, tx pgx.Tx, link accounts.IdentityLink) (name string, linked bool, err error) {
+func linkedExternalAccount(ctx context.Context, tx pgx.Tx, link accounts.IdentityLink) (string, bool, error) {
+	var name string
 	var enabled bool
-	err = tx.QueryRow(ctx, `
+	err := tx.QueryRow(ctx, `
 SELECT username, enabled
 FROM identity_links
 JOIN local_users USING (username)

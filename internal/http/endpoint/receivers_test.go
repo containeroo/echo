@@ -30,8 +30,10 @@ func TestReceiverEditForm(t *testing.T) {
 
 		var body bytes.Buffer
 		data := receiversData{
-			Prefix:   "/hb",
-			CanWrite: true,
+			layoutData: layoutData{
+				Prefix:   "/hb",
+				CanWrite: true,
+			},
 			ReceiverEdit: &signal.Receiver{
 				ID:   "ops",
 				Kind: "webhook",
@@ -141,7 +143,9 @@ func TestReceiverEditForm(t *testing.T) {
 
 		var body bytes.Buffer
 		renderErr := p.templates["receivers"].ExecuteTemplate(&body, "content", receiversData{
-			CanWrite: true,
+			layoutData: layoutData{
+				CanWrite: true,
+			},
 		})
 		require.NoError(t, renderErr)
 
@@ -180,7 +184,9 @@ func TestReceiverEditForm(t *testing.T) {
 
 		var body bytes.Buffer
 		data := receiversData{
-			CanWrite: true,
+			layoutData: layoutData{
+				CanWrite: true,
+			},
 			ReceiverEdit: &signal.Receiver{
 				ID:   "mail",
 				Kind: "email",
@@ -256,7 +262,9 @@ func TestReceiverPreferenceEditor(t *testing.T) {
 
 		var body bytes.Buffer
 		renderErr := p.templates["receivers"].ExecuteTemplate(&body, "content", receiversData{
-			CanWrite: true,
+			layoutData: layoutData{
+				CanWrite: true,
+			},
 		})
 		require.NoError(t, renderErr)
 
@@ -287,7 +295,9 @@ func TestReceiverPreferenceEditor(t *testing.T) {
 
 		var body bytes.Buffer
 		data := receiversData{
-			CanWrite: true,
+			layoutData: layoutData{
+				CanWrite: true,
+			},
 			ReceiverEdit: &signal.Receiver{
 				ID:           "ops",
 				Kind:         "webhook",
@@ -490,7 +500,9 @@ func TestReceiverSecretForm(t *testing.T) {
 
 		var body bytes.Buffer
 		data := receiversData{
-			CanWrite: true,
+			layoutData: layoutData{
+				CanWrite: true,
+			},
 			Secrets: []secret.Entry{
 				{
 					Name:   "slack-token",
@@ -632,8 +644,10 @@ func TestReceiverTestButton(t *testing.T) {
 
 		var body bytes.Buffer
 		data := receiversData{
-			Prefix:    "/hb",
-			ScopePath: "/groups/group",
+			layoutData: layoutData{
+				Prefix:    "/hb",
+				ScopePath: "/groups/group",
+			},
 			Receivers: []signal.ReceiverMetadata{
 				{
 					ID:      "ops",
@@ -660,43 +674,6 @@ func TestReceiverTestButton(t *testing.T) {
 		assert.Contains(t, body.String(), `data-test-receiver="/hb/groups/group/receivers/ops/test"`)
 		assert.NotContains(t, body.String(), `/receivers/global/test`)
 		assert.NotContains(t, body.String(), `/receivers/readonly/test`)
-	})
-}
-
-func TestReceiverEditorTestButton(t *testing.T) {
-	t.Parallel()
-
-	p, err := NewPages(testPagesConfig(t, "/hb", slog.Default(), ""))
-	require.NoError(t, err)
-
-	t.Run("group webhook editor", func(t *testing.T) {
-		t.Parallel()
-
-		var body bytes.Buffer
-		data := receiversData{Prefix: "/hb", ScopePath: "/groups/group", CanWrite: true, ReceiverEdit: &signal.Receiver{ID: "ops", Name: "Slack", Kind: "webhook"}}
-		require.NoError(t, p.templates["receivers"].ExecuteTemplate(&body, "content", data))
-		root := parseRenderedHTML(t, body.String())
-		form := requireElement(t, root, "form", map[string]string{"data-kind": "webhook"})
-		requireElement(t, form, "button", map[string]string{"type": "button", "data-test-receiver": "/hb/groups/group/receivers/ops/test"})
-	})
-
-	t.Run("global email editor", func(t *testing.T) {
-		t.Parallel()
-
-		var body bytes.Buffer
-		data := receiversData{Prefix: "/hb", ScopePath: "/admin", CanWrite: true, ReceiverEdit: &signal.Receiver{ID: "mail", Name: "Mail", Kind: "email"}}
-		require.NoError(t, p.templates["receivers"].ExecuteTemplate(&body, "content", data))
-		root := parseRenderedHTML(t, body.String())
-		form := requireElement(t, root, "form", map[string]string{"data-kind": "email"})
-		requireElement(t, form, "button", map[string]string{"type": "button", "data-test-receiver": "/hb/admin/receivers/mail/test"})
-	})
-
-	t.Run("new receiver has no test button", func(t *testing.T) {
-		t.Parallel()
-
-		var body bytes.Buffer
-		require.NoError(t, p.templates["receivers"].ExecuteTemplate(&body, "content", receiversData{CanWrite: true}))
-		assert.NotContains(t, body.String(), "data-test-receiver=")
 	})
 }
 

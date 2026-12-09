@@ -51,10 +51,12 @@ func assertTokenDocumentation(t *testing.T, kind apitoken.Kind, token string) {
 
 	var body bytes.Buffer
 	data := tokenData{
-		Page:        "api-tokens",
-		Prefix:      "/hb",
-		PingBase:    "https://echo.example.org/hb",
-		Theme:       pages.catalog[0],
+		layoutData: layoutData{
+			Page:     "api-tokens",
+			Prefix:   "/hb",
+			PingBase: "https://echo.example.org/hb",
+			Theme:    pages.catalog[0],
+		},
 		TokenKind:   kind,
 		NewAPIToken: token,
 	}
