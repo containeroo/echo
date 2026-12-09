@@ -46,3 +46,21 @@ func (s Schedule) NextCron(after time.Time) (time.Time, error) {
 
 	return next, nil
 }
+
+// Validate checks schedule invariants independently of the HTTP and persistence layers.
+func (s Schedule) Validate() error {
+	if s.GracePeriod < 0 {
+		return InvalidField("grace-period", "Grace period must be zero or greater.")
+	}
+	if s.Cron != "" {
+		if s.ExpectedEvery != 0 {
+			return InvalidField("every", "Choose an interval or a cron expression, not both.")
+		}
+		_, err := s.NextCron(time.Now())
+		return err
+	}
+	if s.ExpectedEvery <= 0 {
+		return InvalidField("every", "Expected interval must be greater than zero.")
+	}
+	return nil
+}

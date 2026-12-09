@@ -12,7 +12,7 @@ func ValidateReceiverPreferences(r Receiver, catalog *icon.Catalog) error {
 
 // validateReceiverIcon checks catalog selections and custom image upload requirements.
 func validateReceiverIcon(r Receiver, catalog *icon.Catalog) error {
-	if r.Icon != "" && r.Icon != icon.Custom && !catalog.Contains(r.Icon) {
+	if r.Icon != "" && r.Icon != icon.Custom && (catalog == nil || !catalog.Contains(r.Icon)) {
 		return InvalidField("icon", "Select an available receiver icon.")
 	}
 	if len(r.IconData) > 0 && (r.Icon != icon.Custom || len(r.IconData) > icon.MaxUploadBytes) {

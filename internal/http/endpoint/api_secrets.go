@@ -16,25 +16,6 @@ type secretInput struct {
 	Value string `json:"value"`
 }
 
-// secretResponse contains non-sensitive secret metadata.
-type secretResponse struct {
-	// Name is the immutable reference name.
-	Name string `json:"name"`
-	// Source identifies the credential provider.
-	Source secret.Source `json:"source"`
-	// UsedBy counts referencing receivers.
-	UsedBy int64 `json:"used_by"`
-}
-
-// secretView contains only non-sensitive credential metadata.
-func secretView(s secret.Entry) secretResponse {
-	return secretResponse{
-		Name:   s.Name,
-		Source: s.Source,
-		UsedBy: s.UsedBy,
-	}
-}
-
 // ListSecrets lists metadata without resolving or decrypting any credential.
 func (a API) ListSecrets(w http.ResponseWriter, r *http.Request) {
 	rows, err := a.Secrets.Secrets(r.Context())
@@ -42,12 +23,7 @@ func (a API) ListSecrets(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	out := make([]secretResponse, 0, len(rows))
-	for _, row := range rows {
-		out = append(out, secretView(row))
-	}
-
-	apiJSON(w, http.StatusOK, out)
+	apiJSON(w, http.StatusOK, secretViews(rows))
 }
 
 // GetSecret returns one secret's metadata only.

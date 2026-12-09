@@ -180,7 +180,7 @@ func validateSignal(m Record) error {
 	if m.MaxRuntime < 0 {
 		return InvalidField("max_runtime", "Maximum runtime must be zero or greater.")
 	}
-	if err := validateSchedule(m.Schedule); err != nil {
+	if err := m.Schedule.Validate(); err != nil {
 		return err
 	}
 
@@ -213,24 +213,6 @@ func validatePingAlias(alias string) error {
 	if !validPingAlias(alias) {
 		return InvalidField("ping_alias", fmt.Sprintf("Use 1–%d lowercase letters, digits or hyphens, starting and ending with a letter or digit.", maxPingAliasLength))
 	}
-	return nil
-}
-
-// validateSchedule checks either cron syntax or the configured interval and grace period.
-func validateSchedule(schedule Schedule) error {
-	if schedule.GracePeriod < 0 {
-		return InvalidField("grace-period", "Grace period must be zero or greater.")
-	}
-
-	if schedule.Cron != "" {
-		_, err := schedule.NextCron(time.Now())
-		return err
-	}
-
-	if schedule.ExpectedEvery <= 0 {
-		return InvalidField("every", "Expected interval must be greater than zero.")
-	}
-
 	return nil
 }
 

@@ -65,7 +65,7 @@ func ParseHistoryCursor(raw string) (HistoryCursor, error) {
 		return HistoryCursor{}, ErrInvalid
 	}
 	at, err := time.Parse(time.RFC3339Nano, parts[0])
-	if err != nil {
+	if err != nil || at.IsZero() {
 		return HistoryCursor{}, ErrInvalid
 	}
 	source, err := strconv.Atoi(parts[1])

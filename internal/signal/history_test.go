@@ -37,6 +37,12 @@ func TestHistoryCursor(t *testing.T) {
 		}).Encode())
 		assert.ErrorIs(t, err, ErrInvalid)
 	})
+
+	t.Run("rejects a zero timestamp in a nonempty cursor", func(t *testing.T) {
+		t.Parallel()
+		_, err := ParseHistoryCursor((HistoryCursor{Source: 1, ID: 1}).Encode())
+		assert.ErrorIs(t, err, ErrInvalid)
+	})
 }
 
 func TestHistoryEntry(t *testing.T) {

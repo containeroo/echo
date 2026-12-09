@@ -81,18 +81,37 @@ func ParseRunReport(action, id string) (RunReport, error) {
 	case "fail":
 		r.Action = RunFailure
 	default:
-		code, err := strconv.Atoi(action)
-		// Require canonical decimal paths; Atoi alone accepts signs and leading zeroes.
-		if err != nil || code < 0 || code > 255 || strconv.Itoa(code) != action {
-			return RunReport{}, ErrInvalidRun
+		code, err := parseExitCode(action)
+		if err != nil {
+			return RunReport{}, err
 		}
 		r.ExitCode = &code
-		r.Action = RunSuccess
-		if code != 0 {
-			r.Action = RunFailure
-		}
+		r.Action = completionAction(code)
 	}
 	return r, nil
+}
+
+// maxExitCode is the maximum numeric result accepted in a ping path.
+const maxExitCode = 255
+
+// parseExitCode accepts canonical decimal paths rather than signs or leading zeroes.
+func parseExitCode(action string) (int, error) {
+	code, err := strconv.Atoi(action)
+	if err != nil || !validExitCode(code) || strconv.Itoa(code) != action {
+		return 0, ErrInvalidRun
+	}
+	return code, nil
+}
+
+// validExitCode checks the supported process exit-code range.
+func validExitCode(code int) bool { return code >= 0 && code <= maxExitCode }
+
+// completionAction maps zero to success and nonzero to failure.
+func completionAction(code int) RunAction {
+	if code == 0 {
+		return RunSuccess
+	}
+	return RunFailure
 }
 
 // validRunID accepts an empty or canonical UUID without adding a UUID dependency.
@@ -131,8 +150,7 @@ func (r RunReport) validateExitCode() error {
 		return nil
 	}
 	code := *r.ExitCode
-	// Exit codes belong to completions only; zero must agree with success and nonzero with failure.
-	if code < 0 || code > 255 || r.Action == RunStart || (code == 0) != (r.Action == RunSuccess) {
+	if !validExitCode(code) || r.Action != completionAction(code) {
 		return ErrInvalidRun
 	}
 	return nil

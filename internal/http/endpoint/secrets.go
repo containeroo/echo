@@ -43,9 +43,12 @@ func Secrets(repo secret.Repository, p *Pages) http.HandlerFunc {
 	}
 }
 
+// maxSecretFormBodySize permits percent-encoded credentials up to the domain limit plus form metadata.
+const maxSecretFormBodySize = 4 * secret.MaxValueSize
+
 // submitSecretMutation handles bounded secret forms and explicit revelation.
 func submitSecretMutation(w http.ResponseWriter, r *http.Request, repo secret.Repository, p *Pages) {
-	if err := parseForm(w, r); err != nil {
+	if err := parseFormLimit(w, r, maxSecretFormBodySize); err != nil {
 		p.formProblem(r, w, http.StatusBadRequest, "Invalid secret form.", nil)
 		return
 	}
@@ -145,24 +148,10 @@ func finishSecretMutation(p *Pages, w http.ResponseWriter, r *http.Request, err 
 	}
 }
 
-// secretCatalogEntry exposes only metadata required by the receiver's secret picker.
-type secretCatalogEntry struct {
-	// Name identifies the secret within the current scope.
-	Name string `json:"name"`
-	// Source identifies the credential provider.
-	Source secret.Source `json:"source"`
-	// UsedBy counts referencing receivers.
-	UsedBy int64 `json:"used_by"`
-}
-
 // writeSecretCatalog returns scoped metadata without credential values or receiver identities.
 func writeSecretCatalog(w http.ResponseWriter, entries []secret.Entry) {
-	catalog := make([]secretCatalogEntry, 0, len(entries))
-	for _, entry := range entries {
-		catalog = append(catalog, secretCatalogEntry{Name: entry.Name, Source: entry.Source, UsedBy: entry.UsedBy})
-	}
 	w.Header().Set("Cache-Control", "private, no-store")
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	_ = json.NewEncoder(w).Encode(catalog)
+	_ = json.NewEncoder(w).Encode(secretViews(entries))
 }

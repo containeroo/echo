@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -293,5 +294,38 @@ func TestInlineSecretCreation(t *testing.T) {
 		require.Equal(t, http.StatusConflict, w.Code)
 		assert.Contains(t, w.Body.String(), "A secret with this name already exists.")
 		assert.NotContains(t, w.Body.String(), "private-value")
+	})
+}
+
+func TestEncodedSecretFormLimit(t *testing.T) {
+	t.Parallel()
+
+	t.Run("accepts a maximally percent-encoded valid value", func(t *testing.T) {
+		t.Parallel()
+		value := strings.Repeat("%", secret.MaxValueSize)
+		input := secret.Input{Name: "token", Source: secret.Encrypted, Value: value}
+		require.NoError(t, secret.Validate(input))
+		repo := &catalogRepository{}
+		form := url.Values{"operation": {"create-inline"}, "name": {input.Name}, "source": {string(input.Source)}, "value": {input.Value}}
+		r := httptest.NewRequest(http.MethodPost, "/groups/hq/secrets", strings.NewReader(form.Encode()))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		r.Header.Set("Accept", "application/json")
+		w := httptest.NewRecorder()
+		Secrets(repo, &Pages{})(w, r)
+		require.Equal(t, http.StatusNoContent, w.Code)
+		assert.Equal(t, input, repo.created)
+	})
+
+	t.Run("bounds encoded input before mutation", func(t *testing.T) {
+		t.Parallel()
+		repo := &catalogRepository{}
+		form := url.Values{"operation": {"create-inline"}, "name": {"token"}, "source": {"encrypted"}, "value": {strings.Repeat("%", maxSecretFormBodySize)}}
+		r := httptest.NewRequest(http.MethodPost, "/groups/hq/secrets", strings.NewReader(form.Encode()))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		r.Header.Set("Accept", "application/json")
+		w := httptest.NewRecorder()
+		Secrets(repo, &Pages{})(w, r)
+		assert.Equal(t, http.StatusBadRequest, w.Code)
+		assert.Empty(t, repo.created)
 	})
 }

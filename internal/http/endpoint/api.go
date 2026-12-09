@@ -70,12 +70,12 @@ func apiJSON(w http.ResponseWriter, status int, value any) {
 }
 
 // apiDecode accepts a single bounded JSON document with known fields only.
-func apiDecode(w http.ResponseWriter, r *http.Request, value any) bool {
+func apiDecode[T any](w http.ResponseWriter, r *http.Request, value *T) bool {
 	return apiDecodeLimit(w, r, value, maxAPIRequestBodySize)
 }
 
 // apiDecodeLimit accepts a bounded JSON document using the resource-specific limit.
-func apiDecodeLimit(w http.ResponseWriter, r *http.Request, value any, limit int64) bool {
+func apiDecodeLimit[T any](w http.ResponseWriter, r *http.Request, value *T, limit int64) bool {
 	media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if err != nil || media != "application/json" {
 		response.Problem(w, http.StatusUnsupportedMediaType, "Content-Type must be application/json.", nil)
@@ -86,7 +86,9 @@ func apiDecodeLimit(w http.ResponseWriter, r *http.Request, value any, limit int
 	decoder := json.NewDecoder(r.Body)
 	decoder.DisallowUnknownFields()
 
-	if err := decoder.Decode(value); err != nil {
+	// Decode through a pointer so JSON null cannot masquerade as a zero-valued request.
+	var decoded *T
+	if err := decoder.Decode(&decoded); err != nil || decoded == nil {
 		response.Problem(w, http.StatusBadRequest, "Invalid JSON request.", nil)
 		return false
 	}
@@ -96,6 +98,7 @@ func apiDecodeLimit(w http.ResponseWriter, r *http.Request, value any, limit int
 		return false
 	}
 
+	*value = *decoded
 	return true
 }
 

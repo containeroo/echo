@@ -33,6 +33,12 @@ func TestReceiverPreferences(t *testing.T) {
 		require.ErrorIs(t, validationErr, ErrInvalid)
 	})
 
+	t.Run("missing catalog rejects catalog selection without panicking", func(t *testing.T) {
+		t.Parallel()
+		require.ErrorIs(t, ValidateReceiverPreferences(Receiver{Icon: "slack"}, nil), ErrInvalid)
+		require.NoError(t, ValidateReceiverPreferences(Receiver{}, nil))
+	})
+
 	t.Run("accepts catalog logo", func(t *testing.T) {
 		t.Parallel()
 
