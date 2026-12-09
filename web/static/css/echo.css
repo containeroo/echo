@@ -502,6 +502,13 @@ tbody tr + tr {
 tbody tr:hover {
   background: var(--echo-hover);
 }
+/* Only advertise row navigation when the progressive enhancement is active. */
+.clickable-rows tr[data-clickable-row] {
+  cursor: pointer;
+}
+.clickable-rows tr[data-clickable-row] [data-tooltip]:not(button) {
+  cursor: default;
+}
 .signal-table td:first-child {
   min-width: 12rem;
   max-width: 24rem;
@@ -516,7 +523,16 @@ tbody tr:hover {
   color: var(--echo-text);
   overflow-wrap: anywhere;
 }
-a.signal-name:is(:hover, :focus-visible),
+/* Primary row links stay neutral; the row itself provides hover feedback. */
+a[data-row-link] {
+  color: var(--echo-text);
+  font-weight: 620;
+  text-decoration: none;
+}
+a[data-row-link]:hover {
+  text-decoration: underline;
+}
+a.signal-name:not([data-row-link]):is(:hover, :focus-visible),
 .table-group:is(:hover, :focus-visible) {
   color: var(--echo-accent);
   text-decoration: underline;

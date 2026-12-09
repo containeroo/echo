@@ -32,6 +32,7 @@ func (b browserRegistrar) Handle(pattern string, handler http.Handler) {
 // newApplication composes routes and standard HTTP middleware.
 func newApplication(config Config) http.Handler {
 	mux := http.NewServeMux()
+
 	mux.Handle("GET /theme.css", http.HandlerFunc(config.Pages.ThemeStylesheet))
 	mux.Handle("GET /static/icons/{name}", http.HandlerFunc(config.Pages.CatalogIcon))
 	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServer(http.FS(config.Static))))

@@ -299,7 +299,7 @@ Select a receiver icon on the dashboard to open its notification switch. Enabled
 
 Muting does not stop monitoring, change the signal's status, or mute the receiver for any other signal (including global receivers). It cancels pending deliveries and retries for that assignment, retaining history. A delivery already in flight may finish before muting commits. Unmuting resumes future transitions without replaying missed events. A transfer preserves the mute state of retained global receivers; newly assigned destination receivers are enabled.
 
-The dashboard shows elapsed ping time using up to two units (for example `15s ago` or `1m 12s ago`), with the exact timestamp available on hover. The signal name opens its overview and the group name opens the group dashboard.
+The dashboard shows elapsed ping time using up to two units (for example `15s ago` or `1m 12s ago`), with the exact timestamp available on hover. Click a signal row or its name to open the overview. Group links open the group dashboard; labels, receiver controls and action buttons keep their own behavior.
 
 ## History and receivers
 

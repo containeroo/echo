@@ -11,7 +11,12 @@ import (
 
 // apiAuthentication authenticates machine credentials or existing browser sessions.
 func apiAuthentication(config Config) func(http.Handler) http.Handler {
-	return middleware.AuthenticateAPI(config.Logger, config.PublicURL, auth.BearerAuthenticator{Tokens: config.Tokens}, auth.BrowserPrincipal{Identity: config.Identity})
+	return middleware.AuthenticateAPI(
+		config.Logger,
+		config.PublicURL,
+		auth.BearerAuthenticator{Tokens: config.Tokens},
+		auth.BrowserPrincipal{Identity: config.Identity},
+	)
 }
 
 // registerAPIRoutes registers versioned JSON resource routes with explicit permission boundaries.

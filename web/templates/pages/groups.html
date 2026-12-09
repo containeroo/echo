@@ -23,10 +23,11 @@
           </thead>
           <tbody>
             {{range .ManagedGroups}}
-              <tr data-table-search-value="{{.Name}} {{.Slug}}">
+              <tr data-clickable-row data-table-search-value="{{.Name}} {{.Slug}}">
                 <td>
                   <a
                     class="signal-name"
+                    data-row-link
                     href="{{$.Prefix}}/groups/{{.PathIdentifier}}/signals"
                   >{{.Name}}</a>
                 </td>

@@ -133,6 +133,7 @@
           <tbody>
             {{range .Signals}}
               <tr
+                data-clickable-row
                 data-status="{{.Status}}"
                 data-signal="{{.ID}}"
                 data-search="{{.Title}} {{.GroupName}} {{range .ReceiverBadges}}{{.Name}} {{end}} {{.Description}} {{range $key, $value := .Labels}}{{$key}}={{$value}} {{end}}"
@@ -141,6 +142,7 @@
                   <div class="signal-title">
                     <a
                       class="signal-name"
+                      data-row-link
                       href="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/{{.PathIdentifier}}"
                     >{{.Title}}</a>
                     {{if .Secure}}

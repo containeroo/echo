@@ -20,9 +20,11 @@ func registerAdminRoutes(mux routeRegistrar, config Config) {
 
 	if config.Tokens != nil {
 		mux.Handle("GET /api/docs", protected(endpoint.APIDocs(config.Pages)))
+
 		personal := protected(endpoint.APITokens(config.Tokens, config.Pages, apitoken.Personal))
 		groupTokens := protected(scoped(group.Manager, endpoint.APITokens(config.Tokens, config.Pages, apitoken.Group)))
 		instance := protected(admin(endpoint.APITokens(config.Tokens, config.Pages, "")))
+
 		mux.Handle("GET /account/api-tokens", personal)
 		mux.Handle("POST /account/api-tokens", personal)
 		mux.Handle("GET /groups/{group}/settings/api-tokens", groupTokens)

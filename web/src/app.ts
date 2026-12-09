@@ -2,6 +2,7 @@ import { initUnsavedChanges } from "./components/unsaved";
 // Initialize shared controls before page-specific editors.
 import { initPasswordVisibility } from "./components/password";
 import { initManagementTables } from "./components/table-filter";
+import { initClickableRows } from "./components/clickable-rows";
 import { initUI } from "./components/ui";
 import { initReceivers } from "./pages/receivers";
 import { initForms } from "./components/forms";
@@ -26,6 +27,7 @@ initSecrets();
 initSecretInputs();
 initDashboard();
 initManagementTables();
+initClickableRows();
 initSchedules();
 initSignalMove();
 initAPITokens();
