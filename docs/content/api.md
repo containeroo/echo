@@ -2,6 +2,8 @@
 
 ## Interactive reference
 
+Browse the [API reference](api-reference.md) for the complete REST API contract, including available operations, request and response schemas, authentication and code examples. The public reference is read-only and does not send API requests.
+
 Open **API documentation** from any personal, group or instance API token page, or visit `/api/docs` after signing in. The reference is served by Echo itself and provides request and response schemas, curl examples, and live request testing. Enter your token in Authentication (the raw token, without the `Bearer ` prefix). Write operations modify real resources. The reference does not persist tokens or use a third-party API proxy.
 
 Download the deployment-specific OpenAPI YAML from `/api/openapi.yaml`. This endpoint accepts a browser session or a valid API token. Both documentation routes respect the application route prefix. The specification contains all versioned REST operations; your token scope and permissions still determine which operations succeed. For example:
@@ -35,26 +37,7 @@ Token management, credential revelation, user-account mutations, membership chan
 
 The paths below are relative to `/api/v1`. Include any deployment route prefix before `/api/v1`. The `group` and `id` parameters use the identifiers returned by the API; secret endpoints use the immutable secret name.
 
-| Resource                                            | Methods          |
-| --------------------------------------------------- | ---------------- |
-| `/groups`                                           | GET              |
-| `/groups/{group}`                                   | GET              |
-| `/groups/{group}/signals`                           | GET, POST        |
-| `/groups/{group}/signals/{id}`                      | GET, PUT, DELETE |
-| `/groups/{group}/signals/{id}/receivers/{receiver}` | PUT              |
-| `/groups/{group}/signals/{id}/history`              | GET              |
-| `/groups/{group}/history`                           | GET              |
-| `/groups/{group}/receivers`                         | GET, POST        |
-| `/groups/{group}/receivers/{id}`                    | GET, PUT, DELETE |
-| `/groups/{group}/secrets`                           | GET, POST        |
-| `/groups/{group}/secrets/{name}`                    | GET, PUT, DELETE |
-| `/admin/groups`                                     | GET, POST        |
-| `/admin/groups/{group}`                             | PUT, DELETE      |
-| `/admin/receivers`                                  | GET, POST        |
-| `/admin/receivers/{id}`                             | GET, PUT, DELETE |
-| `/admin/secrets`                                    | GET, POST        |
-| `/admin/secrets/{name}`                             | GET, PUT, DELETE |
-| `/admin/users`                                      | GET              |
+See the [API reference](api-reference.md) for the complete list of routes and supported HTTP methods.
 
 ## Mute an assigned receiver
 

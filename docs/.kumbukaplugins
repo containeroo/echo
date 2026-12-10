@@ -13,6 +13,13 @@ asset = "tables"
 version = "1.2.3"
 
 [[plugin]]
+id = "me.kumbuka.openapi"
+repository = "kumbuka-me/plugins"
+tag_prefix = "openapi/v"
+asset = "openapi"
+version = "0.1.2"
+
+[[plugin]]
 id = "me.kumbuka.syntax-highlighting"
 repository = "kumbuka-me/plugins"
 tag_prefix = "syntax-highlighting/v"

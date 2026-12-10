@@ -35,6 +35,7 @@ nav:
       - Troubleshooting: troubleshooting.md
   - Reference:
       - REST API: api.md
+      - API reference: api-reference.md
       - Architecture: architecture.md
       - Development: development.md
 
