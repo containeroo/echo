@@ -120,6 +120,7 @@ func TestInputValidate(t *testing.T) {
 
 	t.Run("administrator oversight is not a token owner", func(t *testing.T) {
 		t.Parallel()
+
 		assert.ErrorIs(t, (Input{Kind: AllKinds, Name: "Script"}).Validate(time.Now()), ErrInvalid)
 	})
 
@@ -144,5 +145,20 @@ func TestInputValidate(t *testing.T) {
 			ExpiresAt: &expired,
 		}).Validate(time.Now())
 		assert.ErrorIs(t, validationErr, ErrInvalid)
+	})
+}
+
+func TestExpired(t *testing.T) {
+	t.Parallel()
+	t.Run("no expiration", func(t *testing.T) { t.Parallel(); assert.False(t, (Entry{}).Expired()) })
+	t.Run("past expiration", func(t *testing.T) {
+		t.Parallel()
+		past := time.Now().Add(-time.Hour)
+		assert.True(t, (Entry{ExpiresAt: &past}).Expired())
+	})
+	t.Run("future expiration", func(t *testing.T) {
+		t.Parallel()
+		future := time.Now().Add(time.Hour)
+		assert.False(t, (Entry{ExpiresAt: &future}).Expired())
 	})
 }

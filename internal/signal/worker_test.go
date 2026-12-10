@@ -11,6 +11,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/containeroo/echo/internal/maintenance"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -81,17 +82,20 @@ func TestNextDeliveryWake(t *testing.T) {
 
 	t.Run("no pending work", func(t *testing.T) {
 		t.Parallel()
+
 		assert.True(t, nextDeliveryWake(time.Time{}, now).IsZero())
 	})
 
 	t.Run("future deadline", func(t *testing.T) {
 		t.Parallel()
+
 		deadline := now.Add(time.Minute)
 		assert.Equal(t, deadline, nextDeliveryWake(deadline, now))
 	})
 
 	t.Run("contended due work", func(t *testing.T) {
 		t.Parallel()
+
 		deadline := now.Add(-time.Second)
 		assert.Equal(t, now.Add(deliveryContentionDelay), nextDeliveryWake(deadline, now))
 	})
@@ -157,6 +161,7 @@ func TestDeliveryWorkers(t *testing.T) {
 
 	t.Run("one committed wake reaches all idle workers and cancellation joins them", func(t *testing.T) {
 		t.Parallel()
+
 		synctest.Test(t, func(t *testing.T) {
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
@@ -230,5 +235,140 @@ func TestWorkerRetriesStorageFailure(t *testing.T) {
 		require.Equal(t, int32(2), cycles.Load())
 		cancel()
 		<-done
+	})
+}
+
+// scheduleQueueFixture records scheduler operation order and independent failures.
+type scheduleQueueFixture struct {
+	Queue
+	calls       []string
+	markErr     error
+	deadlineErr error
+	deadline    time.Time
+}
+
+func (f *scheduleQueueFixture) MarkMissing(context.Context) error {
+	f.calls = append(f.calls, "mark")
+	return f.markErr
+}
+func (f *scheduleQueueFixture) NextSignalDeadline(context.Context) (time.Time, error) {
+	f.calls = append(f.calls, "deadline")
+	return f.deadline, f.deadlineErr
+}
+func TestScheduleCycle(t *testing.T) {
+	t.Parallel()
+	t.Run("commits overdue transitions before computing deadline", func(t *testing.T) {
+		t.Parallel()
+		f := &scheduleQueueFixture{deadline: time.Now().Add(time.Hour)}
+		deadline, err := scheduleCycle(t.Context(), f)
+		require.NoError(t, err)
+		assert.Equal(t, f.deadline, deadline)
+		assert.Equal(t, []string{"mark", "deadline"}, f.calls)
+	})
+	t.Run("failed transition does not compute deadline", func(t *testing.T) {
+		t.Parallel()
+		failure := errors.New("private storage detail")
+		f := &scheduleQueueFixture{markErr: failure}
+		deadline, err := scheduleCycle(t.Context(), f)
+		require.ErrorIs(t, err, failure)
+		assert.True(t, deadline.IsZero())
+		assert.Equal(t, []string{"mark"}, f.calls)
+		assert.Equal(t, "mark missing", err.Error())
+		assert.Equal(t, "mark missing", workerOperation(err))
+	})
+	t.Run("deadline failure retains safe operation", func(t *testing.T) {
+		t.Parallel()
+		failure := errors.New("private storage detail")
+		f := &scheduleQueueFixture{deadlineErr: failure}
+		_, err := scheduleCycle(t.Context(), f)
+		require.ErrorIs(t, err, failure)
+		assert.Equal(t, "next signal deadline", err.Error())
+		assert.Equal(t, []string{"mark", "deadline"}, f.calls)
+	})
+}
+
+// leaderQueueFixture supplies independent idle worker operations and counts invocations.
+type leaderQueueFixture struct {
+	Queue
+	elections        atomic.Int32
+	schedules        atomic.Int32
+	deliveries       atomic.Int32
+	maintenanceReads atomic.Int32
+	electionErr      error
+}
+
+func (f *leaderQueueFixture) WithWorkerLeadership(ctx context.Context, run func(context.Context, <-chan struct{}, <-chan struct{})) error {
+	f.elections.Add(1)
+	if f.electionErr != nil {
+		return f.electionErr
+	}
+	run(ctx, make(chan struct{}), make(chan struct{}))
+	return ctx.Err()
+}
+func (f *leaderQueueFixture) MarkMissing(context.Context) error { f.schedules.Add(1); return nil }
+func (f *leaderQueueFixture) NextSignalDeadline(context.Context) (time.Time, error) {
+	return time.Time{}, nil
+}
+func (f *leaderQueueFixture) DeliverNext(context.Context, func(context.Context, Receiver, Event) error) (DeliveryResult, error) {
+	f.deliveries.Add(1)
+	return DeliveryResult{}, nil
+}
+func (f *leaderQueueFixture) NextDeliveryDeadline(context.Context) (time.Time, error) {
+	return time.Time{}, nil
+}
+func (f *leaderQueueFixture) MaintenanceStatus(context.Context) (maintenance.Status, error) {
+	f.maintenanceReads.Add(1)
+	return maintenance.Status{Next: time.Now().Add(time.Hour)}, nil
+}
+func TestRunWorkers(t *testing.T) {
+	t.Parallel()
+	t.Run("cancellation joins all elected worker loops", func(t *testing.T) {
+		t.Parallel()
+		synctest.Test(t, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			q := &leaderQueueFixture{}
+			logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+			done := make(chan struct{})
+			go func() { defer close(done); RunWorkers(ctx, q, nil, logger, 2) }()
+			synctest.Wait()
+			assert.Equal(t, int32(1), q.elections.Load())
+			assert.Equal(t, int32(1), q.schedules.Load())
+			assert.Equal(t, int32(2), q.deliveries.Load())
+			assert.Equal(t, int32(1), q.maintenanceReads.Load())
+			cancel()
+			synctest.Wait()
+			select {
+			case <-done:
+			default:
+				t.Fatal("workers did not return after cancellation")
+			}
+		})
+	})
+	t.Run("failed election backs off before retry and cancels promptly", func(t *testing.T) {
+		t.Parallel()
+		synctest.Test(t, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			q := &leaderQueueFixture{electionErr: errors.New("storage unavailable")}
+			logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+			done := make(chan struct{})
+			go func() { defer close(done); RunWorkers(ctx, q, nil, logger, 2) }()
+			synctest.Wait()
+			require.Equal(t, int32(1), q.elections.Load())
+			time.Sleep(leaderRetryDelay - time.Nanosecond)
+			synctest.Wait()
+			require.Equal(t, int32(1), q.elections.Load())
+			time.Sleep(leaderRetryJitter + time.Nanosecond)
+			synctest.Wait()
+			require.Equal(t, int32(2), q.elections.Load())
+			cancel()
+			synctest.Wait()
+			select {
+			case <-done:
+			default:
+				t.Fatal("election retry did not stop")
+			}
+		})
 	})
 }
