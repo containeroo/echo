@@ -87,7 +87,11 @@ func TestSignalAPIInput(t *testing.T) {
 	t.Run("negative maximum runtime is invalid", func(t *testing.T) {
 		t.Parallel()
 
-		_, err := (signalInput{Title: "Backup", Every: "24h", MaxRuntime: "-1s"}).record("")
+		_, err := (signalInput{
+			Title:      "Backup",
+			Every:      "24h",
+			MaxRuntime: "-1s",
+		}).record("")
 		assert.ErrorIs(t, err, signal.ErrInvalid)
 	})
 
@@ -123,7 +127,8 @@ func TestSignalView(t *testing.T) {
 			DisabledReceivers: []string{"receiver"},
 
 			ExpectedEvery: 24 * time.Hour,
-			GracePeriod:   30 * time.Minute}
+			GracePeriod:   30 * time.Minute,
+		}
 		encoded, err := json.Marshal(signalView(record))
 		require.NoError(t, err)
 
@@ -134,9 +139,11 @@ func TestSignalView(t *testing.T) {
 	t.Run("preserves cron response contract and empty labels", func(t *testing.T) {
 		t.Parallel()
 
-		record := signal.Record{ID: "id",
+		record := signal.Record{
+			ID:       "id",
 			Cron:     "0 8 * * 1",
-			Timezone: "UTC"}
+			Timezone: "UTC",
+		}
 		encoded, err := json.Marshal(signalView(record))
 		require.NoError(t, err)
 

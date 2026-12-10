@@ -181,7 +181,11 @@ func (s *Store) RotateSecret(ctx context.Context, name, value string) error {
 		if err := authorizeSecretWrite(ctx, tx, scope, source); err != nil {
 			return err
 		}
-		if err := secret.Validate(secret.Input{Name: name, Source: source, Value: value}); err != nil {
+		if err := secret.Validate(secret.Input{
+			Name:   name,
+			Source: source,
+			Value:  value,
+		}); err != nil {
 			return err
 		}
 		sealed := s.cipher.Seal(nil, nil, []byte(value), secretContext(id, scope.GroupID, name, source))

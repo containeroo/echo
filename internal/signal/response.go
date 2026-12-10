@@ -99,7 +99,11 @@ func (r ResponseRule) Rule() response.Rule {
 		rule.Text = &response.Text{Equals: r.Text.Equals, Contains: r.Text.Contains}
 	}
 	if r.JSON != nil {
-		rule.JSON = &response.JSON{Pointer: r.JSON.Pointer, Equals: r.JSON.Equals, ErrorPointer: r.JSON.ErrorPointer}
+		rule.JSON = &response.JSON{
+			Pointer:      r.JSON.Pointer,
+			Equals:       r.JSON.Equals,
+			ErrorPointer: r.JSON.ErrorPointer,
+		}
 	}
 	return rule
 }

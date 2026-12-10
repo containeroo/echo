@@ -73,7 +73,12 @@ func TestApplyHealth(t *testing.T) {
 		t.Parallel()
 
 		m := Record{FailureReason: "Explicit failure report"}
-		m.ApplyHealth(HealthObservation{Now: now, Expected: &expected, Alerting: true, RuntimeOverdue: true})
+		m.ApplyHealth(HealthObservation{
+			Now:            now,
+			Expected:       &expected,
+			Alerting:       true,
+			RuntimeOverdue: true,
+		})
 		assert.Equal(t, Missing, m.Status)
 		assert.Equal(t, "Explicit failure report", m.FailureReason)
 		assert.False(t, m.Late)
@@ -83,7 +88,12 @@ func TestApplyHealth(t *testing.T) {
 		t.Parallel()
 
 		m := Record{PauseMode: "manual", FailureReason: "old failure"}
-		m.ApplyHealth(HealthObservation{Now: now, Expected: &expected, Alerting: true, RuntimeOverdue: true})
+		m.ApplyHealth(HealthObservation{
+			Now:            now,
+			Expected:       &expected,
+			Alerting:       true,
+			RuntimeOverdue: true,
+		})
 		assert.Equal(t, Paused, m.Status)
 		assert.Nil(t, m.NextExpected)
 		assert.Empty(t, m.FailureReason)
@@ -93,7 +103,11 @@ func TestApplyHealth(t *testing.T) {
 		t.Parallel()
 
 		m := Record{}
-		m.ApplyHealth(HealthObservation{Now: now, Expected: &expected, RuntimeOverdue: true})
+		m.ApplyHealth(HealthObservation{
+			Now:            now,
+			Expected:       &expected,
+			RuntimeOverdue: true,
+		})
 		assert.Equal(t, Missing, m.Status)
 		assert.Equal(t, "Runtime exceeded", m.FailureReason)
 	})

@@ -38,8 +38,10 @@ func TestSignalEditForm(t *testing.T) {
 				Description: "Daily backup",
 				Labels:      signal.Labels{"service": "postgresql"},
 				Secure:      true,
-				Cron:        "0 8 * * 1", Timezone: "Europe/Zurich", GracePeriod: time.Minute,
-				Receivers: []string{"ops"},
+				Cron:        "0 8 * * 1",
+				Timezone:    "Europe/Zurich",
+				GracePeriod: time.Minute,
+				Receivers:   []string{"ops"},
 			},
 			Receivers: []signal.ReceiverMetadata{
 				{
@@ -225,8 +227,18 @@ func TestDashboardPingURL(t *testing.T) {
 					Title:     "Backup",
 					Status:    "active",
 					ReceiverBadges: []signal.ReceiverBadge{
-						{ID: "slack", Name: "Slack", Kind: signal.ReceiverWebhook, Icon: "slack"},
-						{ID: "email", Name: "Email", Kind: signal.ReceiverEmail, Icon: "removed-icon"},
+						{
+							ID:   "slack",
+							Name: "Slack",
+							Kind: signal.ReceiverWebhook,
+							Icon: "slack",
+						},
+						{
+							ID:   "email",
+							Name: "Email",
+							Kind: signal.ReceiverEmail,
+							Icon: "removed-icon",
+						},
 					},
 				},
 			},
@@ -262,9 +274,20 @@ func TestDashboardPingURL(t *testing.T) {
 			Prefix: "/echo",
 			Theme:  p.catalog[0],
 			Signals: []signal.Record{{
-				ID: "signal", GroupID: "hq", Title: "Backup", Status: signal.Active, CanEdit: true,
-				Receivers: []string{"receiver"}, DisabledReceivers: []string{"receiver"},
-				ReceiverBadges: []signal.ReceiverBadge{{ID: "receiver", Name: "Slack", Kind: signal.ReceiverWebhook, Icon: "slack", Disabled: true}},
+				ID:                "signal",
+				GroupID:           "hq",
+				Title:             "Backup",
+				Status:            signal.Active,
+				CanEdit:           true,
+				Receivers:         []string{"receiver"},
+				DisabledReceivers: []string{"receiver"},
+				ReceiverBadges: []signal.ReceiverBadge{{
+					ID:       "receiver",
+					Name:     "Slack",
+					Kind:     signal.ReceiverWebhook,
+					Icon:     "slack",
+					Disabled: true,
+				}},
 			}},
 		}
 		require.NoError(t, p.templates["dashboard"].ExecuteTemplate(&body, "base", data))

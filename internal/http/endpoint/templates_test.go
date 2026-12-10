@@ -216,7 +216,11 @@ func TestPageNavigation(t *testing.T) {
 
 	t.Run("group tokens", func(t *testing.T) {
 		t.Parallel()
-		nav, context := pageNavigation(&tokenData{Page: "api-tokens", GroupID: "group", TokenKind: apitoken.Group})
+		nav, context := pageNavigation(&tokenData{
+			Page:      "api-tokens",
+			GroupID:   "group",
+			TokenKind: apitoken.Group,
+		})
 		assert.Equal(t, "settings", nav)
 		assert.Empty(t, context)
 	})

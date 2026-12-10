@@ -81,7 +81,11 @@ func parseHistoryCursorKey(key string) (HistoryCursor, error) {
 	if err != nil || id <= 0 {
 		return HistoryCursor{}, ErrInvalid
 	}
-	return HistoryCursor{At: at, Source: source, ID: id}, nil
+	return HistoryCursor{
+		At:     at,
+		Source: source,
+		ID:     id,
+	}, nil
 }
 
 // Encode returns the cursor suitable for a pagination link.

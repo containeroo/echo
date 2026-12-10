@@ -64,5 +64,9 @@ func (s *Service) SyncExternalProfile(ctx context.Context, actor User, email, na
 	if email == "" && name == "" {
 		return nil
 	}
-	return s.repository.SyncExternalProfile(ctx, IdentityLink{Issuer: actor.Issuer, Subject: actor.Subject, Username: actor.Name}, email, name)
+	return s.repository.SyncExternalProfile(ctx, IdentityLink{
+		Issuer:   actor.Issuer,
+		Subject:  actor.Subject,
+		Username: actor.Name,
+	}, email, name)
 }

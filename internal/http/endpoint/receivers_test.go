@@ -674,7 +674,16 @@ func TestReceiverEditorTestButton(t *testing.T) {
 		t.Parallel()
 
 		var body bytes.Buffer
-		data := receiversData{Prefix: "/hb", ScopePath: "/groups/group", CanWrite: true, ReceiverEdit: &signal.Receiver{ID: "ops", Name: "Slack", Kind: "webhook"}}
+		data := receiversData{
+			Prefix:    "/hb",
+			ScopePath: "/groups/group",
+			CanWrite:  true,
+			ReceiverEdit: &signal.Receiver{
+				ID:   "ops",
+				Name: "Slack",
+				Kind: "webhook",
+			},
+		}
 		require.NoError(t, p.templates["receivers"].ExecuteTemplate(&body, "content", data))
 		root := parseRenderedHTML(t, body.String())
 		form := requireElement(t, root, "form", map[string]string{"data-kind": "webhook"})
@@ -685,7 +694,16 @@ func TestReceiverEditorTestButton(t *testing.T) {
 		t.Parallel()
 
 		var body bytes.Buffer
-		data := receiversData{Prefix: "/hb", ScopePath: "/admin", CanWrite: true, ReceiverEdit: &signal.Receiver{ID: "mail", Name: "Mail", Kind: "email"}}
+		data := receiversData{
+			Prefix:    "/hb",
+			ScopePath: "/admin",
+			CanWrite:  true,
+			ReceiverEdit: &signal.Receiver{
+				ID:   "mail",
+				Name: "Mail",
+				Kind: "email",
+			},
+		}
 		require.NoError(t, p.templates["receivers"].ExecuteTemplate(&body, "content", data))
 		root := parseRenderedHTML(t, body.String())
 		form := requireElement(t, root, "form", map[string]string{"data-kind": "email"})

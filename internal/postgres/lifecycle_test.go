@@ -346,9 +346,21 @@ func TestReceiverNotificationFiltering(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, records, 1)
 		assert.Equal(t, []signal.ReceiverBadge{
-			{ID: both.ID, Name: "Both", Kind: signal.ReceiverWebhook},
-			{ID: missing.ID, Name: "Missing only", Kind: signal.ReceiverWebhook},
-			{ID: restored.ID, Name: "Restored only", Kind: signal.ReceiverEmail},
+			{
+				ID:   both.ID,
+				Name: "Both",
+				Kind: signal.ReceiverWebhook,
+			},
+			{
+				ID:   missing.ID,
+				Name: "Missing only",
+				Kind: signal.ReceiverWebhook,
+			},
+			{
+				ID:   restored.ID,
+				Name: "Restored only",
+				Kind: signal.ReceiverEmail,
+			},
 		}, records[0].ReceiverBadges)
 		require.NoError(t, s.Ping(ctx, m.ID, ""))
 

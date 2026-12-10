@@ -221,7 +221,11 @@ WHERE name = 'token'
 		require.NoError(t, err)
 		require.Len(t, list, 1)
 		assert.EqualValues(t, 1, list[0].UsedBy)
-		assert.Equal(t, []secret.ReceiverReference{{ID: r.ID, Name: "Ops", Slug: "ops"}}, list[0].Receivers)
+		assert.Equal(t, []secret.ReceiverReference{{
+			ID:   r.ID,
+			Name: "Ops",
+			Slug: "ops",
+		}}, list[0].Receivers)
 		metadata, err := s.SecretMetadata(ctx, "token")
 		require.NoError(t, err)
 		assert.Equal(t, list[0], metadata)

@@ -33,7 +33,11 @@ func (a API) ListGroups(w http.ResponseWriter, r *http.Request) {
 
 	out := make([]groupResponse, 0, len(rows))
 	for _, g := range rows {
-		out = append(out, groupResponse{ID: g.ID, Name: g.Name, Role: g.Role})
+		out = append(out, groupResponse{
+			ID:   g.ID,
+			Name: g.Name,
+			Role: g.Role,
+		})
 	}
 
 	apiJSON(w, http.StatusOK, out)
@@ -46,7 +50,11 @@ func (a API) GetGroup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	apiJSON(w, http.StatusOK, groupResponse{ID: g.ID, Name: g.Name, Role: g.Role})
+	apiJSON(w, http.StatusOK, groupResponse{
+		ID:   g.ID,
+		Name: g.Name,
+		Role: g.Role,
+	})
 }
 
 // CreateGroup creates an instance-owned group and returns its ID.

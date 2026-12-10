@@ -41,7 +41,10 @@ type executionHistoryView struct {
 
 // newExecutionHistoryView maps measurements into the fixed SVG viewport.
 func newExecutionHistoryView(history signal.ExecutionHistory, from time.Time) executionHistoryView {
-	view := executionHistoryView{ExecutionHistory: history, ChartPoints: make([]executionChartPoint, 0, len(history.Points))}
+	view := executionHistoryView{
+		ExecutionHistory: history,
+		ChartPoints:      make([]executionChartPoint, 0, len(history.Points)),
+	}
 	for _, point := range history.Points {
 		view.ChartMaximum = max(view.ChartMaximum, point.Duration)
 	}

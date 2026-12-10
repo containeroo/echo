@@ -115,7 +115,11 @@ func mutateSecret(repo secret.Repository, r *http.Request) error {
 
 	switch r.PostForm.Get("operation") {
 	case "create", "create-inline":
-		return repo.CreateSecret(r.Context(), secret.Input{Name: name, Source: secret.Source(r.PostForm.Get("source")), Value: value})
+		return repo.CreateSecret(r.Context(), secret.Input{
+			Name:   name,
+			Source: secret.Source(r.PostForm.Get("source")),
+			Value:  value,
+		})
 	case "rotate":
 		return repo.RotateSecret(r.Context(), name, value)
 	case "delete":

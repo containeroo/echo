@@ -52,7 +52,8 @@ func (s *Service) SetupLocal(w http.ResponseWriter, r *http.Request, token, user
 	username = strings.TrimSpace(username)
 
 	setup := local.Setup[User]{
-		TokenDigest: &s.setupDigest, Validate: accounts.ValidateCredentials,
+		TokenDigest: &s.setupDigest,
+		Validate:    accounts.ValidateCredentials,
 		Create: func(ctx context.Context, name, hash string) (User, error) {
 			return User{
 				Name:  name,

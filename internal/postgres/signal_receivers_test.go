@@ -19,13 +19,18 @@ func TestSetSignalReceiverEnabled(t *testing.T) {
 		id := createGroup(t, s, "Mute")
 		ctx := scoped(t, "admin", id)
 		receiver := createReceiver(t, s, globalScope(t, "admin"), signal.Receiver{
-			Name: "Global", Kind: signal.ReceiverWebhook,
+			Name: "Global",
+			Kind: signal.ReceiverWebhook,
 		})
 		first := createSignal(t, s, ctx, signal.Record{
-			Title: "First", ExpectedEvery: time.Hour, Receivers: []string{receiver.ID},
+			Title:         "First",
+			ExpectedEvery: time.Hour,
+			Receivers:     []string{receiver.ID},
 		})
 		second := createSignal(t, s, ctx, signal.Record{
-			Title: "Second", ExpectedEvery: time.Hour, Receivers: []string{receiver.ID},
+			Title:         "Second",
+			ExpectedEvery: time.Hour,
+			Receivers:     []string{receiver.ID},
 		})
 		require.NoError(t, s.Fail(ctx, first.ID, ""))
 		require.NoError(t, s.Fail(ctx, second.ID, ""))
@@ -67,11 +72,14 @@ WHERE e.signal_id = $1
 		destination := createGroup(t, s, "Destination")
 		ctx := scoped(t, "admin", source)
 		receiver := createReceiver(t, s, globalScope(t, "admin"), signal.Receiver{
-			Name: "Global", Kind: signal.ReceiverWebhook,
+			Name: "Global",
+			Kind: signal.ReceiverWebhook,
 		})
 		record := createSignal(t, s, ctx, signal.Record{
-			Title: "Transfer", ExpectedEvery: time.Hour,
-			Receivers: []string{receiver.ID}, DisabledReceivers: []string{receiver.ID},
+			Title:             "Transfer",
+			ExpectedEvery:     time.Hour,
+			Receivers:         []string{receiver.ID},
+			DisabledReceivers: []string{receiver.ID},
 		})
 		require.NoError(t, s.CreateLocalUser(t.Context(), "viewer", "hash"))
 		require.NoError(t, s.SetMembership(t.Context(), "admin", source, "viewer", group.Viewer))

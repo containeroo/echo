@@ -93,7 +93,12 @@ func (apiSignalFixture) Signal(ctx context.Context, id string) (signal.Record, e
 	if id != "permanent" {
 		return signal.Record{}, signal.ErrUnknown
 	}
-	return signal.Record{ID: id, GroupID: group.FromContext(ctx).GroupID, Title: "Backup", Status: signal.Active}, nil
+	return signal.Record{
+		ID:      id,
+		GroupID: group.FromContext(ctx).GroupID,
+		Title:   "Backup",
+		Status:  signal.Active,
+	}, nil
 }
 
 // Ping accepts public signal reports for combined application route tests.

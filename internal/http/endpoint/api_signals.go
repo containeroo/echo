@@ -267,7 +267,11 @@ func (a API) SaveSignal(w http.ResponseWriter, r *http.Request) {
 		status = http.StatusCreated
 	}
 
-	apiJSON(w, status, savedSignalResponse{ID: id, PingPath: preferredPingPath(id, record.PingAlias), PermanentPingPath: "/ping/" + id})
+	apiJSON(w, status, savedSignalResponse{
+		ID:                id,
+		PingPath:          preferredPingPath(id, record.PingAlias),
+		PermanentPingPath: "/ping/" + id,
+	})
 }
 
 // receiverEnabledInput requires an explicit desired assignment state.

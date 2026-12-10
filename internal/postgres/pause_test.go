@@ -20,7 +20,11 @@ func TestSignalPause(t *testing.T) {
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Manual pause"))
 		r := createReceiver(t, s, ctx, signal.Receiver{Name: "Ops", Kind: signal.ReceiverWebhook})
-		m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour, Receivers: []string{r.ID}})
+		m := createSignal(t, s, ctx, signal.Record{
+			Title:         "Backup",
+			ExpectedEvery: time.Hour,
+			Receivers:     []string{r.ID},
+		})
 		require.NoError(t, s.Fail(ctx, m.ID, ""))
 		require.NoError(t, s.PauseSignal(ctx, m.ID, signal.PauseRequest{Mode: signal.PauseManual}))
 		require.NoError(t, s.Fail(ctx, m.ID, ""))
@@ -55,7 +59,12 @@ func TestSignalPause(t *testing.T) {
 		ctx := scoped(t, "admin", createGroup(t, s, "Ping pause"))
 		token, err := security.Generate()
 		require.NoError(t, err)
-		m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour, Secure: true, PingTokenHash: security.Digest(token)})
+		m := createSignal(t, s, ctx, signal.Record{
+			Title:         "Backup",
+			ExpectedEvery: time.Hour,
+			Secure:        true,
+			PingTokenHash: security.Digest(token),
+		})
 		reportRun(t, s, ctx, m.ID, token, "0", runA)
 		require.NoError(t, s.PauseSignal(ctx, m.ID, signal.PauseRequest{Mode: signal.PauseUntilPing}))
 		require.ErrorIs(t, s.Ping(ctx, m.ID, ""), signal.ErrUnauthorized)
@@ -74,7 +83,11 @@ func TestSignalPause(t *testing.T) {
 		t.Parallel()
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Timed pause"))
-		m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour, StartImmediately: true})
+		m := createSignal(t, s, ctx, signal.Record{
+			Title:            "Backup",
+			ExpectedEvery:    time.Hour,
+			StartImmediately: true,
+		})
 		require.NoError(t, s.PauseSignal(ctx, m.ID, signal.PauseRequest{Mode: signal.PauseTimed, Duration: time.Hour}))
 		state, err := s.Signal(ctx, m.ID)
 		require.NoError(t, err)
@@ -100,7 +113,11 @@ func TestSignalPause(t *testing.T) {
 		t.Parallel()
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Runtime pause"))
-		m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour, MaxRuntime: time.Hour})
+		m := createSignal(t, s, ctx, signal.Record{
+			Title:         "Backup",
+			ExpectedEvery: time.Hour,
+			MaxRuntime:    time.Hour,
+		})
 		reportRun(t, s, ctx, m.ID, "", "start", runA)
 		require.NoError(t, s.PauseSignal(ctx, m.ID, signal.PauseRequest{Mode: signal.PauseManual}))
 		started := time.Now().Add(-2 * time.Hour).Truncate(time.Microsecond)
@@ -145,7 +162,11 @@ func TestSignalPause(t *testing.T) {
 		t.Parallel()
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Coverage"))
-		m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: 24 * time.Hour, StartImmediately: true})
+		m := createSignal(t, s, ctx, signal.Record{
+			Title:            "Backup",
+			ExpectedEvery:    24 * time.Hour,
+			StartImmediately: true,
+		})
 		_, err := s.db.Exec(ctx, `UPDATE signals SET history_since = now() - interval '2 hours', armed_at = now() - interval '2 hours' WHERE id = $1`, m.ID)
 		require.NoError(t, err)
 		_, err = s.db.Exec(ctx, `INSERT INTO signal_pauses (signal_id, started_at, ended_at) VALUES ($1, now() - interval '90 minutes', now() - interval '30 minutes')`, m.ID)

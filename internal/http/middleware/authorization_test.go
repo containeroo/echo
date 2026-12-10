@@ -124,9 +124,17 @@ func TestGlobalScope(t *testing.T) {
 
 func TestGroupSlugScope(t *testing.T) {
 	t.Parallel()
-	selected := group.Group{ID: "3bd0b52b-c198-425a-ba1c-3606c75d7e6e", Slug: "hq", Role: group.Manager}
+	selected := group.Group{
+		ID:   "3bd0b52b-c198-425a-ba1c-3606c75d7e6e",
+		Slug: "hq",
+		Role: group.Manager,
+	}
 	handler := GroupScope(permissionRepo{selected: selected}, problemResponse)(group.Member, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		assert.Equal(t, group.Scope{Actor: "alice", GroupID: selected.ID, GroupSlug: "hq"}, group.FromContext(r.Context()))
+		assert.Equal(t, group.Scope{
+			Actor:     "alice",
+			GroupID:   selected.ID,
+			GroupSlug: "hq",
+		}, group.FromContext(r.Context()))
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	t.Run("slug resolves immutable scope", func(t *testing.T) {

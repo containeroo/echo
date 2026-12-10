@@ -385,7 +385,10 @@ func scanSignal(row pgx.CollectableRow, now time.Time) (signal.Record, error) {
 		m.LastRuntime = &duration
 	}
 	m.ApplyHealth(signal.HealthObservation{
-		Now: now, Expected: expected, Alerting: alerting, RuntimeOverdue: runtimeOverdue,
+		Now:            now,
+		Expected:       expected,
+		Alerting:       alerting,
+		RuntimeOverdue: runtimeOverdue,
 	})
 	return m, nil
 }

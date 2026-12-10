@@ -466,7 +466,12 @@ func TestSendTestLogging(t *testing.T) {
 		var logs bytes.Buffer
 		sender := NewSender("dev")
 		sender.SetLogger(slog.New(slog.NewJSONHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
-		receiver := signal.Receiver{ID: "ops", Name: "Slack", Kind: "webhook", Settings: signal.ReceiverSettings{URL: server.URL}}
+		receiver := signal.Receiver{
+			ID:       "ops",
+			Name:     "Slack",
+			Kind:     "webhook",
+			Settings: signal.ReceiverSettings{URL: server.URL},
+		}
 
 		require.NoError(t, sender.SendTest(t.Context(), receiver, "restored"))
 		assert.Contains(t, logs.String(), `"event":"receiver_test_started"`)
@@ -488,11 +493,20 @@ func TestSendTestLogging(t *testing.T) {
 		var logs bytes.Buffer
 		sender := NewSender("dev")
 		sender.SetLogger(slog.New(slog.NewJSONHandler(&logs, nil)))
-		receiver := signal.Receiver{ID: "ops", Name: "Slack", Kind: "webhook", Settings: signal.ReceiverSettings{
-			URL:      server.URL + "/private_path",
-			Headers:  map[string]string{"Authorization": "Bearer private_token"},
-			Response: signal.ResponseRule{JSON: &signal.ResponseJSON{Pointer: "/ok", Equals: json.RawMessage(`true`), ErrorPointer: "/error"}},
-		}}
+		receiver := signal.Receiver{
+			ID:   "ops",
+			Name: "Slack",
+			Kind: "webhook",
+			Settings: signal.ReceiverSettings{
+				URL:     server.URL + "/private_path",
+				Headers: map[string]string{"Authorization": "Bearer private_token"},
+				Response: signal.ResponseRule{JSON: &signal.ResponseJSON{
+					Pointer:      "/ok",
+					Equals:       json.RawMessage(`true`),
+					ErrorPointer: "/error",
+				}},
+			},
+		}
 
 		require.ErrorIs(t, sender.SendTest(t.Context(), receiver, "missing"), signal.ErrTestDelivery)
 		assert.Contains(t, logs.String(), `"level":"WARN"`)
@@ -1037,7 +1051,11 @@ func TestFailureMessageTemplate(t *testing.T) {
 
 	body, err := bodyTemplate(signal.ReceiverWebhook, `{"message":{{ .FailureMessage | json }},"reason":{{ .Reason | json }}}`)
 	require.NoError(t, err)
-	data := payload(signal.Receiver{}, signal.Event{Kind: signal.EventMissing, Reason: "Explicit failure report", FailureMessage: "Disk \"full\"\nRetry later"})
+	data := payload(signal.Receiver{}, signal.Event{
+		Kind:           signal.EventMissing,
+		Reason:         "Explicit failure report",
+		FailureMessage: "Disk \"full\"\nRetry later",
+	})
 	rendered, err := body.Render(data.Data("Backup"))
 	require.NoError(t, err)
 	assert.JSONEq(t, `{"message":"Disk \"full\"\nRetry later","reason":"Explicit failure report"}`, string(rendered))

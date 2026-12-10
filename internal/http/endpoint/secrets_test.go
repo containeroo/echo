@@ -35,10 +35,14 @@ func TestSecretForms(t *testing.T) {
 			CanWrite:  true,
 			Secrets: []secret.Entry{
 				{
-					Name:      "token",
-					Source:    secret.Encrypted,
-					UsedBy:    1,
-					Receivers: []secret.ReceiverReference{{ID: "receiver-id", Name: "Ops", Slug: "ops"}},
+					Name:   "token",
+					Source: secret.Encrypted,
+					UsedBy: 1,
+					Receivers: []secret.ReceiverReference{{
+						ID:   "receiver-id",
+						Name: "Ops",
+						Slug: "ops",
+					}},
 				},
 				{
 					Name:   "external",
@@ -247,7 +251,9 @@ func TestSecretPickerCatalog(t *testing.T) {
 	t.Parallel()
 
 	repo := &catalogRepository{entries: []secret.Entry{{
-		Name: "token", Source: secret.Encrypted, UsedBy: 1,
+		Name:      "token",
+		Source:    secret.Encrypted,
+		UsedBy:    1,
 		Receivers: []secret.ReceiverReference{{ID: "private-receiver-id", Name: "Private receiver"}},
 	}}}
 	r := httptest.NewRequest(http.MethodGet, "/groups/hq/secrets", nil)
@@ -278,7 +284,11 @@ func TestInlineSecretCreation(t *testing.T) {
 		assert.Empty(t, w.Body.String())
 		assert.Empty(t, w.Header().Get("Location"))
 		assert.Equal(t, "private, no-store", w.Header().Get("Cache-Control"))
-		assert.Equal(t, secret.Input{Name: "token", Source: secret.Encrypted, Value: "private-value"}, repo.created)
+		assert.Equal(t, secret.Input{
+			Name:   "token",
+			Source: secret.Encrypted,
+			Value:  "private-value",
+		}, repo.created)
 	})
 
 	t.Run("duplicate retains safe validation error", func(t *testing.T) {
@@ -303,7 +313,11 @@ func TestEncodedSecretFormLimit(t *testing.T) {
 	t.Run("accepts a maximally percent-encoded valid value", func(t *testing.T) {
 		t.Parallel()
 		value := strings.Repeat("%", secret.MaxValueSize)
-		input := secret.Input{Name: "token", Source: secret.Encrypted, Value: value}
+		input := secret.Input{
+			Name:   "token",
+			Source: secret.Encrypted,
+			Value:  value,
+		}
 		require.NoError(t, secret.Validate(input))
 		repo := &catalogRepository{}
 		form := url.Values{"operation": {"create-inline"}, "name": {input.Name}, "source": {string(input.Source)}, "value": {input.Value}}

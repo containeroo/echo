@@ -228,7 +228,8 @@ func TestValidateReceiverAssignments(t *testing.T) {
 		t.Parallel()
 
 		require.NoError(t, ValidateReceiverAssignments(Record{
-			Receivers: []string{"a"}, DisabledReceivers: []string{"a"},
+			Receivers:         []string{"a"},
+			DisabledReceivers: []string{"a"},
 		}))
 	})
 
@@ -236,7 +237,8 @@ func TestValidateReceiverAssignments(t *testing.T) {
 		t.Parallel()
 
 		assert.ErrorIs(t, ValidateReceiverAssignments(Record{
-			Receivers: []string{"a"}, DisabledReceivers: []string{"b"},
+			Receivers:         []string{"a"},
+			DisabledReceivers: []string{"b"},
 		}), ErrInvalid)
 	})
 }

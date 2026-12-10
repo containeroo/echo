@@ -44,7 +44,11 @@ func Expand(value string, lookup func(string) (string, error)) (string, error) {
 
 // Read resolves only validated external bindings or returns a stored literal unchanged.
 func Read(source Source, value string) (string, error) {
-	if err := Validate(Input{Name: "credential", Source: source, Value: value}); err != nil {
+	if err := Validate(Input{
+		Name:   "credential",
+		Source: source,
+		Value:  value,
+	}); err != nil {
 		return "", ErrUnavailable
 	}
 	if source == Encrypted {

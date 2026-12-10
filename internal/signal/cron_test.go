@@ -74,7 +74,11 @@ func TestValidateScheduleGuardClauses(t *testing.T) {
 	t.Run("rejects interval mixed with cron", func(t *testing.T) {
 		t.Parallel()
 
-		schedule := Schedule{Cron: "*/5 * * * *", Timezone: "UTC", ExpectedEvery: time.Minute}
+		schedule := Schedule{
+			Cron:          "*/5 * * * *",
+			Timezone:      "UTC",
+			ExpectedEvery: time.Minute,
+		}
 		var field *FieldError
 		require.ErrorAs(t, schedule.Validate(), &field)
 		assert.Equal(t, "every", field.Field)

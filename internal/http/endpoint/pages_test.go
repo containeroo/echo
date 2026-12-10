@@ -142,7 +142,11 @@ func renderTestPage(t *testing.T, name string) {
 	require.NoError(t, err)
 
 	var body bytes.Buffer
-	layout := layoutData{Page: name, Theme: p.catalog[0], Mode: auth.ModeLocal}
+	layout := layoutData{
+		Page:  name,
+		Theme: p.catalog[0],
+		Mode:  auth.ModeLocal,
+	}
 	var data pageView = &layout
 	switch name {
 	case "dashboard":
@@ -154,7 +158,15 @@ func renderTestPage(t *testing.T, name string) {
 	case "receivers":
 		data = &receiversData{layoutData: layout, Presets: p.presets}
 	case "signal-detail":
-		data = &historyData{layoutData: layout, HistorySignal: &signal.Record{ID: "slug", Title: "Backup", GroupID: "group", Status: signal.Waiting}}
+		data = &historyData{
+			layoutData: layout,
+			HistorySignal: &signal.Record{
+				ID:      "slug",
+				Title:   "Backup",
+				GroupID: "group",
+				Status:  signal.Waiting,
+			},
+		}
 	case "history":
 		data = &historyData{layoutData: layout}
 	case "groups":
@@ -206,9 +218,15 @@ func TestSignalDetailOverview(t *testing.T) {
 			Status:        signal.Missing,
 			LastPing:      &lastPing,
 			NextExpected:  &nextExpected,
-			ExpectedEvery: 10 * time.Second, GracePeriod: 2 * time.Second,
+			ExpectedEvery: 10 * time.Second,
+			GracePeriod:   2 * time.Second,
 			ReceiverBadges: []signal.ReceiverBadge{
-				{ID: "receiver-id", Name: "Slack", Icon: "slack", Kind: signal.ReceiverWebhook},
+				{
+					ID:   "receiver-id",
+					Name: "Slack",
+					Icon: "slack",
+					Kind: signal.ReceiverWebhook,
+				},
 			},
 		},
 		Availability: signal.Availability{
@@ -302,12 +320,30 @@ func TestGroupBrowserLinks(t *testing.T) {
 	require.NoError(t, err)
 	id := "3bd0b52b-c198-425a-ba1c-3606c75d7e6e"
 	data := dashboardData{
-		Page: "dashboard", Prefix: "/echo", Theme: p.catalog[0],
-		Groups: []group.Group{{ID: id, Name: "HQ", Slug: "hq", Role: group.Manager}},
+		Page:   "dashboard",
+		Prefix: "/echo",
+		Theme:  p.catalog[0],
+		Groups: []group.Group{{
+			ID:   id,
+			Name: "HQ",
+			Slug: "hq",
+			Role: group.Manager,
+		}},
 		Signals: []signal.Record{{
-			ID: "signal", Slug: "backup", GroupID: id, GroupName: "HQ", Title: "Backup", Status: signal.Active, CanEdit: true,
-			Receivers:      []string{"receiver"},
-			ReceiverBadges: []signal.ReceiverBadge{{ID: "receiver", Name: "Slack", Kind: signal.ReceiverWebhook, Icon: "slack"}},
+			ID:        "signal",
+			Slug:      "backup",
+			GroupID:   id,
+			GroupName: "HQ",
+			Title:     "Backup",
+			Status:    signal.Active,
+			CanEdit:   true,
+			Receivers: []string{"receiver"},
+			ReceiverBadges: []signal.ReceiverBadge{{
+				ID:   "receiver",
+				Name: "Slack",
+				Kind: signal.ReceiverWebhook,
+				Icon: "slack",
+			}},
 		}},
 	}
 	var body bytes.Buffer
@@ -341,7 +377,11 @@ func TestSignalDetailTab(t *testing.T) {
 	t.Run("activity pagination retains tab", func(t *testing.T) {
 		t.Parallel()
 		data := historyData{Page: "signal-detail", Timeline: signal.HistoryPage{Next: "cursor"}}
-		historyLinks(&data, signal.HistoryQuery{Kind: signal.HistorySignificant, SignalID: "internal-id", Search: "backup"})
+		historyLinks(&data, signal.HistoryQuery{
+			Kind:     signal.HistorySignificant,
+			SignalID: "internal-id",
+			Search:   "backup",
+		})
 		assert.Equal(t, "?kind=significant&q=backup&tab=activity", data.HistoryNewest)
 		assert.Equal(t, "?before=cursor&kind=significant&q=backup&tab=activity", data.HistoryOlder)
 	})
