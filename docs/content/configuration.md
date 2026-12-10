@@ -4,22 +4,32 @@ Echo uses command-line flags and environment variables. Flags use kebab-case; th
 
 ## Server and database
 
-| Flag                          | Environment variable              | Purpose                                                   |
-| ----------------------------- | --------------------------------- | --------------------------------------------------------- |
-| `--listen-address`            | `ECHO__LISTEN_ADDRESS`            | Application listener, default `127.0.0.1:8080`            |
-| `--management-listen-address` | `ECHO__MANAGEMENT_LISTEN_ADDRESS` | Operational listener, default `127.0.0.1:8081`            |
-| `--public-url`                | `ECHO__PUBLIC_URL`                | Browser-visible URL, default `http://127.0.0.1:8080`      |
-| `--metrics`                   | `ECHO__METRICS`                   | Optional Prometheus instrumentation (disabled by default) |
-| `--route-prefix`              | `ECHO__ROUTE_PREFIX`              | Optional application path prefix                          |
-| `--database-url`              | `ECHO__DATABASE_URL`              | PostgreSQL connection URL                                 |
-| `--database-max-conns`        | `ECHO__DATABASE_MAX_CONNS`        | Maximum connections; zero selects driver defaults         |
-| `--database-min-idle-conns`   | `ECHO__DATABASE_MIN_IDLE_CONNS`   | Minimum idle connections                                  |
-| `--setup-token`               | `ECHO__SETUP_TOKEN`               | Initial administrator setup token, at least 32 characters |
-| `--receiver-encryption-key`   | `ECHO__RECEIVER_ENCRYPTION_KEY`   | Required literal 32-byte encryption key                   |
+| Flag                          | Environment variable              | Purpose                                                                      |
+| ----------------------------- | --------------------------------- | ---------------------------------------------------------------------------- |
+| `--listen-address`            | `ECHO__LISTEN_ADDRESS`            | Application listener, default `127.0.0.1:8080`                               |
+| `--management-listen-address` | `ECHO__MANAGEMENT_LISTEN_ADDRESS` | Operational listener, default `127.0.0.1:8081`                               |
+| `--public-url`                | `ECHO__PUBLIC_URL`                | Browser-visible URL, default `http://127.0.0.1:8080`                         |
+| `--metrics`                   | `ECHO__METRICS`                   | Optional Prometheus instrumentation (disabled by default)                    |
+| `--route-prefix`              | `ECHO__ROUTE_PREFIX`              | Optional application path prefix                                             |
+| `--database-url`              | `ECHO__DATABASE_URL`              | PostgreSQL connection URL                                                    |
+| `--database-max-conns`        | `ECHO__DATABASE_MAX_CONNS`        | Maximum connections; zero selects driver defaults                            |
+| `--database-min-idle-conns`   | `ECHO__DATABASE_MIN_IDLE_CONNS`   | Minimum idle connections                                                     |
+| `--setup-token`               | `ECHO__SETUP_TOKEN`               | Initial administrator setup token, at least 32 bytes until setup is complete |
+| `--receiver-encryption-key`   | `ECHO__RECEIVER_ENCRYPTION_KEY`   | Required encryption key, exactly 32 literal bytes (not Base64-decoded)       |
 
 Use HTTPS for production public URLs. Mount the application listener behind your reverse proxy, and restrict the management listener to internal monitoring. Keep the database URL and encryption key in a secret store.
 
 Set pool limits with the database flags, or use pgx connection URL parameters when the flags are zero. Keep enough connections available for concurrent HTTP operations and background work.
+
+## Setup token
+
+`--setup-token` (`ECHO__SETUP_TOKEN`) authorizes creation of the first administrator. It must contain at least 32 bytes until the initial administrator exists. There is no explicit maximum length in the setup-token validator. Use a randomly generated ASCII token rather than a human-chosen password.
+
+```sh
+openssl rand -hex 32
+```
+
+This generates 32 random bytes encoded as 64 hexadecimal characters (64 ASCII bytes). Use the output literally, without the trailing newline. Once setup is complete, the setup endpoint is disabled and the token is no longer required by Echo. See [Authentication](authentication.md#first-administrator-and-local-recovery).
 
 ## Receiver encryption key
 
@@ -71,19 +81,19 @@ Echo rejects unauthenticated mode. The optional external group allowlist is a si
 
 ### OIDC and trusted proxy
 
-| Flag                         | Environment variable             | Purpose                                                   |
-| ---------------------------- | -------------------------------- | --------------------------------------------------------- |
-| `--oidc-issuer`              | `ECHO__OIDC_ISSUER`              | OpenID Connect issuer URL                                 |
-| `--oidc-client-id`           | `ECHO__OIDC_CLIENT_ID`           | Registered client identifier                              |
-| `--oidc-client-secret`       | `ECHO__OIDC_CLIENT_SECRET`       | Confidential client credential                            |
-| `--oidc-session-secret`      | `ECHO__OIDC_SESSION_SECRET`      | Secret protecting authorization state                     |
-| `--oidc-group-claim`         | `ECHO__OIDC_GROUP_CLAIM`         | Claim containing external group names                     |
-| `--trusted-proxy-cidrs`      | `ECHO__TRUSTED_PROXY_CIDRS`      | Trusted immediate proxy peers                             |
-| `--trusted-subject-headers`  | `ECHO__TRUSTED_SUBJECT_HEADERS`  | Optional stable subject headers; required when configured |
-| `--trusted-username-headers` | `ECHO__TRUSTED_USERNAME_HEADERS` | Verified username header names                            |
-| `--trusted-group-headers`    | `ECHO__TRUSTED_GROUP_HEADERS`    | Verified group header names                               |
+| Flag                         | Environment variable             | Purpose                                                                      |
+| ---------------------------- | -------------------------------- | ---------------------------------------------------------------------------- |
+| `--oidc-issuer`              | `ECHO__OIDC_ISSUER`              | OpenID Connect issuer URL                                                    |
+| `--oidc-client-id`           | `ECHO__OIDC_CLIENT_ID`           | Registered client identifier                                                 |
+| `--oidc-client-secret`       | `ECHO__OIDC_CLIENT_SECRET`       | Confidential client credential                                               |
+| `--oidc-session-secret`      | `ECHO__OIDC_SESSION_SECRET`      | Secret protecting authorization state; recommended: 64 random hex characters |
+| `--oidc-group-claim`         | `ECHO__OIDC_GROUP_CLAIM`         | Claim containing external group names                                        |
+| `--trusted-proxy-cidrs`      | `ECHO__TRUSTED_PROXY_CIDRS`      | Trusted immediate proxy peers                                                |
+| `--trusted-subject-headers`  | `ECHO__TRUSTED_SUBJECT_HEADERS`  | Optional stable subject headers; required when configured                    |
+| `--trusted-username-headers` | `ECHO__TRUSTED_USERNAME_HEADERS` | Verified username header names                                               |
+| `--trusted-group-headers`    | `ECHO__TRUSTED_GROUP_HEADERS`    | Verified group header names                                                  |
 
-These settings are mode-specific. An external group allowlist requires the corresponding group claim or trusted group header configuration. Generate and persist the OIDC session secret separately from the receiver encryption key. See [Authentication](authentication.md) for complete examples, Keycloak setup and recovery. The installed binary's help is the authoritative reference for additional AppKit options.
+These settings are mode-specific. An external group allowlist requires the corresponding group claim or trusted group header configuration. Generate and persist the OIDC session secret separately from the receiver encryption key using `openssl rand -hex 32` (64 hexadecimal characters from 32 random bytes). AppKit supplies the OIDC flags and validates the authorization-state configuration; the client secret is issued by the identity provider, not generated by Echo. See [Authentication](authentication.md) for complete examples, Keycloak setup and recovery. The installed binary's help is the authoritative reference for additional AppKit options.
 
 ## Notifications and appearance
 

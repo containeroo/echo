@@ -109,7 +109,7 @@ func (s *Service) initializeSetup(ctx context.Context, token string) error {
 	s.setupRequired.Store(required)
 
 	if required && len(token) < minSetupTokenLength {
-		return errors.New("setup-token must be at least 32 characters until the initial administrator is created")
+		return errors.New("setup-token must be at least 32 bytes until the initial administrator is created")
 	}
 
 	if required && s.needsSetupAccess() {

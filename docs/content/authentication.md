@@ -12,7 +12,7 @@ Machine clients use [API tokens](api-tokens.md); signal reports use their own op
 
 ## First administrator and local recovery
 
-1. Generate a setup token with `openssl rand -hex 32` and set `ECHO__SETUP_TOKEN` before startup.
+1. Generate a setup token with `openssl rand -hex 32` (64 hexadecimal characters) and set `ECHO__SETUP_TOKEN` before startup. Echo requires at least 32 bytes until the initial administrator exists; see [Setup token](configuration.md#setup-token).
 2. For OIDC or proxy mode, set `ECHO__LOCAL_LOGIN=true`. A fresh database in external mode requires this setting.
 3. Open `/setup` (under your route prefix, if configured) and create the initial administrator.
 4. Echo automatically signs you in as the initial local administrator and opens the dashboard, including in OIDC and proxy modes. For subsequent local sign-ins, use `/auth/local`.
@@ -40,7 +40,7 @@ ECHO__OIDC_GROUP_CLAIM: groups
 ECHO__ALLOWED_GROUPS: echo-users
 ```
 
-Replace the client secret with the provider-issued credential and generate the session secret with `openssl rand -hex 32`. Use the same session secret and authentication configuration on every replica. Do not commit either secret. The session secret protects OIDC authorization state; it is separate from the receiver encryption key.
+Replace the client secret with the provider-issued credential and generate the session secret with `openssl rand -hex 32` (64 hexadecimal characters from 32 random bytes). This is the recommended generated length, rather than an Echo-specific validation rule. Use the same session secret and authentication configuration on every replica. Do not commit either secret. The session secret protects OIDC authorization state; it is separate from the receiver encryption key.
 
 The issuer must be reachable from Echo and the browser. The callback must match the public URL used by Echo, including any configured mount path. For a prefixed deployment, use a matching public URL such as `https://example.com/echo`, route prefix `/echo` and registered callback `https://example.com/echo/auth/callback`.
 

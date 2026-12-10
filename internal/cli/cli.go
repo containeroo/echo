@@ -114,7 +114,7 @@ func Parse(args []string, version string) (flags Flags, err error) {
 
 	appkitconfig.RegisterPostgres(tf, &flags.Database, appkitconfig.PostgresOptions{})
 
-	tf.StringVar(&flags.SetupToken, "setup-token", "", "One-time setup authorization token (at least 32 characters)").
+	tf.StringVar(&flags.SetupToken, "setup-token", "", "Initial administrator setup token (at least 32 bytes until setup is complete; generate with openssl rand -hex 32)").
 		Section(sectionSetup).
 		OverriddenValueMaskFn(tinyflags.MaskFirstLastLimit(setupTokenMaskLimit))
 
@@ -127,7 +127,7 @@ func Parse(args []string, version string) (flags Flags, err error) {
 	tf.StringVar(&flags.IconDirectory, "icon-directory", "", "Directory containing additional receiver SVG icons").
 		Section(sectionAppearance)
 
-	tf.StringVar(&flags.ReceiverEncryptionKey, "receiver-encryption-key", "", "32-byte receiver encryption key").
+	tf.StringVar(&flags.ReceiverEncryptionKey, "receiver-encryption-key", "", "Receiver encryption key (exactly 32 literal bytes, not Base64-decoded; generate with openssl rand -base64 24)").
 		Section(sectionNotifications).
 		Required().
 		Validate(tinyflags.ExactLength(security.ReceiverEncryptionKeyBytes)).

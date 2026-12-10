@@ -238,7 +238,7 @@ The permanent generated UUID URL always works. New signals created in the browse
 
 ## Ping authentication
 
-Enable **Require authentication** when creating or editing a signal. Echo generates a random 256-bit token by default; a custom high-entropy URL-safe token (32–256 characters, letters, digits, `-` and `_`) is also supported. Copy a new token when it is shown after saving. Only its SHA-256 digest is stored; existing tokens cannot be recovered. Choose **Keep existing token** to edit other settings without rotation. Rotating a token immediately invalidates its predecessor. Existing signals remain public until enabled.
+Enable **Require authentication** when creating or editing a signal. Echo generates a random 256-bit token by default (43 unpadded Base64url characters); a custom high-entropy URL-safe token (32–256 ASCII characters, letters, digits, `-` and `_`) is also supported. To generate a custom token, use `openssl rand -hex 32` (64 hexadecimal characters). Copy a new token when it is shown after saving. Only its SHA-256 digest is stored; existing tokens cannot be recovered. Choose **Keep existing token** to edit other settings without rotation. Rotating a token immediately invalidates its predecessor. Existing signals remain public until enabled.
 
 ```sh
 curl --fail -X POST https://echo.example.com/ping/5dced0e2-0697-4d88-909a-4f5c11f940e6 \

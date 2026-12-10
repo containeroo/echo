@@ -10,7 +10,7 @@ Echo supports three ownership models for opaque bearer credentials:
 
 Each token can be read-only or read/write and can expire after 30 days, 90 days, one year, or never. The default UI permission is read-only with a 90-day expiration. Personal tokens cannot access instance administration. Group tokens have at most member-level resource permissions and survive the creator leaving the group. Deleting a group or account deletes tokens owned by it. Administrators can see and revoke all token metadata in the instance administration page.
 
-A token is generated from 32 random bytes, prefixed with `echo_`, and shown once. Only its SHA-256 digest is stored. Revocation is effective for new requests immediately; in-flight operations may finish. Last-use timestamps are updated at most once every five minutes. Disabling a personal token's owner or removing a membership prevents access immediately. Re-enabling the account or restoring its membership restores applicable permissions for still-valid tokens.
+A token is generated from 32 random bytes encoded as 43 unpadded Base64url characters, prefixed with `echo_` (48 ASCII characters in total), and shown once. Echo issues these tokens; clients must use the complete value including the prefix, not generate their own or truncate it. Only its SHA-256 digest is stored. Revocation is effective for new requests immediately; in-flight operations may finish. Last-use timestamps are updated at most once every five minutes. Disabling a personal token's owner or removing a membership prevents access immediately. Re-enabling the account or restoring its membership restores applicable permissions for still-valid tokens.
 
 ## Create and revoke
 

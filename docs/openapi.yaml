@@ -1282,7 +1282,7 @@ components:
     bearerAuth:
       type: http
       scheme: bearer
-      bearerFormat: Opaque Echo API token
+      bearerFormat: Opaque Echo API token (48 characters including echo_ prefix)
   schemas:
     Problem:
       type: object
@@ -1374,6 +1374,7 @@ components:
           type: boolean
         ping_token:
           type: string
+          description: Custom signal bearer token of 32–256 ASCII letters, digits, hyphens or underscores. Omit to retain an existing token; required for newly secured signals. Generate with openssl rand -hex 32.
           writeOnly: true
         receiver_ids:
           type: array
@@ -1515,6 +1516,7 @@ components:
             - DELETE
         signing_key:
           type: string
+          description: Optional webhook signing key. Literal keys and resolved secret references must contain 32–256 ASCII letters, digits, hyphens or underscores. Generate with openssl rand -hex 32.
           writeOnly: true
         headers:
           type: object

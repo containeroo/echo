@@ -30,6 +30,7 @@ Echo requires a reachable PostgreSQL database. Replace the example connection UR
 
 ```sh
 export ECHO__DATABASE_URL='postgres://echo:CHANGE_ME@postgres:5432/echo?sslmode=require'
+# Setup token: at least 32 bytes until setup is complete; this generates 64 hex characters.
 export ECHO__SETUP_TOKEN="$(openssl rand -hex 32)"
 # AES-256-GCM requires exactly 32 bytes; this generates 32 random ASCII characters.
 export ECHO__RECEIVER_ENCRYPTION_KEY="$(openssl rand -base64 24)"
