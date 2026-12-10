@@ -397,3 +397,31 @@ func TestExecutionRoutes(t *testing.T) {
 		assert.Empty(t, repo.received)
 	})
 }
+
+func TestExecutionUpdateRoutes(t *testing.T) {
+	t.Parallel()
+
+	const rid = "00000000-0000-4000-8000-000000000001"
+	t.Run("progress uses the existing authenticated reporting route", func(t *testing.T) {
+		t.Parallel()
+		handlers, repo := routeFixture(t)
+		r := httptest.NewRequest(http.MethodPost, "/hb/ping/backup/progress?rid="+rid, strings.NewReader("Uploading"))
+		const token = "0123456789abcdef0123456789abcdef"
+		r.Header.Set("Authorization", "Bearer "+token)
+		w := httptest.NewRecorder()
+		handlers.Application.ServeHTTP(w, r)
+		require.Equal(t, http.StatusOK, w.Code)
+		assert.Equal(t, "backup", repo.received)
+		assert.Equal(t, token, repo.token)
+		assert.Equal(t, signal.RunReport{ID: rid, Action: signal.RunProgress, ProgressMessage: "Uploading"}, repo.run)
+	})
+
+	t.Run("heartbeat without correlation is rejected before persistence", func(t *testing.T) {
+		t.Parallel()
+		handlers, repo := routeFixture(t)
+		w := httptest.NewRecorder()
+		handlers.Application.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/hb/ping/backup/heartbeat", nil))
+		assert.Equal(t, http.StatusBadRequest, w.Code)
+		assert.Empty(t, repo.received)
+	})
+}

@@ -17,7 +17,7 @@ Echo owns a private Prometheus registry, including Go runtime and process collec
 | `echo_build_info`                    | Gauge     | Build version (`version`), always 1                                                         |
 | `echo_http_requests_total`           | Counter   | Completed application requests (`method`, `route`, `code`)                                  |
 | `echo_http_request_duration_seconds` | Histogram | Application request duration (`method`, `route`)                                            |
-| `echo_signal_reports_total`          | Counter   | Accepted committed reports (`kind`: `start`, `ping` or `fail`), including repeated explicit failures |
+| `echo_signal_reports_total`          | Counter   | Accepted committed reports (`kind`: `start`, `ping`, `fail`, `heartbeat` or `progress`), including repeated explicit failures |
 | `echo_notification_attempts_total`   | Counter   | Completed sender calls (`kind`, `source`, `outcome`)                                        |
 | `echo_notification_duration_seconds` | Histogram | Sender call latency (`kind`, `source`)                                                      |
 | `echo_worker_leader`                 | Gauge     | 1 during this replica's elected worker session, otherwise 0                                 |

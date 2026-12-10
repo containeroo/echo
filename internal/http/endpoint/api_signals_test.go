@@ -322,3 +322,30 @@ func TestSignalAPIQueries(t *testing.T) {
 		assert.Equal(t, "signal-id", f.id)
 	})
 }
+
+func TestSignalAPIExecutionLimits(t *testing.T) {
+	t.Parallel()
+
+	t.Run("configured durations round trip", func(t *testing.T) {
+		t.Parallel()
+		var input signalInput
+		require.NoError(t, json.Unmarshal([]byte(`{"title":"Backup","every":"24h","max_runtime":"2h","runtime_warning":"30m","heartbeat_timeout":"2m","progress_timeout":"10m"}`), &input))
+		record, err := input.record("")
+		require.NoError(t, err)
+		assert.Equal(t, 30*time.Minute, record.RuntimeWarning)
+		assert.Equal(t, 2*time.Minute, record.HeartbeatTimeout)
+		assert.Equal(t, 10*time.Minute, record.ProgressTimeout)
+		view := signalView(record)
+		assert.Equal(t, "30m0s", view.RuntimeWarning)
+		assert.Equal(t, "2m0s", view.HeartbeatTimeout)
+		assert.Equal(t, "10m0s", view.ProgressTimeout)
+	})
+
+	t.Run("invalid progress timeout returns its own field error", func(t *testing.T) {
+		t.Parallel()
+		_, err := (signalInput{Title: "Backup", Every: "24h", ProgressTimeout: "-1s"}).record("")
+		var field *signal.FieldError
+		require.ErrorAs(t, err, &field)
+		assert.Equal(t, "progress_timeout", field.Field)
+	})
+}

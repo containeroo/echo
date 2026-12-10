@@ -19,6 +19,10 @@ type RunAction string
 const (
 	// RunStart opens an execution without reporting success.
 	RunStart RunAction = "start"
+	// RunHeartbeat renews the liveness deadline of an existing execution.
+	RunHeartbeat RunAction = "heartbeat"
+	// RunProgress records explicit progress and renews liveness and progress deadlines.
+	RunProgress RunAction = "progress"
 	// RunSuccess completes an execution successfully.
 	RunSuccess RunAction = "success"
 	// RunFailure completes an execution unsuccessfully.
@@ -37,7 +41,12 @@ const (
 	RunFailed RunOutcome = "failed"
 	// RunTimedOut identifies an execution whose runtime deadline expired.
 	RunTimedOut RunOutcome = "timed_out"
+	// RunStalled identifies an execution whose heartbeat or progress deadline expired.
+	RunStalled RunOutcome = "stalled"
 )
+
+// IsExpired identifies terminal executions without a measured completion.
+func (o RunOutcome) IsExpired() bool { return o == RunTimedOut || o == RunStalled }
 
 // Label returns the display name of a run outcome.
 func (o RunOutcome) Label() string {
@@ -50,21 +59,28 @@ func (o RunOutcome) Label() string {
 		return "Failed"
 	case RunTimedOut:
 		return "Timed out"
+	case RunStalled:
+		return "Stalled"
 	default:
 		return string(o)
 	}
 }
 
-// RunReport represents one start or completion request.
+// IsUpdate reports whether the action updates a running execution without completing it.
+func (a RunAction) IsUpdate() bool { return a == RunHeartbeat || a == RunProgress }
+
+// RunReport represents one start, liveness, progress or completion request.
 type RunReport struct {
 	// ID is the optional caller-supplied UUID, scoped to one signal.
 	ID string
-	// Action determines whether the execution starts or completes.
+	// Action determines how the execution is updated.
 	Action RunAction
 	// ExitCode records the optional numeric process result.
 	ExitCode *int
 	// FailureMessage contains an optional caller-supplied diagnostic for a failed report.
 	FailureMessage string
+	// ProgressMessage is optional bounded text supplied with an explicit progress report.
+	ProgressMessage string
 }
 
 // ParseRunReport validates an action path and optional caller-supplied UUID.
@@ -76,6 +92,10 @@ func ParseRunReport(action, id string) (RunReport, error) {
 	switch action {
 	case "start":
 		r.Action = RunStart
+	case "heartbeat":
+		r.Action = RunHeartbeat
+	case "progress":
+		r.Action = RunProgress
 	case "":
 		r.Action = RunSuccess
 	case "fail":
@@ -87,6 +107,9 @@ func ParseRunReport(action, id string) (RunReport, error) {
 		}
 		r.ExitCode = &code
 		r.Action = completionAction(code)
+	}
+	if err := r.Validate(); err != nil {
+		return RunReport{}, err
 	}
 	return r, nil
 }
@@ -132,7 +155,13 @@ func (r RunReport) Validate() error {
 	if !validRunID(r.ID) {
 		return ErrInvalidRun
 	}
-	if r.Action != RunStart && r.Action != RunSuccess && r.Action != RunFailure {
+	switch r.Action {
+	case RunHeartbeat, RunProgress:
+		if r.ID == "" {
+			return ErrInvalidRun
+		}
+	case RunStart, RunSuccess, RunFailure:
+	default:
 		return ErrInvalidRun
 	}
 	if err := r.validateExitCode(); err != nil {
@@ -140,6 +169,12 @@ func (r RunReport) Validate() error {
 	}
 	if r.FailureMessage != "" && r.Action != RunFailure {
 		return ErrInvalidFailureMessage
+	}
+	if r.ProgressMessage != "" && r.Action != RunProgress {
+		return ErrInvalidFailureMessage
+	}
+	if err := ValidateFailureMessage(r.ProgressMessage); err != nil {
+		return err
 	}
 	return ValidateFailureMessage(r.FailureMessage)
 }
@@ -166,7 +201,7 @@ func (r RunReport) FailureReason() string {
 
 // ExecutionReporter accepts correlated execution reports.
 type ExecutionReporter interface {
-	// ReportExecution persists a start or completion.
+	// ReportExecution persists an execution report.
 	ReportExecution(context.Context, string, string, RunReport) error
 }
 
@@ -188,6 +223,22 @@ type Run struct {
 	Outcome RunOutcome
 	// FailureMessage is the optional retained diagnostic for a failed execution.
 	FailureMessage string
+	// WarningDeadline snapshots the runtime warning threshold at execution start.
+	WarningDeadline *time.Time
+	// WarnedAt records the warning threshold crossing, if one was emitted.
+	WarnedAt *time.Time
+	// LastHeartbeatAt is the latest explicit liveness or progress report.
+	LastHeartbeatAt *time.Time
+	// LastProgressAt is the latest explicit progress report.
+	LastProgressAt *time.Time
+	// HeartbeatDeadline is the next liveness deadline, if enabled.
+	HeartbeatDeadline *time.Time
+	// ProgressDeadline is the next explicit progress deadline, if enabled.
+	ProgressDeadline *time.Time
+	// ProgressMessage stores only the latest non-empty progress message.
+	ProgressMessage string
+	// TimeoutReason distinguishes runtime, heartbeat and progress expiry.
+	TimeoutReason string
 }
 
 // Duration returns measured runtime or current elapsed time when a start was received.
@@ -204,11 +255,11 @@ func (r Run) Duration(now time.Time) string {
 
 // RunStatistics summarizes terminal executions within a selected time window.
 type RunStatistics struct {
-	// Total counts completed, failed and timed-out executions.
+	// Total counts all terminal executions, including stalls and timeouts.
 	Total int64
 	// Succeeded counts successful terminal executions.
 	Succeeded int64
-	// Measured counts completed executions with known runtime, excluding timeouts.
+	// Measured counts completed executions with known runtime, excluding stalls and timeouts.
 	Measured int64
 	// Average is the mean measured runtime.
 	Average time.Duration

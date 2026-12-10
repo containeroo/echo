@@ -68,6 +68,8 @@ type HealthObservation struct {
 	Alerting bool
 	// RuntimeOverdue reports an unfinished execution beyond its runtime deadline.
 	RuntimeOverdue bool
+	// RuntimeReason identifies the expired execution deadline.
+	RuntimeReason string
 }
 
 // ApplyHealth derives visible health from persisted facts without changing the monitoring lifecycle.
@@ -89,7 +91,10 @@ func (m *Record) ApplyHealth(o HealthObservation) {
 	}
 	if o.RuntimeOverdue {
 		m.Status = Missing
-		m.FailureReason = "Runtime exceeded"
+		m.FailureReason = o.RuntimeReason
+		if m.FailureReason == "" {
+			m.FailureReason = "Runtime exceeded"
+		}
 		return
 	}
 

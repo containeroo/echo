@@ -28,6 +28,12 @@ type signalInput struct {
 	GracePeriod string `json:"grace_period"`
 	// MaxRuntime is the optional maximum execution duration.
 	MaxRuntime string `json:"max_runtime"`
+	// RuntimeWarning is the optional runtime warning threshold.
+	RuntimeWarning string `json:"runtime_warning,omitempty"`
+	// HeartbeatTimeout is the optional liveness timeout.
+	HeartbeatTimeout string `json:"heartbeat_timeout,omitempty"`
+	// ProgressTimeout is the optional explicit progress timeout.
+	ProgressTimeout string `json:"progress_timeout,omitempty"`
 	// FailureMessages enables retention of diagnostics submitted with failed reports.
 	FailureMessages bool `json:"failure_messages"`
 	// StartImmediately arms a signal without waiting for its first ping.
@@ -49,11 +55,10 @@ func (i signalInput) record(id string) (signal.Record, error) {
 		return signal.Record{}, err
 	}
 
-	maxRuntime, err := runtimeFromInput(i.MaxRuntime)
+	limits, err := executionLimits(i.MaxRuntime, i.RuntimeWarning, i.HeartbeatTimeout, i.ProgressTimeout)
 	if err != nil {
 		return signal.Record{}, err
 	}
-
 	digest, err := i.pingDigest()
 	if err != nil {
 		return signal.Record{}, err
@@ -66,7 +71,10 @@ func (i signalInput) record(id string) (signal.Record, error) {
 		Labels:            i.Labels,
 		PingAlias:         i.PingAlias,
 		Schedule:          schedule,
-		MaxRuntime:        maxRuntime,
+		MaxRuntime:        limits.MaxRuntime,
+		RuntimeWarning:    limits.RuntimeWarning,
+		HeartbeatTimeout:  limits.HeartbeatTimeout,
+		ProgressTimeout:   limits.ProgressTimeout,
 		FailureMessages:   i.FailureMessages,
 		StartImmediately:  i.StartImmediately,
 		Secure:            i.Secure,
@@ -154,6 +162,14 @@ type signalResponse struct {
 	GracePeriod string `json:"grace_period"`
 	// MaxRuntime is the configured maximum execution duration.
 	MaxRuntime string `json:"max_runtime"`
+	// RuntimeWarning is the optional runtime warning threshold.
+	RuntimeWarning string `json:"runtime_warning,omitempty"`
+	// HeartbeatTimeout is the optional liveness timeout.
+	HeartbeatTimeout string `json:"heartbeat_timeout,omitempty"`
+	// ProgressTimeout is the optional explicit progress timeout.
+	ProgressTimeout string `json:"progress_timeout,omitempty"`
+	// SlowCount counts running executions past their warning threshold.
+	SlowCount int64 `json:"slow_count,omitempty"`
 	// FailureMessages reports whether failure diagnostics are retained.
 	FailureMessages bool `json:"failure_messages"`
 	// LastPing records the last successful ping.
@@ -198,6 +214,10 @@ func signalView(r signal.Record) signalResponse {
 		Timezone:            r.Timezone,
 		GracePeriod:         r.GracePeriod.String(),
 		MaxRuntime:          r.MaxRuntime.String(),
+		RuntimeWarning:      optionalDuration(r.RuntimeWarning),
+		HeartbeatTimeout:    optionalDuration(r.HeartbeatTimeout),
+		ProgressTimeout:     optionalDuration(r.ProgressTimeout),
+		SlowCount:           r.SlowCount,
 		FailureMessages:     r.FailureMessages,
 		LastPing:            r.LastPing,
 		Status:              r.Status,

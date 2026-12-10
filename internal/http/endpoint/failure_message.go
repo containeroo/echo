@@ -10,7 +10,7 @@ import (
 	"github.com/containeroo/echo/internal/signal"
 )
 
-// runReportFromRequest validates the correlation identifier and reads diagnostics only for failed POST reports.
+// runReportFromRequest validates correlation and reads bounded text for failure and progress POST reports.
 func runReportFromRequest(r *http.Request, action string) (signal.RunReport, error) {
 	query, err := url.ParseQuery(r.URL.RawQuery)
 	if err != nil {
@@ -27,10 +27,13 @@ func runReportFromRequest(r *http.Request, action string) (signal.RunReport, err
 	if report.Action == signal.RunFailure && r.Method == http.MethodPost {
 		report.FailureMessage, err = readFailureMessage(r)
 	}
+	if report.Action == signal.RunProgress && r.Method == http.MethodPost {
+		report.ProgressMessage, err = readFailureMessage(r)
+	}
 	return report, err
 }
 
-// readFailureMessage reads one extra byte to distinguish an exact-limit body from a truncated body.
+// readFailureMessage reads bounded report text without silently truncating oversized bodies.
 func readFailureMessage(r *http.Request) (string, error) {
 	if r.ContentLength > signal.MaxFailureMessageBytes {
 		return "", signal.ErrFailureMessageTooLarge

@@ -25,6 +25,8 @@ const (
 	EventPing EventKind = "ping"
 	// EventMissing records a transition to missing.
 	EventMissing EventKind = "missing"
+	// EventRuntimeWarning records a slow execution without changing signal health.
+	EventRuntimeWarning EventKind = "runtime_warning"
 	// EventRestored records a transition out of missing.
 	EventRestored EventKind = "restored"
 	// EventPaused records suspension without a restoration notification.
@@ -36,7 +38,9 @@ const (
 )
 
 // Notifies reports whether the event can trigger or simulate a notification.
-func (k EventKind) Notifies() bool { return k == EventMissing || k == EventRestored }
+func (k EventKind) Notifies() bool {
+	return k == EventMissing || k == EventRestored || k == EventRuntimeWarning
+}
 
 // ReportKind identifies an accepted incoming signal report.
 type ReportKind string
@@ -44,6 +48,10 @@ type ReportKind string
 const (
 	// ReportStart identifies an execution start request.
 	ReportStart ReportKind = "start"
+	// ReportHeartbeat identifies an accepted execution liveness report.
+	ReportHeartbeat ReportKind = "heartbeat"
+	// ReportProgress identifies an accepted explicit progress report.
+	ReportProgress ReportKind = "progress"
 	// ReportPing identifies a successful ping request.
 	ReportPing ReportKind = "ping"
 	// ReportFailure identifies an explicit failure request.
@@ -51,7 +59,9 @@ const (
 )
 
 // Valid reports whether the report kind belongs to the bounded metrics vocabulary.
-func (k ReportKind) Valid() bool { return k == ReportPing || k == ReportFailure || k == ReportStart }
+func (k ReportKind) Valid() bool {
+	return k == ReportPing || k == ReportFailure || k == ReportStart || k == ReportHeartbeat || k == ReportProgress
+}
 
 // DeliveryStatus describes a durable notification delivery or completed attempt outcome.
 type DeliveryStatus string

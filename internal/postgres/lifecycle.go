@@ -9,7 +9,7 @@ import (
 	"github.com/containeroo/echo/internal/signal"
 )
 
-// recordEvent persists a signal event and enqueues notifications for missing and restored transitions.
+// recordEvent persists a signal event and enqueues notifications for eligible events.
 func recordEvent(ctx context.Context, tx pgx.Tx, id string, kind signal.EventKind, reason string, now time.Time, outageStart *time.Time) error {
 	return recordEventWithMessage(ctx, tx, id, kind, reason, "", now, outageStart)
 }
@@ -50,7 +50,7 @@ FROM snapshot
 CROSS JOIN signal_receivers sr
 JOIN receivers r ON r.id = sr.receiver_id
 WHERE sr.signal_id = $2 AND sr.enabled
-  AND (($3 = 'missing' AND NOT r.skip_missing)
+  AND (($3 IN ('missing', 'runtime_warning') AND NOT r.skip_missing)
     OR ($3 = 'restored' AND NOT r.skip_restored))
 `, event, id, kind)
 	return err
@@ -186,7 +186,7 @@ WHERE id = $1
 	return recordEventWithMessage(ctx, tx, id, signal.EventMissing, reason, message, missingAt, nil)
 }
 
-// MarkMissing persists runtime and schedule deadline breaches under the same signal lock as pings.
+// MarkMissing processes warnings and deadline breaches under the same signal lock as pings.
 func (s *Store) MarkMissing(ctx context.Context) error {
 	return pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `
@@ -195,7 +195,7 @@ WHERE pause_until <= $1
    OR (pause_mode = '' AND (
        (NOT alerting AND (`+signalDeadline+`) <= $1)
        OR EXISTS (SELECT 1 FROM signal_runs r WHERE r.signal_id = signals.id
-                  AND r.outcome = 'running' AND r.deadline <= $1)
+                  AND r.outcome = 'running' AND (`+runFailureDeadline+` <= $1 OR (r.warned_at IS NULL AND r.warning_deadline <= $1)))
    ))
 ORDER BY id
 FOR UPDATE
@@ -239,8 +239,11 @@ func (s *Store) NextSignalDeadline(ctx context.Context) (time.Time, error) {
 SELECT min(deadline) FROM (
     SELECT (`+signalDeadline+`) AS deadline FROM signals WHERE NOT alerting AND pause_mode = ''
     UNION ALL
-    SELECT r.deadline FROM signal_runs r JOIN signals s ON s.id = r.signal_id
-    WHERE r.outcome = 'running' AND r.deadline IS NOT NULL AND s.pause_mode = ''
+    SELECT `+runFailureDeadline+` FROM signal_runs r JOIN signals s ON s.id = r.signal_id
+    WHERE r.outcome = 'running' AND s.pause_mode = ''
+    UNION ALL
+    SELECT r.warning_deadline FROM signal_runs r JOIN signals s ON s.id = r.signal_id
+    WHERE r.outcome = 'running' AND r.warned_at IS NULL AND s.pause_mode = ''
     UNION ALL
     SELECT pause_until FROM signals WHERE pause_mode = 'timed'
 ) deadlines

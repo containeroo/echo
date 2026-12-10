@@ -91,7 +91,7 @@ type Repository interface {
 
 // ReportMetrics records accepted signal reports without exposing signal identity.
 type ReportMetrics interface {
-	// RecordReport counts one committed execution start, success or failure.
+	// RecordReport counts one committed execution or heartbeat report.
 	RecordReport(kind ReportKind)
 }
 
@@ -177,8 +177,8 @@ func validateSignal(m Record) error {
 	if err := validateMetadata(m); err != nil {
 		return err
 	}
-	if m.MaxRuntime < 0 {
-		return InvalidField("max_runtime", "Maximum runtime must be zero or greater.")
+	if err := m.ValidateExecutionLimits(); err != nil {
+		return err
 	}
 	if err := m.Validate(); err != nil {
 		return err

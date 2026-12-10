@@ -407,8 +407,8 @@ WITH coverage AS (
             WHEN alerting THEN missing_since
             ELSE least(
                 CASE WHEN (` + signalDeadline + `) <= now() THEN (` + signalDeadline + `) END,
-                (SELECT min(r.deadline) FROM signal_runs r
-                 WHERE r.signal_id = m.id AND r.outcome = 'running' AND r.deadline <= now())
+                (SELECT min(` + runFailureDeadline + `) FROM signal_runs r
+                 WHERE r.signal_id = m.id AND r.outcome = 'running' AND ` + runFailureDeadline + ` <= now())
             )
         END AS open_outage
     FROM signals m

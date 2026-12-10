@@ -12,6 +12,10 @@ Back up PostgreSQL and the original encryption key separately. Store deployment 
 
 Databases created with the earlier development migrations (`001_initial.sql` through `009_notification_context.sql`) are not automatically upgraded to this baseline. Echo rejects the old migration history at startup. Use a fresh database for disposable development data, or plan and validate a manual migration if existing data must be retained. Never delete a populated production database or edit its migration records simply to bypass this check. Back up and review migration changes before deploying a new release.
 
+### Runtime warnings and execution stalls
+
+Migration `010_execution_health.sql` adds runtime warning, heartbeat and progress settings and timestamps. Existing signals and running executions retain disabled new limits; previously configured maximum runtime remains intact. Existing ping URLs and legacy clients continue to work when the new limits are disabled. Stop old replicas before upgrading because they do not enforce the new deadlines. Back up PostgreSQL first; start only replicas running the new version after migration. Review custom receiver templates before enabling runtime warnings.
+
 ### Optional failure messages
 
 Migration `009_failure_messages.sql` adds opt-in diagnostic storage. Existing signals default to disabled; existing receiver templates and execution history are unchanged. Failure POST bodies are limited to 2048 bytes of valid plain text. Older replicas ignore these bodies, so deploy the same version on all replicas.

@@ -54,6 +54,17 @@ func TestReportExecution(t *testing.T) {
 		assert.Equal(t, 3, repo.calls)
 	})
 
+	t.Run("heartbeat and progress count separately", func(t *testing.T) {
+		t.Parallel()
+		repo := &executionReportFixture{}
+		observer := &reportObserver{}
+		service := New(repo, nil, observer, nil)
+		const rid = "00000000-0000-4000-8000-000000000001"
+		require.NoError(t, service.ReportExecution(t.Context(), "backup", "token", RunReport{ID: rid, Action: RunHeartbeat}))
+		require.NoError(t, service.ReportExecution(t.Context(), "backup", "token", RunReport{ID: rid, Action: RunProgress}))
+		assert.Equal(t, []ReportKind{ReportHeartbeat, ReportProgress}, observer.reports)
+	})
+
 	t.Run("rejected persistence does not count report", func(t *testing.T) {
 		t.Parallel()
 

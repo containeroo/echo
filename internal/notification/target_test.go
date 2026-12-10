@@ -1060,3 +1060,15 @@ func TestFailureMessageTemplate(t *testing.T) {
 	require.NoError(t, err)
 	assert.JSONEq(t, `{"message":"Disk \"full\"\nRetry later","reason":"Explicit failure report"}`, string(rendered))
 }
+
+func TestRuntimeWarningPreview(t *testing.T) {
+	t.Parallel()
+
+	t.Run("default title and status distinguish a warning from an outage", func(t *testing.T) {
+		t.Parallel()
+		title, body, err := Preview("webhook", signal.ReceiverSettings{}, signal.EventRuntimeWarning, false)
+		require.NoError(t, err)
+		assert.Contains(t, title, "Slow execution")
+		assert.Contains(t, body, `"runtime_warning"`)
+	})
+}

@@ -55,6 +55,7 @@ strong {
   --echo-radius: 0.625rem;
   --echo-success: var(--palette-success, #86efac);
   --echo-danger: var(--palette-danger, #f87171);
+  --echo-warning: light-dark(#925200, #fbbf24);
   /* Keep filled actions distinct from accent links and selection colors. */
   --echo-primary-bg: light-dark(var(--echo-accent), #365f89);
   --echo-primary-text: light-dark(var(--echo-on-accent), #fff);
@@ -4080,8 +4081,11 @@ input[type="checkbox"]:disabled {
 /* Execution activity remains separate from the signal's health. */
 .execution-running { color: var(--echo-accent); }
 .execution-late { color: var(--echo-muted); }
-.execution-reason, .execution-failed, .execution-timed_out { color: var(--echo-danger); }
+.execution-reason, .execution-failed, .execution-timed_out, .execution-stalled { color: var(--echo-danger); }
 .execution-success { color: var(--echo-success); }
+.execution-warning { display: block; color: var(--echo-warning); font-weight: 600; font-size: 0.78rem; }
+.event-runtime_warning { color: var(--echo-warning); }
+.event-runtime_warning .dot { background: var(--echo-warning); }
 #signal-status .execution-running,
 #signal-status .execution-late,
 #signal-status .execution-reason,

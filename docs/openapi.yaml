@@ -1364,6 +1364,15 @@ components:
         max_runtime:
           type: string
           description: Optional Go duration from start to completion; defaults to 0s (disabled).
+        runtime_warning:
+          type: string
+          description: Optional Go duration before a non-failing runtime warning; omitted or 0s disables it. Must be below max_runtime when both are enabled.
+        heartbeat_timeout:
+          type: string
+          description: Optional Go duration without a correlated liveness report; omitted or 0s disables it.
+        progress_timeout:
+          type: string
+          description: Optional Go duration without explicit correlated progress; omitted or 0s disables it.
         failure_messages:
           type: boolean
           default: false
@@ -1425,6 +1434,19 @@ components:
         max_runtime:
           type: string
           description: Configured execution time limit (0s disables runtime deadlines).
+        runtime_warning:
+          type: string
+          description: Optional Go duration before a non-failing runtime warning; omitted or 0s disables it. Must be below max_runtime when both are enabled.
+        heartbeat_timeout:
+          type: string
+          description: Optional Go duration without a correlated liveness report; omitted or 0s disables it.
+        progress_timeout:
+          type: string
+          description: Optional Go duration without explicit correlated progress; omitted or 0s disables it.
+        slow_count:
+          type: integer
+          minimum: 0
+          description: Number of currently slow executions; omitted when zero.
         failure_messages:
           type: boolean
           description: Whether failure diagnostics are retained.
@@ -1490,6 +1512,7 @@ components:
             - ping
             - missing
             - restored
+            - runtime_warning
         at:
           type: string
           format: date-time
@@ -1668,6 +1691,7 @@ components:
           description: Optional base64 SVG, PNG or JPEG bytes (maximum 1 MiB; SVG 256 KiB). Requires icon=custom. Omit to retain an existing custom image; a non-custom selection removes it.
         skip_missing:
           type: boolean
+          description: Suppress missing and runtime warning notifications.
         skip_restored:
           type: boolean
         keep_signing_key:
@@ -1702,6 +1726,7 @@ components:
           description: Catalog identifier, empty for default, or custom for a receiver-owned upload. Image bytes are not included.
         skip_missing:
           type: boolean
+          description: Suppress missing and runtime warning notifications.
         skip_restored:
           type: boolean
       required:

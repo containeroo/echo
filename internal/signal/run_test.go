@@ -1,6 +1,7 @@
 package signal
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -108,5 +109,56 @@ func TestRunReportValidate(t *testing.T) {
 		negative, tooLarge := -1, 256
 		assert.ErrorIs(t, (RunReport{Action: RunFailure, ExitCode: &negative}).Validate(), ErrInvalidRun)
 		assert.ErrorIs(t, (RunReport{Action: RunFailure, ExitCode: &tooLarge}).Validate(), ErrInvalidRun)
+	})
+}
+
+func TestRunUpdates(t *testing.T) {
+	t.Parallel()
+
+	const rid = "00000000-0000-4000-8000-000000000001"
+	t.Run("heartbeat requires a correlation ID", func(t *testing.T) {
+		t.Parallel()
+		r, err := ParseRunReport("heartbeat", rid)
+		require.NoError(t, err)
+		assert.Equal(t, RunHeartbeat, r.Action)
+		assert.True(t, r.Action.IsUpdate())
+		_, err = ParseRunReport("heartbeat", "")
+		assert.ErrorIs(t, err, ErrInvalidRun)
+	})
+
+	t.Run("progress requires a correlation ID", func(t *testing.T) {
+		t.Parallel()
+		r, err := ParseRunReport("progress", rid)
+		require.NoError(t, err)
+		r.ProgressMessage = "Archive uploaded"
+		assert.Equal(t, RunProgress, r.Action)
+		assert.NoError(t, r.Validate())
+		_, err = ParseRunReport("progress", "")
+		assert.ErrorIs(t, err, ErrInvalidRun)
+	})
+
+	t.Run("updates cannot complete an execution", func(t *testing.T) {
+		t.Parallel()
+		code := 0
+		r := RunReport{ID: rid, Action: RunHeartbeat, ExitCode: &code}
+		assert.ErrorIs(t, r.Validate(), ErrInvalidRun)
+		assert.False(t, RunSuccess.IsUpdate())
+	})
+
+	t.Run("progress text belongs only to progress reports", func(t *testing.T) {
+		t.Parallel()
+		r := RunReport{ID: rid, Action: RunHeartbeat, ProgressMessage: "step"}
+		assert.ErrorIs(t, r.Validate(), ErrInvalidFailureMessage)
+		r.Action = RunProgress
+		r.ProgressMessage = strings.Repeat("x", MaxFailureMessageBytes+1)
+		assert.ErrorIs(t, r.Validate(), ErrFailureMessageTooLarge)
+	})
+
+	t.Run("stalls are terminal unmeasured executions", func(t *testing.T) {
+		t.Parallel()
+		assert.True(t, RunStalled.IsExpired())
+		assert.True(t, RunTimedOut.IsExpired())
+		assert.False(t, RunSucceeded.IsExpired())
+		assert.Equal(t, "Stalled", RunStalled.Label())
 	})
 }

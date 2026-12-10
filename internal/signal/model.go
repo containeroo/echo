@@ -39,6 +39,14 @@ type Record struct {
 	Schedule
 	// MaxRuntime limits time between a start and completion; zero disables runtime deadlines.
 	MaxRuntime time.Duration
+	// RuntimeWarning triggers a non-failing warning once per running execution.
+	RuntimeWarning time.Duration
+	// HeartbeatTimeout limits the time without an execution liveness report.
+	HeartbeatTimeout time.Duration
+	// ProgressTimeout limits the time without an explicit execution progress report.
+	ProgressTimeout time.Duration
+	// SlowCount counts running executions past their warning threshold.
+	SlowCount int64 `json:"-"`
 	// FailureMessages enables retention of short diagnostics submitted with failed reports.
 	FailureMessages bool
 	// PauseMode describes the active suspension, if any.
@@ -101,7 +109,7 @@ type ReceiverMetadata struct {
 	Kind ReceiverKind
 	// Icon is a catalog identifier or custom; empty uses the receiver kind.
 	Icon string
-	// SkipMissing suppresses notifications for missing transitions.
+	// SkipMissing suppresses missing and runtime warning notifications.
 	SkipMissing bool
 	// SkipRestored suppresses notifications for restored transitions.
 	SkipRestored bool
@@ -127,7 +135,7 @@ type Receiver struct {
 	Icon string
 	// IconData carries uploaded image bytes on writes only.
 	IconData []byte `json:"-"`
-	// SkipMissing suppresses notifications for missing transitions.
+	// SkipMissing suppresses missing and runtime warning notifications.
 	SkipMissing bool
 	// SkipRestored suppresses notifications for restored transitions.
 	SkipRestored bool
@@ -180,7 +188,7 @@ type Event struct {
 	SignalID string
 	// Test marks a transient simulated lifecycle event.
 	Test bool `db:"-" json:"-"`
-	// Kind identifies a ping, missing, or restored transition.
+	// Kind identifies the recorded event.
 	Kind EventKind
 	// At is the timestamp when the signal event occurred.
 	At time.Time
@@ -235,6 +243,8 @@ func (e Event) Label() string {
 		return "Ping received"
 	case EventMissing:
 		return "Missing"
+	case EventRuntimeWarning:
+		return "Slow execution"
 	case EventRestored:
 		return "Signal restored"
 	case EventPaused:

@@ -18,6 +18,9 @@ const historyEventLimit = 100
 
 // SaveSignal persists a signal and returns its immutable identifier.
 func (s *Store) SaveSignal(ctx context.Context, m signal.Record) (string, error) {
+	if err := m.ValidateExecutionLimits(); err != nil {
+		return "", err
+	}
 	if err := signal.ValidateReceiverAssignments(m); err != nil {
 		return "", err
 	}
@@ -103,7 +106,10 @@ INSERT INTO signals (
     labels,
     slug,
     max_runtime_ns,
-    failure_messages
+    failure_messages,
+    runtime_warning_ns,
+    heartbeat_timeout_ns,
+    progress_timeout_ns
 )
 VALUES (
     $1,
@@ -119,7 +125,10 @@ VALUES (
     coalesce($12::jsonb, '{}'::jsonb),
     $13,
     $14,
-    $15
+    $15,
+    $16,
+    $17,
+    $18
 )
 RETURNING id, coalesce(schedule_anchor, last_ping, armed_at), ping_token_hash IS NOT NULL
 `,
@@ -138,6 +147,9 @@ RETURNING id, coalesce(schedule_anchor, last_ping, armed_at), ping_token_hash IS
 			slug,
 			m.MaxRuntime.Nanoseconds(),
 			m.FailureMessages,
+			m.RuntimeWarning.Nanoseconds(),
+			m.HeartbeatTimeout.Nanoseconds(),
+			m.ProgressTimeout.Nanoseconds(),
 		).Scan(&id, &baseline, &secured)
 		return id, baseline, secured, err
 	}
@@ -155,7 +167,10 @@ SET title = $3,
     description = $12,
     labels = coalesce($13::jsonb, '{}'::jsonb),
     max_runtime_ns = $14,
-    failure_messages = $15
+    failure_messages = $15,
+    runtime_warning_ns = $16,
+    heartbeat_timeout_ns = $17,
+    progress_timeout_ns = $18
 WHERE id = $1 AND group_id = $2
 RETURNING id, coalesce(schedule_anchor, last_ping, armed_at), ping_token_hash IS NOT NULL
 `,
@@ -174,6 +189,9 @@ RETURNING id, coalesce(schedule_anchor, last_ping, armed_at), ping_token_hash IS
 		m.Labels,
 		m.MaxRuntime.Nanoseconds(),
 		m.FailureMessages,
+		m.RuntimeWarning.Nanoseconds(),
+		m.HeartbeatTimeout.Nanoseconds(),
+		m.ProgressTimeout.Nanoseconds(),
 	).Scan(&id, &baseline, &secured)
 	return id, baseline, secured, err
 }
@@ -281,15 +299,20 @@ SELECT
     m.alerting,
     m.max_runtime_ns,
     m.failure_messages,
+    m.runtime_warning_ns,
+    m.heartbeat_timeout_ns,
+    m.progress_timeout_ns,
+    (SELECT count(*) FROM signal_runs r WHERE r.signal_id = m.id AND r.outcome = 'running'
+        AND r.warning_deadline <= now() AND m.pause_mode = '' AND (` + runFailureDeadline + ` IS NULL OR ` + runFailureDeadline + ` > now())),
     m.pause_mode,
     m.pause_until,
     (SELECT count(*) FROM signal_runs r WHERE r.signal_id = m.id AND r.outcome = 'running'),
     (SELECT min(started_at) FROM signal_runs r WHERE r.signal_id = m.id AND r.outcome = 'running'),
     (SELECT (extract(epoch FROM (finished_at - started_at)) * 1000000000)::bigint
-     FROM signal_runs r WHERE r.signal_id = m.id AND r.started_at IS NOT NULL AND r.finished_at IS NOT NULL AND r.outcome <> 'timed_out'
+     FROM signal_runs r WHERE r.signal_id = m.id AND r.started_at IS NOT NULL AND r.finished_at IS NOT NULL AND r.outcome NOT IN ('timed_out', 'stalled')
      ORDER BY finished_at DESC, id DESC LIMIT 1),
     m.failure_reason,
-    EXISTS (SELECT 1 FROM signal_runs r WHERE r.signal_id = m.id AND r.outcome = 'running' AND r.deadline <= now()),
+    coalesce((SELECT ` + runTimeoutReason + ` FROM signal_runs r WHERE r.signal_id = m.id AND r.outcome = 'running' AND ` + runFailureDeadline + ` <= now() ORDER BY ` + runFailureDeadline + `, r.id LIMIT 1), ''),
 ` + signalExpected + `,
     coalesce((
         SELECT jsonb_agg(jsonb_build_object(
@@ -335,7 +358,7 @@ func scanSignal(row pgx.CollectableRow, now time.Time) (signal.Record, error) {
 	var expected *time.Time
 	var alerting bool
 	var runtime *int64
-	var runtimeOverdue bool
+	var runtimeReason string
 	err := row.Scan(
 		&m.ID,
 		&m.Slug,
@@ -352,13 +375,17 @@ func scanSignal(row pgx.CollectableRow, now time.Time) (signal.Record, error) {
 		&alerting,
 		(*int64)(&m.MaxRuntime),
 		&m.FailureMessages,
+		(*int64)(&m.RuntimeWarning),
+		(*int64)(&m.HeartbeatTimeout),
+		(*int64)(&m.ProgressTimeout),
+		&m.SlowCount,
 		&m.PauseMode,
 		&m.PauseUntil,
 		&m.RunningCount,
 		&m.RunningSince,
 		&runtime,
 		&m.FailureReason,
-		&runtimeOverdue,
+		&runtimeReason,
 		&expected,
 		&m.ReceiverBadges,
 		&m.GroupID,
@@ -388,7 +415,8 @@ func scanSignal(row pgx.CollectableRow, now time.Time) (signal.Record, error) {
 		Now:            now,
 		Expected:       expected,
 		Alerting:       alerting,
-		RuntimeOverdue: runtimeOverdue,
+		RuntimeOverdue: runtimeReason != "",
+		RuntimeReason:  runtimeReason,
 	})
 	return m, nil
 }
@@ -569,7 +597,7 @@ JOIN signals m ON m.id = e.signal_id
 JOIN groups g ON g.id = m.group_id
 ` + where + `
 AND ($3 = '' OR m.id = $3)
-AND e.kind IN ('ping', 'missing', 'restored')
+AND e.kind IN ('ping', 'missing', 'restored', 'runtime_warning')
 ORDER BY e.id DESC
 LIMIT $4
 `

@@ -104,7 +104,7 @@ curl -fsS -X POST --data-binary 'Destination filesystem is full' "$PING_URL/fail
 curl -fsS -X POST --data-binary 'Destination filesystem is full' "$PING_URL/7?rid=$RID"
 ```
 
-Include the signal bearer credential when required. Keep messages short (at most 2048 bytes, not characters). Ordinary text whitespace is accepted; malformed UTF-8 and other control characters are rejected. An oversized failure body returns 413; an invalid body returns 400. Neither rejection records the report, so retry with a valid diagnostic or an empty body. GET and successful/start reports ignore bodies. Empty legacy failure reports continue to work.
+Include the signal bearer credential when required. Keep messages short (at most 2048 bytes, not characters). Ordinary text whitespace is accepted; malformed UTF-8 and other control characters are rejected. An oversized failure body returns 413; an invalid body returns 400. Neither rejection records the report, so retry with a valid diagnostic or an empty body. GET and successful/start reports ignore failure bodies. Progress POST reports have their own optional text body. Empty legacy failure reports continue to work.
 
 ```mermaid
 flowchart TB
@@ -132,6 +132,8 @@ Start pings are optional. Existing success-only jobs do not need to change. Each
 | Path                                    | Meaning                                           |
 | --------------------------------------- | ------------------------------------------------- |
 | `/ping/{id}/start`                      | Start a run                                       |
+| `/ping/{id}/heartbeat?rid=<uuid>`       | Refresh an active run’s liveness deadline          |
+| `/ping/{id}/progress?rid=<uuid>`        | Refresh progress and liveness deadlines            |
 | `/ping/{id}`                            | Successful completion without a numeric exit code |
 | `/ping/{id}/fail`                       | Failed completion without a numeric exit code     |
 | `/ping/{id}/0`                          | Successful completion with exit code 0            |
@@ -179,6 +181,33 @@ flowchart TB
 ```
 
 A duplicate start leaves an open execution unchanged. A retained explicit run ID that is already terminal is not reopened by another start or completion. A completion without a start creates a terminal execution without a measured runtime. If no maximum runtime is configured, an unfinished run has no runtime deadline.
+
+### Runtime warnings and stalled executions
+
+Configure these optional durations independently in the signal editor or REST API. Empty values and `0s` disable the corresponding limit. Limits are snapshotted on start; configuration changes apply to new runs, not currently running executions.
+
+| Setting | REST field | Effect |
+| --- | --- | --- |
+| Runtime warning | `runtime_warning` | Once per running execution, record a warning and notify enabled assigned receivers that accept Missing notifications. Signal health does not change. |
+| Maximum runtime | `max_runtime` | Mark the run Timed out and the signal Missing at its hard deadline. |
+| Heartbeat timeout | `heartbeat_timeout` | Mark the run Stalled and signal Missing if no liveness or progress report arrives in time. |
+| Progress timeout | `progress_timeout` | Mark the run Stalled and signal Missing if no explicit progress report arrives in time. Automatic heartbeats cannot renew this deadline. |
+
+Runtime warning must be below maximum runtime when both are enabled. Warnings are distinct `runtime_warning` events in Activity and are visible in Executions; they never count as downtime. A hard deadline already exceeded suppresses a stale warning. Missing and Restored notifications continue to use the normal lifecycle. Review custom receiver templates using the Slow execution preview before enabling warnings. Existing templates are not rewritten. No separate warning receiver selector is introduced.
+
+Liveness and progress deadlines begin at the start report. Configure a timeout longer than the expected interval between the corresponding reports. Progress proves liveness too, but neither heartbeat nor progress advances the signal schedule or marks a run successful. Use a fresh explicit UUID when starting an execution with either timeout enabled. Unkeyed starts are rejected for those signals; ordinary legacy success-only pings remain supported and do not create monitored running executions.
+
+```sh
+RID=$(uuidgen)
+curl -fsS -X POST "$PING_URL/start?rid=$RID"
+curl -fsS -X POST "$PING_URL/heartbeat?rid=$RID"
+curl -fsS -X POST --data-binary 'Archive uploaded' "$PING_URL/progress?rid=$RID"
+curl -fsS -X POST "$PING_URL/0?rid=$RID"
+```
+
+Send the existing bearer token with every report for secured signals. Both update endpoints require an explicit run ID and an existing run. Unknown IDs return 404. Reports for retained terminal runs are harmless no-ops. At the exact deadline, expiry wins; a late heartbeat, progress report or completion cannot reopen the expired run. A fresh successful execution can restore the signal under the existing recovery rules.
+
+Progress POST bodies optionally contain bounded plain text (at most 2048 UTF-8 bytes, using the same validation as failure bodies). Only the latest nonempty progress message is retained on that run, visible to authorized group viewers in Executions. Sending text explicitly opts into retaining it; no stdout or stderr is captured by Echo. Never send credentials or sensitive logs. GET reports update timestamps only. Progress messages are not included in notification payloads or REST events. Retention follows execution history retention. Pausing suspends all execution deadlines, and resumption excludes the suspended interval; progress and heartbeat reports during a pause update their respective timestamps without resuming monitoring. The earliest hard deadline determines expiry, with runtime, heartbeat and progress precedence for exact ties.
 
 ### Maximum runtime and scheduling
 

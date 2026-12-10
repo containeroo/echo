@@ -116,3 +116,41 @@ func TestReadFailureMessage(t *testing.T) {
 		assert.ErrorIs(t, err, signal.ErrInvalidFailureMessage)
 	})
 }
+
+func TestRunReportProgressMessage(t *testing.T) {
+	t.Parallel()
+
+	const path = "/ping/backup/progress?rid=00000000-0000-4000-8000-000000000001"
+	t.Run("POST retains normalized progress text", func(t *testing.T) {
+		t.Parallel()
+		r := httptest.NewRequest(http.MethodPost, path, strings.NewReader(" Uploading archive\r\nPlease wait "))
+		report, err := runReportFromRequest(r, "progress")
+		require.NoError(t, err)
+		assert.Equal(t, signal.RunProgress, report.Action)
+		assert.Equal(t, "Uploading archive\nPlease wait", report.ProgressMessage)
+		assert.Empty(t, report.FailureMessage)
+	})
+
+	t.Run("GET does not retain text", func(t *testing.T) {
+		t.Parallel()
+		r := httptest.NewRequest(http.MethodGet, path, strings.NewReader("ignored"))
+		report, err := runReportFromRequest(r, "progress")
+		require.NoError(t, err)
+		assert.Empty(t, report.ProgressMessage)
+	})
+
+	t.Run("oversized body rejected", func(t *testing.T) {
+		t.Parallel()
+		r := httptest.NewRequest(http.MethodPost, path, strings.NewReader(strings.Repeat("x", signal.MaxFailureMessageBytes+1)))
+		_, err := runReportFromRequest(r, "progress")
+		assert.ErrorIs(t, err, signal.ErrFailureMessageTooLarge)
+	})
+
+	t.Run("heartbeat ignores body", func(t *testing.T) {
+		t.Parallel()
+		r := httptest.NewRequest(http.MethodPost, path, strings.NewReader("ignored"))
+		report, err := runReportFromRequest(r, "heartbeat")
+		require.NoError(t, err)
+		assert.Empty(t, report.ProgressMessage)
+	})
+}

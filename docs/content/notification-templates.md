@@ -22,7 +22,7 @@ Variables are strings, stored with the encrypted receiver settings. They are ava
 | `.Description`                                     | Current signal description                                                                                                      |
 | `.Labels`                                          | Current signal key/value labels                                                                                                 |
 | `.Title`                                           | Rendered title in the body; original signal title while rendering the title template                                            |
-| `.Status`, `.Kind`                                 | `missing` or `restored` for notifications                                                                                       |
+| `.Status`, `.Kind`                                 | `missing`, `restored` or `runtime_warning` for notifications                                                                                       |
 | `.EventLabel`                                      | Default human-readable event label                                                                                              |
 | `.Test`                                            | Boolean indicating a simulated event                                                                                            |
 | `.Vars`                                            | Receiver-specific string variables                                                                                              |
@@ -56,7 +56,7 @@ The body receives the result:
 {"text": {{ .Title | json }}, "test": {{ .Test | json }}}
 ```
 
-Echo prefixes the rendered title with `[TEST]` for simulated events unless it already has that prefix. Use the **Preview** controls to render unsaved title, body and variables against representative Missing or Restored data, optionally with `.Test` enabled. Preview never resolves credentials or contacts the receiver. The Test action sends using saved settings; see [Receivers](receivers.md).
+Echo prefixes the rendered title with `[TEST]` for simulated events unless it already has that prefix. Use the **Preview** controls to render unsaved title, body and variables against representative Missing, Restored or Slow execution data, optionally with `.Test` enabled. Preview never resolves credentials or contacts the receiver. The Test action sends using saved settings; see [Receivers](receivers.md).
 
 To include a diagnostic in a JSON webhook body, explicitly escape it with the JSON helper:
 
@@ -146,3 +146,7 @@ vars:
 All `.Vars` values remain strings. Colors accept `#RRGGBB`; numbers accept finite decimal or exponent notation; boolean checkboxes submit `"true"` or `"false"` (false is a valid required value). A required field may have an empty default so that the editor prompts for the value. Presets must have valid definitions and defaults. The server validates values against the copied schema on save. Choose **Apply preset** again to replace the copied definitions and defaults explicitly. Custom variables cannot duplicate a predefined key.
 
 For email presets, use `email:` instead of `webhook:` with optional `host`, `port`, `tls`, `from` and `to` defaults. Do not put literal credentials in preset files. The picker exposes its metadata to authorized receiver editors.
+
+### Runtime warning events
+
+A signal with an enabled runtime warning threshold sends a `runtime_warning` event to its enabled assigned receivers that accept Missing notifications. `.EventLabel` is `Slow execution`, `.Reason` describes the exceeded threshold, and `.OutageStart` is unset. Runtime warnings do not represent an outage or restoration. Use the Slow execution preview and test controls to check any custom template that assumes there are only two notification statuses. Existing templates are not rewritten.
