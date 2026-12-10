@@ -62,7 +62,10 @@ func TestApplyHealth(t *testing.T) {
 	t.Run("late within grace", func(t *testing.T) {
 		t.Parallel()
 
-		m := Record{GracePeriod: time.Minute, FailureReason: "old failure"}
+		m := Record{
+			Schedule:      Schedule{GracePeriod: time.Minute},
+			FailureReason: "old failure",
+		}
 		m.ApplyHealth(HealthObservation{Now: now, Expected: &expected})
 		assert.Equal(t, Active, m.Status)
 		assert.True(t, m.Late)
@@ -138,5 +141,51 @@ func TestApplyHealth(t *testing.T) {
 		assert.Equal(t, &next, record.NextExpected)
 		assert.False(t, record.Late)
 		assert.Empty(t, record.FailureReason)
+	})
+}
+
+func TestApplyHealthDeadlineBoundary(t *testing.T) {
+	t.Parallel()
+
+	expected := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	schedule := Schedule{GracePeriod: time.Minute}
+	deadline := expected.Add(schedule.GracePeriod)
+
+	t.Run("late one nanosecond before deadline", func(t *testing.T) {
+		t.Parallel()
+
+		record := Record{Schedule: schedule}
+		record.ApplyHealth(HealthObservation{Now: deadline.Add(-time.Nanosecond), Expected: &expected})
+		assert.Equal(t, Active, record.Status)
+		assert.True(t, record.Late)
+		assert.Empty(t, record.FailureReason)
+	})
+
+	t.Run("missing at exact deadline", func(t *testing.T) {
+		t.Parallel()
+
+		record := Record{Schedule: schedule, Late: true}
+		record.ApplyHealth(HealthObservation{Now: deadline, Expected: &expected})
+		assert.Equal(t, Missing, record.Status)
+		assert.False(t, record.Late)
+		assert.Equal(t, "Ping deadline exceeded", record.FailureReason)
+	})
+
+	t.Run("missing one nanosecond after deadline", func(t *testing.T) {
+		t.Parallel()
+
+		record := Record{Schedule: schedule}
+		record.ApplyHealth(HealthObservation{Now: deadline.Add(time.Nanosecond), Expected: &expected})
+		assert.Equal(t, Missing, record.Status)
+		assert.False(t, record.Late)
+	})
+
+	t.Run("zero grace expires at expected time", func(t *testing.T) {
+		t.Parallel()
+
+		record := Record{}
+		record.ApplyHealth(HealthObservation{Now: expected, Expected: &expected})
+		assert.Equal(t, Missing, record.Status)
+		assert.False(t, record.Late)
 	})
 }
