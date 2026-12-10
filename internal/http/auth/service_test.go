@@ -415,3 +415,33 @@ func TestOIDCSetupSession(t *testing.T) {
 		require.ErrorIs(t, err, appkitauth.ErrUnauthenticated)
 	})
 }
+
+func TestRefreshSetup(t *testing.T) {
+	t.Parallel()
+
+	t.Run("observes completed setup and stops querying", func(t *testing.T) {
+		t.Parallel()
+
+		repo := &setupRepoFixture{required: true}
+		s, err := New(t.Context(), localConfig(), repo)
+		require.NoError(t, err)
+		repo.required = false
+		require.NoError(t, s.RefreshSetup(t.Context()))
+		assert.False(t, s.SetupRequired())
+		repo.err = errors.New("unexpected query")
+		require.NoError(t, s.RefreshSetup(t.Context()))
+		assert.Equal(t, 2, repo.calls)
+	})
+
+	t.Run("failed refresh keeps bootstrap state", func(t *testing.T) {
+		t.Parallel()
+
+		repo := &setupRepoFixture{required: true}
+		s, err := New(t.Context(), localConfig(), repo)
+		require.NoError(t, err)
+		repo.err = errors.New("database unavailable")
+		repo.required = false
+		require.ErrorIs(t, s.RefreshSetup(t.Context()), repo.err)
+		assert.True(t, s.SetupRequired())
+	})
+}
