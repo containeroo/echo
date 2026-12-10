@@ -76,6 +76,7 @@ func TestSignalAPIInput(t *testing.T) {
 
 	t.Run("failure messages setting round trip", func(t *testing.T) {
 		t.Parallel()
+
 		var input signalInput
 		require.NoError(t, json.Unmarshal([]byte(`{"title":"Backup","every":"24h","failure_messages":true}`), &input))
 		record, err := input.record("")
@@ -196,6 +197,7 @@ func TestSetSignalReceiverEnabled(t *testing.T) {
 
 	t.Run("false is an explicit update", func(t *testing.T) {
 		t.Parallel()
+
 		fixture := &assignmentFixture{enabled: true}
 		request := httptest.NewRequest(http.MethodPut, "/", strings.NewReader(`{"enabled":false}`))
 		request.Header.Set("Content-Type", "application/json")
@@ -211,10 +213,112 @@ func TestSetSignalReceiverEnabled(t *testing.T) {
 
 	t.Run("missing enabled is rejected", func(t *testing.T) {
 		t.Parallel()
+
 		request := httptest.NewRequest(http.MethodPut, "/", strings.NewReader(`{}`))
 		request.Header.Set("Content-Type", "application/json")
 		w := httptest.NewRecorder()
 		API{Logger: slog.Default()}.SetSignalReceiverEnabled(w, request)
 		assert.Equal(t, http.StatusBadRequest, w.Code)
+	})
+}
+
+// apiSignalFixture exposes scoped signal and event reads and records requested deletion.
+type apiSignalFixture struct {
+	apiOperations
+	rows         []signal.Record
+	events       []signal.Event
+	id           string
+	historyCalls int
+	err          error
+}
+
+func (f *apiSignalFixture) Signals(context.Context) ([]signal.Record, error) { return f.rows, f.err }
+func (f *apiSignalFixture) Signal(_ context.Context, id string) (signal.Record, error) {
+	f.id = id
+	if len(f.rows) == 0 {
+		return signal.Record{}, f.err
+	}
+	return f.rows[0], f.err
+}
+
+func (f *apiSignalFixture) Events(context.Context) ([]signal.Event, error) { return f.events, f.err }
+func (f *apiSignalFixture) EventsForSignal(_ context.Context, id string) ([]signal.Event, error) {
+	f.id = id
+	f.historyCalls++
+	return f.events, f.err
+}
+
+func (f *apiSignalFixture) DeleteSignal(_ context.Context, id string) error { f.id = id; return f.err }
+func TestSignalAPIQueries(t *testing.T) {
+	t.Parallel()
+
+	t.Run("list hides credential digest", func(t *testing.T) {
+		t.Parallel()
+		f := &apiSignalFixture{rows: []signal.Record{{
+			ID:            "signal-id",
+			Title:         "Backup",
+			PingTokenHash: []byte("private-digest"),
+		}}}
+		w := httptest.NewRecorder()
+		API{Signals: f}.ListSignals(w, apiResourceRequest(http.MethodGet, "", "", ""))
+		require.Equal(t, http.StatusOK, w.Code)
+		var rows []signalResponse
+		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &rows))
+		require.Len(t, rows, 1)
+		assert.Equal(t, "signal-id", rows[0].ID)
+		assert.NotContains(t, w.Body.String(), "ping_token")
+	})
+
+	t.Run("empty signal list is an array", func(t *testing.T) {
+		t.Parallel()
+
+		w := httptest.NewRecorder()
+		API{Signals: &apiSignalFixture{}}.ListSignals(w, apiResourceRequest(http.MethodGet, "", "", ""))
+		require.Equal(t, http.StatusOK, w.Code)
+		assert.JSONEq(t, `[]`, w.Body.String())
+	})
+	t.Run("group history omits private diagnostics", func(t *testing.T) {
+		t.Parallel()
+
+		f := &apiSignalFixture{events: []signal.Event{{
+			SignalID:       "signal-id",
+			Title:          "Backup",
+			Kind:           signal.EventMissing,
+			FailureMessage: "private diagnostic",
+			At:             time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC),
+		}}}
+		w := httptest.NewRecorder()
+		API{Signals: f}.History(w, apiResourceRequest(http.MethodGet, "", "", ""))
+		require.Equal(t, http.StatusOK, w.Code)
+		assert.JSONEq(t, `[{"signal_id":"signal-id","title":"Backup","kind":"missing","at":"2026-12-10T12:00:00Z"}]`, w.Body.String())
+	})
+	t.Run("unknown signal never reads its history", func(t *testing.T) {
+		t.Parallel()
+
+		f := &apiSignalFixture{err: signal.ErrUnknown}
+		w := httptest.NewRecorder()
+		API{Signals: f}.SignalHistory(w, apiResourceRequest(http.MethodGet, "", "id", "missing"))
+		assert.Equal(t, http.StatusNotFound, w.Code)
+		assert.Zero(t, f.historyCalls)
+	})
+	t.Run("known signal returns scoped history", func(t *testing.T) {
+		t.Parallel()
+
+		f := &apiSignalFixture{rows: []signal.Record{{ID: "signal-id"}}}
+		w := httptest.NewRecorder()
+		API{Signals: f}.SignalHistory(w, apiResourceRequest(http.MethodGet, "", "id", "signal-id"))
+		require.Equal(t, http.StatusOK, w.Code)
+		assert.JSONEq(t, `[]`, w.Body.String())
+		assert.Equal(t, "signal-id", f.id)
+		assert.Equal(t, 1, f.historyCalls)
+	})
+	t.Run("delete forwards target", func(t *testing.T) {
+		t.Parallel()
+
+		f := &apiSignalFixture{}
+		w := httptest.NewRecorder()
+		API{Signals: f, Logger: slog.Default()}.DeleteSignal(w, apiResourceRequest(http.MethodDelete, "", "id", "signal-id"))
+		require.Equal(t, http.StatusNoContent, w.Code)
+		assert.Equal(t, "signal-id", f.id)
 	})
 }
