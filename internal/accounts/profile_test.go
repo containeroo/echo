@@ -1,10 +1,12 @@
 package accounts
 
 import (
+	"context"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestProfileLabel(t *testing.T) {
@@ -60,5 +62,74 @@ func TestValidDisplayName(t *testing.T) {
 		assert.False(t, ValidDisplayName("Alice\xff"))
 		assert.False(t, ValidDisplayName("Alice\nBob"))
 		assert.False(t, ValidDisplayName("Alice\u0085Bob"))
+	})
+}
+
+type profileAccountFixture struct {
+	Repository
+	username string
+	value    string
+	link     IdentityLink
+	email    string
+	name     string
+}
+
+func (f *profileAccountFixture) SaveDisplayNameOverride(_ context.Context, username, value string) error {
+	f.username, f.value = username, value
+	return nil
+}
+
+func (f *profileAccountFixture) SyncExternalProfile(_ context.Context, link IdentityLink, email, name string) error {
+	f.link, f.email, f.name = link, email, name
+	return nil
+}
+
+func TestUpdateDisplayName(t *testing.T) {
+	t.Parallel()
+
+	t.Run("only updates authenticated account preference", func(t *testing.T) {
+		t.Parallel()
+
+		repo := &profileAccountFixture{}
+		require.NoError(t, New(repo, true, "").UpdateDisplayName(t.Context(), User{Name: "alice"}, " Alice Preferred "))
+		assert.Equal(t, "alice", repo.username)
+		assert.Equal(t, "Alice Preferred", repo.value)
+	})
+
+	t.Run("rejects anonymous and invalid values before persistence", func(t *testing.T) {
+		t.Parallel()
+
+		s := New(nil, true, "")
+		require.ErrorIs(t, s.UpdateDisplayName(t.Context(), User{}, "Alice"), ErrInvalidLocalInput)
+		require.ErrorIs(t, s.UpdateDisplayName(t.Context(), User{Name: "alice"}, "Alice\nBob"), ErrInvalidLocalInput)
+	})
+}
+
+func TestSyncExternalProfile(t *testing.T) {
+	t.Parallel()
+
+	t.Run("invalid provider name does not discard valid email", func(t *testing.T) {
+		t.Parallel()
+
+		repo := &profileAccountFixture{}
+		actor := User{
+			Name:    "alice",
+			Issuer:  "issuer",
+			Subject: "subject",
+		}
+		require.NoError(t, New(repo, true, "issuer").SyncExternalProfile(t.Context(), actor, " alice@example.test ", "Bad\x00Name"))
+		assert.Equal(t, IdentityLink{
+			Username: "alice",
+			Issuer:   "issuer",
+			Subject:  "subject",
+		}, repo.link)
+		assert.Equal(t, "alice@example.test", repo.email)
+		assert.Empty(t, repo.name)
+	})
+
+	t.Run("all absent or invalid claims cause no write", func(t *testing.T) {
+		t.Parallel()
+
+		require.NoError(t, New(nil, true, "issuer").SyncExternalProfile(t.Context(), User{Name: "alice"}, strings.Repeat("a", 321), ""))
 	})
 }

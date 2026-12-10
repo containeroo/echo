@@ -1,0 +1,104 @@
+package accounts
+
+import (
+	"context"
+	"testing"
+
+	appkitauth "github.com/containeroo/appkit/auth"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+type identityAccountFixture struct {
+	accountRepoFixture
+	link         IdentityLink
+	fallback     string
+	registration bool
+}
+
+func (f *identityAccountFixture) ApproveIdentity(_ context.Context, link IdentityLink) error {
+	f.link = link
+	return nil
+}
+
+func (f *identityAccountFixture) UnlinkIdentity(_ context.Context, link IdentityLink) error {
+	f.link = link
+	return nil
+}
+
+func (f *identityAccountFixture) ResolveExternalAccount(_ context.Context, link IdentityLink, fallback string, registration bool) (string, error) {
+	f.link, f.fallback, f.registration = link, fallback, registration
+	return "resolved", nil
+}
+
+func TestUpdateIdentity(t *testing.T) {
+	t.Parallel()
+
+	t.Run("denied actor cannot link identity", func(t *testing.T) {
+		t.Parallel()
+
+		repo := &identityAccountFixture{}
+		require.ErrorIs(t, New(repo, true, "issuer").UpdateIdentity(t.Context(), User{Name: "alice"}, "bob", "subject", true), appkitauth.ErrForbidden)
+		assert.Empty(t, repo.link)
+	})
+
+	t.Run("cannot unlink own active external identity", func(t *testing.T) {
+		t.Parallel()
+
+		repo := &identityAccountFixture{accountRepoFixture: accountRepoFixture{admin: true}}
+		actor := User{
+			Name:    "alice",
+			Issuer:  "issuer",
+			Subject: "subject",
+		}
+		require.ErrorIs(t, New(repo, true, "issuer").UpdateIdentity(t.Context(), actor, "alice", "subject", false), ErrAccountUnavailable)
+		assert.Empty(t, repo.link)
+	})
+
+	t.Run("links opaque subject in active issuer", func(t *testing.T) {
+		t.Parallel()
+
+		repo := &identityAccountFixture{accountRepoFixture: accountRepoFixture{admin: true}}
+		require.NoError(t, New(repo, true, "issuer").UpdateIdentity(t.Context(), User{Name: "alice"}, "bob", " subject ", true))
+		assert.Equal(t, IdentityLink{
+			Username: "bob",
+			Issuer:   "issuer",
+			Subject:  " subject ",
+		}, repo.link)
+	})
+
+	t.Run("missing active issuer rejects mutation", func(t *testing.T) {
+		t.Parallel()
+
+		repo := &identityAccountFixture{accountRepoFixture: accountRepoFixture{admin: true}}
+		require.ErrorIs(t, New(repo, true, "").UpdateIdentity(t.Context(), User{Name: "alice"}, "bob", "subject", true), ErrInvalidLocalInput)
+		assert.Empty(t, repo.link)
+	})
+}
+
+func TestResolveExternal(t *testing.T) {
+	t.Parallel()
+
+	t.Run("invalid username receives stable provider scoped fallback", func(t *testing.T) {
+		t.Parallel()
+
+		repo := &identityAccountFixture{}
+		link := IdentityLink{
+			Issuer:   "issuer",
+			Subject:  " subject ",
+			Username: "bad\x00name",
+		}
+		user, err := New(repo, true, "issuer").ResolveExternal(t.Context(), link, false)
+		require.NoError(t, err)
+		assert.Equal(t, repo.fallback, repo.link.Username)
+		assert.True(t, ValidUsername(repo.fallback))
+		assert.Equal(t, externalUsername(link.Issuer, link.Subject), repo.fallback)
+		assert.NotEqual(t, externalUsername("other", link.Subject), repo.fallback)
+		assert.False(t, repo.registration)
+		assert.Equal(t, User{
+			Name:    "resolved",
+			Issuer:  "issuer",
+			Subject: " subject ",
+		}, user)
+	})
+}
