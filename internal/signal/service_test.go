@@ -220,3 +220,23 @@ func TestServiceReportsWithoutMetrics(t *testing.T) {
 		require.NoError(t, s.Fail(t.Context(), "id", "token"))
 	})
 }
+
+func TestValidateReceiverAssignments(t *testing.T) {
+	t.Parallel()
+
+	t.Run("assigned receiver can be muted", func(t *testing.T) {
+		t.Parallel()
+
+		require.NoError(t, ValidateReceiverAssignments(Record{
+			Receivers: []string{"a"}, DisabledReceivers: []string{"a"},
+		}))
+	})
+
+	t.Run("unassigned receiver cannot be muted", func(t *testing.T) {
+		t.Parallel()
+
+		assert.ErrorIs(t, ValidateReceiverAssignments(Record{
+			Receivers: []string{"a"}, DisabledReceivers: []string{"b"},
+		}), ErrInvalid)
+	})
+}

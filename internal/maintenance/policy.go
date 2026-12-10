@@ -25,5 +25,9 @@ type Policy struct {
 
 // DefaultPolicy returns the standard maintenance configuration.
 func DefaultPolicy() Policy {
-	return Policy{HistoryRetention: Retention, NotificationRetention: Retention, Interval: DefaultInterval}
+	return Policy{
+		HistoryRetention:      Retention,
+		NotificationRetention: Retention,
+		Interval:              DefaultInterval,
+	}
 }

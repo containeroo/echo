@@ -14,6 +14,32 @@ import (
 func TestMigrate(t *testing.T) {
 	t.Parallel()
 
+	t.Run("upgrade backfills existing groups", func(t *testing.T) {
+		t.Parallel()
+
+		s := testStore(t)
+		ctx := t.Context()
+		// Recreate the pre-slug schema inside this test's disposable schema only.
+		_, err := s.db.Exec(ctx, `ALTER TABLE groups DROP COLUMN slug;
+DELETE FROM echo_schema_migrations WHERE version = 5;
+INSERT INTO groups (id, name) VALUES
+ ('00000000-0000-0000-0000-000000000001', 'HQ'),
+ ('00000000-0000-0000-0000-000000000002', 'hq'),
+ ('00000000-0000-0000-0000-000000000003', '🌍');`)
+		require.NoError(t, err)
+		require.NoError(t, s.Migrate(ctx, slog.Default()))
+		first, err := s.GroupByPath(ctx, "admin", "hq")
+		require.NoError(t, err)
+		assert.Equal(t, "00000000-0000-0000-0000-000000000001", first.ID)
+		second, err := s.GroupByPath(ctx, "admin", "hq-2")
+		require.NoError(t, err)
+		assert.Equal(t, "00000000-0000-0000-0000-000000000002", second.ID)
+		fallback, err := s.GroupByPath(ctx, "admin", "group")
+		require.NoError(t, err)
+		assert.Equal(t, "00000000-0000-0000-0000-000000000003", fallback.ID)
+		require.NoError(t, s.Migrate(ctx, slog.Default()))
+	})
+
 	t.Run("fresh schema is idempotent and bound to the encryption key", func(t *testing.T) {
 		t.Parallel()
 

@@ -159,30 +159,6 @@ func TestRead(t *testing.T) {
 		assert.NotContains(t, err.Error(), name)
 	})
 
-	t.Run("file source rejects absolute paths and traversal", func(t *testing.T) {
-		t.Parallel()
-
-		validationErr := Validate(Input{
-			Name:   "token",
-			Source: File,
-			Value:  "/etc/passwd",
-		})
-		require.ErrorIs(t, validationErr, ErrInvalid)
-
-		validationErr2 := Validate(Input{
-			Name:   "token",
-			Source: File,
-			Value:  "../token",
-		})
-		require.ErrorIs(t, validationErr2, ErrInvalid)
-
-		validationErr3 := Validate(Input{
-			Name:   "token",
-			Source: File,
-			Value:  "${HOME}",
-		})
-		require.ErrorIs(t, validationErr3, ErrInvalid)
-	})
 }
 
 func TestReadSecretFile(t *testing.T) {

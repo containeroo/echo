@@ -57,6 +57,14 @@ func (s *recorder) Fail(_ context.Context, id, token string) error {
 	return s.err
 }
 
+// ReportExecution captures run reports in the existing public-route fixture.
+func (s *recorder) ReportExecution(_ context.Context, id, token string, report signal.RunReport) error {
+	s.received = id
+	s.token = token
+	s.run = report
+	return s.err
+}
+
 func TestOptionalMetrics(t *testing.T) {
 	t.Parallel()
 

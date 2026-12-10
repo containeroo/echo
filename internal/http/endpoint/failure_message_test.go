@@ -13,16 +13,20 @@ import (
 
 func TestRunReportFailureMessage(t *testing.T) {
 	t.Parallel()
+
 	t.Run("plain text and normalized line endings", func(t *testing.T) {
 		t.Parallel()
+
 		r := httptest.NewRequest(http.MethodPost, "/ping/backup/fail", strings.NewReader(" Disk full\r\nRetry later\n"))
 		report, err := runReportFromRequest(r, "fail")
 		require.NoError(t, err)
 		assert.Equal(t, signal.RunFailure, report.Action)
 		assert.Equal(t, "Disk full\nRetry later", report.FailureMessage)
 	})
+
 	t.Run("numeric exit code and correlation ID", func(t *testing.T) {
 		t.Parallel()
+
 		const rid = "00000000-0000-4000-8000-000000000001"
 		r := httptest.NewRequest(http.MethodPost, "/ping/backup/7?rid="+rid, strings.NewReader("Destination unavailable"))
 		report, err := runReportFromRequest(r, "7")
@@ -32,15 +36,19 @@ func TestRunReportFailureMessage(t *testing.T) {
 		assert.Equal(t, 7, *report.ExitCode)
 		assert.Equal(t, "Destination unavailable", report.FailureMessage)
 	})
+
 	t.Run("chunked oversized body", func(t *testing.T) {
 		t.Parallel()
+
 		r := httptest.NewRequest(http.MethodPost, "/ping/backup/fail", strings.NewReader(strings.Repeat("x", signal.MaxFailureMessageBytes+1)))
 		r.ContentLength = -1
 		_, err := runReportFromRequest(r, "fail")
 		assert.ErrorIs(t, err, signal.ErrFailureMessageTooLarge)
 	})
+
 	t.Run("success and GET ignore the body", func(t *testing.T) {
 		t.Parallel()
+
 		r := httptest.NewRequest(http.MethodPost, "/ping/backup/0", strings.NewReader("ignored"))
 		report, err := runReportFromRequest(r, "0")
 		require.NoError(t, err)
@@ -50,11 +58,61 @@ func TestRunReportFailureMessage(t *testing.T) {
 		require.NoError(t, err)
 		assert.Empty(t, report.FailureMessage)
 	})
+
 	t.Run("empty legacy failure", func(t *testing.T) {
 		t.Parallel()
+
 		r := httptest.NewRequest(http.MethodPost, "/ping/backup/fail", nil)
 		report, err := runReportFromRequest(r, "fail")
 		require.NoError(t, err)
 		assert.Empty(t, report.FailureMessage)
+	})
+
+	t.Run("rejects repeated correlation IDs", func(t *testing.T) {
+		t.Parallel()
+
+		const rid = "00000000-0000-4000-8000-000000000001"
+		r := httptest.NewRequest(http.MethodPost, "/ping/backup/fail?rid="+rid+"&rid="+rid, nil)
+		_, err := runReportFromRequest(r, "fail")
+		assert.ErrorIs(t, err, signal.ErrInvalidRun)
+	})
+
+	t.Run("rejects an explicitly empty correlation ID", func(t *testing.T) {
+		t.Parallel()
+
+		r := httptest.NewRequest(http.MethodPost, "/ping/backup/fail?rid=", nil)
+		_, err := runReportFromRequest(r, "fail")
+		assert.ErrorIs(t, err, signal.ErrInvalidRun)
+	})
+}
+
+func TestReadFailureMessage(t *testing.T) {
+	t.Parallel()
+
+	t.Run("accepts a body exactly at the byte limit", func(t *testing.T) {
+		t.Parallel()
+
+		message := strings.Repeat("x", signal.MaxFailureMessageBytes)
+		r := httptest.NewRequest(http.MethodPost, "/ping/backup/fail", strings.NewReader(message))
+		got, err := readFailureMessage(r)
+		require.NoError(t, err)
+		assert.Equal(t, message, got)
+	})
+
+	t.Run("normalizes standalone carriage returns", func(t *testing.T) {
+		t.Parallel()
+
+		r := httptest.NewRequest(http.MethodPost, "/ping/backup/fail", strings.NewReader("first\rsecond"))
+		got, err := readFailureMessage(r)
+		require.NoError(t, err)
+		assert.Equal(t, "first\nsecond", got)
+	})
+
+	t.Run("rejects malformed UTF-8", func(t *testing.T) {
+		t.Parallel()
+
+		r := httptest.NewRequest(http.MethodPost, "/ping/backup/fail", strings.NewReader("\xff"))
+		_, err := readFailureMessage(r)
+		assert.ErrorIs(t, err, signal.ErrInvalidFailureMessage)
 	})
 }

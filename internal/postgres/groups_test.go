@@ -556,3 +556,41 @@ func TestPingAliasAfterTransfer(t *testing.T) {
 		assert.Equal(t, m.PingAlias, moved[0].PingAlias)
 	})
 }
+
+func TestGroupSlugs(t *testing.T) {
+	t.Parallel()
+
+	t.Run("unique suggestions and renames preserve identity", func(t *testing.T) {
+		t.Parallel()
+
+		s := testStore(t)
+		ctx := t.Context()
+		first := createGroup(t, s, "Home Infrastructure")
+		second := createGroup(t, s, "Home-Infrastructure")
+		g, err := s.Group(ctx, "admin", first)
+		require.NoError(t, err)
+		assert.Equal(t, "home-infrastructure", g.Slug)
+		g2, err := s.Group(ctx, "admin", second)
+		require.NoError(t, err)
+		assert.Equal(t, "home-infrastructure-2", g2.Slug)
+		require.NoError(t, s.RenameGroup(ctx, "admin", first, "Renamed"))
+		g, err = s.GroupByPath(ctx, "admin", "home-infrastructure")
+		require.NoError(t, err)
+		assert.Equal(t, first, g.ID)
+		assert.Equal(t, "Renamed", g.Name)
+		legacy, err := s.GroupByPath(ctx, "admin", first)
+		require.NoError(t, err)
+		assert.Equal(t, g, legacy)
+		_, err = s.Group(ctx, "admin", "home-infrastructure")
+		assert.ErrorIs(t, err, group.ErrNotFound)
+		_, err = s.GroupByPath(ctx, "admin", "renamed")
+		assert.ErrorIs(t, err, group.ErrNotFound)
+		require.NoError(t, s.CreateLocalUser(ctx, "alice", "hash"))
+		_, err = s.GroupByPath(ctx, "alice", "home-infrastructure")
+		assert.ErrorIs(t, err, group.ErrNotFound)
+		require.NoError(t, s.SetMembership(ctx, "admin", first, "alice", group.Viewer))
+		visible, err := s.GroupByPath(ctx, "alice", "home-infrastructure")
+		require.NoError(t, err)
+		assert.Equal(t, group.Viewer, visible.Role)
+	})
+}
