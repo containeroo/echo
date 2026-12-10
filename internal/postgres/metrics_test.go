@@ -12,8 +12,10 @@ import (
 
 func TestCounts(t *testing.T) {
 	t.Parallel()
+
 	t.Run("tracks persisted alert and pending delivery transitions", func(t *testing.T) {
 		t.Parallel()
+
 		store := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, store, "Operations"))
 		signals, alerting, pending, err := store.Counts(ctx)
@@ -23,9 +25,11 @@ func TestCounts(t *testing.T) {
 		assert.Zero(t, pending)
 		receiver := createReceiver(t, store, ctx, signal.Receiver{Name: "Ops", Kind: signal.ReceiverWebhook})
 		record := createSignal(t, store, ctx, signal.Record{
-			Title:         "Backup",
-			ExpectedEvery: time.Hour,
-			Receivers:     []string{receiver.ID},
+			Title: "Backup",
+			Schedule: signal.Schedule{
+				ExpectedEvery: time.Hour,
+			},
+			Receivers: []string{receiver.ID},
 		})
 		require.NoError(t, store.Fail(ctx, record.ID, ""))
 		signals, alerting, pending, err = store.Counts(ctx)
