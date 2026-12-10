@@ -231,6 +231,33 @@ func TestAPIRoutes(t *testing.T) {
 		assert.Contains(t, w.Header().Get("WWW-Authenticate"), "Bearer")
 	})
 
+	t.Run("every API route authenticates before authorizing", func(t *testing.T) {
+		t.Parallel()
+
+		inventory := make(routeInventory)
+		registerAPIRoutes(inventory, Config{Identity: &auth.Service{}, Logger: slog.Default()})
+		require.NotEmpty(t, inventory)
+		for pattern, handler := range inventory {
+			method, path, ok := strings.Cut(pattern, " ")
+			require.True(t, ok)
+			r := httptest.NewRequest(method, path, nil)
+			r.Header.Set("Authorization", "Bearer invalid")
+			w := httptest.NewRecorder()
+			handler.ServeHTTP(w, r)
+			assert.Equal(t, http.StatusUnauthorized, w.Code, pattern)
+			assert.Contains(t, w.Header().Get("WWW-Authenticate"), "Bearer", pattern)
+		}
+	})
+
+	t.Run("group token cannot enter instance administration", func(t *testing.T) {
+		t.Parallel()
+		r := httptest.NewRequest(http.MethodGet, "/api/v1/admin/groups", nil)
+		r.Header.Set("Authorization", "Bearer "+token)
+		w := httptest.NewRecorder()
+		setup(false).ServeHTTP(w, r)
+		assert.Equal(t, http.StatusForbidden, w.Code)
+	})
+
 	t.Run("unsupported method returns standard 405", func(t *testing.T) {
 		t.Parallel()
 

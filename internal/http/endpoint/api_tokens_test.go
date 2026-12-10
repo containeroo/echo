@@ -32,7 +32,7 @@ func TestAPITokenDocumentation(t *testing.T) {
 	t.Run("instance", func(t *testing.T) {
 		t.Parallel()
 
-		assertTokenDocumentation(t, "", "")
+		assertTokenDocumentation(t, apitoken.AllKinds, "")
 	})
 
 	t.Run("newly issued token", func(t *testing.T) {
@@ -67,6 +67,10 @@ func assertTokenDocumentation(t *testing.T, kind apitoken.Kind, token string) {
 
 	assert.Contains(t, body.String(), "https://echo.example.org/hb/api/v1/groups")
 	assert.Contains(t, body.String(), "$ECHO_API_TOKEN")
+	if kind == apitoken.AllKinds {
+		assert.Contains(t, body.String(), "<th>Owner</th>")
+		assert.Contains(t, body.String(), "New instance API token")
+	}
 }
 
 func TestTokenInput(t *testing.T) {
@@ -82,7 +86,7 @@ func TestTokenInput(t *testing.T) {
 			"group":      {"ignored"},
 			"expiry":     {"never"},
 		}}
-		input, err := tokenInput(request, "", "")
+		input, err := tokenInput(request, apitoken.AllKinds, "")
 		require.NoError(t, err)
 		assert.Equal(t, apitoken.Instance, input.Kind)
 		assert.False(t, input.ReadOnly)

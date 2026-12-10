@@ -47,7 +47,7 @@ flowchart TB
     Monitor[Infrastructure monitoring] --> Management
 ```
 
-The application listener uses a single `http.ServeMux` for browser, API and ping routes. Each route applies its own authentication and authorization middleware; browser routes also refresh setup state and enforce same-origin writes. HTTP instrumentation reads the matched route pattern from the request rather than resolving the route a second time.
+The application listener uses a single `http.ServeMux` for browser, API and ping routes. Protected browser routes select a precomposed access policy (authenticated, administrator, group-scoped, global, or all groups) that always authenticates before authorization and scope resolution. JSON API routes compose their own bearer/session authentication with group read, group write, or instance authorization; they do not reuse browser access policies. Browser routes also refresh setup state and enforce same-origin writes. HTTP instrumentation reads the matched route pattern from the request rather than resolving the route a second time.
 
 Ping routes use their own signal credential rather than a browser or API principal. The management listener is separate and has no application route prefix. The diagram shows one replica; all replicas serve HTTP requests, but only the replica holding the PostgreSQL worker advisory lock runs the background workers. The ports shown are defaults.
 

@@ -196,7 +196,7 @@ type tokenData struct {
 	layoutData
 	// APITokens contains safe machine credential metadata.
 	APITokens []apitoken.Entry
-	// TokenKind selects the browser management scope; empty means instance oversight.
+	// TokenKind selects the browser management scope; AllKinds means instance oversight.
 	TokenKind apitoken.Kind
 	// TokenPath identifies the browser management route.
 	TokenPath string

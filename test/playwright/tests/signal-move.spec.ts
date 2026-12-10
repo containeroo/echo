@@ -7,6 +7,8 @@ test("move a signal from its editor", async ({
   dashboard: _dashboard,
 }) => {
   await page.getByRole("link", { name: "Edit signal Database backup" }).click();
+  // Wait for deferred editor initialization before changing its pristine values.
+  await page.waitForLoadState("domcontentloaded");
   const name = page.locator('.signal-editor-form input[name="title"]');
   const permanent = page.locator("#permanent-ping");
   const pingURL = await permanent.inputValue();
@@ -19,7 +21,12 @@ test("move a signal from its editor", async ({
     name: "Destination group",
   });
   const submit = modal.getByRole("button", { name: "Move signal" });
+  const discard = modal.getByRole("checkbox", {
+    name: "Discard unsaved changes and move the signal.",
+  });
   await expect(modal).toBeVisible();
+  await expect(discard).toBeVisible();
+  await expect(discard).not.toBeChecked();
   await expect(submit).toBeDisabled();
   await expect(destination.locator("option")).toHaveCount(2);
   await destination.selectOption({ label: "Applications" });
@@ -29,17 +36,19 @@ test("move a signal from its editor", async ({
   await expect(submit).toBeDisabled();
   await modal.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(modal).toBeHidden();
+  // Closing a native dialog queues its reset handler asynchronously.
+  await expect(page.locator('#move-signal select[name="destination"]')).toHaveValue("");
+  await expect(page.locator("#move-signal [data-move-receiver-choices]")).toBeEmpty();
   await expect(name).toHaveValue("Unsaved backup title");
 
   await move.click();
   await destination.selectOption({ label: "Applications" });
   await expect(discord).not.toBeChecked();
   await discord.check();
-  await modal
-    .getByRole("checkbox", {
-      name: "Discard unsaved changes and move the signal.",
-    })
-    .check();
+  await expect(discard).toBeVisible();
+  await expect(discard).not.toBeChecked();
+  await expect(submit).toBeDisabled();
+  await discard.check();
   await expect(submit).toBeEnabled();
   await submit.click();
   await expect(page).toHaveURL(/\/groups\/[^/]+\/signals$/);

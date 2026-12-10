@@ -118,6 +118,11 @@ func TestInputValidate(t *testing.T) {
 		assert.NoError(t, validationErr)
 	})
 
+	t.Run("administrator oversight is not a token owner", func(t *testing.T) {
+		t.Parallel()
+		assert.ErrorIs(t, (Input{Kind: AllKinds, Name: "Script"}).Validate(time.Now()), ErrInvalid)
+	})
+
 	t.Run("instance cannot select group", func(t *testing.T) {
 		t.Parallel()
 

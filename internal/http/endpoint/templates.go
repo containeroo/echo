@@ -6,6 +6,8 @@ import (
 	"io/fs"
 	"path"
 	"strings"
+
+	"github.com/containeroo/echo/internal/apitoken"
 )
 
 // parseTemplates clones the shared layout for each independent page at startup.
@@ -86,7 +88,7 @@ func tokenPageNavigation(view pageView) (string, string) {
 	if view.layout().GroupID != "" {
 		return "settings", ""
 	}
-	if tokens, ok := view.(*tokenData); ok && tokens.TokenKind == "" {
+	if tokens, ok := view.(*tokenData); ok && tokens.TokenKind == apitoken.AllKinds {
 		return "", "Instance / API tokens"
 	}
 	return "", "Account / API tokens"

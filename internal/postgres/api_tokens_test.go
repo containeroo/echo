@@ -254,6 +254,41 @@ func TestAPITokens(t *testing.T) {
 		assert.ErrorIs(t, err, group.ErrForbidden)
 	})
 
+	t.Run("administrator oversight lists and revokes tokens of every ownership kind", func(t *testing.T) {
+		t.Parallel()
+
+		s := testStore(t)
+		ctx := t.Context()
+		id := createGroup(t, s, "HQ")
+		require.NoError(t, s.CreateLocalUser(ctx, "alice", "hash"))
+		personal, _, err := s.CreateToken(ctx, "admin", apitoken.Input{Kind: apitoken.Personal, Name: "Personal", AllGroups: true})
+		require.NoError(t, err)
+		machine, _, err := s.CreateToken(ctx, "admin", apitoken.Input{Kind: apitoken.Group, Name: "Group", GroupID: id})
+		require.NoError(t, err)
+		instance, _, err := s.CreateToken(ctx, "admin", apitoken.Input{Kind: apitoken.Instance, Name: "Instance"})
+		require.NoError(t, err)
+
+		entries, err := s.Tokens(ctx, "admin", apitoken.AllKinds, "")
+		require.NoError(t, err)
+		require.Len(t, entries, 3)
+		_, err = s.Tokens(ctx, "alice", apitoken.AllKinds, "")
+		assert.ErrorIs(t, err, group.ErrForbidden)
+		assert.ErrorIs(t, s.RevokeToken(ctx, "alice", apitoken.AllKinds, "", personal.ID), group.ErrForbidden)
+
+		entries, err = s.Tokens(ctx, "admin", apitoken.Instance, "")
+		require.NoError(t, err)
+		require.Len(t, entries, 1)
+		assert.Equal(t, instance.ID, entries[0].ID)
+		assert.ErrorIs(t, s.RevokeToken(ctx, "admin", apitoken.Instance, "", machine.ID), apitoken.ErrNotFound)
+
+		require.NoError(t, s.RevokeToken(ctx, "admin", apitoken.AllKinds, "", personal.ID))
+		require.NoError(t, s.RevokeToken(ctx, "admin", apitoken.AllKinds, "", machine.ID))
+		require.NoError(t, s.RevokeToken(ctx, "admin", apitoken.AllKinds, "", instance.ID))
+		entries, err = s.Tokens(ctx, "admin", apitoken.AllKinds, "")
+		require.NoError(t, err)
+		assert.Empty(t, entries)
+	})
+
 	t.Run("credential not exposed by metadata or direct reveal", func(t *testing.T) {
 		t.Parallel()
 
@@ -281,7 +316,7 @@ func TestAPITokens(t *testing.T) {
 		)
 		require.NoError(t, err)
 
-		entries, err := s.Tokens(ctx, "admin", "", "")
+		entries, err := s.Tokens(ctx, "admin", apitoken.AllKinds, "")
 		require.NoError(t, err)
 		require.Len(t, entries, 1)
 		assert.Equal(t, entry.ID, entries[0].ID)

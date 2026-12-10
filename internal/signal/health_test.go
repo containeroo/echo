@@ -14,7 +14,7 @@ func TestApplyHealth(t *testing.T) {
 
 	t.Run("late within grace", func(t *testing.T) {
 		t.Parallel()
-		m := Record{Schedule: Schedule{GracePeriod: time.Minute}, FailureReason: "old failure"}
+		m := Record{GracePeriod: time.Minute, FailureReason: "old failure"}
 		m.ApplyHealth(HealthObservation{Now: now, Expected: &expected})
 		assert.Equal(t, Active, m.Status)
 		assert.True(t, m.Late)

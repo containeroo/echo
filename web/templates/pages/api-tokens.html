@@ -68,7 +68,7 @@
             <thead>
               <tr>
                 <th>Name</th>
-                {{if eq .TokenKind ""}}
+                {{if eq .TokenKind "all"}}
                   <th>Owner</th>
                 {{end}}
                 <th>Permission</th>
@@ -98,7 +98,7 @@
                       </div>
                     {{end}}
                   </td>
-                  {{if eq $.TokenKind ""}}
+                  {{if eq $.TokenKind "all"}}
                     <td>
                       {{if eq .Kind "user"}}User · {{.Username}}{{else if eq .Kind
 "group"}}Group · {{.GroupName}}{{else}}Instance{{end}}
@@ -126,7 +126,7 @@
               {{else}}
                 <tr>
                   <td
-                    colspan="{{if eq .TokenKind ""}}6{{else}}5{{end}}"
+                    colspan="{{if eq .TokenKind "all"}}6{{else}}5{{end}}"
                     class="empty"
                   >No API tokens yet.</td>
                 </tr>
@@ -136,7 +136,7 @@
                 hidden
               >
                 <td
-                  colspan="{{if eq .TokenKind ""}}6{{else}}5{{end}}"
+                  colspan="{{if eq .TokenKind "all"}}6{{else}}5{{end}}"
                   class="empty"
                 >No matching API tokens.</td>
               </tr>
@@ -151,7 +151,7 @@
       class="compact-dialog"
       aria-labelledby="new-api-token-heading"
     >
-      <h2 id="new-api-token-heading">New {{if eq .TokenKind ""}}instance {{end}}API token</h2>
+      <h2 id="new-api-token-heading">New {{if eq .TokenKind "all"}}instance {{end}}API token</h2>
       <form
         method="post"
         action="{{.Prefix}}{{.TokenPath}}" data-unsaved-form
@@ -228,7 +228,7 @@
         </label>
         {{if eq .TokenKind "group"}}
           <p class="muted">This token remains valid if its creator leaves the group.</p>
-        {{else if eq .TokenKind ""}}
+        {{else if eq .TokenKind "all"}}
           <p class="muted">Instance tokens can access all groups and global resources.</p>
         {{end}}
         <div class="dialog-actions">

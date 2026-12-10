@@ -7,6 +7,8 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/containeroo/echo/internal/apitoken"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/net/html"
@@ -214,21 +216,21 @@ func TestPageNavigation(t *testing.T) {
 
 	t.Run("group tokens", func(t *testing.T) {
 		t.Parallel()
-		nav, context := pageNavigation(&tokenData{Page: "api-tokens", GroupID: "group"})
+		nav, context := pageNavigation(&tokenData{Page: "api-tokens", GroupID: "group", TokenKind: apitoken.Group})
 		assert.Equal(t, "settings", nav)
 		assert.Empty(t, context)
 	})
 
 	t.Run("instance tokens", func(t *testing.T) {
 		t.Parallel()
-		nav, context := pageNavigation(&tokenData{Page: "api-tokens"})
+		nav, context := pageNavigation(&tokenData{Page: "api-tokens", TokenKind: apitoken.AllKinds})
 		assert.Empty(t, nav)
 		assert.Equal(t, "Instance / API tokens", context)
 	})
 
 	t.Run("personal tokens", func(t *testing.T) {
 		t.Parallel()
-		nav, context := pageNavigation(&tokenData{Page: "api-tokens", TokenKind: "user"})
+		nav, context := pageNavigation(&tokenData{Page: "api-tokens", TokenKind: apitoken.Personal})
 		assert.Empty(t, nav)
 		assert.Equal(t, "Account / API tokens", context)
 	})

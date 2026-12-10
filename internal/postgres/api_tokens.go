@@ -145,7 +145,7 @@ SELECT EXISTS (
 		}
 	case apitoken.Group:
 		return requireGroup(ctx, db, actor, groupID, group.Manager)
-	case apitoken.Instance, "":
+	case apitoken.Instance, apitoken.AllKinds:
 		return requireAdministrator(ctx, db, actor)
 	}
 	return group.ErrForbidden
@@ -268,7 +268,7 @@ ON CONFLICT DO NOTHING
 	return nil
 }
 
-// Tokens lists only metadata within a browser management scope; an empty kind is administrator oversight.
+// Tokens lists only metadata within a browser management scope; AllKinds selects administrator oversight.
 func (s *Store) Tokens(ctx context.Context, actor string, kind apitoken.Kind, groupID string) ([]apitoken.Entry, error) {
 	if err := authorizeTokenManagement(ctx, s.db, actor, kind, groupID); err != nil {
 		return nil, err
@@ -299,7 +299,7 @@ FROM api_tokens t
 LEFT JOIN local_users u ON u.id = t.user_id
 LEFT JOIN local_users c ON c.id = t.created_by
 LEFT JOIN groups g ON g.id = t.group_id
-WHERE $1 = '' OR (
+WHERE $1 = 'all' OR (
     t.owner_type = $1
     AND ($1 <> 'user' OR u.username = $2)
     AND ($1 <> 'group' OR t.group_id = $3)
@@ -323,7 +323,7 @@ func (s *Store) RevokeToken(ctx context.Context, actor string, kind apitoken.Kin
 DELETE FROM api_tokens t
 WHERE t.id = $4
     AND (
-        $1 = '' OR (
+        $1 = 'all' OR (
             t.owner_type = $1
             AND ($1 <> 'user' OR t.user_id = (
                 SELECT id

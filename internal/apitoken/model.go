@@ -19,7 +19,7 @@ const (
 	encodedTokenLength = 43
 )
 
-// Kind identifies the owner of a machine credential.
+// Kind identifies credential ownership or the administrator management selection.
 type Kind string
 
 const (
@@ -29,6 +29,8 @@ const (
 	Group Kind = "group"
 	// Instance identifies an instance-owned token.
 	Instance Kind = "instance"
+	// AllKinds selects all token owners for administrator oversight; it is not a valid credential owner.
+	AllKinds Kind = "all"
 	// prefix separates API credentials from other bearer credentials.
 	prefix = "echo_"
 )

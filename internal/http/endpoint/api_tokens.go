@@ -123,7 +123,7 @@ func tokenPagePath(kind apitoken.Kind, scope string) string {
 
 // tokenInput parses bounded server-owned permission and expiration choices.
 func tokenInput(r *http.Request, kind apitoken.Kind, groupID string) (apitoken.Input, error) {
-	if kind == "" {
+	if kind == apitoken.AllKinds {
 		kind = apitoken.Instance
 	}
 

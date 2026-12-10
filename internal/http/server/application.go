@@ -85,7 +85,7 @@ func registerBrowserRoutes(mux *http.ServeMux, config Config) {
 	}
 
 	registerPublicRoutes(browser, config)
-	registerAdminRoutes(browser, config)
+	registerProtectedRoutes(browser, config)
 }
 
 // browserMiddleware refreshes setup state and rejects cross-origin browser writes.
