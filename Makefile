@@ -209,6 +209,11 @@ cover: frontend ## Display Go test coverage.
 	go test -coverprofile=coverage.out -covermode=atomic -count=1 -parallel=4 -timeout=5m $(GO_PACKAGES)
 	go tool cover -html=coverage.out
 
+.PHONY: cover-all
+cover-all: frontend ## Measure cross-package coverage with a disposable PostgreSQL database.
+	sh test/reliability.sh --coverage $(GO_PACKAGES)
+	go tool cover -html=coverage.out
+
 ##@ Assets
 
 .PHONY: screenshots
