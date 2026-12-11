@@ -1,3 +1,4 @@
+
 # syntax=docker/dockerfile:1.29
 
 FROM --platform=$BUILDPLATFORM alpine:3.25 AS prep
@@ -5,17 +6,18 @@ FROM --platform=$BUILDPLATFORM alpine:3.25 AS prep
 # Create writable runtime directories owned by the root group.
 # The setgid bit keeps new files/directories in group 0, which supports
 # OpenShift's arbitrary UID model while still running as a non-root user.
-RUN install -d -o 0 -g 0 -m 2775 /outfs/work /outfs/tmp
+RUN install -d -o 0 -g 0 -m 2775 /outfs/config /outfs/data /outfs/tmp
 
-# Use distroless as minimal base image to package the manager binary.
+# Use distroless as a minimal base image for the Echo server binary.
 # Refer to https://github.com/GoogleContainerTools/distroless for more details.
 FROM gcr.io/distroless/static:nonroot
 
 ARG TARGETPLATFORM
 
 COPY ${TARGETPLATFORM}/echo /echo
-COPY --from=prep /outfs/work /work
-COPY --from=prep /outfs/tmp /tmp
+
+# Copy the directory entries themselves so their group-writable modes survive.
+COPY --from=prep /outfs/ /
 
 ENV HOME=/tmp \
   ECHO__LISTEN_ADDRESS=:8080 \
