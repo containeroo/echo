@@ -17,7 +17,8 @@ test("track concurrent runs and display execution statistics", async ({
   });
   await backup.click();
   await page.getByRole("link", { name: "Edit signal", exact: true }).click();
-  await page.getByLabel("Maximum runtime").fill("2h");
+  await page.getByText("Execution monitoring", { exact: true }).click();
+  await page.locator('input[name="max_runtime"]').fill("2h");
   await page.getByRole("button", { name: "Save changes" }).click();
   await backup.click();
   const ping = await page

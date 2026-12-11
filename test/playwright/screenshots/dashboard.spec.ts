@@ -117,7 +117,8 @@ test("documentation screenshots", async ({ page, stack }) => {
   await expect(
     page.getByRole("heading", { name: "Edit signal", exact: true }),
   ).toBeVisible();
-  await expect(page.getByLabel("Maximum runtime")).toHaveValue("2h0m0s");
+  await page.getByText("Execution monitoring", { exact: true }).click();
+  await expect(page.locator('input[name="max_runtime"]')).toHaveValue("2h0m0s");
   await expect(
     page.getByRole("switch", { name: "Store failure messages" }),
   ).toBeChecked();

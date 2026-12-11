@@ -21,7 +21,8 @@ async function configureSignal(
 ): Promise<void> {
   await openSignal(page, title);
   await page.getByRole("link", { name: "Edit signal", exact: true }).click();
-  await page.getByLabel("Maximum runtime").fill(runtime);
+  await page.getByText("Execution monitoring", { exact: true }).click();
+  await page.locator('input[name="max_runtime"]').fill(runtime);
   await page.getByRole("switch", { name: "Store failure messages" }).check();
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(
