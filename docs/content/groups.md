@@ -24,18 +24,18 @@ Personal tokens cannot exceed the owner's current access or token scope. Externa
 
 ## Group URLs
 
-Each group has an immutable UUID, an editable display name and a unique automatically generated browser slug. Browser links use readable names such as `/groups/hq/signals`; REST API requests continue to use UUIDs. Slugs are lowercase ASCII letters, digits and hyphens, with numeric suffixes for collisions. Renaming a group does not change its slug. Existing UUID-based browser bookmarks redirect after authorization. Signal and receiver browser slugs are generated in their own group (global receivers have a separate namespace). A signal move preserves its browser slug when available, otherwise a suffix is assigned. Ping aliases and UUIDs remain independent of browser URLs.
+Each group has an immutable UUID, an editable display name and a unique automatically generated slug. Browser links use readable names such as `/groups/hq/signals`; REST API group paths also accept either the slug or the UUID, without redirecting. Group responses include both identifiers. Slugs are lowercase ASCII letters, digits and hyphens, with numeric suffixes for collisions. Renaming a group does not change its slug. Use the immutable UUID in integrations that must survive any future slug change. Existing UUID-based browser bookmarks redirect after authorization. Signal and receiver browser slugs are generated in their own group (global receivers have a separate namespace). A signal move preserves its browser slug when available, otherwise a suffix is assigned. Ping aliases and UUIDs remain independent of browser URLs.
 
 ### How identifiers are resolved
 
-The same signal can be reached through three independent interfaces. The browser slug is scoped to the group, the REST API uses immutable IDs, and the ping alias is globally unique.
+The same signal can be reached through three independent interfaces. Signal browser slugs are scoped to their group, REST API group identifiers can be slugs or UUIDs while signal identifiers remain UUIDs, and the ping alias is globally unique.
 
 ```mermaid
 flowchart TB
     Browser["Browser: /groups/hq/signals/snapraid"] --> BrowserAuth["Browser session and group access"]
     BrowserAuth --> Slug["Resolve group and signal slugs"]
-    API["REST API: group UUID and signal UUID"] --> APIAuth["API principal and scope checks"]
-    APIAuth --> ID["Look up immutable IDs"]
+    API["REST API: group slug or UUID, signal UUID"] --> APIAuth["API principal and scope checks"]
+    APIAuth --> ID["Resolve group, look up signal UUID"]
     Ping["Ping: UUID or ping alias"] --> PingAuth["Resolve signal and verify its ping credential if required"]
     Slug --> DB[("PostgreSQL: immutable resource IDs")]
     ID --> DB

@@ -7,6 +7,7 @@ info:
     Receiver settings and secret values are write-only. Token and account management are browser-only.
     Personal tokens inherit current group permissions. Group tokens are limited to one group.
     Instance tokens can manage instance resources. Read-only tokens cannot modify resources.
+    Group path parameters accept the group slug or immutable UUID without redirects. Signal and receiver IDs remain UUIDs.
     Use a separate signal credential for ping endpoints.
 servers:
   - url: /api/v1
@@ -57,11 +58,7 @@ paths:
       operationId: getGroup
       summary: Get accessible group
       parameters:
-        - name: group
-          in: path
-          required: true
-          schema:
-            type: string
+        - $ref: "#/components/parameters/GroupIdentifier"
       responses:
         "200":
           description: Success
@@ -91,11 +88,7 @@ paths:
       operationId: listSignals
       summary: List signals
       parameters:
-        - name: group
-          in: path
-          required: true
-          schema:
-            type: string
+        - $ref: "#/components/parameters/GroupIdentifier"
       responses:
         "200":
           description: Success
@@ -126,11 +119,7 @@ paths:
       operationId: createSignal
       summary: Create signal
       parameters:
-        - name: group
-          in: path
-          required: true
-          schema:
-            type: string
+        - $ref: "#/components/parameters/GroupIdentifier"
       requestBody:
         required: true
         content:
@@ -166,11 +155,7 @@ paths:
       operationId: getSignal
       summary: Get signal
       parameters:
-        - name: group
-          in: path
-          required: true
-          schema:
-            type: string
+        - $ref: "#/components/parameters/GroupIdentifier"
         - name: id
           in: path
           required: true
@@ -207,11 +192,7 @@ paths:
         Full configuration replacement. Omitted ping_token preserves the current token when secure remains
         true. New secure signals require a supplied token.
       parameters:
-        - name: group
-          in: path
-          required: true
-          schema:
-            type: string
+        - $ref: "#/components/parameters/GroupIdentifier"
         - name: id
           in: path
           required: true
@@ -251,11 +232,7 @@ paths:
       operationId: deleteSignal
       summary: Delete signal
       parameters:
-        - name: group
-          in: path
-          required: true
-          schema:
-            type: string
+        - $ref: "#/components/parameters/GroupIdentifier"
         - name: id
           in: path
           required: true
@@ -287,11 +264,7 @@ paths:
       summary: Enable or mute an assigned receiver for one signal
       description: Muting cancels pending deliveries for this assignment. Unmuting does not replay past events.
       parameters:
-        - name: group
-          in: path
-          required: true
-          schema:
-            type: string
+        - $ref: "#/components/parameters/GroupIdentifier"
         - name: id
           in: path
           required: true
@@ -335,11 +308,7 @@ paths:
       summary: Recent signal history
       description: Up to 100 events, newest first.
       parameters:
-        - name: group
-          in: path
-          required: true
-          schema:
-            type: string
+        - $ref: "#/components/parameters/GroupIdentifier"
         - name: id
           in: path
           required: true
@@ -377,11 +346,7 @@ paths:
       summary: Recent group history
       description: Up to 100 events, newest first.
       parameters:
-        - name: group
-          in: path
-          required: true
-          schema:
-            type: string
+        - $ref: "#/components/parameters/GroupIdentifier"
       responses:
         "200":
           description: Success
@@ -413,11 +378,7 @@ paths:
       operationId: listGroupReceivers
       summary: List receiver metadata
       parameters:
-        - name: group
-          in: path
-          required: true
-          schema:
-            type: string
+        - $ref: "#/components/parameters/GroupIdentifier"
       responses:
         "200":
           description: Success
@@ -448,11 +409,7 @@ paths:
       operationId: createGroupReceiver
       summary: Create receiver
       parameters:
-        - name: group
-          in: path
-          required: true
-          schema:
-            type: string
+        - $ref: "#/components/parameters/GroupIdentifier"
       requestBody:
         required: true
         content:
@@ -488,11 +445,7 @@ paths:
       operationId: getGroupReceiver
       summary: Get receiver metadata
       parameters:
-        - name: group
-          in: path
-          required: true
-          schema:
-            type: string
+        - $ref: "#/components/parameters/GroupIdentifier"
         - name: id
           in: path
           required: true
@@ -529,11 +482,7 @@ paths:
         Full replacement; settings are write-only. keep_signing_key retains the previous signing key
         when true.
       parameters:
-        - name: group
-          in: path
-          required: true
-          schema:
-            type: string
+        - $ref: "#/components/parameters/GroupIdentifier"
         - name: id
           in: path
           required: true
@@ -573,11 +522,7 @@ paths:
       operationId: deleteGroupReceiver
       summary: Delete receiver
       parameters:
-        - name: group
-          in: path
-          required: true
-          schema:
-            type: string
+        - $ref: "#/components/parameters/GroupIdentifier"
         - name: id
           in: path
           required: true
@@ -608,11 +553,7 @@ paths:
       operationId: listGroupSecrets
       summary: List secret metadata
       parameters:
-        - name: group
-          in: path
-          required: true
-          schema:
-            type: string
+        - $ref: "#/components/parameters/GroupIdentifier"
       responses:
         "200":
           description: Success
@@ -643,11 +584,7 @@ paths:
       operationId: createGroupSecret
       summary: Create secret
       parameters:
-        - name: group
-          in: path
-          required: true
-          schema:
-            type: string
+        - $ref: "#/components/parameters/GroupIdentifier"
       requestBody:
         required: true
         content:
@@ -683,11 +620,7 @@ paths:
       operationId: getGroupSecret
       summary: Get secret metadata
       parameters:
-        - name: group
-          in: path
-          required: true
-          schema:
-            type: string
+        - $ref: "#/components/parameters/GroupIdentifier"
         - name: name
           in: path
           required: true
@@ -721,11 +654,7 @@ paths:
       operationId: replaceGroupSecret
       summary: Replace secret value
       parameters:
-        - name: group
-          in: path
-          required: true
-          schema:
-            type: string
+        - $ref: "#/components/parameters/GroupIdentifier"
         - name: name
           in: path
           required: true
@@ -761,11 +690,7 @@ paths:
       operationId: deleteGroupSecret
       summary: Delete unused secret
       parameters:
-        - name: group
-          in: path
-          required: true
-          schema:
-            type: string
+        - $ref: "#/components/parameters/GroupIdentifier"
         - name: name
           in: path
           required: true
@@ -1188,11 +1113,7 @@ paths:
       operationId: renameGroup
       summary: Rename group
       parameters:
-        - name: group
-          in: path
-          required: true
-          schema:
-            type: string
+        - $ref: "#/components/parameters/GroupIdentifier"
       requestBody:
         required: true
         content:
@@ -1223,11 +1144,7 @@ paths:
       operationId: deleteGroup
       summary: Delete group and its resources
       parameters:
-        - name: group
-          in: path
-          required: true
-          schema:
-            type: string
+        - $ref: "#/components/parameters/GroupIdentifier"
       responses:
         "204":
           description: Success (no content)
@@ -1278,6 +1195,15 @@ paths:
         "503":
           $ref: "#/components/responses/Error503"
 components:
+  parameters:
+    GroupIdentifier:
+      name: group
+      in: path
+      required: true
+      description: Group slug or immutable UUID. Use the UUID for integrations that must survive a slug change. Both forms have identical authorization and neither redirects.
+      schema:
+        type: string
+      example: hq
   securitySchemes:
     bearerAuth:
       type: http
@@ -1320,6 +1246,12 @@ components:
           description: True when deployment YAML controls the resource configuration; omitted for unmanaged resources.
         id:
           type: string
+          format: uuid
+          description: Immutable group UUID.
+        slug:
+          type: string
+          description: Unique readable group identifier accepted in group path parameters.
+          example: hq
         name:
           type: string
         role:
@@ -1330,6 +1262,7 @@ components:
             - manager
       required:
         - id
+        - slug
         - name
         - role
     SignalInput:

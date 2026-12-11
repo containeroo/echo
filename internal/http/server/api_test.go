@@ -38,15 +38,20 @@ type apiGroupFixture struct {
 	group.Repository
 }
 
-func (apiGroupFixture) GroupRole(ctx context.Context, _ string, id string) (group.Role, error) {
-	p := apitoken.FromContext(ctx)
-	if p.GroupID != id {
-		return "", nil
+// apiGroupID is the canonical identity behind the HQ fixture's slug.
+const apiGroupID = "550e8400-e29b-41d4-a716-446655440000"
+
+func (f apiGroupFixture) GroupByPath(ctx context.Context, actor, identifier string) (group.Group, error) {
+	rows, err := f.Groups(ctx, actor)
+	if err != nil {
+		return group.Group{}, err
 	}
-	if p.ReadOnly {
-		return group.Viewer, nil
+	for _, row := range rows {
+		if identifier == row.ID || identifier == row.Slug {
+			return row, nil
+		}
 	}
-	return group.Member, nil
+	return group.Group{}, group.ErrNotFound
 }
 
 func (apiGroupFixture) IsAdministrator(context.Context, string) (bool, error) {
@@ -54,13 +59,15 @@ func (apiGroupFixture) IsAdministrator(context.Context, string) (bool, error) {
 }
 
 func (apiGroupFixture) Groups(ctx context.Context, _ string) ([]group.Group, error) {
-	return []group.Group{
-		{
-			ID:   apitoken.FromContext(ctx).GroupID,
-			Name: "HQ",
-			Role: group.Member,
-		},
-	}, nil
+	p := apitoken.FromContext(ctx)
+	if p.GroupID != apiGroupID {
+		return nil, nil
+	}
+	role := group.Member
+	if p.ReadOnly {
+		role = group.Viewer
+	}
+	return []group.Group{{ID: apiGroupID, Slug: "hq", Name: "HQ", Role: role}}, nil
 }
 
 func (f apiGroupFixture) Group(ctx context.Context, actor, id string) (group.Group, error) {
@@ -109,7 +116,7 @@ func (apiSignalFixture) Signal(ctx context.Context, id string) (signal.Record, e
 func (apiSignalFixture) Ping(context.Context, string, string) error { return nil }
 
 func (apiSignalFixture) SaveSignal(ctx context.Context, r signal.Record) (string, error) {
-	if group.FromContext(ctx).GroupID != "hq" || r.Title != "Backup" {
+	if group.FromContext(ctx).GroupID != apiGroupID || r.Title != "Backup" {
 		return "", group.ErrForbidden
 	}
 	return "created", nil
@@ -117,7 +124,7 @@ func (apiSignalFixture) SaveSignal(ctx context.Context, r signal.Record) (string
 
 // SetSignalReceiverEnabled verifies the assignment request reached the correct group.
 func (apiSignalFixture) SetSignalReceiverEnabled(ctx context.Context, id, receiver string, enabled bool) error {
-	if group.FromContext(ctx).GroupID != "hq" || id != "permanent" || receiver != "receiver" || enabled {
+	if group.FromContext(ctx).GroupID != apiGroupID || id != "permanent" || receiver != "receiver" || enabled {
 		return group.ErrForbidden
 	}
 	return nil
@@ -145,7 +152,7 @@ func TestAPIRoutes(t *testing.T) {
 					principal: apitoken.Principal{
 						TokenID:  "id",
 						Kind:     apitoken.Group,
-						GroupID:  "hq",
+						GroupID:  apiGroupID,
 						ReadOnly: readOnly,
 					},
 				},
@@ -165,8 +172,41 @@ func TestAPIRoutes(t *testing.T) {
 		setup(false).ServeHTTP(w, r)
 
 		assert.Equal(t, 200, w.Code)
-		assert.Contains(t, w.Body.String(), `"group_id":"hq"`)
+		assert.Contains(t, w.Body.String(), `"group_id":"`+apiGroupID+`"`)
 		assert.Contains(t, w.Body.String(), `"id":"permanent"`)
+	})
+
+	t.Run("UUID and slug return the same group without redirects", func(t *testing.T) {
+		t.Parallel()
+
+		for _, identifier := range []string{"hq", apiGroupID} {
+			r := httptest.NewRequest(http.MethodGet, "/api/v1/groups/"+identifier, nil)
+			r.Header.Set("Authorization", "Bearer "+token)
+			w := httptest.NewRecorder()
+			setup(false).ServeHTTP(w, r)
+
+			require.Equal(t, http.StatusOK, w.Code)
+			assert.Empty(t, w.Header().Get("Location"))
+			assert.JSONEq(t, `{"id":"`+apiGroupID+`","slug":"hq","name":"HQ","role":"member"}`, w.Body.String())
+		}
+	})
+
+	t.Run("UUID signal read and write use canonical scope", func(t *testing.T) {
+		t.Parallel()
+
+		r := httptest.NewRequest(http.MethodGet, "/api/v1/groups/"+apiGroupID+"/signals/permanent", nil)
+		r.Header.Set("Authorization", "Bearer "+token)
+		w := httptest.NewRecorder()
+		setup(false).ServeHTTP(w, r)
+		require.Equal(t, http.StatusOK, w.Code)
+		assert.Contains(t, w.Body.String(), `"group_id":"`+apiGroupID+`"`)
+
+		r = httptest.NewRequest(http.MethodPost, "/api/v1/groups/"+apiGroupID+"/signals", strings.NewReader(`{"title":"Backup","every":"24h"}`))
+		r.Header.Set("Authorization", "Bearer "+token)
+		r.Header.Set("Content-Type", "application/json")
+		w = httptest.NewRecorder()
+		setup(false).ServeHTTP(w, r)
+		assert.Equal(t, http.StatusCreated, w.Code)
 	})
 
 	t.Run("cross group request forbidden", func(t *testing.T) {
@@ -339,6 +379,51 @@ func TestOpenAPIRouteCoverage(t *testing.T) {
 				pattern,
 				"documented API operation is not registered",
 			)
+		}
+	})
+
+	t.Run("every group path uses the shared slug or UUID parameter", func(t *testing.T) {
+		t.Parallel()
+
+		document, err := apidocs.Specification("")
+		require.NoError(t, err)
+		var spec struct {
+			Paths map[string]map[string]struct {
+				Parameters []struct {
+					Ref string `yaml:"$ref"`
+				} `yaml:"parameters"`
+			} `yaml:"paths"`
+			Components struct {
+				Parameters map[string]struct {
+					Name     string `yaml:"name"`
+					In       string `yaml:"in"`
+					Required bool   `yaml:"required"`
+					Example  string `yaml:"example"`
+				} `yaml:"parameters"`
+				Schemas map[string]struct {
+					Required []string `yaml:"required"`
+				} `yaml:"schemas"`
+			} `yaml:"components"`
+		}
+		require.NoError(t, yaml.Load(document, &spec))
+		parameter := spec.Components.Parameters["GroupIdentifier"]
+		assert.Equal(t, "group", parameter.Name)
+		assert.Equal(t, "path", parameter.In)
+		assert.True(t, parameter.Required)
+		assert.Equal(t, "hq", parameter.Example)
+		assert.Contains(t, spec.Components.Schemas["Group"].Required, "slug")
+
+		for path, operations := range spec.Paths {
+			if !strings.Contains(path, "{group}") {
+				continue
+			}
+			for method, operation := range operations {
+				var refs []string
+				for _, p := range operation.Parameters {
+					refs = append(refs, p.Ref)
+				}
+				assert.Contains(t, refs, "#/components/parameters/GroupIdentifier", "%s %s", method, path)
+			}
 		}
 	})
 }

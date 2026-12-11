@@ -147,6 +147,26 @@ func TestReconcileConfiguration(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, 4, result.Created)
 	})
+	t.Run("group adoption accepts only the immutable UUID", func(t *testing.T) {
+		t.Parallel()
+
+		s := testStore(t)
+		id := createGroup(t, s, "Infrastructure")
+		cfg := resourceConfiguration(1)
+		cfg.Groups[0].AdoptID = "infrastructure"
+		_, err := s.ReconcileConfiguration(t.Context(), cfg)
+		require.Error(t, err)
+		g, err := s.Group(t.Context(), "admin", id)
+		require.NoError(t, err)
+		assert.False(t, g.Managed)
+
+		cfg.Groups[0].AdoptID = id
+		_, err = s.ReconcileConfiguration(t.Context(), cfg)
+		require.NoError(t, err)
+		g, err = s.Group(t.Context(), "admin", id)
+		require.NoError(t, err)
+		assert.True(t, g.Managed)
+	})
 	t.Run("adopts explicitly and refuses silently taking over an existing group", func(t *testing.T) {
 		t.Parallel()
 		s := testStore(t)

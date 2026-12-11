@@ -96,7 +96,7 @@ func TestAuthenticateAPI(t *testing.T) {
 		p := apitoken.Principal{
 			TokenID: "token",
 			Kind:    apitoken.Group,
-			GroupID: "hq",
+			GroupID: "550e8400-e29b-41d4-a716-446655440000",
 		}
 		machine := principalFunc(func(*http.Request) (apitoken.Principal, error) {
 			return p, nil
@@ -220,13 +220,43 @@ func TestPrincipalAuthorization(t *testing.T) {
 		r.SetPathValue("group", "hq")
 		r = r.WithContext(apitoken.WithPrincipal(r.Context(), p))
 		w := httptest.NewRecorder()
-		RequireGroupAPI(permissionRepo{role: group.Member}, group.Viewer)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			assert.Equal(t, group.Scope{GroupID: "hq"}, group.FromContext(r.Context()))
+		RequireGroupAPI(permissionRepo{selected: group.Group{ID: p.GroupID, Slug: "hq", Role: group.Member}}, group.Viewer)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			assert.Equal(t, group.Scope{GroupID: p.GroupID, GroupSlug: "hq"}, group.FromContext(r.Context()))
 
 			w.WriteHeader(204)
 		})).ServeHTTP(w, r)
 
 		assert.Equal(t, 204, w.Code)
+	})
+
+	t.Run("group lookup denies unknown identifiers without exposing existence", func(t *testing.T) {
+		t.Parallel()
+
+		r := httptest.NewRequest(http.MethodGet, "/api/v1/groups/unknown/signals", nil)
+		r.SetPathValue("group", "unknown")
+		r = r.WithContext(apitoken.WithPrincipal(r.Context(), apitoken.Principal{Username: "alice"}))
+		w := httptest.NewRecorder()
+		repo := permissionRepo{selected: group.Group{ID: "group-id", Slug: "hq", Role: group.Member}}
+		RequireGroupAPI(repo, group.Viewer)(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+			assert.Fail(t, "unexpected group access")
+		})).ServeHTTP(w, r)
+
+		assert.Equal(t, http.StatusForbidden, w.Code)
+	})
+
+	t.Run("resolved viewer cannot write", func(t *testing.T) {
+		t.Parallel()
+
+		r := httptest.NewRequest(http.MethodPost, "/api/v1/groups/hq/signals", nil)
+		r.SetPathValue("group", "hq")
+		r = r.WithContext(apitoken.WithPrincipal(r.Context(), apitoken.Principal{Username: "alice"}))
+		w := httptest.NewRecorder()
+		repo := permissionRepo{selected: group.Group{ID: "group-id", Slug: "hq", Role: group.Viewer}}
+		RequireGroupAPI(repo, group.Member)(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+			assert.Fail(t, "unexpected write access")
+		})).ServeHTTP(w, r)
+
+		assert.Equal(t, http.StatusForbidden, w.Code)
 	})
 
 	t.Run("malformed authorization is rejected by bearer adapter", func(t *testing.T) {

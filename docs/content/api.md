@@ -21,7 +21,7 @@ Use `Authorization: Bearer $ECHO_API_TOKEN` on `/api/v1` routes. The configured 
 curl -fsS https://echo.example.com/api/v1/groups \
   -H "Authorization: Bearer $ECHO_API_TOKEN"
 
-curl -fsS https://echo.example.com/api/v1/groups/"$GROUP_ID"/signals \
+curl -fsS https://echo.example.com/api/v1/groups/hq/signals \
   -H "Authorization: Bearer $ECHO_API_TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{"title":"Nightly backup","every":"24h","grace_period":"30m","ping_alias":"nightly-backup"}'
@@ -37,7 +37,17 @@ YAML-managed resources return `managed: true` in metadata. Configuration updates
 
 ## Routes
 
-The paths below are relative to `/api/v1`. Include any deployment route prefix before `/api/v1`. The `group` and `id` parameters use the identifiers returned by the API; secret endpoints use the immutable secret name.
+The paths below are relative to `/api/v1`. Include any deployment route prefix before `/api/v1`. Every `{group}` path parameter accepts either the unique group slug or its immutable UUID, including group metadata, signals, receivers, secrets, history and administrative group mutations. Group list and detail responses return both `id` (UUID) and `slug`. Both identifiers use the same authorization rules and resolve directly without redirects. A display-name change does not change the slug; use the UUID for integrations that must continue working if a slug changes. Signal and receiver `{id}` parameters still use their immutable UUIDs, and secret endpoints use the immutable secret name. Declarative configuration `adopt-id` remains UUID-only.
+
+For example, both URLs identify the same group when `hq` has the UUID shown below:
+
+```sh
+curl -fsS https://echo.example.com/api/v1/groups/hq/signals \
+  -H "Authorization: Bearer $ECHO_API_TOKEN"
+
+curl -fsS https://echo.example.com/api/v1/groups/550e8400-e29b-41d4-a716-446655440000/signals \
+  -H "Authorization: Bearer $ECHO_API_TOKEN"
+```
 
 See the [API reference](api-reference.md) for the complete list of routes and supported HTTP methods.
 
@@ -46,7 +56,7 @@ See the [API reference](api-reference.md) for the complete list of routes and su
 A signal's `receiver_ids` contains all assignments, while `disabled_receiver_ids` contains only muted assignments. Both fields can be supplied when creating or fully replacing a signal. Omission of `disabled_receiver_ids` on replacement enables every assigned receiver. To change one assignment without replacing the signal, use the idempotent endpoint:
 
 ```sh
-curl -fsS -X PUT "$BASE/api/v1/groups/$GROUP_ID/signals/$SIGNAL_ID/receivers/$RECEIVER_ID" \
+curl -fsS -X PUT "$BASE/api/v1/groups/hq/signals/$SIGNAL_ID/receivers/$RECEIVER_ID" \
   -H "Authorization: Bearer $ECHO_API_TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{"enabled":false}'
@@ -57,7 +67,7 @@ curl -fsS -X PUT "$BASE/api/v1/groups/$GROUP_ID/signals/$SIGNAL_ID/receivers/$RE
 ## Create a webhook receiver
 
 ```sh
-curl -fsS "https://echo.example.com/api/v1/groups/$GROUP_ID/receivers" \
+curl -fsS "https://echo.example.com/api/v1/groups/hq/receivers" \
   -H "Authorization: Bearer $ECHO_API_TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{"name":"Operations","kind":"webhook","settings":{"url":"https://notifications.example.com/webhook","method":"POST","headers":{"Content-Type":"application/json"}}}'

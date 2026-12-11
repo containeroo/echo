@@ -193,7 +193,7 @@ func (s *Store) Group(ctx context.Context, actor, id string) (group.Group, error
 	return s.findGroup(ctx, actor, id, false)
 }
 
-// GroupByPath resolves a browser slug or legacy UUID under the same visibility rules.
+// GroupByPath resolves a group slug or UUID under the same visibility rules.
 func (s *Store) GroupByPath(ctx context.Context, actor, identifier string) (group.Group, error) {
 	if identifier == "" {
 		return group.Group{}, group.ErrNotFound
@@ -202,8 +202,8 @@ func (s *Store) GroupByPath(ctx context.Context, actor, identifier string) (grou
 }
 
 // findGroup reads a single visible group by its selected identifier type.
-func (s *Store) findGroup(ctx context.Context, actor, id string, browser bool) (group.Group, error) {
-	rows, err := s.readGroups(ctx, actor, id, browser)
+func (s *Store) findGroup(ctx context.Context, actor, id string, byPath bool) (group.Group, error) {
+	rows, err := s.readGroups(ctx, actor, id, byPath)
 	if err != nil {
 		return group.Group{}, err
 	}
@@ -214,7 +214,7 @@ func (s *Store) findGroup(ctx context.Context, actor, id string, browser bool) (
 }
 
 // readGroups shares the visibility predicate between list and single-record queries.
-func (s *Store) readGroups(ctx context.Context, actor, id string, browser bool) ([]group.Group, error) {
+func (s *Store) readGroups(ctx context.Context, actor, id string, byPath bool) ([]group.Group, error) {
 	query := `
 SELECT g.id, g.name, g.slug, CASE WHEN u.is_admin THEN 'manager' ELSE m.role END, g.config_key IS NOT NULL
 FROM groups g
@@ -229,7 +229,7 @@ WHERE u.username = $1 AND u.enabled AND (u.is_admin OR m.role IS NOT NULL)
 	}
 	if id != "" {
 		predicate := "AND g.id = $2\n"
-		if browser {
+		if byPath {
 			predicate = "AND (g.id = $2 OR g.slug = $2)\n"
 		}
 		query += predicate

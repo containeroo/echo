@@ -218,7 +218,7 @@ func TestApplicationMetrics(t *testing.T) {
 				principal: apitoken.Principal{
 					TokenID: "fixture",
 					Kind:    apitoken.Group,
-					GroupID: "hq",
+					GroupID: apiGroupID,
 				},
 			},
 		})

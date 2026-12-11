@@ -20,10 +20,6 @@ type permissionRepo struct {
 	selected group.Group
 }
 
-func (p permissionRepo) GroupRole(context.Context, string, string) (group.Role, error) {
-	return p.role, nil
-}
-
 func (p permissionRepo) GroupByPath(_ context.Context, _ string, id string) (group.Group, error) {
 	if p.selected.ID != "" {
 		if id == p.selected.ID || id == p.selected.Slug {

@@ -68,5 +68,6 @@ func sendClaim(ctx context.Context, claim *DeliveryClaim, send func(context.Cont
 	if err := attempt.Err(); err != nil {
 		return err
 	}
+
 	return send(attempt, claim.Receiver, claim.Event)
 }

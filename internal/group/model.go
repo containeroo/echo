@@ -60,7 +60,7 @@ type Group struct {
 	ID string
 	// Name is the editable display label.
 	Name string
-	// Slug is the unique human-readable browser route identifier.
+	// Slug is the unique human-readable group route identifier.
 	Slug string
 	// Role is the current actor's effective group role.
 	Role Role
@@ -78,13 +78,13 @@ type Membership struct {
 	DisplayName string
 }
 
-// Scope identifies the authenticated actor and explicit resource scope of a browser request.
+// Scope identifies the authenticated actor and explicit resource scope of a request.
 type Scope struct {
 	// Actor is the verified account name, not a submitted form field.
 	Actor string
 	// GroupID selects one group; empty selects all accessible groups for reads.
 	GroupID string
-	// GroupSlug is the authorized browser route identifier, if resolved.
+	// GroupSlug is the authorized group route identifier, if resolved.
 	GroupSlug string
 	// Global selects instance-owned receivers instead of group receivers.
 	Global bool
@@ -93,7 +93,7 @@ type Scope struct {
 // scopeKey isolates request scope values from other context keys.
 type scopeKey struct{}
 
-// WithScope attaches the verified browser scope to a repository operation.
+// WithScope attaches the verified resource scope to a repository operation.
 func WithScope(ctx context.Context, scope Scope) context.Context {
 	return context.WithValue(ctx, scopeKey{}, scope)
 }
@@ -113,7 +113,7 @@ type Repository interface {
 	Group(context.Context, string, string) (Group, error)
 	// CreateGroup creates a group and returns its immutable identifier.
 	CreateGroup(context.Context, string, string) (string, error)
-	// GroupByPath resolves a visible group by browser slug or legacy UUID.
+	// GroupByPath resolves a visible group by slug or UUID.
 	GroupByPath(context.Context, string, string) (Group, error)
 	// RenameGroup changes only the display name.
 	RenameGroup(context.Context, string, string, string) error

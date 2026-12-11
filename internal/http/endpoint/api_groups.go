@@ -1,6 +1,7 @@
 package endpoint
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/containeroo/echo/internal/accounts"
@@ -8,10 +9,12 @@ import (
 	"github.com/containeroo/echo/internal/group"
 )
 
-// groupResponse exposes immutable group identifiers and effective access.
+// groupResponse exposes group identifiers and effective access.
 type groupResponse struct {
 	// ID is the immutable group identifier.
 	ID string `json:"id"`
+	// Slug is the readable group route identifier.
+	Slug string `json:"slug"`
 	// Name is the display name.
 	Name string `json:"name"`
 	// Role is the current effective role.
@@ -37,6 +40,7 @@ func (a API) ListGroups(w http.ResponseWriter, r *http.Request) {
 	for _, g := range rows {
 		out = append(out, groupResponse{
 			ID:      g.ID,
+			Slug:    g.Slug,
 			Name:    g.Name,
 			Role:    g.Role,
 			Managed: g.Managed,
@@ -48,13 +52,15 @@ func (a API) ListGroups(w http.ResponseWriter, r *http.Request) {
 
 // GetGroup returns an authorized group's metadata.
 func (a API) GetGroup(w http.ResponseWriter, r *http.Request) {
-	g, err := a.Groups.Group(r.Context(), apitoken.FromContext(r.Context()).Username, r.PathValue("group"))
+	scope := group.FromContext(r.Context())
+	g, err := a.Groups.Group(r.Context(), scope.Actor, scope.GroupID)
 	if a.apiError(w, r, err) {
 		return
 	}
 
 	apiJSON(w, http.StatusOK, groupResponse{
 		ID:      g.ID,
+		Slug:    g.Slug,
 		Name:    g.Name,
 		Role:    g.Role,
 		Managed: g.Managed,
@@ -84,7 +90,10 @@ func (a API) UpdateGroup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	id := r.PathValue("group")
+	id, ok := a.resolveAdminGroup(w, r, group.ErrForbidden)
+	if !ok {
+		return
+	}
 	if a.apiError(w, r, a.Groups.RenameGroup(r.Context(), apitoken.FromContext(r.Context()).Username, id, input.Name)) {
 		return
 	}
@@ -96,13 +105,28 @@ func (a API) UpdateGroup(w http.ResponseWriter, r *http.Request) {
 
 // DeleteGroup deletes an existing group under instance authorization.
 func (a API) DeleteGroup(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("group")
+	id, ok := a.resolveAdminGroup(w, r, group.ErrInvalid)
+	if !ok {
+		return
+	}
 	if a.apiError(w, r, a.Groups.DeleteGroup(r.Context(), apitoken.FromContext(r.Context()).Username, id)) {
 		return
 	}
 	a.audit(r, id)
 
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// resolveAdminGroup resolves the target after instance authorization, preserving the mutation's absent-group error.
+func (a API) resolveAdminGroup(w http.ResponseWriter, r *http.Request, notFound error) (string, bool) {
+	g, err := a.Groups.GroupByPath(r.Context(), apitoken.FromContext(r.Context()).Username, r.PathValue("group"))
+	if errors.Is(err, group.ErrNotFound) {
+		err = notFound
+	}
+	if a.apiError(w, r, err) {
+		return "", false
+	}
+	return g.ID, true
 }
 
 // userResponse contains public account directory metadata.

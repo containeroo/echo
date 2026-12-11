@@ -8,9 +8,10 @@ test("group and signal slugs preserve legacy bookmarks and ping URLs", async ({
 }) => {
   const groups = await page.request.get("/api/v1/groups");
   expect(groups.ok()).toBeTruthy();
-  const entries = (await groups.json()) as { id: string; name: string }[];
+  const entries = (await groups.json()) as { id: string; slug: string; name: string }[];
   const group = entries.find((entry) => entry.name === "Infrastructure");
   if (!group) throw new Error("Missing Infrastructure group");
+  expect(group.slug).toBe("infrastructure");
   await page.goto(`/groups/${group.id}/signals`);
   await expect(page).toHaveURL("/groups/infrastructure/signals");
   const edit = page.getByRole("link", { name: "Edit signal Database backup" });
@@ -42,18 +43,23 @@ test("group and signal slugs preserve legacy bookmarks and ping URLs", async ({
   await expect(page).toHaveURL(
     "/groups/infrastructure/signals/database-backup?kind=all",
   );
-  expect(
-    (
-      await page.request.get(`/api/v1/groups/${group.id}/signals/${signalID}`)
-    ).status(),
-  ).toBe(200);
-  expect(
-    (
-      await page.request.get(
-        `/api/v1/groups/${group.id}/signals/database-backup`,
-      )
-    ).status(),
-  ).toBe(404);
+  const byID = await page.request.get(
+    `/api/v1/groups/${group.id}/signals/${signalID}`,
+    { maxRedirects: 0 },
+  );
+  const bySlug = await page.request.get(
+    `/api/v1/groups/${group.slug}/signals/${signalID}`,
+    { maxRedirects: 0 },
+  );
+  expect(byID.status()).toBe(200);
+  expect(bySlug.status()).toBe(200);
+  expect(bySlug.headers()["location"]).toBeUndefined();
+  expect(await bySlug.json()).toEqual(await byID.json());
+  const signalSlug = await page.request.get(
+    `/api/v1/groups/${group.slug}/signals/database-backup`,
+    { maxRedirects: 0 },
+  );
+  expect(signalSlug.status()).toBe(404);
   expect(
     (
       await page.request.post(pingURL, { headers: { Origin: stack.origin } })

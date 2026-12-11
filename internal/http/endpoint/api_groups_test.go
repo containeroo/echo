@@ -36,6 +36,17 @@ func (f *apiGroupFixture) Group(_ context.Context, actor, id string) (group.Grou
 	return f.rows[0], f.err
 }
 
+func (f *apiGroupFixture) GroupByPath(_ context.Context, actor, identifier string) (group.Group, error) {
+	f.actor = actor
+	if f.err != nil {
+		return group.Group{}, f.err
+	}
+	if identifier == "hq" || identifier == "group-id" {
+		return group.Group{ID: "group-id", Slug: "hq", Role: group.Manager}, nil
+	}
+	return group.Group{}, group.ErrNotFound
+}
+
 func (f *apiGroupFixture) CreateGroup(_ context.Context, actor, name string) (string, error) {
 	f.actor, f.name = actor, name
 	return "group-id", f.err
@@ -67,7 +78,7 @@ func TestGroupAPI(t *testing.T) {
 		w := httptest.NewRecorder()
 		API{Groups: f}.ListGroups(w, r)
 		require.Equal(t, http.StatusOK, w.Code)
-		assert.JSONEq(t, `[{"id":"group-id","name":"Operations","role":"viewer"}]`, w.Body.String())
+		assert.JSONEq(t, `[{"id":"group-id","slug":"internal-slug","name":"Operations","role":"viewer"}]`, w.Body.String())
 		assert.Equal(t, "alice", f.actor)
 	})
 	t.Run("empty list is an array", func(t *testing.T) {
@@ -84,12 +95,13 @@ func TestGroupAPI(t *testing.T) {
 		f := &apiGroupFixture{rows: []group.Group{{
 			ID:   "group-id",
 			Name: "Operations",
+			Slug: "hq",
 			Role: group.Manager,
 		}}}
 		w := httptest.NewRecorder()
-		API{Groups: f}.GetGroup(w, apiResourceRequest(http.MethodGet, "", "group", "group-id"))
+		API{Groups: f}.GetGroup(w, apiResourceRequest(http.MethodGet, "", "group", "hq"))
 		require.Equal(t, http.StatusOK, w.Code)
-		assert.JSONEq(t, `{"id":"group-id","name":"Operations","role":"manager"}`, w.Body.String())
+		assert.JSONEq(t, `{"id":"group-id","slug":"hq","name":"Operations","role":"manager"}`, w.Body.String())
 		assert.Equal(t, "alice", f.actor)
 		assert.Equal(t, "group-id", f.id)
 	})
@@ -123,7 +135,7 @@ func TestGroupAPI(t *testing.T) {
 
 		f := &apiGroupFixture{}
 		w := httptest.NewRecorder()
-		API{Groups: f, Logger: slog.Default()}.UpdateGroup(w, apiResourceRequest(http.MethodPut, `{"name":"Renamed"}`, "group", "group-id"))
+		API{Groups: f, Logger: slog.Default()}.UpdateGroup(w, apiResourceRequest(http.MethodPut, `{"name":"Renamed"}`, "group", "hq"))
 		require.Equal(t, http.StatusNoContent, w.Code)
 		assert.Empty(t, w.Body.String())
 		assert.Equal(t, "alice", f.actor)
@@ -135,10 +147,28 @@ func TestGroupAPI(t *testing.T) {
 
 		f := &apiGroupFixture{}
 		w := httptest.NewRecorder()
-		API{Groups: f, Logger: slog.Default()}.DeleteGroup(w, apiResourceRequest(http.MethodDelete, "", "group", "group-id"))
+		API{Groups: f, Logger: slog.Default()}.DeleteGroup(w, apiResourceRequest(http.MethodDelete, "", "group", "hq"))
 		require.Equal(t, http.StatusNoContent, w.Code)
 		assert.Equal(t, "alice", f.actor)
 		assert.Equal(t, "group-id", f.id)
+	})
+	t.Run("unknown administrative rename remains forbidden", func(t *testing.T) {
+		t.Parallel()
+
+		f := &apiGroupFixture{}
+		w := httptest.NewRecorder()
+		API{Groups: f}.UpdateGroup(w, apiResourceRequest(http.MethodPut, `{"name":"Renamed"}`, "group", "missing"))
+		assert.Equal(t, http.StatusForbidden, w.Code)
+		assert.Empty(t, f.id)
+	})
+	t.Run("unknown administrative deletion remains invalid", func(t *testing.T) {
+		t.Parallel()
+
+		f := &apiGroupFixture{}
+		w := httptest.NewRecorder()
+		API{Groups: f}.DeleteGroup(w, apiResourceRequest(http.MethodDelete, "", "group", "missing"))
+		assert.Equal(t, http.StatusBadRequest, w.Code)
+		assert.Empty(t, f.id)
 	})
 	t.Run("repository refusal maps to forbidden", func(t *testing.T) {
 		t.Parallel()

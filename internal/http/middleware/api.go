@@ -90,21 +90,28 @@ func apiUnauthorized(w http.ResponseWriter) {
 	response.Problem(w, http.StatusUnauthorized, "Authentication credentials are required or invalid.", nil)
 }
 
-// RequireGroupAPI authorizes the requested group and attaches a repository scope.
-func RequireGroupAPI(repo group.Authorizer, required group.Role) func(http.Handler) http.Handler {
+// RequireGroupAPI resolves an authorized group identifier and attaches its canonical UUID.
+func RequireGroupAPI(repo group.Repository, required group.Role) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			p := apitoken.FromContext(r.Context())
-			id := r.PathValue("group")
 			if repo == nil {
 				response.Problem(w, http.StatusServiceUnavailable, "Authorization unavailable.", nil)
 				return
 			}
-			role, err := repo.GroupRole(r.Context(), p.Username, id)
-			if !apiPermission(w, err, role.Allows(required)) {
+			selected, err := repo.GroupByPath(r.Context(), p.Username, r.PathValue("group"))
+			if errors.Is(err, group.ErrNotFound) {
+				err = group.ErrForbidden
+			}
+			if !apiPermission(w, err, selected.Role.Allows(required)) {
 				return
 			}
-			next.ServeHTTP(w, r.WithContext(group.WithScope(r.Context(), group.Scope{Actor: p.Username, GroupID: id})))
+			ctx := group.WithScope(r.Context(), group.Scope{
+				Actor:     p.Username,
+				GroupID:   selected.ID,
+				GroupSlug: selected.Slug,
+			})
+			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}
 }
