@@ -95,12 +95,12 @@ func observeOutage(ctx context.Context, config Config, output io.Writer) (*Outag
 		return nil, err
 	}
 	start := time.Now()
-	fmt.Fprintf(output, "Outage: admitting %d signals\n", config.OutageSignals)
+	_, _ = fmt.Fprintf(output, "Outage: admitting %d signals\n", config.OutageSignals)
 	if err := admitOutage(ctx, config); err != nil {
 		return nil, fmt.Errorf("outage admission: %w", err)
 	}
 	result := &OutageResult{AdmissionSeconds: time.Since(start).Seconds()}
-	fmt.Fprintf(output, "Outage: admission committed in %.3fs\n", result.AdmissionSeconds)
+	_, _ = fmt.Fprintf(output, "Outage: admission committed in %.3fs\n", result.AdmissionSeconds)
 	if err := drainOutage(ctx, config.OutageSignals, result, output, func(ctx context.Context) ([]byte, error) {
 		return queryOutage(ctx, config.PostgresContainer, outageProgressSQL)
 	}); err != nil {
@@ -139,7 +139,7 @@ func drainOutage(ctx context.Context, expected int, result *OutageResult, output
 		}
 		now := time.Now()
 		if result.Signals == expected || !now.Before(nextLog) {
-			fmt.Fprintf(output, "Outage: %d/%d signals committed missing | max sampled lag %.3fs\n", result.Signals, expected, result.PeakLagSeconds)
+			_, _ = fmt.Fprintf(output, "Outage: %d/%d signals committed missing | max sampled lag %.3fs\n", result.Signals, expected, result.PeakLagSeconds)
 			nextLog = now.Add(outageProgressInterval)
 		}
 		if result.Signals == expected {

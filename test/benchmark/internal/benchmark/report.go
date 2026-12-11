@@ -86,7 +86,7 @@ func (r Report) printDiagnostics(output io.Writer) {
 	if r.Outage != nil {
 		fmt.Fprintf(output, "Outage: %d signals committed missing | admission %.3fs | completion observed %.3fs after admission started | max sampled outstanding lag %.3fs\n", r.Outage.Signals, r.Outage.AdmissionSeconds, r.Outage.CompletionSeconds, r.Outage.PeakLagSeconds)
 	}
-	fmt.Fprintln(output, "\nMeasured-window diagnostics (scrape and drain boundaries included):")
+	_, _ = fmt.Fprintln(output, "\nMeasured-window diagnostics (scrape and drain boundaries included):")
 	for _, key := range diagnosticCounters {
 		if value, ok := r.Counters[key]; ok {
 			fmt.Fprintf(output, "  %s: %.6g\n", key, value)
@@ -127,7 +127,7 @@ func writeReport(path string, report Report) error {
 	if err != nil {
 		return err
 	}
-	defer os.Remove(file.Name())
+	defer os.Remove(file.Name()) // nolint:errcheck
 	encoder := json.NewEncoder(file)
 	encoder.SetIndent("", "  ")
 	if err := encoder.Encode(report); err != nil {

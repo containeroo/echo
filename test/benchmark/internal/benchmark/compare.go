@@ -16,7 +16,7 @@ func ReadReport(path string) (Report, error) {
 	if err != nil {
 		return Report{}, err
 	}
-	defer file.Close()
+	defer file.Close() // nolint:errcheck
 	var report Report
 	decoder := json.NewDecoder(file)
 	if err := decoder.Decode(&report); err != nil {
@@ -53,8 +53,8 @@ func Compare(output io.Writer, baseline, candidate Report) error {
 	if baseline.Workload != candidate.Workload {
 		return errors.New("benchmark workloads differ (signal count, outage count, concurrency, duration, warmup, pool, PostgreSQL image or platform)")
 	}
-	fmt.Fprintf(output, "Baseline: %s | Candidate: %s\n", baseline.Revision, candidate.Revision)
-	fmt.Fprintf(output, "%-58s %14s %14s %12s\n", "Metric", "Baseline", "Candidate", "Change")
+	_, _ = fmt.Fprintf(output, "Baseline: %s | Candidate: %s\n", baseline.Revision, candidate.Revision)
+	_, _ = fmt.Fprintf(output, "%-58s %14s %14s %12s\n", "Metric", "Baseline", "Candidate", "Change")
 	compareValue(output, "Pings/sec", baseline.PingsPerSecond, candidate.PingsPerSecond)
 	for _, key := range []string{"p50", "p95", "p99"} {
 		compareOptional(output, "Latency "+key+" (ms)", key, baseline.LatencyMillis, candidate.LatencyMillis)
@@ -142,5 +142,5 @@ func compareValue(output io.Writer, label string, baseline, candidate float64) {
 	if baseline != 0 {
 		change = fmt.Sprintf("%+.1f%%", (candidate/baseline-1)*100)
 	}
-	fmt.Fprintf(output, "%-58s %14.3f %14.3f %12s\n", label, baseline, candidate, change)
+	_, _ = fmt.Fprintf(output, "%-58s %14.3f %14.3f %12s\n", label, baseline, candidate, change)
 }

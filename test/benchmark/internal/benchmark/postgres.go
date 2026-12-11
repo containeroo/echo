@@ -201,16 +201,16 @@ func postgresDifference(before, after *postgresSnapshot) (*PostgresDiagnostics, 
 
 // print writes measured PostgreSQL statistics and a concise per-table activity summary.
 func (p PostgresDiagnostics) print(output io.Writer) {
-	fmt.Fprintln(output, "\nPostgreSQL settings:")
+	_, _ = fmt.Fprintln(output, "\nPostgreSQL settings:")
 	for _, key := range slices.Sorted(maps.Keys(p.Settings)) {
 		fmt.Fprintf(output, "  %s: %s\n", key, p.Settings[key])
 	}
-	fmt.Fprintln(output, "PostgreSQL statistics deltas (asynchronously published):")
+	_, _ = fmt.Fprintln(output, "PostgreSQL statistics deltas (asynchronously published):")
 	for _, key := range slices.Sorted(maps.Keys(p.Counters)) {
 		fmt.Fprintf(output, "  %s: %.3f\n", key, p.Counters[key])
 	}
 	printAverage(output, p.Counters, "WAL full-page image bytes (%)", "wal_fpi_bytes", "wal_bytes", 100)
-	fmt.Fprintln(output, "PostgreSQL table activity (row estimates and allocation at boundaries):")
+	_, _ = fmt.Fprintln(output, "PostgreSQL table activity (row estimates and allocation at boundaries):")
 	for _, name := range slices.Sorted(maps.Keys(p.Tables)) {
 		table := p.Tables[name]
 		fmt.Fprintf(output, "  %s: inserts %.0f, updates %.0f, deletes %.0f, autovacuums %.0f, live %d -> %d, dead %d -> %d, table/index growth %d/%d bytes\n", name, table.Counters["n_tup_ins"], table.Counters["n_tup_upd"], table.Counters["n_tup_del"], table.Counters["autovacuum_count"], table.Before.LiveTuples, table.After.LiveTuples, table.Before.DeadTuples, table.After.DeadTuples, table.After.TableBytes-table.Before.TableBytes, table.After.IndexBytes-table.Before.IndexBytes)
@@ -221,7 +221,7 @@ func (p PostgresDiagnostics) print(output io.Writer) {
 // comparePostgres compares available PostgreSQL diagnostics and exposes intentional configuration changes.
 func comparePostgres(output io.Writer, baseline, candidate Report) {
 	if baseline.Postgres == nil || candidate.Postgres == nil {
-		fmt.Fprintln(output, "PostgreSQL statistics comparison unavailable: collect both reports with WAL diagnostics.")
+		_, _ = fmt.Fprintln(output, "PostgreSQL statistics comparison unavailable: collect both reports with WAL diagnostics.")
 		return
 	}
 	first, last := baseline.Postgres, candidate.Postgres

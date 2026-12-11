@@ -12,6 +12,10 @@ Back up PostgreSQL and the original encryption key separately. Store deployment 
 
 Databases created with the earlier development migrations (`001_initial.sql` through `009_notification_context.sql`) are not automatically upgraded to this baseline. Echo rejects the old migration history at startup. Use a fresh database for disposable development data, or plan and validate a manual migration if existing data must be retained. Never delete a populated production database or edit its migration records simply to bypass this check. Back up and review migration changes before deploying a new release.
 
+### History indexes and retention
+
+Migration `017_history_indexes.sql` replaces the full execution correlation uniqueness constraint with a partial unique index on non-null run IDs and removes the superseded runtime deadline index. No history rows are removed or rewritten. Existing run IDs remain unique within their signal. The replacement index is built inside the migration transaction; stop older replicas and allow a maintenance window and sufficient free disk space for large execution history tables. Housekeeping now commits smaller batches instead of one large pruning transaction; configured retention periods and history semantics are unchanged.
+
 ### Selective scheduler wakeups
 
 Migration `016_selective_scheduler_wakeups.sql` replaces the schedule notification triggers. It does not rewrite tables or change persisted schedules, runs or delivery state. Ordinary postponed deadlines no longer wake the scheduler; existing timers safely reread the database when they fire. All replicas should use the same version.
