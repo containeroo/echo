@@ -1,0 +1,150 @@
+package report
+
+import (
+	"math"
+	"time"
+)
+
+// SchemaVersion identifies the supported JSON report schema.
+const SchemaVersion = 1
+
+// Workload identifies settings that must match when comparing benchmark results.
+type Workload struct {
+	// Signals is the number of seeded signal targets.
+	Signals int `json:"signals"`
+	// OutageSignals counts additional non-pinging signals made overdue.
+	OutageSignals int `json:"outage_signals,omitempty"`
+	// Concurrency is the number of closed-loop workers.
+	Concurrency int `json:"concurrency"`
+	// Duration is the configured admission window.
+	Duration time.Duration `json:"duration_ns"`
+	// Warmup is the configured warmup window.
+	Warmup time.Duration `json:"warmup_ns"`
+	// DatabaseConnections is the configured database pool limit, or zero if unspecified.
+	DatabaseConnections int `json:"database_connections"`
+	// PostgresImage identifies the PostgreSQL image used by the fixture.
+	PostgresImage string `json:"postgres_image"`
+	// Platform identifies the load generator OS and architecture.
+	Platform string `json:"platform"`
+}
+
+// Report stores a completed, verified benchmark and its diagnostics.
+type Report struct {
+	// SchemaVersion identifies the JSON contract.
+	SchemaVersion int `json:"schema_version"`
+	// Revision identifies the checked-out Echo source revision, if available.
+	Revision string `json:"revision"`
+	// Workload records comparable settings.
+	Workload Workload `json:"workload"`
+	// ElapsedSeconds includes the final request drain.
+	ElapsedSeconds float64 `json:"elapsed_seconds"`
+	// Successful is the number of acknowledged pings.
+	Successful int64 `json:"successful"`
+	// Failed is the number of unsuccessful requests.
+	Failed int64 `json:"failed"`
+	// Committed is the delta of the committed ping counter.
+	Committed int64 `json:"committed"`
+	// PingsPerSecond is successful throughput over elapsed time.
+	PingsPerSecond float64 `json:"pings_per_second"`
+	// LatencyMillis stores successful nearest-rank percentiles in millisecond buckets.
+	LatencyMillis map[string]float64 `json:"latency_ms"`
+	// Counters stores measured counter and histogram sum/count deltas.
+	Counters map[string]float64 `json:"counter_deltas"`
+	// Storage measures physical database allocation and WAL insertion growth.
+	Storage *StorageGrowth `json:"storage,omitempty"`
+	// Postgres contains measured PostgreSQL WAL, checkpoint and relation diagnostics.
+	Postgres *PostgresDiagnostics `json:"postgres,omitempty"`
+	// Outage records verified mass-outage processing when requested.
+	Outage *OutageResult `json:"outage,omitempty"`
+	// ReplicaAcknowledgements records verified request counts in listener order.
+	ReplicaAcknowledgements []int64 `json:"replica_acknowledgements,omitempty"`
+	// Resources holds sampled Docker resource usage by container role.
+	Resources map[string]ResourceUsage `json:"resources,omitempty"`
+}
+
+// StorageGrowth records the database size change and WAL insertion bytes across the measured phase.
+type StorageGrowth struct {
+	// DatabaseBytes is the signed physical database size difference.
+	DatabaseBytes int64 `json:"database_bytes"`
+	// WALBytes is the WAL insertion position difference.
+	WALBytes int64 `json:"wal_bytes"`
+}
+
+// ResourceUsage summarizes sampled container usage, not an exact lifetime peak or integrated CPU measurement.
+type ResourceUsage struct {
+	// Samples counts completed resource observations.
+	Samples int `json:"samples"`
+	// MeanCPUPercent is the arithmetic mean of sampled Docker CPU percentages.
+	MeanCPUPercent float64 `json:"mean_cpu_percent"`
+	// PeakCPUPercent is the largest sampled Docker CPU percentage.
+	PeakCPUPercent float64 `json:"peak_cpu_percent"`
+	// PeakMemoryBytes is the largest sampled Docker memory usage in bytes.
+	PeakMemoryBytes int64 `json:"peak_memory_bytes"`
+}
+
+// TableSnapshot contains cumulative activity and instantaneous relation sizes.
+type TableSnapshot struct {
+	// Reset identifies the last reset when supported by the server.
+	Reset string `json:"reset,omitempty"`
+	// Counters contains cumulative tuple and maintenance activity.
+	Counters map[string]float64 `json:"counters"`
+	// LiveTuples is PostgreSQL's estimated live row count.
+	LiveTuples int64 `json:"live_tuples"`
+	// DeadTuples is PostgreSQL's estimated dead row count.
+	DeadTuples int64 `json:"dead_tuples"`
+	// HeapBytes measures the main relation fork.
+	HeapBytes int64 `json:"heap_bytes"`
+	// TableBytes includes table auxiliary forks and TOAST, excluding indexes of the main table.
+	TableBytes int64 `json:"table_bytes"`
+	// IndexBytes measures all indexes of the main table.
+	IndexBytes int64 `json:"index_bytes"`
+	// TotalBytes measures the table and associated storage.
+	TotalBytes int64 `json:"total_bytes"`
+	// Indexes contains individual index main-fork sizes.
+	Indexes map[string]int64 `json:"indexes"`
+}
+
+// PostgresDiagnostics records measured counter deltas and relation observations before and after load.
+type PostgresDiagnostics struct {
+	// Settings contains the effective server configuration throughout the measurement.
+	Settings map[string]string `json:"settings"`
+	// Counters contains WAL and checkpoint deltas, with time measured in milliseconds.
+	Counters map[string]float64 `json:"counter_deltas"`
+	// Tables contains per-table measured activity and allocation changes.
+	Tables map[string]PostgresTableDiagnostics `json:"tables"`
+}
+
+// PostgresTableDiagnostics separates cumulative activity from instantaneous row and size observations.
+type PostgresTableDiagnostics struct {
+	// Counters contains measured tuple and maintenance activity.
+	Counters map[string]float64 `json:"counter_deltas"`
+	// Before contains estimated row counts and absolute sizes at the initial boundary.
+	Before TableSnapshot `json:"before"`
+	// After contains estimated row counts and absolute sizes at the final boundary.
+	After TableSnapshot `json:"after"`
+}
+
+// OutageResult records externally observed committed progress, including fixture admission and sampling overhead.
+type OutageResult struct {
+	// Signals counts signals observed in the committed missing state.
+	Signals int `json:"signals"`
+	// AdmissionSeconds includes the bulk update transaction and Docker command overhead.
+	AdmissionSeconds float64 `json:"admission_seconds"`
+	// CompletionSeconds measures from admission start until all missing states are observed.
+	CompletionSeconds float64 `json:"completion_seconds"`
+	// PeakLagSeconds is the maximum sampled outstanding deadline age, not an exact maximum.
+	PeakLagSeconds float64 `json:"peak_lag_seconds"`
+}
+
+// verified rejects missing or inconsistent outage measurements.
+func (r *OutageResult) verified(expected int) bool {
+	return r != nil && r.Signals == expected && r.AdmissionSeconds > 0 &&
+		r.CompletionSeconds >= r.AdmissionSeconds && r.PeakLagSeconds >= 0 &&
+		!math.IsInf(r.CompletionSeconds, 0) && !math.IsInf(r.PeakLagSeconds, 0)
+}
+
+// verifiedOutage checks the saved observation against the committed scheduler counter.
+func (r Report) verifiedOutage() bool {
+	return r.Outage.verified(r.Workload.OutageSignals) &&
+		r.Counters["echo_scheduler_processed_signals_total"] == float64(r.Workload.OutageSignals)
+}

@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/containeroo/echo/internal/signal"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -51,4 +52,50 @@ WHERE s.group_id = $1 AND e.kind = 'missing'
 	next, err := s.NextSignalDeadline(ctx)
 	require.NoError(t, err)
 	assert.True(t, next.IsZero())
+}
+
+// TestSchedulerDuringInFlightPing measures unrelated overdue work while a ping holds its signal lock.
+func TestSchedulerDuringInFlightPing(t *testing.T) {
+	t.Parallel()
+	s := testStore(t)
+	ctx := t.Context()
+	groupID := createGroup(t, s, "Concurrent outage")
+	_, err := s.db.Exec(ctx, `
+INSERT INTO signals (group_id, title, slug, expected_every_ns, last_ping)
+SELECT $1, 'Outage ' || n, 'outage-' || n, 3600000000000, now() - interval '2 hours'
+FROM generate_series(1, 20) n`, groupID)
+	require.NoError(t, err)
+	var busy string
+	require.NoError(t, s.db.QueryRow(ctx, "SELECT min(id) FROM signals WHERE group_id=$1", groupID).Scan(&busy))
+
+	// Hold a real ping transaction just before commit so the scheduler still sees its old deadline.
+	tx, err := s.db.Begin(ctx)
+	require.NoError(t, err)
+	defer tx.Rollback(ctx) // nolint:errcheck
+	state, err := loadReportState(ctx, tx, busy, true)
+	require.NoError(t, err)
+	require.NoError(t, applyRunReport(ctx, tx, &state, signal.RunReport{Action: signal.RunSuccess}, time.Now().Truncate(time.Microsecond)))
+	pid := int64(tx.Conn().PgConn().PID())
+	done := make(chan error, 1)
+	start := time.Now()
+	go func() { _, err := s.MarkMissing(ctx); done <- err }()
+	require.Eventually(t, func() bool {
+		var waiting bool
+		err := s.db.QueryRow(ctx, `SELECT EXISTS (SELECT FROM pg_stat_activity WHERE $1::integer = ANY(pg_blocking_pids(pid)))`, pid).Scan(&waiting)
+		return err == nil && waiting
+	}, 5*time.Second, 10*time.Millisecond)
+
+	var missing int
+	require.NoError(t, s.db.QueryRow(ctx, "SELECT count(*) FROM signals WHERE group_id=$1 AND alerting", groupID).Scan(&missing))
+	t.Logf("%d unrelated signals committed missing while the ping held the lock", missing)
+	require.NoError(t, tx.Commit(ctx))
+	select {
+	case err := <-done:
+		require.NoError(t, err)
+	case <-time.After(5 * time.Second):
+		t.Fatal("scheduler did not drain after ping commit")
+	}
+	require.NoError(t, s.db.QueryRow(ctx, "SELECT count(*) FROM signals WHERE group_id=$1 AND alerting AND id<>$2", groupID, busy).Scan(&missing))
+	require.Equal(t, 19, missing)
+	t.Logf("all unrelated deadlines committed after %s including the controlled lock hold", time.Since(start))
 }

@@ -1,0 +1,51 @@
+package app
+
+import (
+	"context"
+	"net/http"
+
+	benchconfig "github.com/containeroo/echo/test/benchmark/internal/config"
+	"github.com/containeroo/echo/test/benchmark/internal/metrics"
+	"github.com/containeroo/echo/test/benchmark/internal/postgres"
+	benchreport "github.com/containeroo/echo/test/benchmark/internal/report"
+)
+
+// measurementSnapshot stores diagnostics collected at a measurement boundary.
+type measurementSnapshot struct {
+	// metrics holds process-local counter values.
+	metrics []map[string]float64
+	// runs counts persisted successful executions in the isolated database.
+	runs int64
+	// storage holds the absolute database allocation and WAL position when Docker is enabled.
+	storage benchreport.StorageGrowth
+	// postgres holds cumulative PostgreSQL statistics and relation sizes.
+	postgres *postgres.Snapshot
+}
+
+// takeSnapshot reads counters and optional database allocation outside the admission window.
+func takeSnapshot(ctx context.Context, client *http.Client, config benchconfig.Config) (measurementSnapshot, error) {
+	var snapshot measurementSnapshot
+	for _, replica := range config.Replicas {
+		values, err := metrics.Scrape(ctx, client, replica.MetricsURL)
+		if err != nil {
+			return measurementSnapshot{}, err
+		}
+		snapshot.metrics = append(snapshot.metrics, values)
+	}
+	if config.Database.Container != "" {
+		var err error
+		snapshot.runs, err = postgres.SuccessfulRuns(ctx, config.Database.Container)
+		if err != nil {
+			return measurementSnapshot{}, err
+		}
+		snapshot.storage, err = postgres.StorageSnapshot(ctx, config.Database.Container)
+		if err != nil {
+			return measurementSnapshot{}, err
+		}
+		snapshot.postgres, err = postgres.TakeSnapshot(ctx, config.Database.Container)
+		if err != nil {
+			return measurementSnapshot{}, err
+		}
+	}
+	return snapshot, nil
+}

@@ -6,7 +6,7 @@ import (
 
 	"github.com/containeroo/tinyflags"
 
-	"github.com/containeroo/echo/test/benchmark/internal/benchmark"
+	benchconfig "github.com/containeroo/echo/test/benchmark/internal/config"
 )
 
 func TestParse(t *testing.T) {
@@ -18,7 +18,7 @@ func TestParse(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if config.Concurrency != benchmark.DefaultConcurrency || config.Duration != benchmark.DefaultDuration || config.Warmup != benchmark.DefaultWarmup {
+		if config.Workload.Concurrency != benchconfig.DefaultConcurrency || config.Workload.Duration != benchconfig.DefaultDuration || config.Workload.Warmup != benchconfig.DefaultWarmup {
 			t.Fatalf("unexpected defaults: %+v", config)
 		}
 	})
@@ -30,7 +30,7 @@ func TestParse(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if config.Concurrency != 128 || config.Duration != time.Minute || config.Warmup != 0 {
+		if config.Workload.Concurrency != 128 || config.Workload.Duration != time.Minute || config.Workload.Warmup != 0 {
 			t.Fatalf("unexpected workload: %+v", config)
 		}
 	})
@@ -92,4 +92,36 @@ func benchmarkArgs() []string {
 		"--metrics-url=http://127.0.0.1:8081/metrics",
 		"--ids=signals.txt",
 	}
+}
+
+func TestReplicaFlags(t *testing.T) {
+	t.Parallel()
+	t.Run("preserves matched listener order", func(t *testing.T) {
+		t.Parallel()
+		args := []string{
+			"--url=http://a,http://b",
+			"--metrics-url=http://ma/metrics,http://mb/metrics",
+			"--echo-container=echo-a,echo-b",
+			"--postgres-container=db",
+			"--ids=signals.txt",
+		}
+		config, err := Parse(args, "dev")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(config.Replicas) != 2 || config.Replicas[1] != (benchconfig.Replica{
+			URL:        "http://b",
+			MetricsURL: "http://mb/metrics",
+			Container:  "echo-b",
+		}) {
+			t.Fatalf("incorrect replicas: %+v", config.Replicas)
+		}
+	})
+	t.Run("rejects mismatched endpoint counts", func(t *testing.T) {
+		t.Parallel()
+		args := []string{"--url=http://a,http://b", "--metrics-url=http://ma/metrics", "--ids=signals.txt"}
+		if _, err := Parse(args, "dev"); err == nil {
+			t.Fatal("expected unmatched metrics error")
+		}
+	})
 }

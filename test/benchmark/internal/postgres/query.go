@@ -1,0 +1,95 @@
+// Package postgres collects database statistics and committed fixture counts.
+package postgres
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os/exec"
+	"strconv"
+	"strings"
+
+	"github.com/containeroo/echo/test/benchmark/internal/docker"
+	benchreport "github.com/containeroo/echo/test/benchmark/internal/report"
+)
+
+// StorageSnapshot reads absolute allocation and WAL position from PostgreSQL in one statement.
+func StorageSnapshot(ctx context.Context, container string) (benchreport.StorageGrowth, error) {
+	output, err := docker.Output(
+		ctx,
+		"exec", container,
+		"psql", "-X", "-qAt", "-F", " ", "-v",
+		"ON_ERROR_STOP=1",
+		"-U", "postgres",
+		"-d", "postgres",
+		"-c", `
+SELECT pg_database_size(current_database()),
+       pg_wal_lsn_diff(pg_current_wal_insert_lsn(), '0/0')::bigint
+`,
+	)
+	if err != nil {
+		return benchreport.StorageGrowth{}, err
+	}
+	var snapshot benchreport.StorageGrowth
+	if _, err := fmt.Sscan(string(output), &snapshot.DatabaseBytes, &snapshot.WALBytes); err != nil {
+		return benchreport.StorageGrowth{}, fmt.Errorf("decode storage snapshot: %w", err)
+	}
+	return snapshot, nil
+}
+
+// StorageDifference calculates growth and rejects a decreasing WAL insertion position.
+func StorageDifference(before, after benchreport.StorageGrowth) (benchreport.StorageGrowth, error) {
+	if after.WALBytes < before.WALBytes {
+		return benchreport.StorageGrowth{}, errors.New("WAL position decreased during benchmark")
+	}
+	return benchreport.StorageGrowth{
+		DatabaseBytes: after.DatabaseBytes - before.DatabaseBytes,
+		WALBytes:      after.WALBytes - before.WALBytes,
+	}, nil
+}
+
+// Query executes fixture SQL with the caller’s deadline and includes psql diagnostics on failure.
+func Query(ctx context.Context, container, query string) ([]byte, error) {
+	output, err := exec.CommandContext(
+		ctx,
+		"docker",
+		"exec",
+		container,
+		"psql",
+		"-X",
+		"-qAt",
+		"-F",
+		" ",
+		"-v",
+		"ON_ERROR_STOP=1",
+		"-U",
+		"postgres",
+		"-d",
+		"postgres",
+		"-c",
+		query,
+	).Output()
+	if err != nil {
+		if ctx.Err() != nil {
+			return nil, fmt.Errorf("benchmark SQL: %w", ctx.Err())
+		}
+		if exit, ok := errors.AsType[*exec.ExitError](err); ok {
+			return nil, fmt.Errorf("benchmark SQL: %w: %s", err, strings.TrimSpace(string(exit.Stderr)))
+		}
+		return nil, fmt.Errorf("benchmark SQL: %w", err)
+	}
+	return output, nil
+}
+
+// SuccessfulRuns counts committed successful executions outside the measurement window.
+func SuccessfulRuns(ctx context.Context, container string) (int64, error) {
+	raw, err := Query(ctx, container, `
+SELECT count(*)
+FROM signal_runs
+WHERE outcome = 'success'
+`)
+	if err != nil {
+		return 0, err
+	}
+	return strconv.ParseInt(strings.TrimSpace(string(raw)), 10, 64)
+}

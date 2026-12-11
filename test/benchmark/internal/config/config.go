@@ -1,0 +1,159 @@
+// Package config defines validated benchmark settings independently of the CLI.
+package config
+
+import (
+	"errors"
+	"fmt"
+	"time"
+)
+
+const (
+	// DefaultConcurrency is the default number of concurrent HTTP requests.
+	DefaultConcurrency = 64
+	// MaxConcurrency bounds simultaneous HTTP requests.
+	MaxConcurrency = 4096
+	// DefaultDuration is the default measured admission window.
+	DefaultDuration = 30 * time.Second
+	// DefaultWarmup is the default unmeasured warmup window.
+	DefaultWarmup = 5 * time.Second
+	// OutageStartDelay lets measured traffic begin before outage admission.
+	OutageStartDelay = time.Second
+	// MaxOutageSignals bounds the additional waiting population.
+	MaxOutageSignals = 1000000
+)
+
+// Replica keeps each listener and its corresponding diagnostics together.
+type Replica struct {
+	// URL is the application listener.
+	URL string
+	// MetricsURL is the management metrics endpoint.
+	MetricsURL string
+	// Container identifies the optional Docker container.
+	Container string
+}
+
+// Workload controls the closed-loop HTTP load generator.
+type Workload struct {
+	// IDsFile contains one permanent signal UUID per line.
+	IDsFile string
+	// Concurrency bounds the number of simultaneous requests.
+	Concurrency int
+	// Duration is the measured request admission window.
+	Duration time.Duration
+	// Warmup is the unmeasured admission window.
+	Warmup time.Duration
+}
+
+// Database identifies optional diagnostics and records fixture metadata.
+type Database struct {
+	// Container identifies the disposable PostgreSQL container.
+	Container string
+	// Connections records the total configured connection pool budget.
+	Connections int
+	// Image records the PostgreSQL image.
+	Image string
+}
+
+// Outage controls the optional scheduler outage experiment.
+type Outage struct {
+	// Signals is the number of waiting signals made overdue.
+	Signals int
+	// ExpectedBatchSize optionally verifies minimum scheduler processing calls.
+	ExpectedBatchSize int
+}
+
+// Config describes the workload and isolated application endpoints.
+type Config struct {
+	// Replicas identifies instances in listener order.
+	Replicas []Replica
+	// Workload controls request generation.
+	Workload Workload
+	// Database describes the optional database fixture.
+	Database Database
+	// Outage describes the optional scheduler experiment.
+	Outage Outage
+	// OutputFile optionally stores verified JSON results.
+	OutputFile string
+	// Revision identifies the source revision and dirty status.
+	Revision string
+}
+
+// Validate checks required endpoints and workload bounds.
+func (c Config) Validate() error {
+	if len(c.Replicas) == 0 || c.Workload.IDsFile == "" {
+		return errors.New("application URL, metrics URL and signal ID file are required")
+	}
+	if err := c.validateReplicas(); err != nil {
+		return err
+	}
+	if c.Workload.Concurrency < 1 || c.Workload.Concurrency > MaxConcurrency {
+		return fmt.Errorf("concurrency must be between 1 and %d", MaxConcurrency)
+	}
+	if c.Database.Connections < 0 {
+		return errors.New("database connections cannot be negative")
+	}
+	if c.Workload.Duration <= 0 || c.Workload.Warmup < 0 {
+		return errors.New("duration must be positive and warmup must be nonnegative")
+	}
+	return c.validateOutage()
+}
+
+// validateReplicas rejects duplicate endpoints and incomplete diagnostic configuration.
+func (c Config) validateReplicas() error {
+	urls := make(map[string]bool, len(c.Replicas))
+	metrics := make(map[string]bool, len(c.Replicas))
+	containers := make(map[string]bool, len(c.Replicas))
+	for _, replica := range c.Replicas {
+		if replica.URL == "" || replica.MetricsURL == "" || urls[replica.URL] || metrics[replica.MetricsURL] {
+			return errors.New("replica endpoints must be distinct and nonempty")
+		}
+		urls[replica.URL] = true
+		metrics[replica.MetricsURL] = true
+		if (replica.Container == "") != (c.Database.Container == "") {
+			return errors.New("both Docker container names are required for resource diagnostics")
+		}
+		if replica.Container == "" {
+			continue
+		}
+		if containers[replica.Container] {
+			return errors.New("replica endpoints must be distinct and nonempty")
+		}
+		containers[replica.Container] = true
+	}
+	return nil
+}
+
+// validateOutage checks population, timing and scheduler verification settings.
+func (c Config) validateOutage() error {
+	if c.Outage.Signals < 0 || c.Outage.Signals > MaxOutageSignals {
+		return fmt.Errorf("outage signals must be between 0 and %d", MaxOutageSignals)
+	}
+	if c.Outage.Signals > 0 && (c.Database.Container == "" || c.Workload.Duration <= OutageStartDelay) {
+		return errors.New("outage workload requires Docker and a duration longer than the outage start delay")
+	}
+	if c.Outage.ExpectedBatchSize < 0 || (c.Outage.ExpectedBatchSize > 0 && c.Outage.Signals == 0) {
+		return errors.New("expected batch size must be nonnegative and requires an outage workload when enabled")
+	}
+	return nil
+}
+
+// ApplicationURLs returns application listeners in replica order.
+func (c Config) ApplicationURLs() []string {
+	urls := make([]string, len(c.Replicas))
+	for i, replica := range c.Replicas {
+		urls[i] = replica.URL
+	}
+	return urls
+}
+
+// ContainerNames returns diagnostic container names in replica order, or nil when disabled.
+func (c Config) ContainerNames() []string {
+	if c.Database.Container == "" {
+		return nil
+	}
+	names := make([]string, len(c.Replicas))
+	for i, replica := range c.Replicas {
+		names[i] = replica.Container
+	}
+	return names
+}

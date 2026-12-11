@@ -23,6 +23,7 @@ on:
       - "playwright.config.ts"
       - "test/playwright/**"
       - "test/reliability.sh"
+      - "test/benchmark/**"
       - "test/hookglass.yaml"
       - "Dockerfile"
       - ".github/workflows/tests.yml"

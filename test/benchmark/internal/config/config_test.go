@@ -1,0 +1,74 @@
+package config
+
+import (
+	"reflect"
+	"testing"
+	"time"
+)
+
+func TestValidate(t *testing.T) {
+	t.Parallel()
+
+	t.Run("outage requires Docker and sufficient time", func(t *testing.T) {
+		t.Parallel()
+		config := Config{
+			Replicas: []Replica{
+				{URL: "http://localhost", MetricsURL: "http://localhost/metrics"},
+			},
+			Workload: Workload{
+				IDsFile:     "ids",
+				Concurrency: 32,
+				Duration:    time.Minute,
+			},
+			Outage: Outage{Signals: 100},
+		}
+		if err := config.Validate(); err == nil {
+			t.Fatal("expected missing Docker fixture error")
+		}
+		config.Replicas[0].Container = "echo"
+		config.Database.Container = "postgres"
+		if err := config.Validate(); err != nil {
+			t.Fatal(err)
+		}
+		config.Workload.Duration = OutageStartDelay
+		if err := config.Validate(); err == nil {
+			t.Fatal("expected invalid duration error")
+		}
+	})
+
+	t.Run("replica ordering and diagnostic completeness", func(t *testing.T) {
+		t.Parallel()
+		config := Config{
+			Replicas: []Replica{
+				{URL: "a", MetricsURL: "ma", Container: "ca"},
+				{URL: "b", MetricsURL: "mb", Container: "cb"},
+			},
+			Workload: Workload{
+				IDsFile:     "ids",
+				Concurrency: 32,
+				Duration:    time.Minute,
+			},
+			Database: Database{Container: "postgres"},
+		}
+		if err := config.Validate(); err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(config.ApplicationURLs(), []string{"a", "b"}) ||
+			!reflect.DeepEqual(config.ContainerNames(), []string{"ca", "cb"}) {
+			t.Fatal("replica order changed")
+		}
+		config.Replicas[1].Container = ""
+		if err := config.Validate(); err == nil {
+			t.Fatal("expected incomplete diagnostics error")
+		}
+		config.Replicas[1].Container = "ca"
+		if err := config.Validate(); err == nil {
+			t.Fatal("expected duplicate container error")
+		}
+		config.Replicas[1].Container = "cb"
+		config.Replicas[1].MetricsURL = "ma"
+		if err := config.Validate(); err == nil {
+			t.Fatal("expected duplicate metrics endpoint error")
+		}
+	})
+}

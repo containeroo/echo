@@ -1,0 +1,140 @@
+package compare
+
+import (
+	"bytes"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	benchreport "github.com/containeroo/echo/test/benchmark/internal/report"
+)
+
+func TestReportComparison(t *testing.T) {
+	t.Parallel()
+	baseline := verifiedFixture(100)
+	baseline.LatencyMillis = map[string]float64{"p50": 7, "p95": 7, "p99": 7}
+	baseline.Counters = map[string]float64{"echo_db_pool_acquires_total": 100}
+	candidate := verifiedFixture(200)
+	candidate.LatencyMillis = map[string]float64{"p50": 4, "p95": 4, "p99": 4}
+	candidate.Counters = map[string]float64{"echo_db_pool_acquires_total": 200}
+	path := filepath.Join(t.TempDir(), "baseline.json")
+	if err := benchreport.Write(path, baseline); err != nil {
+		t.Fatal(err)
+	}
+	read, err := benchreport.Read(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var output bytes.Buffer
+	if err := Compare(&output, read, candidate); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(output.String(), "+100.0%") || !strings.Contains(output.String(), "-42.9%") {
+		t.Fatal(output.String())
+	}
+	candidate.Workload.Concurrency++
+	if err := Compare(&output, read, candidate); err == nil {
+		t.Fatal("expected workload mismatch")
+	}
+	baseline.Committed--
+	if err := benchreport.Write(path, baseline); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := benchreport.Read(path); err == nil {
+		t.Fatal("expected unverified report error")
+	}
+}
+
+func TestOutageReport(t *testing.T) {
+	t.Parallel()
+	baseline := verifiedFixture(100)
+	baseline.Workload.OutageSignals = 100
+	baseline.Counters = map[string]float64{"echo_scheduler_processed_signals_total": 100}
+	baseline.Outage = &benchreport.OutageResult{
+		Signals:           100,
+		AdmissionSeconds:  1,
+		CompletionSeconds: 5,
+		PeakLagSeconds:    4,
+	}
+	candidate := baseline
+	candidate.Outage = &benchreport.OutageResult{
+		Signals:           100,
+		AdmissionSeconds:  1,
+		CompletionSeconds: 3,
+		PeakLagSeconds:    2,
+	}
+	path := filepath.Join(t.TempDir(), "outage.json")
+	if err := benchreport.Write(path, baseline); err != nil {
+		t.Fatal(err)
+	}
+	read, err := benchreport.Read(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var output bytes.Buffer
+	if err := Compare(&output, read, candidate); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(output.String(), "Outage completion observed (s)") || !strings.Contains(output.String(), "-40.0%") {
+		t.Fatal(output.String())
+	}
+	candidate.Workload.OutageSignals++
+	if err := Compare(&output, read, candidate); err == nil {
+		t.Fatal("expected workload mismatch")
+	}
+	baseline.Outage.Signals--
+	if err := benchreport.Write(path, baseline); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := benchreport.Read(path); err == nil {
+		t.Fatal("expected unverified outage report error")
+	}
+}
+
+func TestPostgresReportComparison(t *testing.T) {
+	t.Parallel()
+	baseline := verifiedFixture(100)
+	baseline.Postgres = &benchreport.PostgresDiagnostics{
+		Settings: map[string]string{"wal_compression": "off"},
+		Counters: map[string]float64{"wal_bytes": 2000, "wal_fpi_bytes": 1500},
+	}
+	path := filepath.Join(t.TempDir(), "baseline.json")
+	if err := benchreport.Write(path, baseline); err != nil {
+		t.Fatal(err)
+	}
+	candidate, err := benchreport.Read(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	candidate.Postgres.Settings["wal_compression"] = "lz4"
+	candidate.Postgres.Counters["wal_fpi_bytes"] = 500
+	var output bytes.Buffer
+	if err := Compare(&output, baseline, candidate); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(output.String(), "wal_compression: off -> lz4") || !strings.Contains(output.String(), "WAL full-page image bytes (%)") {
+		t.Fatal(output.String())
+	}
+	baseline.Postgres = nil
+	output.Reset()
+	if err := Compare(
+		&output,
+		baseline,
+		candidate,
+	); err != nil || !strings.Contains(output.String(), "statistics comparison unavailable") {
+		t.Fatalf("old report compatibility: %s, %v", output.String(), err)
+	}
+}
+
+// verifiedFixture constructs an independent, verified report for comparator tests.
+func verifiedFixture(successful int64) benchreport.Report {
+	return benchreport.Report{
+		SchemaVersion:  benchreport.SchemaVersion,
+		Workload:       benchreport.Workload{Signals: 1000, Concurrency: 32, Duration: time.Second},
+		Successful:     successful,
+		Committed:      successful,
+		ElapsedSeconds: 1,
+		PingsPerSecond: float64(successful),
+	}
+}

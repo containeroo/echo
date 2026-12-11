@@ -1,0 +1,86 @@
+// Package report defines and persists verified benchmark results.
+package report
+
+import (
+	"encoding/json"
+	"errors"
+	"io"
+	"math"
+	"os"
+	"path/filepath"
+)
+
+// Read loads and validates the supported verified benchmark report format.
+func Read(path string) (Report, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return Report{}, err
+	}
+	defer file.Close() // nolint:errcheck
+	var report Report
+	decoder := json.NewDecoder(file)
+	if err := decoder.Decode(&report); err != nil {
+		return Report{}, err
+	}
+	if err := decoder.Decode(new(any)); err != io.EOF {
+		return Report{}, errors.New("unexpected trailing benchmark report data")
+	}
+	if !report.verified() {
+		return Report{}, errors.New("unsupported or unverified benchmark report")
+	}
+	return report, nil
+}
+
+// verified checks the JSON schema and success accounting before comparison.
+func (r Report) verified() bool {
+	if r.SchemaVersion != SchemaVersion || r.Successful <= 0 || r.Failed != 0 || r.Committed != r.Successful {
+		return false
+	}
+	if !r.replicasMatchCommitted() {
+		return false
+	}
+	if r.ElapsedSeconds <= 0 || r.PingsPerSecond <= 0 {
+		return false
+	}
+	if r.Workload.OutageSignals > 0 && !r.verifiedOutage() {
+		return false
+	}
+	if r.Workload.OutageSignals == 0 && r.Outage != nil {
+		return false
+	}
+	return math.Abs(r.PingsPerSecond-float64(r.Successful)/r.ElapsedSeconds) <= 0.001
+}
+
+// replicasMatchCommitted validates per-replica totals when the report includes them.
+func (r Report) replicasMatchCommitted() bool {
+	if r.ReplicaAcknowledgements == nil {
+		return true
+	} // Older reports only recorded the total.
+	remaining := r.Committed
+	for _, count := range r.ReplicaAcknowledgements {
+		if count <= 0 || count > remaining {
+			return false
+		}
+		remaining -= count
+	}
+	return remaining == 0
+}
+
+// Write replaces the requested JSON file atomically after a successful benchmark.
+func Write(path string, report Report) error {
+	file, err := os.CreateTemp(filepath.Dir(path), ".echo-benchmark-*.json")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(file.Name()) // nolint:errcheck
+	encoder := json.NewEncoder(file)
+	encoder.SetIndent("", "  ")
+	if err := encoder.Encode(report); err != nil {
+		_ = file.Close()
+		return err
+	}
+	if err := file.Close(); err != nil {
+		return err
+	}
+	return os.Rename(file.Name(), path)
+}

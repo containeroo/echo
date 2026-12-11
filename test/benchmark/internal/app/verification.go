@@ -1,0 +1,133 @@
+package app
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"runtime"
+
+	benchconfig "github.com/containeroo/echo/test/benchmark/internal/config"
+	"github.com/containeroo/echo/test/benchmark/internal/load"
+	"github.com/containeroo/echo/test/benchmark/internal/metrics"
+	"github.com/containeroo/echo/test/benchmark/internal/postgres"
+	benchreport "github.com/containeroo/echo/test/benchmark/internal/report"
+)
+
+// verifiedReport rejects failed requests, counter resets and mismatched acknowledgements before publishing a result.
+func verifiedReport(
+	config benchconfig.Config,
+	signals int,
+	measured *load.Result,
+	before,
+	after measurementSnapshot,
+	output io.Writer,
+) (benchreport.Report, error) {
+	committed, counters, err := verifyReplicaCounters(
+		before.metrics,
+		after.metrics,
+		measured.Replicas,
+		config.Database.Container != "",
+		output,
+	)
+	if err != nil {
+		return benchreport.Report{}, err
+	}
+	if config.Database.Container != "" && after.runs-before.runs != committed {
+		return benchreport.Report{}, fmt.Errorf(
+			"database recorded %d successful runs for %d acknowledgements",
+			after.runs-before.runs,
+			committed,
+		)
+	}
+	if measured.Failed() > 0 || measured.Successful == 0 {
+		return benchreport.Report{}, errors.New("benchmark completed with failed requests or no successful pings")
+	}
+	report := newReport(config, signals, measured, committed, counters)
+	if config.Database.Container != "" {
+		storage, err := postgres.StorageDifference(before.storage, after.storage)
+		if err != nil {
+			return benchreport.Report{}, err
+		}
+		report.Storage = &storage
+		report.Postgres, err = postgres.Difference(before.postgres, after.postgres)
+		if err != nil {
+			return benchreport.Report{}, err
+		}
+	}
+	return report, nil
+}
+
+// verifyReplicaCounters checks each listener independently before combining diagnostic deltas.
+func verifyReplicaCounters(
+	before,
+	after []map[string]float64,
+	acknowledged []int64,
+	diagnostics bool,
+	output io.Writer,
+) (int64, map[string]float64, error) {
+	var committed int64
+	counters := make(map[string]float64)
+	for i, first := range before {
+		last := after[i]
+		count := int64(last[metrics.ReportCounter]) - int64(first[metrics.ReportCounter])
+		if count != acknowledged[i] || count <= 0 {
+			return 0, nil, fmt.Errorf(
+				"replica %d committed count %d differs from HTTP acknowledgements or received no traffic (%d)",
+				i+1,
+				count,
+				acknowledged[i],
+			)
+		}
+		deltas, err := metrics.Deltas(first, last)
+		if err != nil {
+			return 0, nil, err
+		}
+		if diagnostics {
+			if err := metrics.RequireDiagnostics(deltas); err != nil {
+				return 0, nil, err
+			}
+		}
+		for key, delta := range deltas {
+			counters[key] += delta
+		}
+		committed += count
+		_, _ = fmt.Fprintf(output, "Replica %d acknowledged and committed %d pings\n", i+1, count)
+	}
+	return committed, counters, nil
+}
+
+// newReport constructs a result only after successful acknowledgements and commits have been verified.
+func newReport(
+	config benchconfig.Config,
+	signals int,
+	measured *load.Result,
+	committed int64,
+	counters map[string]float64,
+) benchreport.Report {
+	return benchreport.Report{
+		SchemaVersion:           benchreport.SchemaVersion,
+		ReplicaAcknowledgements: measured.Replicas,
+		Revision:                config.Revision,
+		Workload: benchreport.Workload{
+			Signals:             signals,
+			OutageSignals:       config.Outage.Signals,
+			Concurrency:         config.Workload.Concurrency,
+			Duration:            config.Workload.Duration,
+			Warmup:              config.Workload.Warmup,
+			DatabaseConnections: config.Database.Connections,
+			PostgresImage:       config.Database.Image,
+			Platform:            runtime.GOOS + "/" + runtime.GOARCH,
+		},
+		ElapsedSeconds: measured.Elapsed.Seconds(),
+		Successful:     measured.Successful,
+		Failed:         measured.Failed(),
+		Committed:      committed,
+		PingsPerSecond: float64(measured.Successful) / measured.Elapsed.Seconds(),
+		LatencyMillis: map[string]float64{
+			"p50": measured.PercentileMillis(50),
+			"p95": measured.PercentileMillis(95),
+			"p99": measured.PercentileMillis(99),
+		},
+		Counters: counters,
+	}
+}

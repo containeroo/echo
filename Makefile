@@ -220,6 +220,7 @@ BENCH_SIGNALS ?= 10000
 BENCH_CONCURRENCY ?= 64
 BENCH_DURATION ?= 30s
 BENCH_WARMUP ?= 5s
+BENCH_REPLICAS ?= 1
 BENCH_DB_CONNECTIONS ?= 32
 BENCH_POSTGRES_IMAGE ?= postgres:19
 BENCH_WAL_COMPRESSION ?=
@@ -244,6 +245,7 @@ benchmark-ping benchmark-scheduler:
 		BENCH_CONCURRENCY="$(BENCH_CONCURRENCY)" \
 		BENCH_DURATION="$(BENCH_DURATION)" \
 		BENCH_WARMUP="$(BENCH_WARMUP)" \
+		BENCH_REPLICAS="$(BENCH_REPLICAS)" \
 		BENCH_DB_CONNECTIONS="$(BENCH_DB_CONNECTIONS)" \
 		BENCH_POSTGRES_IMAGE="$(BENCH_POSTGRES_IMAGE)" \
 		BENCH_WAL_COMPRESSION="$(BENCH_WAL_COMPRESSION)" \
@@ -252,11 +254,11 @@ benchmark-ping benchmark-scheduler:
 		BENCH_OUTPUT="$(BENCH_OUTPUT)" \
 		BENCH_OUTAGE_SIGNALS="$(BENCH_OUTAGE)" \
 		BENCH_EXPECTED_BATCH_SIZE="$(BENCH_EXPECTED_BATCH_SIZE)" \
-		sh test/benchmark.sh
+		sh test/benchmark/run.sh
 
 .PHONY: benchmark-compare
 benchmark-compare: ## Compare two verified benchmark JSON reports.
-	go run ./test/benchmark/compare --baseline "$(BASELINE)" --candidate "$(CANDIDATE)"
+	go run ./test/benchmark/cmd/compare --baseline "$(BASELINE)" --candidate "$(CANDIDATE)"
 
 ##@ Assets
 

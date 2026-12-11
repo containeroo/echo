@@ -11,7 +11,6 @@ import (
 
 	"github.com/containeroo/tinyflags"
 
-	"github.com/containeroo/echo/test/benchmark/internal/benchmark"
 	"github.com/containeroo/echo/test/benchmark/internal/cli"
 )
 
@@ -30,7 +29,7 @@ func Run(ctx context.Context, args []string, version string, stdout, stderr io.W
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	if err := benchmark.Run(ctx, config, stdout); err != nil {
+	if err := RunBenchmark(ctx, config, stdout); err != nil {
 		_, _ = fmt.Fprintln(stderr, err)
 		return err
 	}

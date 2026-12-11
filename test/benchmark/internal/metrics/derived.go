@@ -1,0 +1,65 @@
+// Package metrics reads and evaluates benchmark counters.
+package metrics
+
+// Derived describes a scaled ratio of two observed counters.
+type Derived struct {
+	// Label identifies the ratio in text reports.
+	Label string
+	// Numerator identifies the accumulated counter.
+	Numerator string
+	// Denominator identifies the observation count or total.
+	Denominator string
+	// Scale converts seconds to milliseconds or a fraction to percent.
+	Scale float64
+}
+
+var (
+	// PoolAcquisition measures mean database pool acquisition latency.
+	PoolAcquisition = Derived{
+		Label:       "Mean pool acquisition (ms)",
+		Numerator:   "echo_db_pool_acquire_duration_seconds_total",
+		Denominator: "echo_db_pool_acquires_total",
+		Scale:       1000,
+	}
+	// PoolContention measures the proportion of successful acquisitions that encountered an empty pool.
+	PoolContention = Derived{
+		Label:       "Successful acquires encountering empty pool (%)",
+		Numerator:   "echo_db_pool_empty_acquires_total",
+		Denominator: "echo_db_pool_acquires_total",
+		Scale:       100,
+	}
+	// SchedulerCycle measures mean scheduler cycle time.
+	SchedulerCycle = Derived{
+		Label:       "Mean scheduler cycle (ms)",
+		Numerator:   "echo_scheduler_cycle_duration_seconds_sum",
+		Denominator: "echo_scheduler_cycle_duration_seconds_count",
+		Scale:       1000,
+	}
+	// SchedulerDeadline measures mean next-deadline lookup time.
+	SchedulerDeadline = Derived{
+		Label:       "Mean scheduler deadline lookup (ms)",
+		Numerator:   "echo_scheduler_deadline_query_duration_seconds_sum",
+		Denominator: "echo_scheduler_deadline_query_duration_seconds_count",
+		Scale:       1000,
+	}
+	// WALFullPageImages measures the proportion of WAL bytes attributable to full-page images.
+	WALFullPageImages = Derived{
+		Label:       "WAL full-page image bytes (%)",
+		Numerator:   "wal_fpi_bytes",
+		Denominator: "wal_bytes",
+		Scale:       100,
+	}
+	// HOTUpdates measures the proportion of updates that did not require index maintenance.
+	HOTUpdates = Derived{
+		Label:       "HOT updates (%)",
+		Numerator:   "n_tup_hot_upd",
+		Denominator: "n_tup_upd",
+		Scale:       100,
+	}
+)
+
+// Value calculates the ratio when both counters exist and the denominator is positive.
+func (d Derived) Value(counters map[string]float64) (float64, bool) {
+	ratio, ok := Ratio(counters, d.Numerator, d.Denominator)
+	return ratio * d.Scale, ok
+}

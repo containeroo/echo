@@ -2,10 +2,13 @@
 package cli
 
 import (
+	"errors"
+	"strings"
+
 	appkitconfig "github.com/containeroo/appkit/config"
 	"github.com/containeroo/tinyflags"
 
-	"github.com/containeroo/echo/test/benchmark/internal/benchmark"
+	benchconfig "github.com/containeroo/echo/test/benchmark/internal/config"
 )
 
 const (
@@ -18,58 +21,128 @@ const (
 )
 
 // Parse registers and parses the benchmark configuration.
-func Parse(args []string, version string) (config benchmark.Config, err error) {
+func Parse(args []string, version string) (config benchconfig.Config, err error) {
 	tf := appkitconfig.NewFlagSet("echo-benchmark", "ECHO_BENCHMARK", version)
 	tf.SectionOrder(sectionConnection, sectionWorkload, sectionDiagnostics)
 	tf.NoPositional()
 
-	registerConnectionFlags(tf, &config)
+	var endpoints connectionFlags
+	registerConnectionFlags(tf, &endpoints)
 	registerWorkloadFlags(tf, &config)
-	registerDiagnosticsFlags(tf, &config)
-	tf.Validate(config.Validate)
+	registerDiagnosticsFlags(tf, &config, &endpoints)
+	tf.Validate(func() error {
+		var err error
+		config.Replicas, err = endpoints.replicas()
+		if err != nil {
+			return err
+		}
+		return config.Validate()
+	})
 
 	if err := tf.Parse(args); err != nil {
-		return benchmark.Config{}, err
+		return benchconfig.Config{}, err
 	}
 	return config, nil
 }
 
 // registerConnectionFlags binds the application and management endpoints.
-func registerConnectionFlags(tf *tinyflags.FlagSet, config *benchmark.Config) {
-	tf.StringVar(&config.URL, "url", "", "Echo application URL").
+func registerConnectionFlags(tf *tinyflags.FlagSet, endpoints *connectionFlags) {
+	tf.StringVar(&endpoints.urls, "url", "", "Comma-separated Echo application URLs").
 		Section(sectionConnection).
 		Required()
 
-	tf.StringVar(&config.MetricsURL, "metrics-url", "", "Echo metrics URL").
+	tf.StringVar(&endpoints.metricsURLs, "metrics-url", "", "Matching comma-separated Echo metrics URLs").
 		Section(sectionConnection).
 		Required()
 }
 
 // registerWorkloadFlags binds the signal population, concurrency and phase durations.
-func registerWorkloadFlags(tf *tinyflags.FlagSet, config *benchmark.Config) {
-	tf.StringVar(&config.IDsFile, "ids", "", "File containing benchmark signal UUIDs").
+func registerWorkloadFlags(tf *tinyflags.FlagSet, config *benchconfig.Config) {
+	tf.StringVar(&config.Workload.IDsFile, "ids", "", "File containing benchmark signal UUIDs").
 		Section(sectionWorkload).
 		Required()
 
-	tf.IntVar(&config.Concurrency, "concurrency", benchmark.DefaultConcurrency, "Concurrent HTTP requests").
+	tf.IntVar(&config.Workload.Concurrency, "concurrency", benchconfig.DefaultConcurrency, "Concurrent HTTP requests").
 		Section(sectionWorkload)
 
-	tf.IntVar(&config.OutageSignals, "outage-signals", 0, "Additional signals made overdue during measurement").Section(sectionWorkload)
+	tf.IntVar(
+		&config.Outage.Signals,
+		"outage-signals",
+		0,
+		"Additional signals made overdue during measurement",
+	).Section(sectionWorkload)
 
-	tf.DurationVar(&config.Duration, "duration", benchmark.DefaultDuration, "Measurement duration").
+	tf.DurationVar(&config.Workload.Duration, "duration", benchconfig.DefaultDuration, "Measurement duration").
 		Section(sectionWorkload)
 
-	tf.DurationVar(&config.Warmup, "warmup", benchmark.DefaultWarmup, "Warmup duration").
+	tf.DurationVar(&config.Workload.Warmup, "warmup", benchconfig.DefaultWarmup, "Warmup duration").
 		Section(sectionWorkload)
 }
 
 // registerDiagnosticsFlags binds optional Docker diagnostics and the JSON output destination.
-func registerDiagnosticsFlags(tf *tinyflags.FlagSet, config *benchmark.Config) {
-	tf.IntVar(&config.ExpectedBatchSize, "expected-batch-size", 0, "Verify minimum scheduler processing calls for this batch size (zero disables)").Section(sectionDiagnostics)
+func registerDiagnosticsFlags(tf *tinyflags.FlagSet, config *benchconfig.Config, endpoints *connectionFlags) {
+	tf.IntVar(
+		&config.Outage.ExpectedBatchSize,
+		"expected-batch-size",
+		0,
+		"Verify minimum scheduler processing calls for this batch size (zero disables)",
+	).Section(sectionDiagnostics)
 	tf.StringVar(&config.OutputFile, "output", "", "Write verified JSON results to this file").Section(sectionDiagnostics)
-	tf.StringVar(&config.EchoContainer, "echo-container", "", "Disposable Echo container name").Section(sectionDiagnostics)
-	tf.StringVar(&config.PostgresContainer, "postgres-container", "", "Disposable PostgreSQL container name").Section(sectionDiagnostics)
-	tf.IntVar(&config.DatabaseConnections, "database-connections", 0, "Configured database pool limit (metadata)").Section(sectionDiagnostics)
-	tf.StringVar(&config.PostgresImage, "postgres-image", "", "PostgreSQL image (metadata)").Section(sectionDiagnostics)
+	tf.StringVar(
+		&endpoints.containers,
+		"echo-container",
+		"",
+		"Matching comma-separated Echo container names",
+	).Section(sectionDiagnostics)
+	tf.StringVar(
+		&config.Database.Container,
+		"postgres-container",
+		"",
+		"Disposable PostgreSQL container name",
+	).Section(sectionDiagnostics)
+	tf.IntVar(
+		&config.Database.Connections,
+		"database-connections",
+		0,
+		"Total database pool limit across replicas (metadata)",
+	).Section(sectionDiagnostics)
+	tf.StringVar(&config.Database.Image, "postgres-image", "", "PostgreSQL image (metadata)").Section(sectionDiagnostics)
 	tf.StringVar(&config.Revision, "revision", "", "Echo source revision (metadata)").Section(sectionDiagnostics)
+}
+
+// connectionFlags holds the external comma-separated input until parsing finishes.
+type connectionFlags struct {
+	// urls lists application listeners.
+	urls string
+	// metricsURLs lists corresponding management endpoints.
+	metricsURLs string
+	// containers lists optional corresponding Docker container names.
+	containers string
+}
+
+// replicas converts positional CLI lists into matched replica configurations once.
+func (f connectionFlags) replicas() ([]benchconfig.Replica, error) {
+	urls := strings.Split(f.urls, ",")
+	metrics := strings.Split(f.metricsURLs, ",")
+	containers := make([]string, len(urls))
+	if f.containers != "" {
+		containers = strings.Split(f.containers, ",")
+		for _, container := range containers {
+			if container == "" {
+				return nil, errors.New("replica endpoints must be distinct and nonempty")
+			}
+		}
+	}
+	if len(urls) != len(metrics) || len(urls) != len(containers) {
+		return nil, errors.New("each replica requires matching application, metrics and optional Docker endpoints")
+	}
+	replicas := make([]benchconfig.Replica, len(urls))
+	for i, url := range urls {
+		replicas[i] = benchconfig.Replica{
+			URL:        url,
+			MetricsURL: metrics[i],
+			Container:  containers[i],
+		}
+	}
+	return replicas, nil
 }

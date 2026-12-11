@@ -85,20 +85,41 @@ make benchmark-ping BENCH_SIGNALS=100000 BENCH_CONCURRENCY=64 BENCH_DURATION=60s
 make benchmark-ping BENCH_SIGNALS=1000000 BENCH_CONCURRENCY=128 BENCH_DURATION=60s
 ```
 
-| Variable | Default | Purpose |
-| --- | --- | --- |
-| `BENCH_SIGNALS` | `10000` | Number of healthy signals, 1–1000000 |
-| `BENCH_CONCURRENCY` | `64` | Concurrent HTTP clients, 1–4096 |
-| `BENCH_DURATION` | `30s` | Measured admission window, Go duration |
-| `BENCH_WARMUP` | `5s` | Unmeasured warmup, Go duration (0s disables) |
-| `BENCH_DB_CONNECTIONS` | `32` | Echo database pool limit, 4–90 |
-| `BENCH_POSTGRES_IMAGE` | `postgres:19` | PostgreSQL image used for the disposable database |
-| `BENCH_WAL_COMPRESSION` | Empty (server default) | `off`, `on`, `pglz`, `lz4` or `zstd` (if supported by the image) |
-| `BENCH_MAX_WAL_SIZE` | Empty (server default) | PostgreSQL `max_wal_size`, e.g. `4GB` |
-| `BENCH_CHECKPOINT_TIMEOUT` | Empty (server default) | PostgreSQL `checkpoint_timeout`, e.g. `15min` |
-| `BENCH_OUTPUT` | Empty | Optional JSON result file (written only after verification succeeds) |
+### Compare one and two Echo replicas
 
-The Go load generator uses the same Tinyflags and AppKit flag setup as Echo. Run `go run ./test/benchmark --help` to inspect its standalone options. The Makefile and script supply the required URLs and seeded IDs automatically.
+`BENCH_REPLICAS` defaults to one. All replicas share a disposable PostgreSQL instance. `BENCH_DB_CONNECTIONS` is the total application pool budget and must divide evenly across replicas, with at least four connections per replica. Each client worker rotates through the application listeners and chooses a signal independently. The report verifies each listener's acknowledgements against its committed ping counter and checks the combined total against the change in successful execution rows in PostgreSQL. Database counts run outside the timed load window.
+
+```sh
+for concurrency in 32 64 128; do
+  for replicas in 1 2; do
+    make benchmark-ping BENCH_REPLICAS="$replicas" BENCH_DB_CONNECTIONS=32 \
+      BENCH_SIGNALS=1000000 BENCH_CONCURRENCY="$concurrency" \
+      BENCH_WARMUP=30s BENCH_DURATION=180s \
+      BENCH_WAL_COMPRESSION=lz4 BENCH_MAX_WAL_SIZE=4GB \
+      BENCH_OUTPUT="ping-r${replicas}-c${concurrency}.json" || exit 1
+  done
+  make benchmark-compare BASELINE="ping-r1-c${concurrency}.json" CANDIDATE="ping-r2-c${concurrency}.json" || exit 1
+done
+```
+
+Keep Docker's CPU and memory allocation fixed. Compare committed throughput and p99 at equal concurrency, then repeat the most promising pair three times with distinct output names and alternate the run order. JSON `replica_acknowledgements` follows listener order. The `echo` resource entry covers the whole application, and multi-replica runs also expose each container separately. PostgreSQL resource and storage measurements cover the shared database once.
+
+To isolate contention between the scheduler and an in-flight ping, run `go test -v ./internal/postgres -run '^TestSchedulerDuringInFlightPing$' -count=1` with `ECHO_TEST_DATABASE_URL` pointing at a test database. It holds a ping immediately before commit, observes whether other deadlines have committed while the scheduler waits, then releases the ping and checks the unrelated signals.
+
+| Variable                   | Default                | Purpose                                                              |
+| -------------------------- | ---------------------- | -------------------------------------------------------------------- |
+| `BENCH_SIGNALS`            | `10000`                | Number of healthy signals, 1–1000000                                 |
+| `BENCH_CONCURRENCY`        | `64`                   | Concurrent HTTP clients, 1–4096                                      |
+| `BENCH_DURATION`           | `30s`                  | Measured admission window, Go duration                               |
+| `BENCH_WARMUP`             | `5s`                   | Unmeasured warmup, Go duration (0s disables)                         |
+| `BENCH_DB_CONNECTIONS`     | `32`                   | Echo database pool limit, 4–90                                       |
+| `BENCH_POSTGRES_IMAGE`     | `postgres:19`          | PostgreSQL image used for the disposable database                    |
+| `BENCH_WAL_COMPRESSION`    | Empty (server default) | `off`, `on`, `pglz`, `lz4` or `zstd` (if supported by the image)     |
+| `BENCH_MAX_WAL_SIZE`       | Empty (server default) | PostgreSQL `max_wal_size`, e.g. `4GB`                                |
+| `BENCH_CHECKPOINT_TIMEOUT` | Empty (server default) | PostgreSQL `checkpoint_timeout`, e.g. `15min`                        |
+| `BENCH_OUTPUT`             | Empty                  | Optional JSON result file (written only after verification succeeds) |
+
+The Go load generator uses the same Tinyflags and AppKit flag setup as Echo. Run `go run ./test/benchmark/cmd/benchmark --help` to inspect its standalone options. The Makefile and `test/benchmark/run.sh` supply the required URLs and seeded IDs automatically. The comparison command is available at `go run ./test/benchmark/cmd/compare --help`. Both commands share the verified report schema, while measurement and comparison are separate packages.
 
 The Go load generator reuses HTTP connections, selects seeded permanent UUIDs uniformly with a fixed pseudorandom seed, stops admitting requests at the phase deadline and drains outstanding requests. It measures successful pings per second using the full measured elapsed time, including drain, and reports p50/p95/p99 successful-response latency (rounded up to milliseconds), error counts and the equivalent daily rate. It checks the increase in `echo_signal_reports_total{kind="ping"}` against the measured HTTP acknowledgements and fails on any request error, missing metrics, or mismatch. The counter is sampled outside the measured interval. Database growth and WAL generation now exclude warmup but include background work and the boundary scrapes. They are reported in bytes and bytes per successful ping. Pool acquisition and scheduler counters are sampled at the boundaries; the differences include the diagnostic queries themselves. Docker statistics are sampled approximately every two seconds during the measured run, reporting mean sampled CPU percentage and peak sampled CPU and memory, not exact peaks or CPU-time integrals. Very short runs may finish before a sample is available. Seeding, image build and startup are excluded from throughput.
 
@@ -211,7 +232,7 @@ The generated files are:
 | File                         | Content                                                                  |
 | ---------------------------- | ------------------------------------------------------------------------ |
 | `dashboard.png`              | Active, running, missing, waiting and paused example signals             |
-| `signal-overview.png`        | Health, availability, ping URLs and configuration link                    |
+| `signal-overview.png`        | Health, availability, ping URLs and configuration link                   |
 | `signal-configuration.png`   | Signal editor with runtime monitoring and failure messages enabled       |
 | `signal-executions.png`      | Runtime chart, statistics and an expanded failure message (7-day window) |
 | `signal-activity.png`        | Operational events and a stored failure diagnostic                       |
