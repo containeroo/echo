@@ -29,12 +29,20 @@ test("copy secret references and inspect scoped receiver usage", async ({
   for (const { apiPath, receiver } of scopes) {
     const created = await page.request.post(`/api/v1${apiPath}/secrets`, {
       headers,
-      data: { name: "token", source: "encrypted", value: "private-fixture-value" },
+      data: {
+        name: "token",
+        source: "encrypted",
+        value: "private-fixture-value",
+      },
     });
     expect(created.status()).toBe(201);
     const unused = await page.request.post(`/api/v1${apiPath}/secrets`, {
       headers,
-      data: { name: "unused", source: "encrypted", value: "unused-fixture-value" },
+      data: {
+        name: "unused",
+        source: "encrypted",
+        value: "unused-fixture-value",
+      },
     });
     expect(unused.status()).toBe(201);
     const saved = await page.request.post(`/api/v1${apiPath}/receivers`, {
@@ -71,7 +79,9 @@ test("copy secret references and inspect scoped receiver usage", async ({
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
       "${token}",
     );
-    await row.getByRole("button", { name: "View receivers using token" }).click();
+    await row
+      .getByRole("button", { name: "View receivers using token" })
+      .click();
     const dialog = page.getByRole("dialog", { name: "Receivers using token" });
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole("link")).toHaveCount(1);
@@ -97,7 +107,12 @@ test("protect an edited secret from reset actions", async ({
 }) => {
   const created = await page.request.post("/groups/infrastructure/secrets", {
     headers: { Origin: stack.origin, Accept: "application/json" },
-    form: { operation: "create-inline", name: "draft-token", source: "encrypted", value: "stored-fixture-value" },
+    form: {
+      operation: "create-inline",
+      name: "draft-token",
+      source: "encrypted",
+      value: "stored-fixture-value",
+    },
   });
   expect(created.status()).toBe(204);
   await page.goto("/groups/infrastructure/secrets");
@@ -128,7 +143,7 @@ test("validate environment bindings using the shared policy", async ({
   dashboard: _dashboard,
 }) => {
   let policyRequests = 0;
-  await page.route("**/api/secrets/environment-policy", async route => {
+  await page.route("**/api/secrets/environment-policy", async (route) => {
     policyRequests++;
     const response = await route.fetch();
     const policy = await response.json();
@@ -166,7 +181,12 @@ test("validate environment bindings using the shared policy", async ({
     await expect(feedback).toHaveText("This environment variable is reserved.");
     await value.fill("ECHO__SECRET_");
     await expect(feedback).toContainText("after the allowed prefix");
-    for (const name of ["ECHO__SECRET_TOKEN", "ECHO__SECRET__TOKEN", "ECHO__SECRET___TOKEN", "ECHO__SECRET__"]) {
+    for (const name of [
+      "ECHO__SECRET_TOKEN",
+      "ECHO__SECRET__TOKEN",
+      "ECHO__SECRET___TOKEN",
+      "ECHO__SECRET__",
+    ]) {
       await value.fill(name);
       await expect(feedback).toBeHidden();
       await expect(value).not.toHaveAttribute("aria-invalid", "true");
@@ -176,29 +196,52 @@ test("validate environment bindings using the shared policy", async ({
     await source.selectOption("encrypted");
     await value.fill("HOME");
     await expect(feedback).toBeHidden();
-    expect(await value.evaluate(node => (node as HTMLInputElement).checkValidity())).toBeTruthy();
+    expect(
+      await value.evaluate((node) =>
+        (node as HTMLInputElement).checkValidity(),
+      ),
+    ).toBeTruthy();
     await create.getByRole("button", { name: "Cancel" }).click();
-    await page.getByRole("dialog", { name: "Unsaved changes" }).getByRole("button", { name: "Discard changes" }).click();
+    await page
+      .getByRole("dialog", { name: "Unsaved changes" })
+      .getByRole("button", { name: "Discard changes" })
+      .click();
     await expect(create).toBeHidden();
 
-    await page.locator('[data-open-dialog="edit-secret-environment-binding"]').click();
+    await page
+      .locator('[data-open-dialog="edit-secret-environment-binding"]')
+      .click();
     const edit = page.locator("#edit-secret-environment-binding");
     await edit.getByRole("button", { name: "Show current binding" }).click();
     const binding = edit.locator('[name="value"]');
     await expect(binding).toHaveValue("WEBHOOK_TOKEN");
     await binding.fill("BROWSER_POLICY_TEST");
-    await expect(edit.locator("[data-environment-error]")).toContainText("reserved");
-    expect(await binding.evaluate(node => (node as HTMLInputElement).checkValidity())).toBeFalsy();
+    await expect(edit.locator("[data-environment-error]")).toContainText(
+      "reserved",
+    );
+    expect(
+      await binding.evaluate((node) =>
+        (node as HTMLInputElement).checkValidity(),
+      ),
+    ).toBeFalsy();
     await binding.fill("smtpPassword");
     await expect(edit.locator("[data-environment-error]")).toBeHidden();
     expect(policyRequests - requestsBefore).toBe(1);
     await edit.getByRole("button", { name: "Cancel" }).click();
-    await page.getByRole("dialog", { name: "Unsaved changes" }).getByRole("button", { name: "Discard changes" }).click();
+    await page
+      .getByRole("dialog", { name: "Unsaved changes" })
+      .getByRole("button", { name: "Discard changes" })
+      .click();
     await expect(edit).toBeHidden();
 
     const forbidden = await page.request.post(`${scope}/secrets`, {
       headers: { Origin: stack.origin, Accept: "application/json" },
-      form: { operation: "create-inline", name: "forbidden-binding", source: "env", value: "ECHO__DATABASE_URL" },
+      form: {
+        operation: "create-inline",
+        name: "forbidden-binding",
+        source: "env",
+        value: "ECHO__DATABASE_URL",
+      },
     });
     expect(forbidden.status()).toBe(400);
   }

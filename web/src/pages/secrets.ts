@@ -12,7 +12,12 @@ export function initSecrets(): void {
     const source = optional(form, "[data-secret-source]", HTMLSelectElement);
     const field = required(form, '[name="value"]', HTMLInputElement);
     if (source && field) {
-      const validateBinding = bindEnvironmentPolicy(form, field, source.dataset.environmentPolicyUrl, () => source.value === "env");
+      const validateBinding = bindEnvironmentPolicy(
+        form,
+        field,
+        source.dataset.environmentPolicyUrl,
+        () => source.value === "env",
+      );
       const updateSource = () => {
         field.type = source.value === "encrypted" ? "password" : "text";
         const label = required(form, "[data-secret-value-label]", HTMLElement);
@@ -41,7 +46,10 @@ export function initSecrets(): void {
           options[source.value as keyof typeof options] ?? options.encrypted;
         validateBinding();
       };
-      source.addEventListener("change", () => { field.value = ""; updateSource(); });
+      source.addEventListener("change", () => {
+        field.value = "";
+        updateSource();
+      });
       form.addEventListener("editor-discard", updateSource);
     }
     form.closest("dialog")?.addEventListener("close", () => {
@@ -71,7 +79,12 @@ export function initSecrets(): void {
     const hint = required(form, "[data-secret-edit-hint]", HTMLElement);
     const initialHint = hint.textContent;
     let pending: AbortController | undefined;
-    const validateBinding = bindEnvironmentPolicy(form, field, form.dataset.environmentPolicyUrl, () => true);
+    const validateBinding = bindEnvironmentPolicy(
+      form,
+      field,
+      form.dataset.environmentPolicyUrl,
+      () => true,
+    );
 
     const reset = () => {
       pending?.abort();

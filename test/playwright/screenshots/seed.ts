@@ -39,7 +39,10 @@ async function seedHistory(stack: EchoStack): Promise<void> {
 }
 
 // Populate richer screenshot examples without changing the ordinary E2E fixtures.
-export async function seedScreenshots(page: Page, stack: EchoStack): Promise<void> {
+export async function seedScreenshots(
+  page: Page,
+  stack: EchoStack,
+): Promise<void> {
   await setup(page, stack);
   await seed(page, stack);
   await configureSignal(page, "Database backup", "2h");
@@ -63,10 +66,14 @@ export async function seedScreenshots(page: Page, stack: EchoStack): Promise<voi
   await openSignal(page, "Certificate renewal");
   await page.getByLabel("Pause duration").selectOption("ping");
   await page.getByRole("button", { name: "Pause", exact: true }).click();
-  await expect(page.locator(".signal-detail-title .status")).toHaveText("Paused");
+  await expect(page.locator(".signal-detail-title .status")).toHaveText(
+    "Paused",
+  );
 
   await page.goto("/", { waitUntil: "load" });
-  await expect(page.locator("#signal-status tbody tr[data-status]")).toHaveCount(6);
+  await expect(
+    page.locator("#signal-status tbody tr[data-status]"),
+  ).toHaveCount(6);
   for (const [name, count] of Object.entries({
     total: 6,
     active: 3,
@@ -74,10 +81,14 @@ export async function seedScreenshots(page: Page, stack: EchoStack): Promise<voi
     waiting: 1,
     paused: 1,
   })) {
-    await expect(page.locator(`[data-count="${name}"]`)).toHaveText(String(count));
+    await expect(page.locator(`[data-count="${name}"]`)).toHaveText(
+      String(count),
+    );
   }
   const running = page.locator("#signal-status tbody tr").filter({
     has: page.getByRole("link", { name: "Search index", exact: true }),
   });
-  await expect(running.locator(".execution-running")).toContainText("1 running");
+  await expect(running.locator(".execution-running")).toContainText(
+    "1 running",
+  );
 }

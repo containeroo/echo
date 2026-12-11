@@ -230,7 +230,9 @@ export function initHistory(): void {
 export function initRunElapsed(): void {
   // Requery elements on each tick because the dashboard replaces its rows during refresh.
   function update(): void {
-    for (const time of document.querySelectorAll<HTMLTimeElement>("time[data-run-elapsed]")) {
+    for (const time of document.querySelectorAll<HTMLTimeElement>(
+      "time[data-run-elapsed]",
+    )) {
       const started = Date.parse(time.dateTime);
       if (!Number.isFinite(started)) continue;
       const seconds = Math.max(0, Math.floor((Date.now() - started) / 1000));

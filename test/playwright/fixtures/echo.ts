@@ -16,7 +16,12 @@ export const test = base.extend<{
   registration: [true, { option: true }],
   stack: [
     async ({ authMode, registration }, use, testInfo) => {
-      await withEchoStack(use, authMode, registration, () => testInfo.status !== testInfo.expectedStatus);
+      await withEchoStack(
+        use,
+        authMode,
+        registration,
+        () => testInfo.status !== testInfo.expectedStatus,
+      );
     },
     { timeout: STACK_FIXTURE_TIMEOUT_MS },
   ],

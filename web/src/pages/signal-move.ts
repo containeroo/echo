@@ -116,4 +116,3 @@ export function initSignalMove(): void {
     true,
   );
 }
-

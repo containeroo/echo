@@ -17,21 +17,37 @@ let policyRequest: Promise<EnvironmentPolicy | undefined> | undefined;
 
 // Check the element types of a policy list.
 function strings(value: unknown): value is string[] {
-  return Array.isArray(value) && value.every(item => typeof item === "string");
+  return (
+    Array.isArray(value) && value.every((item) => typeof item === "string")
+  );
 }
 
 // Reject unexpected policy responses rather than guessing the server's rules.
 function decodePolicy(value: unknown): EnvironmentPolicy | undefined {
   const policy = object(value);
   if (!policy) return undefined;
-  if (typeof policy.initial_characters !== "string" || typeof policy.characters !== "string")
+  if (
+    typeof policy.initial_characters !== "string" ||
+    typeof policy.characters !== "string"
+  )
     return undefined;
-  if (typeof policy.max_length !== "number" || !Number.isSafeInteger(policy.max_length) || policy.max_length <= 0)
+  if (
+    typeof policy.max_length !== "number" ||
+    !Number.isSafeInteger(policy.max_length) ||
+    policy.max_length <= 0
+  )
     return undefined;
-  if (!strings(policy.reserved_names) || !strings(policy.reserved_prefixes) || !strings(policy.allowed_prefixes))
+  if (
+    !strings(policy.reserved_names) ||
+    !strings(policy.reserved_prefixes) ||
+    !strings(policy.allowed_prefixes)
+  )
     return undefined;
 
-  if (typeof policy.reserved_prefix_message !== "string" || !policy.reserved_prefix_message)
+  if (
+    typeof policy.reserved_prefix_message !== "string" ||
+    !policy.reserved_prefix_message
+  )
     return undefined;
 
   return {
@@ -65,14 +81,22 @@ function loadPolicy(url: string): Promise<EnvironmentPolicy | undefined> {
 }
 
 // Evaluate the supplied ASCII name and namespace rules without hardcoded restrictions.
-export function environmentBindingError(policy: EnvironmentPolicy, name: string): string {
-  if (!validName(policy, name)) return "Enter a valid environment variable name.";
+export function environmentBindingError(
+  policy: EnvironmentPolicy,
+  name: string,
+): string {
+  if (!validName(policy, name))
+    return "Enter a valid environment variable name.";
 
   const normalized = name.toUpperCase();
-  if (policy.reserved_names.includes(normalized)) return "This environment variable is reserved.";
-  if (policy.allowed_prefixes.includes(normalized)) return "Enter a name after the allowed prefix.";
-  if (policy.allowed_prefixes.some(prefix => normalized.startsWith(prefix))) return "";
-  if (policy.reserved_prefixes.some(prefix => normalized.startsWith(prefix))) return policy.reserved_prefix_message;
+  if (policy.reserved_names.includes(normalized))
+    return "This environment variable is reserved.";
+  if (policy.allowed_prefixes.includes(normalized))
+    return "Enter a name after the allowed prefix.";
+  if (policy.allowed_prefixes.some((prefix) => normalized.startsWith(prefix)))
+    return "";
+  if (policy.reserved_prefixes.some((prefix) => normalized.startsWith(prefix)))
+    return policy.reserved_prefix_message;
 
   return "";
 }
@@ -83,7 +107,9 @@ function validName(policy: EnvironmentPolicy, name: string): boolean {
   if (!first || name.length > policy.max_length) return false;
   if (!policy.initial_characters.includes(first)) return false;
 
-  return Array.from(name).every(character => policy.characters.includes(character));
+  return Array.from(name).every((character) =>
+    policy.characters.includes(character),
+  );
 }
 
 // Bind native form validation and immediate feedback to the shared policy.
@@ -112,7 +138,8 @@ export function bindEnvironmentPolicy(
         error = "Loading environment binding rules…";
         message = error;
       } else {
-        message = "Unable to load binding rules. Echo will validate the binding when saving.";
+        message =
+          "Unable to load binding rules. Echo will validate the binding when saving.";
       }
     }
 
@@ -130,7 +157,7 @@ export function bindEnvironmentPolicy(
 
   field.addEventListener("input", refresh);
   form.addEventListener("editor-discard", refresh);
-  void loadPolicy(url).then(result => {
+  void loadPolicy(url).then((result) => {
     policy = result;
     loaded = true;
     refresh();

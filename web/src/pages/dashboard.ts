@@ -90,7 +90,12 @@ export function initDashboard(): void {
     const search = signalSearch.value.trim().toLowerCase();
     for (const row of rows) {
       const status = row.dataset.status;
-      if (status === "active" || status === "missing" || status === "waiting" || status === "paused")
+      if (
+        status === "active" ||
+        status === "missing" ||
+        status === "waiting" ||
+        status === "paused"
+      )
         counts[status]++; // summary counts cover all rows, regardless of search and pagination
       row.hidden =
         !(signalFilter === "all" || row.dataset.status === signalFilter) ||
