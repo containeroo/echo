@@ -30,11 +30,9 @@ test("navigate signal rows without intercepting controls or text selection", asy
     page.getByRole("dialog", { name: "Receiver notifications" }),
   ).toBeHidden();
 
-  await page
-    .context()
-    .grantPermissions(["clipboard-read", "clipboard-write"], {
-      origin: stack.origin,
-    });
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"], {
+    origin: stack.origin,
+  });
   const copy = row.getByRole("button", {
     name: "Copy ping URL for Database backup",
   });

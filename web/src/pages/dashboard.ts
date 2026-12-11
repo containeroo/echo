@@ -213,11 +213,13 @@ export function initDashboard(): void {
 
   // Preserve active controls and pending receiver edits across both sides of the fetch.
   function refreshBlocked(table: HTMLTableElement): boolean {
-    return document.hidden ||
+    return (
+      document.hidden ||
       table.contains(document.activeElement) ||
       (labelFilter !== null && document.activeElement === labelFilter) ||
       document.querySelector("dialog[open]") !== null ||
-      receiverControlsBusy();
+      receiverControlsBusy()
+    );
   }
 
   // Refresh only table bodies, preserving search, filters, and the focused control.

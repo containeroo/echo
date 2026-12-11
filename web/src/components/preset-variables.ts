@@ -299,7 +299,9 @@ function addReferenceMode(
       input.removeAttribute("name");
       stored.setAttribute("name", "var_value");
     }
-    toggle.textContent = reference ? "Use literal value" : "Use secret reference";
+    toggle.textContent = reference
+      ? "Use literal value"
+      : "Use secret reference";
     input.dispatchEvent(new Event("secret-input-refresh"));
   }
   toggle.addEventListener("click", () => {

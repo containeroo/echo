@@ -8,7 +8,11 @@ test("group and signal slugs preserve legacy bookmarks and ping URLs", async ({
 }) => {
   const groups = await page.request.get("/api/v1/groups");
   expect(groups.ok()).toBeTruthy();
-  const entries = (await groups.json()) as { id: string; slug: string; name: string }[];
+  const entries = (await groups.json()) as {
+    id: string;
+    slug: string;
+    name: string;
+  }[];
   const group = entries.find((entry) => entry.name === "Infrastructure");
   if (!group) throw new Error("Missing Infrastructure group");
   expect(group.slug).toBe("infrastructure");
