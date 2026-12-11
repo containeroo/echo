@@ -10,17 +10,6 @@ import (
 // MaxSlugLength keeps slugs short and disjoint from 36-character UUIDs.
 const MaxSlugLength = 32
 
-// ValidSlug accepts only short lowercase URL identifiers with alphanumeric ends.
-func ValidSlug(value string) bool {
-	if len(value) == 0 || len(value) > MaxSlugLength {
-		return false
-	}
-	if !ascii.IsLowerAlphanumeric(value[0]) || !ascii.IsLowerAlphanumeric(value[len(value)-1]) {
-		return false
-	}
-	return ascii.All(value, ascii.IsLowerAlphanumeric[byte], "-")
-}
-
 // SuggestSlug converts an arbitrary group name to an ASCII route identifier.
 func SuggestSlug(name string) string {
 	return SlugFromName(name, "group")
