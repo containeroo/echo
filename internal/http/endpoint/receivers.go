@@ -97,7 +97,7 @@ func loadReceiverEdit(repo receiverEditorQueries, p *Pages, w http.ResponseWrite
 	case err != nil:
 		p.failure(r, w, err, "Unable to load receiver settings.")
 	case receiver.Managed:
-		p.Problem(r, w, http.StatusForbidden, "Receiver is managed by configuration.")
+		canonicalResourceRedirect(p, w, r, scopePath(r)+"/receivers/"+receiver.ID)
 	default:
 		if canonicalResourceRedirect(p, w, r, scopePath(r)+"/receivers/"+receiver.PathIdentifier()+"/edit") {
 			return false

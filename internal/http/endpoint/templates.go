@@ -54,7 +54,7 @@ func pageNavigation(view pageView) (activeNav, workspaceContext string) {
 	switch data.Page {
 	case "dashboard", "signal-detail", "signal-form", "ping-token":
 		return "signals", ""
-	case "receivers":
+	case "receivers", "receiver-detail":
 		return scopedPageNavigation(data.Global, "receivers", "Instance / Global receivers")
 	case "secrets":
 		return scopedPageNavigation(data.Global, "secrets", "Instance / Global secrets")

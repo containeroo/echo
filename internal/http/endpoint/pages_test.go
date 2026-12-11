@@ -263,7 +263,7 @@ func TestSignalDetailOverview(t *testing.T) {
 	require.NoError(t, p.templates["signal-detail"].ExecuteTemplate(&body, "base", data))
 	require.Contains(t, body.String(), `data-copy="https://echo.example.com/echo/ping/backup"`)
 	require.Contains(t, body.String(), `data-copy="https://echo.example.com/echo/ping/signal-id"`)
-	require.Contains(t, body.String(), `href="/echo/groups/hq/receivers#receiver-receiver-id"`)
+	require.Contains(t, body.String(), `href="/echo/groups/hq/receivers/receiver-id"`)
 	require.Contains(t, body.String(), "Overdue · grace expired 13:38:54")
 	require.Contains(t, body.String(), "25.00% downtime")
 	require.NotContains(t, body.String(), `<th scope="col">Signal</th>`)

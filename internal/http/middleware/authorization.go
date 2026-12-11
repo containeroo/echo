@@ -69,7 +69,14 @@ func GroupScope(repo group.Repository, problem func(*http.Request, http.Response
 }
 
 // authorizeGroupRequest resolves a browser identifier before dispatching the UUID-scoped handler.
-func authorizeGroupRequest(repo group.Repository, problem func(*http.Request, http.ResponseWriter, int, string), required group.Role, next http.Handler, w http.ResponseWriter, r *http.Request) {
+func authorizeGroupRequest(
+	repo group.Repository,
+	problem func(*http.Request, http.ResponseWriter, int, string),
+	required group.Role,
+	next http.Handler,
+	w http.ResponseWriter,
+	r *http.Request,
+) {
 	user, _ := auth.CurrentUser(r)
 	if repo == nil {
 		problem(r, w, http.StatusServiceUnavailable, "Authorization unavailable.")
@@ -85,10 +92,12 @@ func authorizeGroupRequest(repo group.Repository, problem func(*http.Request, ht
 		problem(r, w, http.StatusServiceUnavailable, "Authorization unavailable.")
 		return
 	}
+
 	if !selected.Role.Allows(required) {
 		problem(r, w, http.StatusForbidden, "Group access denied.")
 		return
 	}
+
 	if canonicalGroupRedirect(w, r, selected) {
 		return
 	}
@@ -98,6 +107,7 @@ func authorizeGroupRequest(repo group.Repository, problem func(*http.Request, ht
 		GroupID:   selected.ID,
 		GroupSlug: selected.Slug,
 	})
+
 	next.ServeHTTP(w, r.WithContext(ctx))
 }
 
@@ -107,20 +117,25 @@ func canonicalGroupRedirect(w http.ResponseWriter, r *http.Request, selected gro
 	if selected.Slug == "" || r.PathValue("group") == selected.Slug || (r.Method != http.MethodGet && r.Method != http.MethodHead) {
 		return false
 	}
+
 	// Appkit strips the mount prefix and rewrites response locations.
 	remainder, ok := strings.CutPrefix(r.URL.EscapedPath(), "/groups/")
 	if !ok {
 		return false
 	}
 	_, suffix, hasSuffix := strings.Cut(remainder, "/")
+
 	destination := "/groups/" + selected.Slug
 	if hasSuffix {
 		destination += "/" + suffix
 	}
+
 	if r.URL.RawQuery != "" {
 		destination += "?" + r.URL.RawQuery
 	}
+
 	w.Header().Set("Cache-Control", "private, no-store")
 	http.Redirect(w, r, destination, http.StatusSeeOther)
+
 	return true
 }

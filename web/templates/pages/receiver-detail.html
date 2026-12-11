@@ -1,0 +1,30 @@
+{{define "content"}}
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow"><a href="{{.Prefix}}{{.ScopePath}}/receivers">Receivers</a></p>
+      <h1>{{.Receiver.Name}}</h1>
+      {{if .Receiver.Managed}}<p class="muted">{{template "ui-lock"}} Managed by configuration</p>{{end}}
+      {{with .Receiver.Description}}<p>{{.}}</p>{{end}}
+    </div>
+  </div>
+  <section class="panel overview-card signal-configuration" aria-label="Receiver configuration">
+    <h2>Configuration</h2>
+    <dl class="signal-configuration-list">
+      <div><dt>Type</dt><dd>{{if eq .Receiver.Kind "webhook"}}Webhook{{else}}Email{{end}}</dd></div>
+      <div><dt>Scope</dt><dd>{{if .Receiver.GroupID}}Group{{else}}Global{{end}}</dd></div>
+      <div><dt>Notify on</dt><dd>{{if not .Receiver.SkipMissing}}Missing{{if not .Receiver.SkipRestored}} · {{end}}{{end}}{{if not .Receiver.SkipRestored}}Signal restored{{end}}</dd></div>
+      {{with .Settings}}
+        {{if eq $.Receiver.Kind "webhook"}}
+          <div><dt>HTTP method</dt><dd>{{or .Method "POST"}}</dd></div>
+          <div><dt>Request signing</dt><dd>{{if .Signed}}Enabled{{else}}Disabled{{end}}</dd></div>
+          <div><dt>Accepted HTTP statuses</dt><dd>{{if .StatusCodes}}{{range .StatusCodes}}{{.}} {{end}}{{else}}2xx{{end}}</dd></div>
+          {{with .HeaderNames}}<div><dt>Header names</dt><dd>{{range .}}<code>{{.}}</code> {{end}}</dd></div>{{end}}
+        {{else}}
+          {{with .TLS}}<div><dt>SMTP transport security</dt><dd>{{.}}</dd></div>{{end}}
+        {{end}}
+        <div><dt>Title template</dt><dd>{{if .Title}}<pre>{{.Title}}</pre>{{else}}Default{{end}}</dd></div>
+        <div><dt>Body template</dt><dd>{{if .Body}}<pre>{{.Body}}</pre>{{else}}Default{{end}}</dd></div>
+      {{end}}
+    </dl>
+  </section>
+{{end}}

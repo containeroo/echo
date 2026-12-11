@@ -30,7 +30,7 @@ func TestDeclarativeResolvedRevision(t *testing.T) {
 	})
 	record := createSignal(t, s, ctx, signal.Record{
 		Title:             "Original signal",
-		Schedule:          signal.Schedule{ExpectedEvery: time.Hour},
+		ExpectedEvery:     time.Hour,
 		Receivers:         []string{receiver.ID},
 		DisabledReceivers: []string{receiver.ID},
 	})

@@ -22,11 +22,9 @@ func TestSharedSignalMutationSchedule(t *testing.T) {
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Jobs"))
 		m := signal.Record{
-			Title: "Backup",
-			Schedule: signal.Schedule{
-				Cron:     "0 2 * * *",
-				Timezone: "UTC",
-			},
+			Title:    "Backup",
+			Cron:     "0 2 * * *",
+			Timezone: "UTC",
 		}
 		m.ID = createSignal(t, s, ctx, m).ID
 		due, baseline := readMutationSchedule(t, s, ctx, m.ID)
@@ -127,11 +125,9 @@ func TestSharedResourceMutationAdoption(t *testing.T) {
 		},
 	})
 	m := createSignal(t, s, ctx, signal.Record{
-		Title: "Original signal",
-		Schedule: signal.Schedule{
-			ExpectedEvery: time.Hour,
-			GracePeriod:   5 * time.Minute,
-		},
+		Title:             "Original signal",
+		ExpectedEvery:     time.Hour,
+		GracePeriod:       5 * time.Minute,
 		Receivers:         []string{r.ID},
 		DisabledReceivers: []string{r.ID},
 	})
@@ -215,9 +211,9 @@ func TestSharedSignalMutationAssignments(t *testing.T) {
 		Settings: signal.ReceiverSettings{URL: "https://example.invalid/notify", Method: "POST"},
 	})
 	m := createSignal(t, s, ctx, signal.Record{
-		Title:     "Backup",
-		Schedule:  signal.Schedule{ExpectedEvery: time.Hour},
-		Receivers: []string{r.ID},
+		Title:         "Backup",
+		ExpectedEvery: time.Hour,
+		Receivers:     []string{r.ID},
 	})
 	require.NoError(t, s.Fail(ctx, m.ID, ""))
 	claim, err := s.ClaimDelivery(ctx)

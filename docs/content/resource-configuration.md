@@ -48,13 +48,13 @@ spec:
     channel: C0123456789
 ```
 
-| Stored revision | Supplied revision | Result |
-| --- | --- | --- |
-| None | None | Apply changed settings; otherwise no-op. |
-| None | Positive | Enable revision protection. |
-| Positive | Higher | Apply changes and advance revision, even if settings are unchanged. |
-| Positive | Same | No-op if effective settings are identical; otherwise reject. |
-| Positive | Lower or omitted | Reject. |
+| Stored revision | Supplied revision | Result                                                              |
+| --------------- | ----------------- | ------------------------------------------------------------------- |
+| None            | None              | Apply changed settings; otherwise no-op.                            |
+| None            | Positive          | Enable revision protection.                                         |
+| Positive        | Higher            | Apply changes and advance revision, even if settings are unchanged. |
+| Positive        | Same              | No-op if effective settings are identical; otherwise reject.        |
+| Positive        | Lower or omitted  | Reject.                                                             |
 
 Revisions are independent of one another. Once enabled for a resource, omitting its revision (including `null`) cannot disable protection. Any conflict rejects the complete reconciliation. Fingerprints include effective preset settings and metadata, referenced template contents and resolved signal ping-token digests; file moves and formatting alone do not change them. Increment only the affected versioned resources when their effective settings change. Roll back an unversioned resource by restoring its previous definition; roll back a versioned resource by publishing the previous definition with a higher revision.
 
@@ -123,14 +123,14 @@ spec:
 
 Echo uses the same built-in and custom preset catalog as the browser. A preset ID is resolved within the specified receiver type. Later `--template-directories` replace complete earlier presets with the same type and ID. An unknown or incompatible preset rejects the configuration. The selected preset's connection settings, response validation, templates, variable defaults and editor metadata are copied before applying resource overrides.
 
-| Field | Override behaviour |
-| --- | --- |
-| `icon`, connection strings, port | Omitted or `null` inherits; explicit empty strings and zero replace the inherited value and undergo normal validation. An empty icon selects the default receiver icon. |
-| `settings.headers` | Merge by case-insensitive header name. `{}` clears all inherited headers; a key with `null` removes that header. An empty string is an explicit header value. Case-only duplicate keys in one mapping are rejected. |
-| `vars` | Merge by exact key; `{}` clears inherited variables, `null` as a key's value removes it. Quote string values such as `'false'` and `'0'`. Values can contain scoped `${name}` references; preset types are checked after expansion. |
-| `settings.to` | Replaces the complete recipient list, including an explicit `[]`. |
-| `settings.response` | Replaces the complete response rule; `{}` clears the inherited rule and restores default HTTP success validation. |
-| `templates.title`, `templates.body` | Override each source independently; omission inherits. `inline: ''` resets that template to Echo's generic built-in default. |
+| Field                               | Override behaviour                                                                                                                                                                                                                  |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `icon`, connection strings, port    | Omitted or `null` inherits; explicit empty strings and zero replace the inherited value and undergo normal validation. An empty icon selects the default receiver icon.                                                             |
+| `settings.headers`                  | Merge by case-insensitive header name. `{}` clears all inherited headers; a key with `null` removes that header. An empty string is an explicit header value. Case-only duplicate keys in one mapping are rejected.                 |
+| `vars`                              | Merge by exact key; `{}` clears inherited variables, `null` as a key's value removes it. Quote string values such as `'false'` and `'0'`. Values can contain scoped `${name}` references; preset types are checked after expansion. |
+| `settings.to`                       | Replaces the complete recipient list, including an explicit `[]`.                                                                                                                                                                   |
+| `settings.response`                 | Replaces the complete response rule; `{}` clears the inherited rule and restores default HTTP success validation.                                                                                                                   |
+| `templates.title`, `templates.body` | Override each source independently; omission inherits. `inline: ''` resets that template to Echo's generic built-in default.                                                                                                        |
 
 For mappings, a `null` mapping itself is treated as omitted; use `{}` to clear it where supported. Explicit values are not a way to bypass required connection fields or preset variable validation. The existing receiver validator checks the complete resolved configuration without sending notifications or reading plaintext notification credentials.
 
@@ -183,7 +183,7 @@ spec:
     to:
       - ops@example.com
   vars:
-    title_prefix: '[Echo]'
+    title_prefix: "[Echo]"
 ```
 
 When authentication is required, set `settings.user` and `settings.password` using named secrets in the receiver's scope.
@@ -356,6 +356,8 @@ Reference the ConfigMap by name in the same Kustomize build; its content hash tr
 ## Ownership and adoption
 
 File-managed resources display a managed indicator in the Web UI and return `managed: true` in REST metadata. Browser and API callers, including administrators, cannot edit or delete managed configuration. Group membership management, independently created resources, receiver tests, signal reports, pauses, resumes and temporary receiver muting remain available.
+
+Open a managed receiver by name in the receiver list, or follow its link from a signal overview. Group viewers can inspect its scope, type and notification events. Users with settings access in the owning scope can also inspect message templates and delivery options. The read-only view shows webhook header names and signing status while keeping header values, signing keys and destination URLs hidden.
 
 To adopt an existing group, receiver or signal, provide its immutable UUID as `metadata.adopt-id`. A slug is not accepted. The existing resource must be unmanaged and belong to the declared scope. For example:
 

@@ -39,7 +39,7 @@
               <tr
                 data-table-search-value="{{.Name}} {{.Description}} {{.Kind}} {{if not .GroupID}}Global{{end}}"
                 id="receiver-{{.ID}}"
-                {{if and .CanEdit (not .Managed)}}data-clickable-row{{end}}
+                {{if or .CanEdit .Managed}}data-clickable-row{{end}}
               >
                 <td>
                   <div class="receiver-name">
@@ -47,11 +47,11 @@
                       class="receiver-display-icon"
                       aria-hidden="true"
                     >{{template "receiver-image" (receiverImageURL .Icon .ID $.Prefix (receiverFallback .Kind))}}</span>
-                    {{if and .CanEdit (not .Managed)}}
+                    {{if or .CanEdit .Managed}}
                       <a
                         class="receiver-label signal-name"
                         data-row-link
-                        href="{{$.Prefix}}{{$.ScopePath}}/receivers/{{.PathIdentifier}}/edit"
+                        href="{{$.Prefix}}{{$.ScopePath}}/receivers/{{if .Managed}}{{.ID}}{{else}}{{.PathIdentifier}}/edit{{end}}"
                       >{{.Name}}</a>
                     {{else}}
                       <span class="receiver-label">{{.Name}}</span>

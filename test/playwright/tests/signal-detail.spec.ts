@@ -49,7 +49,7 @@ test("signal overview and activity", async ({
   await expect(config.getByText("Grace period", { exact: true })).toBeVisible();
   await expect(
     config.getByRole("link", { name: "Slack", exact: true }),
-  ).toHaveAttribute("href", /\/receivers#receiver-/);
+  ).toHaveAttribute("href", /\/receivers\/[\da-f-]+$/);
 
   const copy = page.getByRole("button", { name: "Copy ping URL", exact: true });
   const preferred = `${stack.origin}/ping/database-backup`;

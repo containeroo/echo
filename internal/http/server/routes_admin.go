@@ -57,6 +57,7 @@ func registerInstanceRoutes(mux routeRegistrar, config Config, access browserAcc
 	receivers := access.global(endpoint.Receivers(config.Signals, config.Pages))
 	mux.Handle("GET /admin/receivers", receivers)
 	mux.Handle("GET /admin/receivers/new", receivers)
+	mux.Handle("GET /admin/receivers/{id}", access.global(endpoint.ReceiverDetail(config.Signals, config.Pages)))
 	mux.Handle("GET /admin/receivers/{id}/edit", receivers)
 	mux.Handle("POST /admin/receivers", access.global(endpoint.SaveReceiver(config.Signals, config.Pages)))
 	mux.Handle("POST /admin/receivers/preview", access.global(http.HandlerFunc(endpoint.ReceiverPreview)))
@@ -98,6 +99,7 @@ func registerGroupRoutes(mux routeRegistrar, config Config, access browserAccess
 
 	receiverEditor := access.scoped(group.Member, endpoint.Receivers(config.Signals, config.Pages))
 	mux.Handle("GET /groups/{group}/receivers/new", receiverEditor)
+	mux.Handle("GET /groups/{group}/receivers/{id}", access.scoped(group.Viewer, endpoint.ReceiverDetail(config.Signals, config.Pages)))
 	mux.Handle("GET /groups/{group}/receivers/{id}/edit", receiverEditor)
 
 	signalEditor := access.scoped(group.Member, endpoint.SignalForm(config.Signals, config.Pages))
