@@ -7,22 +7,30 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// dueSignalsSQL selects deadline candidates through independent indexes and locks each signal once in ID order.
+// deadlineBatchSize bounds the number of distinct signals locked in one scheduler transaction.
+const deadlineBatchSize = 100
+
+// dueSignalsSQL limits each indexed candidate result and locks distinct signals in ID order.
 const dueSignalsSQL = `
 SELECT s.id FROM signals s
 JOIN (
-    SELECT id FROM signals
-    WHERE NOT alerting AND pause_mode = '' AND schedule_deadline IS NOT NULL AND schedule_deadline <= $1
+    (SELECT id FROM signals
+     WHERE NOT alerting AND pause_mode = '' AND schedule_deadline IS NOT NULL AND schedule_deadline <= $1
+     ORDER BY schedule_deadline, id LIMIT $2)
     UNION
-    SELECT r.signal_id FROM signal_runs r JOIN signals s ON s.id = r.signal_id
-    WHERE r.outcome = 'running' AND s.pause_mode = '' AND ` + runFailureDeadline + ` <= $1
+    (SELECT r.signal_id FROM signal_runs r JOIN signals s ON s.id = r.signal_id
+     WHERE r.outcome = 'running' AND s.pause_mode = '' AND ` + runFailureDeadline + ` <= $1
+     ORDER BY ` + runFailureDeadline + `, r.signal_id LIMIT $2)
     UNION
-    SELECT r.signal_id FROM signal_runs r JOIN signals s ON s.id = r.signal_id
-    WHERE r.outcome = 'running' AND r.warned_at IS NULL AND s.pause_mode = '' AND r.warning_deadline <= $1
+    (SELECT r.signal_id FROM signal_runs r JOIN signals s ON s.id = r.signal_id
+     WHERE r.outcome = 'running' AND r.warned_at IS NULL AND s.pause_mode = '' AND r.warning_deadline <= $1
+     ORDER BY r.warning_deadline, r.signal_id LIMIT $2)
     UNION
-    SELECT id FROM signals WHERE pause_mode = 'timed' AND pause_until <= $1
+    (SELECT id FROM signals WHERE pause_mode = 'timed' AND pause_until <= $1
+     ORDER BY pause_until LIMIT $2)
 ) due ON due.id = s.id
 ORDER BY s.id
+LIMIT $2
 FOR UPDATE OF s
 `
 
@@ -46,11 +54,11 @@ SELECT min(deadline) FROM (
 ) deadlines
 `
 
-// MarkMissing processes warnings and deadline breaches and returns the number of signals processed after commit.
+// MarkMissing processes one bounded batch of due signals and returns its committed candidate count.
 func (s *Store) MarkMissing(ctx context.Context) (int, error) {
 	var processed int
 	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, dueSignalsSQL, time.Now())
+		rows, err := tx.Query(ctx, dueSignalsSQL, time.Now(), deadlineBatchSize)
 		if err != nil {
 			return err
 		}

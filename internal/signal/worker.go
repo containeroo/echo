@@ -52,7 +52,7 @@ type Queue interface {
 	maintenance.Store
 	// WithWorkerLeadership runs a worker session with schedule and delivery wakeups.
 	WithWorkerLeadership(context.Context, func(context.Context, <-chan struct{}, <-chan struct{})) error
-	// MarkMissing commits due monitoring changes and returns the number of processed signals.
+	// MarkMissing commits one batch of due monitoring changes and returns the number of processed signals.
 	MarkMissing(context.Context) (int, error)
 	// NextSignalDeadline returns the next monitored deadline.
 	NextSignalDeadline(context.Context) (time.Time, error)
@@ -155,7 +155,7 @@ func runLeader(
 	workers.Wait()
 }
 
-// scheduleCycle commits overdue transitions before calculating the next deadline.
+// scheduleCycle commits one batch before calculating the next deadline, which may still be overdue.
 func scheduleCycle(ctx context.Context, q Queue) (time.Time, error) {
 	if _, err := q.MarkMissing(ctx); err != nil {
 		return time.Time{}, operationError("mark missing", err)

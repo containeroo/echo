@@ -390,3 +390,24 @@ func TestRunWorkers(t *testing.T) {
 		})
 	})
 }
+
+func TestRunScheduledDrainsOverdueBatches(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		var cycles atomic.Int32
+		var wakes []SchedulerWake
+		go runScheduled(ctx, nil, slog.Default(), func() (time.Time, error) {
+			if cycles.Add(1) < 3 {
+				return time.Now().Add(-time.Second), nil
+			}
+			return time.Time{}, nil
+		}, func(reason SchedulerWake) { wakes = append(wakes, reason) })
+		synctest.Wait()
+		require.Equal(t, int32(3), cycles.Load())
+		assert.Equal(t, []SchedulerWake{WakeDeadline, WakeDeadline}, wakes)
+		cancel()
+		synctest.Wait()
+	})
+}
