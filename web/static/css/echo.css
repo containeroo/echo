@@ -2298,6 +2298,7 @@ input[type="checkbox"]:disabled {
 #receiver-editor label:has(> select[name="notify_on"]),
 #receiver-editor label:has(> [data-receiver-kind]) {
   align-self: start;
+  margin-top: 0;
 }
 #receiver-editor > form {
   padding-top: 1.25rem;
