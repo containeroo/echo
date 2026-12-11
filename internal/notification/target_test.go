@@ -100,6 +100,8 @@ func TestWebhookPresets(t *testing.T) {
 		checkPreset(t, "gotify")
 	})
 }
+
+// checkPreset checks the named webhook preset against the notification validator.
 func checkPreset(t *testing.T, name string) {
 	t.Helper()
 
@@ -185,6 +187,8 @@ func TestWebhookMethod(t *testing.T) {
 		checkWebhookMethod(t, "TRACE")
 	})
 }
+
+// checkWebhookMethod verifies the method used for an outgoing notification.
 func checkWebhookMethod(t *testing.T, method string) {
 	t.Helper()
 
@@ -338,10 +342,15 @@ func TestSendTest(t *testing.T) {
 	t.Run("uses saved method headers body and signature", func(t *testing.T) {
 		t.Parallel()
 
+		// received captures a webhook request for signature and payload assertions.
 		type received struct {
-			method         string
-			body           string
-			headers        http.Header
+			// method captures the HTTP method received by the destination.
+			method string
+			// body captures the request payload received by the destination.
+			body string
+			// headers captures the headers received by the destination.
+			headers http.Header
+			// validSignature reports whether the received signature matched the payload.
 			validSignature bool
 		}
 		messages := make(chan received, 2)
@@ -975,6 +984,7 @@ func TestReservedWebhookHeader(t *testing.T) {
 	})
 }
 
+// assertReservedHeader verifies that reserved webhook headers fail validation.
 func assertReservedHeader(t *testing.T, name string) {
 	t.Helper()
 

@@ -161,6 +161,7 @@ func TestExecutionLifecycle(t *testing.T) {
 	})
 }
 
+// reportRun submits an execution action and requires successful persistence.
 func reportRun(t *testing.T, s *Store, ctx context.Context, address, token, action, id string) {
 	t.Helper()
 	r, err := signal.ParseRunReport(action, id)

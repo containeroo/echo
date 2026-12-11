@@ -21,6 +21,7 @@ import (
 
 // apiTokenFixture authenticates one fixture token without browser fallback.
 type apiTokenFixture struct {
+	// Repository supplies the operations outside this fixture.
 	apitoken.Repository
 	// digest holds the fixture's opaque credential hash.
 	digest []byte
@@ -28,6 +29,7 @@ type apiTokenFixture struct {
 	principal apitoken.Principal
 }
 
+// AuthenticateToken supplies the authentication result for the presented digest.
 func (f apiTokenFixture) AuthenticateToken(_ context.Context, digest []byte) (apitoken.Principal, error) {
 	if string(digest) != string(f.digest) {
 		return apitoken.Principal{}, apitoken.ErrCredentials
@@ -36,8 +38,12 @@ func (f apiTokenFixture) AuthenticateToken(_ context.Context, digest []byte) (ap
 }
 
 // apiGroupFixture implements scoped authorization and directory reads for route checks.
-type apiGroupFixture struct{ group.Repository }
+type apiGroupFixture struct {
+	// Repository supplies the operations outside this fixture.
+	group.Repository
+}
 
+// GroupRole supplies the membership decision used by the route.
 func (apiGroupFixture) GroupRole(ctx context.Context, _ string, id string) (group.Role, error) {
 	p := apitoken.FromContext(ctx)
 	if p.GroupID != id {
@@ -48,9 +54,13 @@ func (apiGroupFixture) GroupRole(ctx context.Context, _ string, id string) (grou
 	}
 	return group.Member, nil
 }
+
+// IsAdministrator supplies the administrator decision used by the caller.
 func (apiGroupFixture) IsAdministrator(context.Context, string) (bool, error) {
 	return false, nil
 }
+
+// Groups supplies the group list for the request under test.
 func (apiGroupFixture) Groups(ctx context.Context, _ string) ([]group.Group, error) {
 	return []group.Group{
 		{
@@ -61,6 +71,7 @@ func (apiGroupFixture) Groups(ctx context.Context, _ string) ([]group.Group, err
 	}, nil
 }
 
+// Group returns the requested group from the fixture.
 func (f apiGroupFixture) Group(ctx context.Context, actor, id string) (group.Group, error) {
 	rows, err := f.Groups(ctx, actor)
 	if err != nil {
@@ -75,8 +86,12 @@ func (f apiGroupFixture) Group(ctx context.Context, actor, id string) (group.Gro
 }
 
 // apiSignalFixture returns one safe signal and records the validated API write scope.
-type apiSignalFixture struct{ signal.Operations }
+type apiSignalFixture struct {
+	// Operations supplies the operations outside this fixture.
+	signal.Operations
+}
 
+// Signals supplies the monitored signals visible to the caller.
 func (apiSignalFixture) Signals(ctx context.Context) ([]signal.Record, error) {
 	scope := group.FromContext(ctx)
 	return []signal.Record{
@@ -89,6 +104,7 @@ func (apiSignalFixture) Signals(ctx context.Context) ([]signal.Record, error) {
 	}, nil
 }
 
+// Signal supplies the monitored signal requested by the handler.
 func (apiSignalFixture) Signal(ctx context.Context, id string) (signal.Record, error) {
 	if id != "permanent" {
 		return signal.Record{}, signal.ErrUnknown
@@ -104,6 +120,7 @@ func (apiSignalFixture) Signal(ctx context.Context, id string) (signal.Record, e
 // Ping accepts public signal reports for combined application route tests.
 func (apiSignalFixture) Ping(context.Context, string, string) error { return nil }
 
+// SaveSignal handles signal persistence for the request under test.
 func (apiSignalFixture) SaveSignal(ctx context.Context, r signal.Record) (string, error) {
 	if group.FromContext(ctx).GroupID != "hq" || r.Title != "Backup" {
 		return "", group.ErrForbidden
@@ -119,6 +136,7 @@ func (apiSignalFixture) SetSignalReceiverEnabled(ctx context.Context, id, receiv
 	return nil
 }
 
+// SaveReceiver handles receiver persistence for the request under test.
 func (apiSignalFixture) SaveReceiver(context.Context, signal.Receiver) (string, error) {
 	return "", signal.ErrInvalid
 }
@@ -306,6 +324,7 @@ func TestOpenAPIRouteCoverage(t *testing.T) {
 		require.NoError(t, err)
 
 		var spec struct {
+			// Paths maps documented paths to their operations.
 			Paths map[string]map[string]yaml.Node `yaml:"paths"`
 		}
 		require.NoError(t, yaml.Load(document, &spec))

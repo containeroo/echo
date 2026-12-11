@@ -145,6 +145,7 @@ func TestSecretForms(t *testing.T) {
 
 // revealRepository supplies a credential result without accessing PostgreSQL.
 type revealRepository struct {
+	// Repository supplies the operations outside this fixture.
 	secret.Repository
 	// read handles the explicit value request.
 	read func(context.Context, string) (string, error)
@@ -238,6 +239,7 @@ func TestRevealSecret(t *testing.T) {
 
 // catalogRepository records scoped mutations and returns metadata for picker requests.
 type catalogRepository struct {
+	// Repository supplies the operations outside this fixture.
 	secret.Repository
 	// entries contains only the visible scope's secret metadata.
 	entries []secret.Entry

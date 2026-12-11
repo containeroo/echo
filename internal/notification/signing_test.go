@@ -34,6 +34,8 @@ func TestSigningTransport(t *testing.T) {
 		checkSigningTransport(t, http.MethodPatch)
 	})
 }
+
+// checkSigningTransport verifies the outgoing signature and body for one HTTP method.
 func checkSigningTransport(t *testing.T, method string) {
 	t.Helper()
 

@@ -18,13 +18,19 @@ import (
 
 // deliveryQueueFixture supplies committed delivery outcomes and an optional storage error.
 type deliveryQueueFixture struct {
+	// Queue supplies the operations outside this fixture.
 	Queue
+	// remaining lists pending delivery results in processing order.
 	remaining []DeliveryResult
-	failure   error
-	deadline  time.Time
-	calls     int
+	// failure simulates a queue processing error.
+	failure error
+	// deadline sets the next deadline returned to the worker.
+	deadline time.Time
+	// calls tracks calls made by the code under test.
+	calls int
 }
 
+// DeliverNext simulates one delivery cycle for the worker under test.
 func (f *deliveryQueueFixture) DeliverNext(context.Context, func(context.Context, Receiver, Event) error) (DeliveryResult, error) {
 	f.calls++
 	if f.failure != nil {
@@ -38,6 +44,7 @@ func (f *deliveryQueueFixture) DeliverNext(context.Context, func(context.Context
 	return result, nil
 }
 
+// NextDeliveryDeadline supplies the next wakeup for the delivery loop.
 func (f *deliveryQueueFixture) NextDeliveryDeadline(context.Context) (time.Time, error) {
 	return f.deadline, nil
 }
@@ -143,15 +150,19 @@ func TestRunScheduled(t *testing.T) {
 
 // idleWorkerQueue records idle probes without sharing mutable state between delivery workers.
 type idleWorkerQueue struct {
+	// Queue supplies the operations outside this fixture.
 	Queue
+	// calls tracks calls made by the code under test.
 	calls atomic.Int32
 }
 
+// DeliverNext simulates one delivery cycle for the worker under test.
 func (q *idleWorkerQueue) DeliverNext(context.Context, func(context.Context, Receiver, Event) error) (DeliveryResult, error) {
 	q.calls.Add(1)
 	return DeliveryResult{}, nil
 }
 
+// NextDeliveryDeadline supplies the next wakeup for the delivery loop.
 func (q *idleWorkerQueue) NextDeliveryDeadline(context.Context) (time.Time, error) {
 	return time.Time{}, nil
 }
@@ -240,17 +251,25 @@ func TestWorkerRetriesStorageFailure(t *testing.T) {
 
 // scheduleQueueFixture records scheduler operation order and independent failures.
 type scheduleQueueFixture struct {
+	// Queue supplies the operations outside this fixture.
 	Queue
-	calls       []string
-	markErr     error
+	// calls tracks calls made by the code under test.
+	calls []string
+	// markErr simulates an error marking signals missing.
+	markErr error
+	// deadlineErr simulates a failed deadline lookup.
 	deadlineErr error
-	deadline    time.Time
+	// deadline sets the next deadline returned to the worker.
+	deadline time.Time
 }
 
+// MarkMissing simulates the scheduling worker's overdue-signal pass.
 func (f *scheduleQueueFixture) MarkMissing(context.Context) error {
 	f.calls = append(f.calls, "mark")
 	return f.markErr
 }
+
+// NextSignalDeadline supplies the next wakeup for the scheduling loop.
 func (f *scheduleQueueFixture) NextSignalDeadline(context.Context) (time.Time, error) {
 	f.calls = append(f.calls, "deadline")
 	return f.deadline, f.deadlineErr
@@ -289,14 +308,21 @@ func TestScheduleCycle(t *testing.T) {
 
 // leaderQueueFixture supplies independent idle worker operations and counts invocations.
 type leaderQueueFixture struct {
+	// Queue supplies the operations outside this fixture.
 	Queue
-	elections        atomic.Int32
-	schedules        atomic.Int32
-	deliveries       atomic.Int32
+	// elections counts leadership attempts.
+	elections atomic.Int32
+	// schedules counts scheduling cycles.
+	schedules atomic.Int32
+	// deliveries counts delivery attempts during the leadership session.
+	deliveries atomic.Int32
+	// maintenanceReads counts maintenance status checks.
 	maintenanceReads atomic.Int32
-	electionErr      error
+	// electionErr simulates a failed leadership session.
+	electionErr error
 }
 
+// WithWorkerLeadership simulates leadership acquisition for the worker session.
 func (f *leaderQueueFixture) WithWorkerLeadership(ctx context.Context, run func(context.Context, <-chan struct{}, <-chan struct{})) error {
 	f.elections.Add(1)
 	if f.electionErr != nil {
@@ -305,17 +331,27 @@ func (f *leaderQueueFixture) WithWorkerLeadership(ctx context.Context, run func(
 	run(ctx, make(chan struct{}), make(chan struct{}))
 	return ctx.Err()
 }
+
+// MarkMissing simulates the scheduling worker's overdue-signal pass.
 func (f *leaderQueueFixture) MarkMissing(context.Context) error { f.schedules.Add(1); return nil }
+
+// NextSignalDeadline supplies the next wakeup for the scheduling loop.
 func (f *leaderQueueFixture) NextSignalDeadline(context.Context) (time.Time, error) {
 	return time.Time{}, nil
 }
+
+// DeliverNext simulates one delivery cycle for the worker under test.
 func (f *leaderQueueFixture) DeliverNext(context.Context, func(context.Context, Receiver, Event) error) (DeliveryResult, error) {
 	f.deliveries.Add(1)
 	return DeliveryResult{}, nil
 }
+
+// NextDeliveryDeadline supplies the next wakeup for the delivery loop.
 func (f *leaderQueueFixture) NextDeliveryDeadline(context.Context) (time.Time, error) {
 	return time.Time{}, nil
 }
+
+// MaintenanceStatus supplies the worker's view of the maintenance schedule.
 func (f *leaderQueueFixture) MaintenanceStatus(context.Context) (maintenance.Status, error) {
 	f.maintenanceReads.Add(1)
 	return maintenance.Status{Next: time.Now().Add(time.Hour)}, nil

@@ -608,6 +608,7 @@ func TestReceiverTestHandler(t *testing.T) {
 	})
 }
 
+// submitReceiverTest exercises the receiver test endpoint with the supplied delivery callback.
 func submitReceiverTest(test func(context.Context, string, signal.EventKind) error) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(
 		http.MethodPost,

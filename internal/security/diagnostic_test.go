@@ -13,7 +13,10 @@ import (
 
 type sqlStateFixture string
 
-func (e sqlStateFixture) Error() string    { return "secret database message" }
+// Error supplies a sensitive diagnostic for redaction assertions.
+func (e sqlStateFixture) Error() string { return "secret database message" }
+
+// SQLState returns the database error code used for diagnostic classification.
 func (e sqlStateFixture) SQLState() string { return string(e) }
 
 func TestErrorKind(t *testing.T) {

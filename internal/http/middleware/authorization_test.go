@@ -12,16 +12,24 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// permissionRepo supplies group membership and administrator decisions to the middleware.
 type permissionRepo struct {
+	// Repository supplies the operations outside this fixture.
 	group.Repository
-	role     group.Role
-	admin    bool
+	// role selects the access level returned for the group.
+	role group.Role
+	// admin controls the administrator lookup result.
+	admin bool
+	// selected supplies the group resolved by the path lookup.
 	selected group.Group
 }
 
+// GroupRole supplies the membership decision used by the route.
 func (p permissionRepo) GroupRole(context.Context, string, string) (group.Role, error) {
 	return p.role, nil
 }
+
+// GroupByPath supplies the group for a browser route authorization check.
 func (p permissionRepo) GroupByPath(_ context.Context, _ string, id string) (group.Group, error) {
 	if p.selected.ID != "" {
 		if id == p.selected.ID || id == p.selected.Slug {
@@ -31,9 +39,13 @@ func (p permissionRepo) GroupByPath(_ context.Context, _ string, id string) (gro
 	}
 	return group.Group{ID: id, Role: p.role}, nil
 }
+
+// IsAdministrator supplies the administrator decision used by the caller.
 func (p permissionRepo) IsAdministrator(context.Context, string) (bool, error) {
 	return p.admin, nil
 }
+
+// problemResponse writes authorization errors for middleware assertions.
 func problemResponse(
 	_ *http.Request,
 	w http.ResponseWriter,
@@ -42,6 +54,8 @@ func problemResponse(
 ) {
 	http.Error(w, message, status)
 }
+
+// requestWithActor builds a request with an authenticated test account.
 func requestWithActor(t *testing.T) *http.Request {
 	t.Helper()
 

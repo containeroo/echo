@@ -74,9 +74,12 @@ func TestConcurrentDeliveries(t *testing.T) {
 	require.NoError(t, s.Fail(ctx, second.ID, ""))
 
 	sender := notification.NewSender("test")
+	// attempt returns the result of the background delivery transaction.
 	type attempt struct {
+		// result carries the completed delivery attempt.
 		result signal.DeliveryResult
-		err    error
+		// err carries the operation's error for assertions.
+		err error
 	}
 	start := func() <-chan attempt {
 		done := make(chan attempt, 1)
@@ -287,6 +290,7 @@ func TestReceiverMutationDuringDelivery(t *testing.T) {
 	})
 }
 
+// testReceiverMutationDuringDelivery exercises receiver changes during an active delivery.
 func testReceiverMutationDuringDelivery(t *testing.T, deleting bool) {
 	t.Helper()
 	s := testStore(t)

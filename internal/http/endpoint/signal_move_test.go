@@ -23,10 +23,12 @@ type moveGroupFixture struct {
 	groups []group.Group
 }
 
+// Groups supplies the group list for the request under test.
 func (f moveGroupFixture) Groups(context.Context, string) ([]group.Group, error) {
 	return f.groups, nil
 }
 
+// Group returns the requested group from the fixture.
 func (f moveGroupFixture) Group(_ context.Context, _, id string) (group.Group, error) {
 	for _, row := range f.groups {
 		if row.ID == id {
@@ -48,6 +50,7 @@ type moveReceiverFixture struct {
 	calls int
 }
 
+// Receivers supplies the destinations visible to the handler.
 func (f *moveReceiverFixture) Receivers(ctx context.Context) ([]signal.ReceiverMetadata, error) {
 	f.scope = group.FromContext(ctx)
 	f.calls++

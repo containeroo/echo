@@ -65,20 +65,29 @@ func TestValidDisplayName(t *testing.T) {
 	})
 }
 
+// profileAccountFixture captures display name changes and external profile synchronization.
 type profileAccountFixture struct {
+	// Repository supplies the operations outside this fixture.
 	Repository
+	// username records the account name passed to the repository.
 	username string
-	value    string
-	link     IdentityLink
-	email    string
-	name     string
+	// value captures the value submitted to the repository.
+	value string
+	// link captures the external identity being linked or resolved.
+	link IdentityLink
+	// email captures the external profile's email address.
+	email string
+	// name captures the name passed to the repository.
+	name string
 }
 
+// SaveDisplayNameOverride captures the account and requested display name.
 func (f *profileAccountFixture) SaveDisplayNameOverride(_ context.Context, username, value string) error {
 	f.username, f.value = username, value
 	return nil
 }
 
+// SyncExternalProfile captures the identity and profile supplied by the provider.
 func (f *profileAccountFixture) SyncExternalProfile(_ context.Context, link IdentityLink, email, name string) error {
 	f.link, f.email, f.name = link, email, name
 	return nil

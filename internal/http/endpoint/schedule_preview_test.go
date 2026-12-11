@@ -67,6 +67,7 @@ func TestCronPreview(t *testing.T) {
 	})
 }
 
+// assertCronPreviewError verifies that preview validation identifies the expected field.
 func assertCronPreviewError(t *testing.T, cron, timezone, grace, field string) {
 	t.Helper()
 	query := url.Values{"cron": {cron}, "timezone": {timezone}, "grace-period": {grace}}
@@ -74,6 +75,7 @@ func assertCronPreviewError(t *testing.T, cron, timezone, grace, field string) {
 	CronPreview(recorder, httptest.NewRequest(http.MethodGet, "/preview?"+query.Encode(), nil))
 	require.Equal(t, http.StatusBadRequest, recorder.Code)
 	var problem struct {
+		// Problems maps invalid form fields to their validation messages.
 		Problems map[string]string `json:"problems"`
 	}
 	require.NoError(t, json.Unmarshal(recorder.Body.Bytes(), &problem))

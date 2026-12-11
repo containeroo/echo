@@ -149,9 +149,12 @@ func checkSlackPreset(t *testing.T, id string, channel bool) {
 		Reason:      "Explicit failure report",
 	}
 	data := struct {
+		// Event supplies the notification context used by the template.
 		signal.Event
+		// Status supplies the template's display state.
 		Status string
-		Vars   map[string]string
+		// Vars supplies the receiver's template variables.
+		Vars map[string]string
 	}{
 		Event:  event,
 		Status: string(event.Kind),
@@ -193,9 +196,13 @@ func decodeSlackAttachment(t *testing.T, body string, channel bool) slackAttachm
 	t.Helper()
 
 	var data struct {
-		Channel     *string           `json:"channel"`
-		UnfurlLinks *bool             `json:"unfurl_links"`
-		UnfurlMedia *bool             `json:"unfurl_media"`
+		// Channel captures the Slack channel override.
+		Channel *string `json:"channel"`
+		// UnfurlLinks captures the requested Slack link preview setting.
+		UnfurlLinks *bool `json:"unfurl_links"`
+		// UnfurlMedia captures the requested Slack media preview setting.
+		UnfurlMedia *bool `json:"unfurl_media"`
+		// Attachments contains the rendered Slack message attachments.
 		Attachments []slackAttachment `json:"attachments"`
 	}
 	require.NoError(t, json.Unmarshal([]byte(body), &data))

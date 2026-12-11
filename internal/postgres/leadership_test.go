@@ -45,6 +45,7 @@ func TestWorkerLeadership(t *testing.T) {
 	})
 }
 
+// testWorkerLeadership exercises notification wakeups during a leadership session.
 func testWorkerLeadership(t *testing.T, s *Store) {
 	id := createGroup(t, s, "Leadership")
 	ctx, cancel := context.WithTimeout(
@@ -56,7 +57,13 @@ func testWorkerLeadership(t *testing.T, s *Store) {
 	)
 	defer cancel()
 
-	type signals struct{ schedule, delivery <-chan struct{} }
+	// signals captures the wakeup channels supplied to the elected worker.
+	type signals struct {
+		// schedule receives schedule wakeups.
+		schedule <-chan struct{}
+		// delivery receives delivery wakeups.
+		delivery <-chan struct{}
+	}
 	elected := make(chan signals, 1)
 	exited := make(chan error, 1)
 	start := func() {

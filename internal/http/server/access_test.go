@@ -23,33 +23,43 @@ import (
 
 // accessAccounts supplies a verified local session for access-policy tests.
 type accessAccounts struct {
+	// Repository supplies the operations outside this fixture.
 	auth.Repository
 }
 
+// SetupRequired supplies the installation state used by authentication.
 func (accessAccounts) SetupRequired(context.Context) (bool, error) { return false, nil }
 
+// LookupSession supplies the account attached to the test session.
 func (accessAccounts) LookupSession(context.Context, string) (accounts.User, error) {
 	return accounts.User{Name: "alice", Local: true}, nil
 }
 
+// AccountProfile supplies the profile for the authenticated test account.
 func (accessAccounts) AccountProfile(context.Context, string) (accounts.Profile, error) {
 	return accounts.Profile{}, nil
 }
 
 // accessGroups checks that authorization receives the authenticated user, not an anonymous identity.
 type accessGroups struct {
+	// Repository supplies the operations outside this fixture.
 	group.Repository
-	t     *testing.T
-	role  group.Role
+	// t reports assertion failures from the authorization stub.
+	t *testing.T
+	// role selects the access level returned for the group.
+	role group.Role
+	// admin controls the administrator lookup result.
 	admin bool
 }
 
+// IsAdministrator supplies the administrator decision used by the caller.
 func (g accessGroups) IsAdministrator(_ context.Context, actor string) (bool, error) {
 	g.t.Helper()
 	require.Equal(g.t, "alice", actor)
 	return g.admin, nil
 }
 
+// GroupByPath supplies the group for a browser route authorization check.
 func (g accessGroups) GroupByPath(_ context.Context, actor, path string) (group.Group, error) {
 	g.t.Helper()
 	require.Equal(g.t, "alice", actor)

@@ -187,6 +187,7 @@ type assignmentFixture struct {
 	enabled bool
 }
 
+// SetSignalReceiverEnabled records the requested receiver assignment change.
 func (f *assignmentFixture) SetSignalReceiverEnabled(_ context.Context, id, receiver string, enabled bool) error {
 	f.id, f.receiver, f.enabled = id, receiver, enabled
 	return nil
@@ -224,15 +225,24 @@ func TestSetSignalReceiverEnabled(t *testing.T) {
 
 // apiSignalFixture exposes scoped signal and event reads and records requested deletion.
 type apiSignalFixture struct {
+	// apiOperations supplies the operations outside this fixture.
 	apiOperations
-	rows         []signal.Record
-	events       []signal.Event
-	id           string
+	// rows supplies the records returned by the repository.
+	rows []signal.Record
+	// events supplies the history returned to the handler.
+	events []signal.Event
+	// id records the resource identifier passed to the repository.
+	id string
+	// historyCalls counts signal history lookups.
 	historyCalls int
-	err          error
+	// err carries the operation's error for assertions.
+	err error
 }
 
+// Signals supplies the monitored signals visible to the caller.
 func (f *apiSignalFixture) Signals(context.Context) ([]signal.Record, error) { return f.rows, f.err }
+
+// Signal supplies the monitored signal requested by the handler.
 func (f *apiSignalFixture) Signal(_ context.Context, id string) (signal.Record, error) {
 	f.id = id
 	if len(f.rows) == 0 {
@@ -241,13 +251,17 @@ func (f *apiSignalFixture) Signal(_ context.Context, id string) (signal.Record, 
 	return f.rows[0], f.err
 }
 
+// Events returns the fixture's unfiltered signal history.
 func (f *apiSignalFixture) Events(context.Context) ([]signal.Event, error) { return f.events, f.err }
+
+// EventsForSignal records the signal history lookup and supplies its events.
 func (f *apiSignalFixture) EventsForSignal(_ context.Context, id string) ([]signal.Event, error) {
 	f.id = id
 	f.historyCalls++
 	return f.events, f.err
 }
 
+// DeleteSignal records the signal selected for deletion.
 func (f *apiSignalFixture) DeleteSignal(_ context.Context, id string) error { f.id = id; return f.err }
 func TestSignalAPIQueries(t *testing.T) {
 	t.Parallel()

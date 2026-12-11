@@ -135,6 +135,7 @@ func TestPages(t *testing.T) {
 	})
 }
 
+// renderTestPage renders the named page with the endpoint test dependencies.
 func renderTestPage(t *testing.T, name string) {
 	t.Helper()
 

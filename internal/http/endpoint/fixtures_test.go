@@ -19,6 +19,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// testIconCatalog loads the embedded icons for receiver validation.
 func testIconCatalog(t *testing.T) *icon.Catalog {
 	t.Helper()
 	catalog, err := icon.Load("")
@@ -26,6 +27,7 @@ func testIconCatalog(t *testing.T) *icon.Catalog {
 	return catalog
 }
 
+// testPagesConfig assembles page dependencies with the requested routing prefix.
 func testPagesConfig(t *testing.T, prefix string, logger *slog.Logger, publicURL string) PagesConfig {
 	t.Helper()
 	palettes, err := themes.Load(themes.Files, "")
@@ -51,11 +53,22 @@ func testPagesConfig(t *testing.T, prefix string, logger *slog.Logger, publicURL
 // pageResources supplies an empty, explicit preference and resource directory for template tests.
 type pageResources struct{}
 
-func (pageResources) Theme(context.Context, string) (string, error)         { return "", nil }
-func (pageResources) SaveTheme(context.Context, string, string) error       { return nil }
+// Theme selects the default theme for page rendering tests.
+func (pageResources) Theme(context.Context, string) (string, error) { return "", nil }
+
+// SaveTheme accepts theme updates during page rendering tests.
+func (pageResources) SaveTheme(context.Context, string, string) error { return nil }
+
+// Groups supplies the group list for the request under test.
 func (pageResources) Groups(context.Context, string) ([]group.Group, error) { return nil, nil }
+
+// IsAdministrator supplies the administrator decision used by the caller.
 func (pageResources) IsAdministrator(context.Context, string) (bool, error) { return false, nil }
-func (pageResources) Secrets(context.Context) ([]secret.Entry, error)       { return nil, nil }
+
+// Secrets supplies credential metadata for the request under test.
+func (pageResources) Secrets(context.Context) ([]secret.Entry, error) { return nil, nil }
+
+// SecretMetadata supplies the requested credential's public metadata.
 func (pageResources) SecretMetadata(context.Context, string) (secret.Entry, error) {
 	return secret.Entry{}, secret.ErrUnavailable
 }

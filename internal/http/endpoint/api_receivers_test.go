@@ -52,17 +52,24 @@ func TestReceiverSettingsInput(t *testing.T) {
 
 // apiReceiverFixture captures receiver metadata reads and full configuration writes.
 type apiReceiverFixture struct {
+	// apiOperations supplies the operations outside this fixture.
 	apiOperations
-	rows   []signal.ReceiverMetadata
+	// rows supplies the records returned by the repository.
+	rows []signal.ReceiverMetadata
+	// record captures the receiver submitted for persistence.
 	record signal.Receiver
-	id     string
-	err    error
+	// id records the resource identifier passed to the repository.
+	id string
+	// err carries the operation's error for assertions.
+	err error
 }
 
+// Receivers supplies the destinations visible to the handler.
 func (f *apiReceiverFixture) Receivers(context.Context) ([]signal.ReceiverMetadata, error) {
 	return f.rows, f.err
 }
 
+// ReceiverMetadata supplies metadata for the requested destination.
 func (f *apiReceiverFixture) ReceiverMetadata(_ context.Context, id string) (signal.ReceiverMetadata, error) {
 	f.id = id
 	if len(f.rows) == 0 {
@@ -71,11 +78,13 @@ func (f *apiReceiverFixture) ReceiverMetadata(_ context.Context, id string) (sig
 	return f.rows[0], f.err
 }
 
+// SaveReceiver handles receiver persistence for the request under test.
 func (f *apiReceiverFixture) SaveReceiver(_ context.Context, r signal.Receiver) (string, error) {
 	f.record = r
 	return "receiver-id", f.err
 }
 
+// DeleteReceiver records the destination selected for deletion.
 func (f *apiReceiverFixture) DeleteReceiver(_ context.Context, id string) error {
 	f.id = id
 	return f.err

@@ -39,18 +39,26 @@ func TestPauseRequest(t *testing.T) {
 
 // pauseRepositoryFixture records authorized pause mutations.
 type pauseRepositoryFixture struct {
+	// Repository supplies the operations outside this fixture.
 	Repository
-	id      string
+	// id records the resource identifier passed to the repository.
+	id string
+	// request captures the requested pause settings.
 	request PauseRequest
-	calls   int
-	err     error
+	// calls tracks calls made by the code under test.
+	calls int
+	// err carries the operation's error for assertions.
+	err error
 }
 
+// PauseSignal records the signal and requested pause settings.
 func (f *pauseRepositoryFixture) PauseSignal(_ context.Context, id string, request PauseRequest) error {
 	f.id, f.request = id, request
 	f.calls++
 	return f.err
 }
+
+// ResumeSignal records the signal whose monitoring should resume.
 func (f *pauseRepositoryFixture) ResumeSignal(_ context.Context, id string) error {
 	f.id = id
 	f.calls++

@@ -95,6 +95,7 @@ func TestLoad(t *testing.T) {
 	})
 }
 
+// writePreset writes preset files into the temporary template directory.
 func writePreset(t *testing.T, dir, metadata string) {
 	t.Helper()
 

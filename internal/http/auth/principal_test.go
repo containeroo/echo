@@ -13,13 +13,19 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// principalTokenFixture records the digest used to authenticate an API principal.
 type principalTokenFixture struct {
+	// Repository supplies the operations outside this fixture.
 	apitoken.Repository
-	digest    []byte
+	// digest captures the token digest sent for authentication.
+	digest []byte
+	// principal determines the identity returned by token authentication.
 	principal apitoken.Principal
-	err       error
+	// err carries the operation's error for assertions.
+	err error
 }
 
+// AuthenticateToken supplies the authentication result for the presented digest.
 func (f *principalTokenFixture) AuthenticateToken(_ context.Context, digest []byte) (apitoken.Principal, error) {
 	f.digest = digest
 	return f.principal, f.err

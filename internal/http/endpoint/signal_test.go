@@ -359,6 +359,7 @@ func TestPingAliasForm(t *testing.T) {
 	})
 }
 
+// submitPingAlias exercises the alias settings form and captures its response.
 func submitPingAlias(t *testing.T, enabled, name string) (*securityRepo, *httptest.ResponseRecorder) {
 	t.Helper()
 
@@ -432,6 +433,7 @@ func TestSecureSignal(t *testing.T) {
 	})
 }
 
+// secureSignalFixture prepares a signal repository and credential for reporting tests.
 func secureSignalFixture(t *testing.T) (*securityRepo, string) {
 	t.Helper()
 
@@ -465,6 +467,7 @@ func secureSignalFixture(t *testing.T) (*securityRepo, string) {
 	return repo, token
 }
 
+// checkPing verifies the endpoint response for a signal reporting request.
 func checkPing(
 	t *testing.T,
 	repo *securityRepo,
