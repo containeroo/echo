@@ -57,7 +57,6 @@ func testWorkerLeadership(t *testing.T, s *Store) {
 	)
 	defer cancel()
 
-	// signals captures the wakeup channels supplied to the elected worker.
 	type signals struct {
 		schedule <-chan struct{}
 		delivery <-chan struct{}

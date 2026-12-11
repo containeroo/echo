@@ -1,6 +1,5 @@
 // Initialize personal API token scope selection.
 export function initAPITokens(): void {
-  // Keep the explicit group selector relevant to the selected personal token scope.
   const scope = document.querySelector<HTMLSelectElement>("[data-token-scope]");
   const groups = document.querySelector<HTMLFieldSetElement>(
     "[data-token-groups]",

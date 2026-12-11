@@ -342,12 +342,10 @@ func TestSendTest(t *testing.T) {
 	t.Run("uses saved method headers body and signature", func(t *testing.T) {
 		t.Parallel()
 
-		// received captures a webhook request for signature and payload assertions.
 		type received struct {
-			method  string
-			body    string
-			headers http.Header
-			// validSignature reports whether the received signature matched the payload.
+			method         string
+			body           string
+			headers        http.Header
 			validSignature bool
 		}
 		messages := make(chan received, 2)

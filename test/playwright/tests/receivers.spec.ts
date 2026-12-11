@@ -176,7 +176,6 @@ test("configure Slack Bot and preview a restored notification", async ({
   );
 });
 
-// Saved metadata survives even when the preset is not installed in the catalog.
 test("edit receiver with a removed preset", async ({
   page,
   dashboard: _dashboard,

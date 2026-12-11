@@ -11,7 +11,6 @@ async function columnLayout(table: Locator): Promise<number[][]> {
   );
 }
 
-// Delivery details should expand vertically without shifting columns in any scope.
 test("history columns stay in place when delivery details expand", async ({
   page,
   dashboard: _dashboard,

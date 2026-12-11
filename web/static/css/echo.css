@@ -39,8 +39,6 @@ pre {
 strong {
   font-weight: 620;
 }
-/* Echo application styles. */
-/* Echo uses the selected themekit palette and native HTML controls. */
 :root {
   --font-sans:
     -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, sans-serif;

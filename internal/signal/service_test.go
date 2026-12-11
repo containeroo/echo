@@ -171,12 +171,10 @@ type reportFixture struct {
 	err error
 }
 
-// Ping returns the configured persistence result.
 func (f *reportFixture) Ping(context.Context, string, string) error {
 	return f.err
 }
 
-// Fail returns the configured persistence result.
 func (f *reportFixture) Fail(context.Context, string, string) error {
 	return f.err
 }
@@ -187,7 +185,6 @@ type reportObserver struct {
 	reports []ReportKind
 }
 
-// RecordReport remembers one accepted report.
 func (o *reportObserver) RecordReport(kind ReportKind) {
 	o.reports = append(o.reports, kind)
 }

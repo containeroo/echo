@@ -68,7 +68,6 @@ CASCADE
 	return s
 }
 
-// createGroup creates a test group and returns its identifier.
 func createGroup(t *testing.T, s *Store, name string) string {
 	t.Helper()
 
@@ -91,7 +90,6 @@ func globalScope(t *testing.T, actor string) context.Context {
 	return group.WithScope(t.Context(), group.Scope{Actor: actor, Global: true})
 }
 
-// createSignal creates a monitored signal for the database test.
 func createSignal(
 	t *testing.T,
 	s *Store,
@@ -108,7 +106,6 @@ func createSignal(
 	return saved
 }
 
-// createReceiver creates a destination for the database test.
 func createReceiver(
 	t *testing.T,
 	s *Store,

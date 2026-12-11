@@ -57,7 +57,6 @@ func TestInstrumentQueue(t *testing.T) {
 type deliveryMetricsFixture struct {
 	// Queue provides unused worker operations.
 	signal.Queue
-	// claim supplies the next lease returned by the queue.
 	claim *signal.DeliveryClaim
 	// result supplies the committed attempt result.
 	result signal.DeliveryResult
@@ -65,12 +64,10 @@ type deliveryMetricsFixture struct {
 	err error
 }
 
-// ClaimDelivery returns the configured lease or error.
 func (f *deliveryMetricsFixture) ClaimDelivery(context.Context) (*signal.DeliveryClaim, error) {
 	return f.claim, f.err
 }
 
-// CompleteDelivery returns the configured attempt result or error.
 func (f *deliveryMetricsFixture) CompleteDelivery(context.Context, *signal.DeliveryClaim, error) (signal.DeliveryResult, error) {
 	return f.result, f.err
 }

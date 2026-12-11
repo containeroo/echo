@@ -22,9 +22,7 @@ import (
 // apiTokenFixture authenticates one fixture token without browser fallback.
 type apiTokenFixture struct {
 	apitoken.Repository
-	// digest holds the fixture's opaque credential hash.
-	digest []byte
-	// principal defines the fixture token's permissions.
+	digest    []byte
 	principal apitoken.Principal
 }
 
@@ -295,7 +293,6 @@ func TestAPIRoutes(t *testing.T) {
 // routeInventory captures registrations from the production API route builder.
 type routeInventory map[string]http.Handler
 
-// Handle records the exact method and path registered by the API.
 func (i routeInventory) Handle(pattern string, handler http.Handler) {
 	i[pattern] = handler
 }

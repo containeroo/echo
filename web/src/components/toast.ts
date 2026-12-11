@@ -45,7 +45,6 @@ export function showToast(
   function pause(): void {
     clearTimeout(timer);
   }
-  // Dismiss the toast and remove its pending timer.
   function dismiss(): void {
     pause();
     toast.remove();

@@ -32,32 +32,25 @@ func (freshAccounts) SetupRequired(context.Context) (bool, error) {
 type recorder struct {
 	// Repository supplies the unused signal persistence methods.
 	signal.Operations
-	// received stores the signal ID received by the ping endpoint.
 	received string
-	// failed stores the signal ID received by the failure endpoint.
-	failed string
-	// token stores the credential submitted to the failure endpoint.
-	token string
-	// run captures the latest correlated execution report.
-	run signal.RunReport
+	failed   string
+	token    string
+	run      signal.RunReport
 	// err is the result returned by the ping repository.
 	err error
 }
 
-// Ping remembers the signal ID submitted through the public endpoint.
 func (s *recorder) Ping(_ context.Context, id, _ string) error {
 	s.received = id
 	return s.err
 }
 
-// Fail remembers the failure address and credential submitted through the public endpoint.
 func (s *recorder) Fail(_ context.Context, id, token string) error {
 	s.failed = id
 	s.token = token
 	return s.err
 }
 
-// ReportExecution captures run reports in the existing public-route fixture.
 func (s *recorder) ReportExecution(_ context.Context, id, token string, report signal.RunReport) error {
 	s.received = id
 	s.token = token
@@ -305,8 +298,6 @@ func routeFixtureWithLogging(t *testing.T, logger *slog.Logger, accessLog bool) 
 
 // routeHandlers exposes both listeners to routing tests.
 type routeHandlers struct {
-	// Application serves the public routes.
 	Application http.Handler
-	// Management serves health and metrics.
-	Management http.Handler
+	Management  http.Handler
 }

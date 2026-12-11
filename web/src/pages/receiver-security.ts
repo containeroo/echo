@@ -3,7 +3,6 @@ import { copySecret } from "../components/clipboard";
 
 // Initialize optional receiver signing controls.
 export function initReceiverSecurity(): void {
-  // Keep the receiver's submitted key action synchronized with its inline controls.
   for (const group of document.querySelectorAll("[data-receiver-security]")) {
     const action = required(group, "[data-signing-action]", HTMLInputElement);
     const add = required(group, "[data-add-signing-key]", HTMLButtonElement);

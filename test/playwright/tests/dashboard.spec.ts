@@ -1,6 +1,5 @@
 import { test, expect } from "../fixtures/echo";
 
-// Verify that the compiled frontend updates the real dashboard filters.
 test("filter signals by status and search", async ({
   page,
   dashboard: _dashboard,
@@ -19,7 +18,6 @@ test("filter signals by status and search", async ({
   await expect(rows.filter({ visible: true })).toHaveCount(6);
 });
 
-// Exercise exact labels, description search, and metadata editing through the browser.
 test("filter and edit signal metadata", async ({
   page,
   dashboard: _dashboard,

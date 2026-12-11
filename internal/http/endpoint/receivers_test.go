@@ -356,7 +356,6 @@ type preferenceRepository struct {
 	saved *signal.Receiver
 }
 
-// SaveReceiver captures a validated form submission.
 func (r *preferenceRepository) SaveReceiver(_ context.Context, receiver signal.Receiver) (string, error) {
 	r.saved = &receiver
 	return receiver.ID, nil

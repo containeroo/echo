@@ -1,6 +1,5 @@
 import { test, expect } from "../fixtures/echo";
 
-// Exercise the shared pagination component with real management and dashboard routes.
 test("remember page size and paginate management tables", async ({
   page,
   stack,

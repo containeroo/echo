@@ -19,7 +19,6 @@ import (
 type moveGroupFixture struct {
 	// Repository supplies unused methods of the group contract.
 	group.Repository
-	// groups contains the visible group choices.
 	groups []group.Group
 }
 
@@ -40,11 +39,9 @@ func (f moveGroupFixture) Group(_ context.Context, _, id string) (group.Group, e
 type moveReceiverFixture struct {
 	// Operations supplies unused methods of the signal contract.
 	signal.Operations
-	// receivers contains the metadata returned by a lookup.
 	receivers []signal.ReceiverMetadata
 	// scope records the destination scope passed to the repository.
 	scope group.Scope
-	// calls counts receiver lookups.
 	calls int
 }
 

@@ -1,6 +1,5 @@
 import { target } from "../lib/dom";
 
-// Set how long copied feedback remains visible.
 const COPY_FEEDBACK_DURATION_MS = 1800;
 
 // Initialize shared menu, clipboard and dialog controls.

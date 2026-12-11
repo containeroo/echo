@@ -1,6 +1,5 @@
 import { test, expect } from "../fixtures/echo";
 
-// A signal row opens the overview without taking over its independent controls.
 test("navigate signal rows without intercepting controls or text selection", async ({
   page,
   stack,

@@ -15,7 +15,6 @@ export interface EnvironmentPolicy {
 // Share one request between every secret editor on the current page.
 let policyRequest: Promise<EnvironmentPolicy | undefined> | undefined;
 
-// Check the element types of a policy list.
 function strings(value: unknown): value is string[] {
   return (
     Array.isArray(value) && value.every((item) => typeof item === "string")
@@ -101,7 +100,6 @@ export function environmentBindingError(
   return "";
 }
 
-// Check the name against the supplied character sets and length limit.
 function validName(policy: EnvironmentPolicy, name: string): boolean {
   const first = name[0];
   if (!first || name.length > policy.max_length) return false;

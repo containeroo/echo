@@ -78,7 +78,6 @@ test("move a signal from its editor", async ({
   expect(ping.status()).toBe(200);
 });
 
-// A source group alone is not a valid transfer destination.
 test("disable move without another group", async ({
   page,
   stack,

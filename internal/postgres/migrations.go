@@ -138,7 +138,6 @@ SELECT pg_advisory_xact_lock($1::bigint)
 		return fmt.Errorf("lock migrations: %w", err)
 	}
 
-	// Record applied schema versions for this Echo database.
 	if _, err := tx.Exec(ctx, `
 CREATE TABLE IF NOT EXISTS echo_schema_migrations (
     version bigint PRIMARY KEY,

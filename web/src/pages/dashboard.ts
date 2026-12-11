@@ -4,15 +4,10 @@ import { createPagination } from "../components/pagination";
 import { initReceiverTooltips } from "../components/receiver-tooltip";
 import { initReceiverControls } from "../components/receiver-controls";
 
-// Convert timestamps to elapsed seconds.
 const MILLISECONDS_PER_SECOND = 1000;
-// Set the seconds in one minute.
 const SECONDS_PER_MINUTE = 60;
-// Set the seconds in one hour.
 const SECONDS_PER_HOUR = 60 * SECONDS_PER_MINUTE;
-// Set the seconds in one day.
 const SECONDS_PER_DAY = 24 * SECONDS_PER_HOUR;
-// Set the dashboard polling interval.
 const DASHBOARD_REFRESH_INTERVAL_MS = 10_000;
 
 // Initialize live signal filters.

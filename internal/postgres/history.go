@@ -61,8 +61,8 @@ func (s *Store) History(ctx context.Context, q signal.HistoryQuery) (signal.Hist
 	result := signal.HistoryPage{Entries: entries}
 	// Use the extra fetched entry to determine whether another page exists.
 	if len(entries) > signal.HistoryPageSize {
-		result.Entries = entries[:signal.HistoryPageSize]            // discard the lookahead entry
-		result.Next = result.Entries[len(result.Entries)-1].Encode() // encode the last returned entry as the next cursor
+		result.Entries = entries[:signal.HistoryPageSize]
+		result.Next = result.Entries[len(result.Entries)-1].Encode()
 	}
 
 	return result, nil

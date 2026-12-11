@@ -75,7 +75,6 @@ func TestConcurrentDeliveries(t *testing.T) {
 	require.NoError(t, s.Fail(ctx, second.ID, ""))
 
 	sender := notification.NewSender("test")
-	// attempt returns the result of the background delivery attempt.
 	type attempt struct {
 		result signal.DeliveryResult
 		err    error

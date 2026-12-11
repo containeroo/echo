@@ -46,8 +46,7 @@ func TestDeliveryWorkerProcess(t *testing.T) {
 // receivedDelivery captures the identity and rendered body observed by the HTTP destination.
 type receivedDelivery struct {
 	// key is the stable idempotency key transmitted by Echo.
-	key string
-	// body is the rendered notification payload.
+	key  string
 	body string
 }
 
@@ -186,7 +185,6 @@ func startReliabilityWorker(ctx context.Context, s *Store) func() {
 	}
 }
 
-// awaitReceivedDelivery waits for the destination to observe the next request.
 func awaitReceivedDelivery(t *testing.T, ctx context.Context, received <-chan receivedDelivery) receivedDelivery {
 	t.Helper()
 	select {

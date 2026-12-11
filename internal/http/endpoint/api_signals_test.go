@@ -179,12 +179,9 @@ func TestEventView(t *testing.T) {
 type assignmentFixture struct {
 	// Operations supplies the remaining application methods.
 	signal.Operations
-	// id is the affected signal.
-	id string
-	// receiver is the affected receiver.
+	id       string
 	receiver string
-	// enabled is the explicitly requested state.
-	enabled bool
+	enabled  bool
 }
 
 func (f *assignmentFixture) SetSignalReceiverEnabled(_ context.Context, id, receiver string, enabled bool) error {

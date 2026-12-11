@@ -146,11 +146,9 @@ func TestSecretForms(t *testing.T) {
 // revealRepository supplies a credential result without accessing PostgreSQL.
 type revealRepository struct {
 	secret.Repository
-	// read handles the explicit value request.
 	read func(context.Context, string) (string, error)
 }
 
-// SecretValue delegates the read to the test callback.
 func (r revealRepository) SecretValue(ctx context.Context, name string) (string, error) {
 	return r.read(ctx, name)
 }
@@ -243,11 +241,9 @@ type catalogRepository struct {
 	entries []secret.Entry
 	// created receives the exact credential submitted to the repository.
 	created secret.Input
-	// err controls creation failure.
-	err error
+	err     error
 }
 
-// Secrets returns the metadata visible in the current scope.
 func (r *catalogRepository) Secrets(context.Context) ([]secret.Entry, error) {
 	return r.entries, nil
 }

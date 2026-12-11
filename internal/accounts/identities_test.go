@@ -12,8 +12,7 @@ import (
 // identityAccountFixture records account resolution and external identity changes.
 type identityAccountFixture struct {
 	accountRepoFixture
-	link IdentityLink
-	// fallback records the fallback external account name.
+	link     IdentityLink
 	fallback string
 	// registration records whether the caller allowed account creation.
 	registration bool
