@@ -76,6 +76,10 @@ Signal updates lock the existing scoped row before comparing schedule settings w
 
 Signals start Waiting or are armed immediately. The scheduler records a Missing transition when a schedule deadline plus grace period expires or an execution exceeds its runtime limit. Explicit failures also mark a signal Missing. Standalone successful pings restore an alerting signal; successful correlated executions must satisfy the recovery rules described in [Signals](signals.md#recovery-after-a-failed-execution). PostgreSQL stores execution outcomes and events and queues notifications for eligible Missing and Restored transitions. Repeated failures while Missing do not create duplicate Missing transitions.
 
+### Standalone ping processing
+
+A successful report without a correlation ID can use a shorter transaction path when its signal is unpaused, not alerting and has not exceeded its schedule deadline. After authenticating and locking the signal, PostgreSQL checks for any active execution or a latest implicit execution that expired. This check uses the active and implicit-latest execution indexes and reads committed execution state after acquiring the signal lock. If neither condition applies, the existing execution insert, schedule update and activity insert are sent as one ordered PostgreSQL batch inside the same transaction. Reports that require correlation, expiration, pause handling, recovery or notification generation use the complete lifecycle. Both paths retain the same history and commit before acknowledging success; no cache or new persistence layer is involved.
+
 ### Event-driven scheduling
 
 ```mermaid

@@ -1,0 +1,64 @@
+package postgres
+
+import (
+	"context"
+	"time"
+
+	"github.com/containeroo/echo/internal/signal"
+	"github.com/jackc/pgx/v5"
+)
+
+// tryStandaloneSuccess batches a success that needs neither execution correlation nor lifecycle transitions.
+func tryStandaloneSuccess(ctx context.Context, tx pgx.Tx, state *reportState, report signal.RunReport, now time.Time) (bool, error) {
+	if !standaloneSuccessEligible(state, report, now) {
+		return false, nil
+	}
+
+	available, err := canInsertStandaloneRun(ctx, tx, state.id)
+	if err != nil || !available {
+		return false, err
+	}
+
+	return true, batchStandaloneSuccess(ctx, tx, state, report, now)
+}
+
+// standaloneSuccessEligible excludes reports that may change health or resume monitoring.
+func standaloneSuccessEligible(state *reportState, report signal.RunReport, now time.Time) bool {
+	return report.Action == signal.RunSuccess && report.ID == "" &&
+		state.pauseMode == "" && !state.alerting &&
+		!shouldRecordMissingOnPing(state.alerting, state.schedule, state.due, now)
+}
+
+// canInsertStandaloneRun checks for active executions and retained implicit expiry before inserting a new run.
+func canInsertStandaloneRun(ctx context.Context, tx pgx.Tx, id string) (bool, error) {
+	// Read after acquiring the signal lock: a concurrent start may have committed while we waited.
+	// Even disabled runtime limits cannot rule out active runs with previously snapshotted deadlines.
+	var available bool
+	err := tx.QueryRow(ctx, `
+SELECT NOT EXISTS (
+    SELECT 1 FROM signal_runs WHERE signal_id = $1 AND outcome = 'running'
+) AND coalesce((
+    SELECT outcome IN ('success', 'failed') FROM signal_runs
+    WHERE signal_id = $1 AND run_id IS NULL
+    ORDER BY id DESC LIMIT 1
+), true)
+`, id).Scan(&available)
+	return available, err
+}
+
+// batchStandaloneSuccess persists execution, schedule and activity using the normal lifecycle statements.
+func batchStandaloneSuccess(ctx context.Context, tx pgx.Tx, state *reportState, report signal.RunReport, now time.Time) error {
+	nextDue, err := nextCronDue(state.schedule, now)
+	if err != nil {
+		return err
+	}
+
+	// Keep statement order so the first-ping trigger records monitoring start before the ping event.
+	var batch pgx.Batch
+	batch.Queue(insertRunCompletionSQL, state.id, report.ID, now, report.ExitCode, signal.RunSucceeded, report.FailureMessage, report.ExecutionSummary)
+	batch.Queue(updateSignalSuccessSQL, state.id, now, nextDue)
+	batch.Queue(insertSignalEventSQL, state.id, signal.EventPing, now, "", nil, "", report.ExecutionSummary)
+
+	// Closing the batch drains all results and returns any statement error to the enclosing transaction.
+	return tx.SendBatch(ctx, &batch).Close()
+}

@@ -95,6 +95,9 @@ func (s *Store) ReportExecution(ctx context.Context, address, token string, repo
 
 // applyRunReport advances timed pauses and expires runtimes before accepting a new execution report.
 func applyRunReport(ctx context.Context, tx pgx.Tx, state *reportState, report signal.RunReport, now time.Time) error {
+	if handled, err := tryStandaloneSuccess(ctx, tx, state, report, now); handled || err != nil {
+		return err
+	}
 	if err := resumeExpiredPause(ctx, tx, state, now); err != nil {
 		return err
 	}
@@ -216,13 +219,16 @@ func completeRun(ctx context.Context, tx pgx.Tx, state *reportState, run signal.
 	return completeStartedRun(ctx, tx, state, *run.StartedAt, now, report.ExecutionSummary)
 }
 
+// insertRunCompletionSQL inserts a terminal execution without a preceding start.
+const insertRunCompletionSQL = `
+INSERT INTO signal_runs (signal_id, run_id, finished_at, exit_code, outcome, failure_message, execution_summary)
+VALUES ($1, nullif($2, '')::uuid, $3, $4, $5, $6, $7)
+`
+
 // persistCompletion inserts an uncorrelated terminal run or finishes an existing run.
 func persistCompletion(ctx context.Context, tx pgx.Tx, id string, rowID int64, report signal.RunReport, outcome signal.RunOutcome, now time.Time) error {
 	if rowID == 0 {
-		_, err := tx.Exec(ctx, `
-INSERT INTO signal_runs (signal_id, run_id, finished_at, exit_code, outcome, failure_message, execution_summary)
-VALUES ($1, nullif($2, '')::uuid, $3, $4, $5, $6, $7)
-`, id, report.ID, now, report.ExitCode, outcome, report.FailureMessage, report.ExecutionSummary)
+		_, err := tx.Exec(ctx, insertRunCompletionSQL, id, report.ID, now, report.ExitCode, outcome, report.FailureMessage, report.ExecutionSummary)
 		return err
 	}
 	_, err := tx.Exec(ctx, `

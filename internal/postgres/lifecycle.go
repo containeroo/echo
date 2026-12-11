@@ -24,14 +24,16 @@ func recordEventWithSummary(ctx context.Context, tx pgx.Tx, id string, kind sign
 	return recordEventWithText(ctx, tx, id, kind, reason, "", summary, now, outageStart)
 }
 
+// insertSignalEventSQL inserts an activity event with optional report text.
+const insertSignalEventSQL = `
+INSERT INTO signal_events (signal_id, kind, occurred_at, reason, outage_start, failure_message, execution_summary)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
+`
+
 // recordEventWithText persists optional report text and enqueues eligible notifications atomically.
 func recordEventWithText(ctx context.Context, tx pgx.Tx, id string, kind signal.EventKind, reason, message, summary string, now time.Time, outageStart *time.Time) error {
 	var event int64
-	err := tx.QueryRow(ctx, `
-INSERT INTO signal_events (signal_id, kind, occurred_at, reason, outage_start, failure_message, execution_summary)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
-RETURNING id
-`, id, kind, now, reason, outageStart, message, summary).Scan(&event)
+	err := tx.QueryRow(ctx, insertSignalEventSQL+`RETURNING id`, id, kind, now, reason, outageStart, message, summary).Scan(&event)
 	if err != nil {
 		return err
 	}
@@ -98,6 +100,19 @@ func reportFailure(ctx context.Context, tx pgx.Tx, id string, alerting bool, sch
 	return failSignalWithMessage(ctx, tx, id, alerting, now, now, "Explicit failure report", message)
 }
 
+// updateSignalSuccessSQL advances a standalone success and clears persisted failure state.
+const updateSignalSuccessSQL = `
+UPDATE signals
+SET last_ping = $2,
+    schedule_anchor = NULL,
+    cron_due = $3,
+    alerting = false,
+    missing_since = NULL,
+    last_failure_at = NULL,
+    failure_reason = ''
+WHERE id = $1
+`
+
 // reportSuccess advances the schedule and records any overdue and recovery transitions.
 func reportSuccess(
 	ctx context.Context,
@@ -126,17 +141,7 @@ func reportSuccess(
 		return err
 	}
 
-	_, err = tx.Exec(ctx, `
-UPDATE signals
-SET last_ping = $2,
-    schedule_anchor = NULL,
-    cron_due = $3,
-    alerting = false,
-    missing_since = NULL,
-    last_failure_at = NULL,
-    failure_reason = ''
-WHERE id = $1
-`, id, now, nextDue)
+	_, err = tx.Exec(ctx, updateSignalSuccessSQL, id, now, nextDue)
 	if err != nil {
 		return err
 	}
