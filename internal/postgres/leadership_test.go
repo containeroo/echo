@@ -128,7 +128,7 @@ WHERE id = $1
 		m.ID,
 	)
 	require.NoError(t, err)
-	require.NoError(t, s.MarkMissing(ctx))
+	requireMarkMissing(t, s, ctx)
 	select {
 	case <-sig.delivery:
 	case <-ctx.Done():

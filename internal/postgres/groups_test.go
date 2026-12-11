@@ -383,7 +383,7 @@ WHERE id = $1
 			m.ID,
 		)
 		require.NoError(t, err)
-		require.NoError(t, s.MarkMissing(t.Context()))
+		requireMarkMissing(t, s, t.Context())
 
 		before, err := s.Events(old)
 		require.NoError(t, err)

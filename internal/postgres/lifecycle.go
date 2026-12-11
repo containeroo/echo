@@ -197,9 +197,10 @@ WHERE id = $1
 	return recordEventWithMessage(ctx, tx, id, signal.EventMissing, reason, message, missingAt, nil)
 }
 
-// MarkMissing processes warnings and deadline breaches under the same signal lock as pings.
-func (s *Store) MarkMissing(ctx context.Context) error {
-	return pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+// MarkMissing processes warnings and deadline breaches and returns the number of signals processed after commit.
+func (s *Store) MarkMissing(ctx context.Context) (int, error) {
+	var processed int
+	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `
 SELECT id FROM signals
 WHERE pause_until <= $1
@@ -227,8 +228,13 @@ FOR UPDATE
 				return err
 			}
 		}
+		processed = len(ids)
 		return nil
 	})
+	if err != nil {
+		return 0, err
+	}
+	return processed, nil
 }
 
 // signalExpected calculates the next expected ping timestamp in SQL.

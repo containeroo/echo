@@ -34,6 +34,8 @@ type Registry struct {
 	leaseRecoveries prometheus.Counter
 	// workerLeader indicates whether this replica owns the worker leadership session.
 	workerLeader prometheus.Gauge
+	// scheduler owns scheduler loop and database operation collectors.
+	scheduler *schedulerMetrics
 }
 
 // NewRegistry constructs the private Prometheus registry when enabled.
@@ -80,6 +82,8 @@ func NewRegistry(enabled bool, version string, snapshot func(context.Context) (s
 			Help: "Whether this replica owns the active worker leadership session.",
 		}),
 	}
+
+	r.scheduler = newSchedulerMetrics(r.registry)
 
 	buildInfo := prometheus.NewGauge(prometheus.GaugeOpts{
 		Name:        "echo_build_info",

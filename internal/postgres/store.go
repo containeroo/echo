@@ -136,3 +136,6 @@ func (s *Store) PingDatabase(ctx context.Context) error { return s.db.Ping(ctx) 
 
 // Close releases database connections.
 func (s *Store) Close() { s.db.Close() }
+
+// PoolStats returns a point-in-time snapshot of the application connection pool without acquiring a connection.
+func (s *Store) PoolStats() *pgxpool.Stat { return s.db.Stat() }

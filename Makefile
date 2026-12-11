@@ -59,7 +59,7 @@ GOLANGCI_LINT := bin/golangci-lint
 
 BINARY ?= echo
 COMMAND ?= ./cmd/echo
-GO_PACKAGES := ./cmd/... ./internal/... ./docs/... ./icons/... ./templates/... ./web/...
+GO_PACKAGES := ./cmd/... ./internal/... ./docs/... ./icons/... ./templates/... ./web/... ./test/benchmark/...
 BUILD_VERSION ?= dev
 LDFLAGS ?= -s -w -X main.Version=$(BUILD_VERSION)
 RUN_ARGS ?= "--config-directory=./deploy/configuration/"
@@ -213,6 +213,33 @@ cover: frontend ## Display Go test coverage.
 cover-all: frontend ## Measure cross-package coverage with a disposable PostgreSQL database.
 	sh test/reliability.sh --coverage $(GO_PACKAGES)
 	go tool cover -html=coverage.out
+
+##@ Benchmarks
+
+BENCH_SIGNALS ?= 10000
+BENCH_CONCURRENCY ?= 64
+BENCH_DURATION ?= 30s
+BENCH_WARMUP ?= 5s
+BENCH_DB_CONNECTIONS ?= 32
+BENCH_POSTGRES_IMAGE ?= postgres:19
+BENCH_OUTPUT ?=
+BASELINE ?= baseline.json
+CANDIDATE ?= optimized.json
+
+.PHONY: benchmark-ping
+benchmark-ping: ## Measure committed HTTP ping throughput against an isolated Echo stack.
+	@BENCH_SIGNALS="$(BENCH_SIGNALS)" \
+		BENCH_CONCURRENCY="$(BENCH_CONCURRENCY)" \
+		BENCH_DURATION="$(BENCH_DURATION)" \
+		BENCH_WARMUP="$(BENCH_WARMUP)" \
+		BENCH_DB_CONNECTIONS="$(BENCH_DB_CONNECTIONS)" \
+		BENCH_POSTGRES_IMAGE="$(BENCH_POSTGRES_IMAGE)" \
+		BENCH_OUTPUT="$(BENCH_OUTPUT)" \
+		sh test/benchmark.sh
+
+.PHONY: benchmark-compare
+benchmark-compare: ## Compare two verified benchmark JSON reports.
+	go run ./test/benchmark/compare --baseline "$(BASELINE)" --candidate "$(CANDIDATE)"
 
 ##@ Assets
 

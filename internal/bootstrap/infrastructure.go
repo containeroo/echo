@@ -61,12 +61,15 @@ func NewInfrastructure(ctx context.Context, cfg cli.Flags, logger *slog.Logger, 
 	sender.SetLogger(logger.With("component", "notification"))
 	sender.SetPublicURL(cfg.Server.PublicURL, cfg.Server.RoutePrefix)
 
+	registry := metrics.NewRegistry(cfg.Metrics, version, store.OperationalSnapshot)
+	registry.RegisterPool(store.PoolStats)
+
 	return &Infrastructure{
 		deliveryWorkers: cfg.DeliveryWorkers,
 		store:           store,
 		icons:           catalog,
 		presets:         notificationPresets,
-		metrics:         metrics.NewRegistry(cfg.Metrics, version, store.OperationalSnapshot),
+		metrics:         registry,
 		notifications:   sender,
 	}, nil
 }
@@ -105,6 +108,7 @@ func (i *Infrastructure) RunWorker(ctx context.Context, logger *slog.Logger) *Wo
 			i.metrics.InstrumentSender(i.notifications.Send),
 			logger,
 			i.deliveryWorkers,
+			i.metrics.SchedulerObserver(),
 		)
 	}()
 

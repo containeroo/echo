@@ -40,7 +40,7 @@ func TestDeliveryWorkerProcess(t *testing.T) {
 
 	s, err := New(db, "0123456789abcdef0123456789abcdef", testIconCatalog(t), maintenance.DefaultPolicy(), signal.DefaultRetryPolicy())
 	require.NoError(t, err)
-	signal.RunWorkers(t.Context(), s, notification.NewSender("test").Send, slog.Default(), 1)
+	signal.RunWorkers(t.Context(), s, notification.NewSender("test").Send, slog.Default(), 1, nil)
 }
 
 // receivedDelivery captures the identity and rendered body observed by the HTTP destination.
@@ -177,7 +177,7 @@ func startReliabilityWorker(ctx context.Context, s *Store) func() {
 	go func() {
 		defer close(done)
 		logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-		signal.RunWorkers(ctx, s, notification.NewSender("test").Send, logger, 2)
+		signal.RunWorkers(ctx, s, notification.NewSender("test").Send, logger, 2, nil)
 	}()
 	return func() {
 		cancel()

@@ -75,6 +75,43 @@ ECHO_TEST_HOOKGLASS_URL='http://127.0.0.1:8080/hmac?channel=ops%2Ftest&source=ec
 
 The test first requires HTTP 401 for an unsigned request. It then sends signed Missing and Restored notifications through the actual PostgreSQL queue and sender, checks that both deliveries succeed and verifies that no pending delivery remains eligible. Hookglass verifies the timestamp, method, escaped request target (including query) and raw body, and should log two accepted synthetic payloads. Use only a local development instance and disposable credentials; Hookglass's `/echo` endpoint remains unauthenticated. Deterministic signing and failure tests remain part of the ordinary suite.
 
+## Ping throughput benchmark
+
+Run `make benchmark-ping` with Docker, Go, curl and OpenSSL installed. It builds the current Echo source, starts a fresh PostgreSQL container and an Echo container on a private Docker network, seeds healthy interval signals with no receivers, and sends ordinary unauthenticated `POST /ping/{uuid}` requests through the real HTTP listener. It uses the normal scheduler, metrics, transactions and PostgreSQL durability settings; debug and access logging are disabled. The development database and credentials are not used. Containers, anonymous volumes, the temporary image tag and network are removed after completion or ordinary interruption.
+
+```sh
+make benchmark-ping
+make benchmark-ping BENCH_SIGNALS=100000 BENCH_CONCURRENCY=64 BENCH_DURATION=60s
+make benchmark-ping BENCH_SIGNALS=1000000 BENCH_CONCURRENCY=128 BENCH_DURATION=60s
+```
+
+| Variable               | Default       | Purpose                                                              |
+| ---------------------- | ------------- | -------------------------------------------------------------------- |
+| `BENCH_SIGNALS`        | `10000`       | Number of healthy signals, 1–1000000                                 |
+| `BENCH_CONCURRENCY`    | `64`          | Concurrent HTTP clients, 1–4096                                      |
+| `BENCH_DURATION`       | `30s`         | Measured admission window, Go duration                               |
+| `BENCH_WARMUP`         | `5s`          | Unmeasured warmup, Go duration (0s disables)                         |
+| `BENCH_DB_CONNECTIONS` | `32`          | Echo database pool limit, 4–90                                       |
+| `BENCH_POSTGRES_IMAGE` | `postgres:19` | PostgreSQL image used for the disposable database                    |
+| `BENCH_OUTPUT`         | Empty         | Optional JSON result file (written only after verification succeeds) |
+
+The Go load generator uses the same Tinyflags and AppKit flag setup as Echo. Run `go run ./test/benchmark --help` to inspect its standalone options. The Makefile and script supply the required URLs and seeded IDs automatically.
+
+The Go load generator reuses HTTP connections, selects seeded permanent UUIDs uniformly with a fixed pseudorandom seed, stops admitting requests at the phase deadline and drains outstanding requests. It measures successful pings per second using the full measured elapsed time, including drain, and reports p50/p95/p99 successful-response latency (rounded up to milliseconds), error counts and the equivalent daily rate. It checks the increase in `echo_signal_reports_total{kind="ping"}` against the measured HTTP acknowledgements and fails on any request error, missing metrics, or mismatch. The counter is sampled outside the measured interval. Database growth and WAL generation now exclude warmup but include background work and the boundary scrapes. They are reported in bytes and bytes per successful ping. Pool acquisition and scheduler counters are sampled at the boundaries; the differences include the diagnostic queries themselves. Docker statistics are sampled approximately every two seconds during the measured run, reporting mean sampled CPU percentage and peak sampled CPU and memory, not exact peaks or CPU-time integrals. Very short runs may finish before a sample is available. Seeding, image build and startup are excluded from throughput.
+
+This is a closed-loop saturation test, not a fixed-arrival-rate or long-term retention test. Compare runs at different concurrency and signal counts with identical Docker CPU/memory limits, PostgreSQL version, pool size and duration. The load generator runs on the host and competes with the Docker VM for CPU. Large populations and prolonged runs consume disk space; begin with the defaults. Daily rate is an extrapolation, not proof that the service can sustain that load for 24 hours. Notification delivery, authenticated pings, correlated execution reports, retention cleanup and multi-replica performance require separate workloads.
+
+### Compare revisions
+
+```sh
+make benchmark-ping BENCH_SIGNALS=100000 BENCH_CONCURRENCY=32 BENCH_DURATION=60s BENCH_OUTPUT=baseline.json
+# Repeat with the same workload after changing Echo.
+make benchmark-ping BENCH_SIGNALS=100000 BENCH_CONCURRENCY=32 BENCH_DURATION=60s BENCH_OUTPUT=optimized.json
+make benchmark-compare BASELINE=baseline.json CANDIDATE=optimized.json
+```
+
+The JSON report includes the source revision (with a dirty marker), workload, committed counts, measured throughput, millisecond latency buckets, storage/WAL growth, sampled Docker usage and available counter deltas. The comparison rejects different workload settings, unverified reports and unsupported schema versions. It does not establish identical hardware, Docker resource limits or PostgreSQL image digests; keep these constant yourself. Compare repeated runs instead of relying on one noisy measurement. A failed benchmark does not overwrite an existing output file; use a new filename or remove the old result before rerunning. Do not compare the new measured-only storage figures directly with older warmup-inclusive figures.
+
 ## Coverage
 
 `make cover` measures ordinary per-package coverage. Without `ECHO_TEST_DATABASE_URL`, database-dependent tests are skipped. Use `make cover-all` to start a disposable PostgreSQL instance and measure cross-package coverage of `internal/` across all Go test packages. An explicitly supplied disposable `ECHO_TEST_DATABASE_URL` is reused instead. The HTML report opens automatically; `go tool cover -func=coverage.out` lists individual functions. Never use a production database for either test target.
@@ -140,7 +177,7 @@ The generated files are:
 | File                         | Content                                                                  |
 | ---------------------------- | ------------------------------------------------------------------------ |
 | `dashboard.png`              | Active, running, missing, waiting and paused example signals             |
-| `signal-overview.png`        | Health, availability, ping URLs and configuration link                    |
+| `signal-overview.png`        | Health, availability, ping URLs and configuration link                   |
 | `signal-configuration.png`   | Signal editor with runtime monitoring and failure messages enabled       |
 | `signal-executions.png`      | Runtime chart, statistics and an expanded failure message (7-day window) |
 | `signal-activity.png`        | Operational events and a stored failure diagnostic                       |

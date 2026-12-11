@@ -117,13 +117,14 @@ func TestRunScheduled(t *testing.T) {
 			defer cancel()
 			wake := make(chan struct{}, 1)
 			var cycles atomic.Int32
+			var wakes []SchedulerWake
 
 			go runScheduled(ctx, wake, slog.Default(), func() (time.Time, error) {
 				if cycles.Add(1) == 2 {
 					return time.Now().Add(time.Minute), nil
 				}
 				return time.Time{}, nil
-			})
+			}, func(reason SchedulerWake) { wakes = append(wakes, reason) })
 			synctest.Wait()
 			time.Sleep(time.Hour)
 
@@ -138,6 +139,7 @@ func TestRunScheduled(t *testing.T) {
 			synctest.Wait()
 
 			require.Equal(t, 3, int(cycles.Load()))
+			assert.Equal(t, []SchedulerWake{WakeNotification, WakeDeadline}, wakes)
 
 			cancel()
 			synctest.Wait()
@@ -223,6 +225,7 @@ func TestWorkerRetriesStorageFailure(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 		var cycles atomic.Int32
+		var wakes []SchedulerWake
 		done := make(chan struct{})
 		go func() {
 			defer close(done)
@@ -231,13 +234,14 @@ func TestWorkerRetriesStorageFailure(t *testing.T) {
 					return time.Time{}, errors.New("database unavailable")
 				}
 				return time.Time{}, nil
-			})
+			}, func(reason SchedulerWake) { wakes = append(wakes, reason) })
 		}()
 		synctest.Wait()
 		require.Equal(t, int32(1), cycles.Load())
 		time.Sleep(workerErrorRetryDelay)
 		synctest.Wait()
 		require.Equal(t, int32(2), cycles.Load())
+		assert.Equal(t, []SchedulerWake{WakeRetry}, wakes)
 		cancel()
 		<-done
 	})
@@ -252,9 +256,9 @@ type scheduleQueueFixture struct {
 	deadline    time.Time
 }
 
-func (f *scheduleQueueFixture) MarkMissing(context.Context) error {
+func (f *scheduleQueueFixture) MarkMissing(context.Context) (int, error) {
 	f.calls = append(f.calls, "mark")
-	return f.markErr
+	return 0, f.markErr
 }
 
 func (f *scheduleQueueFixture) NextSignalDeadline(context.Context) (time.Time, error) {
@@ -312,7 +316,10 @@ func (f *leaderQueueFixture) WithWorkerLeadership(ctx context.Context, run func(
 	return ctx.Err()
 }
 
-func (f *leaderQueueFixture) MarkMissing(context.Context) error { f.schedules.Add(1); return nil }
+func (f *leaderQueueFixture) MarkMissing(context.Context) (int, error) {
+	f.schedules.Add(1)
+	return 0, nil
+}
 
 func (f *leaderQueueFixture) NextSignalDeadline(context.Context) (time.Time, error) {
 	return time.Time{}, nil
@@ -341,7 +348,7 @@ func TestRunWorkers(t *testing.T) {
 			q := &leaderQueueFixture{}
 			logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 			done := make(chan struct{})
-			go func() { defer close(done); RunWorkers(ctx, q, nil, logger, 2) }()
+			go func() { defer close(done); RunWorkers(ctx, q, nil, logger, 2, nil) }()
 			synctest.Wait()
 			assert.Equal(t, int32(1), q.elections.Load())
 			assert.Equal(t, int32(1), q.schedules.Load())
@@ -364,7 +371,7 @@ func TestRunWorkers(t *testing.T) {
 			q := &leaderQueueFixture{electionErr: errors.New("storage unavailable")}
 			logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 			done := make(chan struct{})
-			go func() { defer close(done); RunWorkers(ctx, q, nil, logger, 2) }()
+			go func() { defer close(done); RunWorkers(ctx, q, nil, logger, 2, nil) }()
 			synctest.Wait()
 			require.Equal(t, int32(1), q.elections.Load())
 			time.Sleep(leaderRetryDelay - time.Nanosecond)

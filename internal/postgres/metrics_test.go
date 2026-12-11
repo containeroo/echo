@@ -139,8 +139,13 @@ func TestOperationalSchedulerLag(t *testing.T) {
 		_, err := s.db.Exec(ctx, `UPDATE signals SET armed_at = now() - interval '2 hours', schedule_anchor = now() - interval '2 hours' WHERE id = $1`, m.ID)
 		require.NoError(t, err)
 		assert.GreaterOrEqual(t, readOperationalSnapshot(t, s, ctx).SchedulerLagSeconds, 3600.0)
-		require.NoError(t, s.MarkMissing(ctx))
+		processed, err := s.MarkMissing(ctx)
+		require.NoError(t, err)
+		assert.Equal(t, 1, processed)
 		assert.Zero(t, readOperationalSnapshot(t, s, ctx).SchedulerLagSeconds)
+		processed, err = s.MarkMissing(ctx)
+		require.NoError(t, err)
+		assert.Zero(t, processed)
 	})
 
 	t.Run("execution warning and hard deadlines contribute until processed", func(t *testing.T) {
@@ -154,12 +159,12 @@ func TestOperationalSchedulerLag(t *testing.T) {
 		_, err := s.db.Exec(ctx, `UPDATE signal_runs SET started_at = now() - interval '2 minutes', warning_deadline = now() - interval '1 minute' WHERE signal_id = $1`, m.ID)
 		require.NoError(t, err)
 		assert.GreaterOrEqual(t, readOperationalSnapshot(t, s, ctx).SchedulerLagSeconds, 60.0)
-		require.NoError(t, s.MarkMissing(ctx))
+		requireMarkMissing(t, s, ctx)
 		assert.Zero(t, readOperationalSnapshot(t, s, ctx).SchedulerLagSeconds)
 		_, err = s.db.Exec(ctx, `UPDATE signal_runs SET started_at = now() - interval '11 minutes', deadline = now() - interval '1 minute' WHERE signal_id = $1`, m.ID)
 		require.NoError(t, err)
 		assert.GreaterOrEqual(t, readOperationalSnapshot(t, s, ctx).SchedulerLagSeconds, 60.0)
-		require.NoError(t, s.MarkMissing(ctx))
+		requireMarkMissing(t, s, ctx)
 		assert.Zero(t, readOperationalSnapshot(t, s, ctx).SchedulerLagSeconds)
 	})
 
@@ -177,7 +182,7 @@ func TestOperationalSchedulerLag(t *testing.T) {
 		_, err = s.db.Exec(ctx, `UPDATE signal_pauses SET started_at = (SELECT paused_at FROM signals WHERE id = $1) WHERE signal_id = $1`, m.ID)
 		require.NoError(t, err)
 		assert.GreaterOrEqual(t, readOperationalSnapshot(t, s, ctx).SchedulerLagSeconds, 60.0)
-		require.NoError(t, s.MarkMissing(ctx))
+		requireMarkMissing(t, s, ctx)
 		assert.Zero(t, readOperationalSnapshot(t, s, ctx).SchedulerLagSeconds)
 	})
 }

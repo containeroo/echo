@@ -52,8 +52,8 @@ type Queue interface {
 	maintenance.Store
 	// WithWorkerLeadership runs a worker session with schedule and delivery wakeups.
 	WithWorkerLeadership(context.Context, func(context.Context, <-chan struct{}, <-chan struct{})) error
-	// MarkMissing commits due missing transitions.
-	MarkMissing(context.Context) error
+	// MarkMissing commits due monitoring changes and returns the number of processed signals.
+	MarkMissing(context.Context) (int, error)
 	// NextSignalDeadline returns the next monitored deadline.
 	NextSignalDeadline(context.Context) (time.Time, error)
 	// NextDeliveryDeadline returns the next queued notification deadline.
@@ -62,10 +62,10 @@ type Queue interface {
 }
 
 // RunWorkers competes for leadership until shutdown and resumes durable work after each election.
-func RunWorkers(ctx context.Context, q Queue, send func(context.Context, Receiver, Event) error, logger *slog.Logger, deliveryWorkers int) {
+func RunWorkers(ctx context.Context, q Queue, send func(context.Context, Receiver, Event) error, logger *slog.Logger, deliveryWorkers int, observer SchedulerObserver) {
 	for ctx.Err() == nil {
 		err := q.WithWorkerLeadership(ctx, func(leader context.Context, schedule, delivery <-chan struct{}) {
-			runLeader(leader, q, send, logger, schedule, delivery, deliveryWorkers)
+			runLeader(leader, q, send, logger, schedule, delivery, deliveryWorkers, observer)
 		})
 
 		if ctx.Err() != nil {
@@ -84,7 +84,7 @@ func RunWorkers(ctx context.Context, q Queue, send func(context.Context, Receive
 }
 
 // runScheduled drains ready work before waiting for a committed change or the earliest deadline.
-func runScheduled(ctx context.Context, wake <-chan struct{}, logger *slog.Logger, cycle func() (time.Time, error)) {
+func runScheduled(ctx context.Context, wake <-chan struct{}, logger *slog.Logger, cycle func() (time.Time, error), onWake func(SchedulerWake)) {
 	for ctx.Err() == nil {
 		deadline, err := cycle()
 		if ctx.Err() != nil {
@@ -96,15 +96,21 @@ func runScheduled(ctx context.Context, wake <-chan struct{}, logger *slog.Logger
 				"error_kind", security.ErrorKind(err),
 				"operation", workerOperation(err),
 			)
-			waitUntil(ctx, nil, time.Now().Add(workerErrorRetryDelay))
+			reason := waitUntil(ctx, nil, time.Now().Add(workerErrorRetryDelay))
+			if reason == WakeDeadline && onWake != nil {
+				onWake(WakeRetry)
+			}
 			continue
 		}
-		waitUntil(ctx, wake, deadline)
+		reason := waitUntil(ctx, wake, deadline)
+		if reason != WakeCanceled && onWake != nil {
+			onWake(reason)
+		}
 	}
 }
 
 // waitUntil blocks until the next persisted deadline or cancellation.
-func waitUntil(ctx context.Context, wake <-chan struct{}, deadline time.Time) {
+func waitUntil(ctx context.Context, wake <-chan struct{}, deadline time.Time) SchedulerWake {
 	var due <-chan time.Time // a nil channel disables the timer case when there is no pending deadline
 	if !deadline.IsZero() {
 		timer := time.NewTimer(time.Until(deadline))
@@ -114,8 +120,11 @@ func waitUntil(ctx context.Context, wake <-chan struct{}, deadline time.Time) {
 
 	select {
 	case <-ctx.Done():
+		return WakeCanceled
 	case <-wake:
+		return WakeNotification
 	case <-due:
+		return WakeDeadline
 	}
 }
 
@@ -127,6 +136,7 @@ func runLeader(
 	logger *slog.Logger,
 	schedule, delivery <-chan struct{},
 	deliveryWorkers int,
+	observer SchedulerObserver,
 ) {
 	logger.Info("acquired worker leadership",
 		"event", "worker_leadership_acquired",
@@ -139,9 +149,7 @@ func runLeader(
 	var workers sync.WaitGroup
 	workers.Go(func() { maintenance.Run(ctx, q, logger) })
 	workers.Go(func() {
-		runScheduled(ctx, schedule, logger.With("worker", "schedule"), func() (time.Time, error) {
-			return scheduleCycle(ctx, q)
-		})
+		runScheduler(ctx, q, logger.With("worker", "schedule"), schedule, observer)
 	})
 	runDeliveryWorkers(ctx, q, send, logger, delivery, deliveryWorkers)
 	workers.Wait()
@@ -149,7 +157,7 @@ func runLeader(
 
 // scheduleCycle commits overdue transitions before calculating the next deadline.
 func scheduleCycle(ctx context.Context, q Queue) (time.Time, error) {
-	if err := q.MarkMissing(ctx); err != nil {
+	if _, err := q.MarkMissing(ctx); err != nil {
 		return time.Time{}, operationError("mark missing", err)
 	}
 	deadline, err := q.NextSignalDeadline(ctx)
@@ -224,7 +232,7 @@ func runDeliveryWorkers(
 
 			runScheduled(ctx, channels[i], workerLogger, func() (time.Time, error) {
 				return deliveryCycle(ctx, q, send, workerLogger)
-			})
+			}, nil)
 		})
 	}
 	defer workers.Wait()

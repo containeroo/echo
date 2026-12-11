@@ -2,6 +2,7 @@ package metrics
 
 import (
 	"context"
+	"time"
 
 	"github.com/containeroo/echo/internal/signal"
 )
@@ -52,4 +53,23 @@ func (q *instrumentedQueue) CompleteDelivery(ctx context.Context, claim *signal.
 		q.registry.deliveryOutcomes.WithLabelValues(string(result.Status)).Inc()
 	}
 	return result, nil
+}
+
+// MarkMissing observes deadline processing and counts only signals in a committed transaction.
+func (q *instrumentedQueue) MarkMissing(ctx context.Context) (int, error) {
+	start := time.Now()
+	count, err := q.Queue.MarkMissing(ctx)
+	q.registry.scheduler.processing.Observe(time.Since(start).Seconds())
+	if err == nil {
+		q.registry.scheduler.processed.Add(float64(count))
+	}
+	return count, err
+}
+
+// NextSignalDeadline observes the scheduler's deadline lookup separately from metric scrapes.
+func (q *instrumentedQueue) NextSignalDeadline(ctx context.Context) (time.Time, error) {
+	start := time.Now()
+	deadline, err := q.Queue.NextSignalDeadline(ctx)
+	q.registry.scheduler.deadline.Observe(time.Since(start).Seconds())
+	return deadline, err
 }

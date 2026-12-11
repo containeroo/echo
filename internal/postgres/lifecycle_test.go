@@ -44,7 +44,7 @@ func TestFailureLifecycle(t *testing.T) {
 		require.Equal(t, signal.Waiting, m.Status)
 		require.NoError(t, s.Fail(ctx, m.ID, ""))
 		require.NoError(t, s.Fail(ctx, m.ID, ""))
-		require.NoError(t, s.MarkMissing(ctx))
+		requireMarkMissing(t, s, ctx)
 
 		records, err := s.Signals(ctx)
 		require.NoError(t, err)
@@ -378,7 +378,7 @@ WHERE id = $1
 			m.ID,
 		)
 		require.NoError(t, err)
-		require.NoError(t, s.MarkMissing(ctx))
+		requireMarkMissing(t, s, ctx)
 		require.NoError(t, s.Ping(ctx, m.ID, ""))
 
 		rows, err := s.db.Query(
@@ -689,7 +689,7 @@ WHERE id = $1
 		m.ID,
 	)
 	require.NoError(t, err)
-	require.NoError(t, s.MarkMissing(t.Context()))
+	requireMarkMissing(t, s, t.Context())
 }
 
 func TestPingLifecycle(t *testing.T) {
@@ -724,7 +724,7 @@ func TestPingLifecycle(t *testing.T) {
 		)
 
 		assert.Equal(t, signal.Waiting, m.Status)
-		require.NoError(t, s.MarkMissing(ctx))
+		requireMarkMissing(t, s, ctx)
 		require.NoError(t, s.Ping(ctx, m.ID, ""))
 
 		records, err := s.Signals(ctx)
@@ -742,8 +742,8 @@ WHERE id = $1
 			m.ID,
 		)
 		require.NoError(t, err)
-		require.NoError(t, s.MarkMissing(ctx))
-		require.NoError(t, s.MarkMissing(ctx))
+		requireMarkMissing(t, s, ctx)
+		requireMarkMissing(t, s, ctx)
 		require.NoError(t, s.Ping(ctx, m.ID, ""))
 
 		var kinds []string
@@ -817,7 +817,7 @@ WHERE id = $1
 			m.ID,
 		)
 		require.NoError(t, err)
-		require.NoError(t, s.MarkMissing(ctx))
+		requireMarkMissing(t, s, ctx)
 		require.NoError(t, s.Ping(ctx, m.ID, ""))
 
 		var kinds []string
@@ -960,4 +960,11 @@ func TestNotificationContext(t *testing.T) {
 		assert.True(t, missing.At.Equal(*restored.OutageStart))
 		assert.Equal(t, restored.At.Sub(missing.At), restored.Downtime)
 	})
+}
+
+// requireMarkMissing processes overdue signals and requires a committed transaction.
+func requireMarkMissing(t *testing.T, s *Store, ctx context.Context) {
+	t.Helper()
+	_, err := s.MarkMissing(ctx)
+	require.NoError(t, err)
 }

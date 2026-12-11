@@ -32,6 +32,34 @@ Echo owns a private Prometheus registry, including Go runtime and process collec
 | `echo_delivery_outcomes_total`         | Counter   | Committed queued attempts (`status`: `delivered`, `retrying`, `exhausted`)                                                    |
 | `echo_retained_delivery_outcomes`      | Gauge     | Retained terminal delivery records (`status`: `delivered`, `exhausted`, `cancelled`)                                          |
 
+### Connection pool and scheduler
+
+| Metric                                           | Type      | Meaning                                                                                       |
+| ------------------------------------------------ | --------- | --------------------------------------------------------------------------------------------- |
+| `echo_db_pool_connections`                       | Gauge     | Pool connections (`state`: `acquired`, `idle`, `constructing`)                                |
+| `echo_db_pool_max_connections`                   | Gauge     | Configured pool limit                                                                         |
+| `echo_db_pool_acquires_total`                    | Counter   | Successful connection acquisitions                                                            |
+| `echo_db_pool_acquire_duration_seconds_total`    | Counter   | Cumulative successful acquisition time                                                        |
+| `echo_db_pool_empty_acquires_total`              | Counter   | Successful acquisitions encountering an empty pool                                            |
+| `echo_db_pool_empty_acquire_wait_seconds_total`  | Counter   | Cumulative wait of successful empty-pool acquisitions                                         |
+| `echo_db_pool_canceled_acquires_total`           | Counter   | Canceled acquisitions                                                                         |
+| `echo_scheduler_cycles_total`                    | Counter   | Completed scheduler cycles (`outcome`: `success`, `error`)                                    |
+| `echo_scheduler_cycle_duration_seconds`          | Histogram | Scheduler cycle time, excluding sleep                                                         |
+| `echo_scheduler_wakeups_total`                   | Counter   | Consumed wakeups (`reason`: `notification`, `deadline`, `retry`)                              |
+| `echo_scheduler_process_duration_seconds`        | Histogram | Deadline processing transaction duration                                                      |
+| `echo_scheduler_deadline_query_duration_seconds` | Histogram | Next-deadline lookup duration                                                                 |
+| `echo_scheduler_processed_signals_total`         | Counter   | Signals processed in committed scheduler transactions (including runtime and pause deadlines) |
+
+Pool statistics come from a single local pgxpool snapshot without acquiring a connection. The dedicated PostgreSQL leadership/LISTEN session is outside this pool. Scheduler metrics are process-local and exclude notification delivery and scrape-only queries. Notifications are coalesced before consumption; the initial scheduler cycle is not a wakeup. Failed cycles are counted, but rolled-back deadline processing does not increase the processed signal counter. A signal can be processed again for a subsequent deadline.
+
+```promql
+sum(rate(echo_db_pool_empty_acquires_total[5m])) / sum(rate(echo_db_pool_acquires_total[5m]))
+```
+
+```promql
+sum(rate(echo_scheduler_cycle_duration_seconds_sum[5m])) / sum(rate(echo_scheduler_cycle_duration_seconds_count[5m]))
+```
+
 HTTP route labels use registered application-relative patterns, not raw request paths. Unmatched routes and arbitrary methods use bounded fallback labels. Signal IDs, aliases, receiver names, group names, credentials and error strings are never used as labels. Notification kinds are `webhook`, `email`, or `unknown`; outcomes are `success` or `error`. Manual test sends (`source="test"`) are separated from queued notification sends (`source="queued"`). Sender metrics measure actual sender invocations; failures before invoking the sender (such as secret resolution failures) are not counted. A successful send does not guarantee the subsequent database acknowledgement committed.
 
 Delivery outcome counters include preparation failures (such as unavailable credentials) when the retry or exhaustion is committed. Stale acknowledgements, interrupted attempts, failed storage transactions and manual receiver tests do not increment these counters. Lease recovery is counted when a replacement lease commits, not when it expires. Cancellations can happen in any resource mutation, independently of the delivery worker. They are exposed through the retained terminal outcome gauge instead of an attempt counter. The retained gauge is not a lifetime counter: retention, resource deletion and manual retries can decrease it.
