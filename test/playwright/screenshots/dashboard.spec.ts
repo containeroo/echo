@@ -91,9 +91,28 @@ test("documentation screenshots", async ({ page, stack }) => {
   const configuration = page.getByRole("region", {
     name: "Signal configuration",
   });
-  await expect(configuration).toContainText("Maximum runtime");
-  await expect(configuration).toContainText("Failure messages");
+  const viewConfiguration = configuration.getByRole("link", {
+    name: "View configuration",
+    exact: true,
+  });
+  await expect(viewConfiguration).toBeVisible();
+  await expect(
+    configuration.getByRole("button", { name: "Copy ping URL", exact: true }),
+  ).toContainText("/ping/database-backup");
   await capture(page, "signal-overview");
+
+  // The overview links to the separate read-only configuration page.
+  await viewConfiguration.click();
+  await expect(page).toHaveURL(/\/view$/);
+  await page.getByText("Execution monitoring", { exact: true }).click();
+  const runtime = page.locator('input[name="max_runtime"]');
+  await expect(runtime).toBeVisible();
+  await expect(runtime).toHaveValue("2h0m0s");
+  await expect(runtime).toBeDisabled();
+  await expect(
+    page.getByRole("switch", { name: "Store failure messages" }),
+  ).toBeChecked();
+  await page.getByRole("link", { name: "Monitoring overview" }).click();
 
   await page
     .getByRole("navigation", { name: "Signal details" })

@@ -140,7 +140,7 @@ The generated files are:
 | File                         | Content                                                                  |
 | ---------------------------- | ------------------------------------------------------------------------ |
 | `dashboard.png`              | Active, running, missing, waiting and paused example signals             |
-| `signal-overview.png`        | Health, availability, schedule and execution configuration               |
+| `signal-overview.png`        | Health, availability, ping URLs and configuration link                    |
 | `signal-configuration.png`   | Signal editor with runtime monitoring and failure messages enabled       |
 | `signal-executions.png`      | Runtime chart, statistics and an expanded failure message (7-day window) |
 | `signal-activity.png`        | Operational events and a stored failure diagnostic                       |

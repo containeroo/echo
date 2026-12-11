@@ -15,12 +15,13 @@ test("show cron timezone inline and suggest grace without setting it", async ({
   await page
     .getByRole("link", { name: "Nightly snapshots", exact: true })
     .click();
-  await expect(page.locator(".signal-configuration .cron-timezone")).toHaveText(
-    "UTC",
-  );
-  await expect(
-    page.locator(".signal-configuration [data-cron-label]"),
-  ).toHaveText("Every day at 02:00");
+  await page
+    .getByRole("link", { name: "View configuration", exact: true })
+    .click();
+  await expect(page.locator('[name="cron"]')).toHaveValue("0 2 * * *");
+  const timezone = page.locator('[name="timezone"]');
+  await expect(timezone).toHaveValue("UTC");
+  await expect(timezone).toBeDisabled();
   await page.goto("/groups/infrastructure/signals/new");
   const grace = page.locator('[name="grace-period"]');
   await expect(grace).toHaveAttribute("placeholder", "1m0s");
@@ -53,7 +54,7 @@ test("show cron timezone inline and suggest grace without setting it", async ({
 });
 
 // Saving is explicit; rejection must not navigate or lose the draft.
-test("protect receiver changes on close and Escape", async ({
+test("protect receiver changes on close, Escape and backdrop", async ({
   page,
   dashboard: _dashboard,
 }) => {
@@ -64,7 +65,19 @@ test("protect receiver changes on close and Escape", async ({
   const warning = page.getByRole("dialog", { name: "Unsaved changes" });
   const initial = await name.inputValue();
   await name.fill("Edited Slack");
-  await close.click();
+  // A press starting inside the dialog must not become a backdrop dismissal.
+  const bounds = await name.boundingBox();
+  if (!bounds) throw new Error("Receiver name field is not visible");
+  await page.mouse.move(
+    bounds.x + bounds.width / 2,
+    bounds.y + bounds.height / 2,
+  );
+  await page.mouse.down();
+  await page.mouse.move(1, 1);
+  await page.mouse.up();
+  await expect(warning).toHaveCount(0);
+  await expect(editor).toBeVisible();
+  await page.mouse.click(1, 1);
   await expect(warning).toBeVisible();
   await warning.getByRole("button", { name: "Keep editing" }).click();
   await expect(name).toHaveValue("Edited Slack");
@@ -105,7 +118,7 @@ test("protect receiver changes on close and Escape", async ({
   await page.goto("/groups/infrastructure/receivers/slack/edit");
   await name.fill(initial);
   await name.fill("Edited Slack");
-  await close.click();
+  await page.mouse.click(1, 1);
   await expect(page).toHaveURL(/\/groups\/infrastructure\/receivers$/);
   await expect(warning).toHaveCount(0);
 });
@@ -139,7 +152,7 @@ test("create and insert a secret in a receiver and refresh from another tab", as
   await source.selectOption("env");
   await binding.fill("ECHO__DATABASE_URL");
   await expect(creation.locator("[data-environment-error]")).toContainText(
-    "reserved namespace",
+    "Environment variables starting with ECHO__ are reserved for application configuration.",
   );
   expect(
     await binding.evaluate((node) =>
@@ -213,7 +226,7 @@ test("create and insert a secret in a receiver and refresh from another tab", as
     .fill("duplicate-fixture-value");
   await creation.getByRole("button", { name: "Create and insert" }).click();
   await expect(creation.getByRole("alert")).toContainText("already exists");
-  await creation.getByRole("button", { name: "Cancel" }).click();
+  await page.mouse.click(1, 1);
   await page
     .getByRole("dialog", { name: "Unsaved changes" })
     .getByRole("button", { name: "Discard changes" })

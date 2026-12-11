@@ -246,3 +246,42 @@ test("validate environment bindings using the shared policy", async ({
     expect(forbidden.status()).toBe(400);
   }
 });
+
+// Backdrop dismissal is non-destructive and resets a discarded secret draft.
+test("dismiss secret creation from the backdrop", async ({
+  page,
+  dashboard: _dashboard,
+}) => {
+  await page.goto("/groups/infrastructure/secrets");
+  const opener = page.locator('[data-open-dialog="create-secret"]');
+  const editor = page.locator("#create-secret");
+  const warning = page.getByRole("dialog", { name: "Unsaved changes" });
+  const name = editor.getByLabel("Name", { exact: true });
+  const value = editor.getByLabel("Value", { exact: true });
+
+  await opener.click();
+  await expect(editor).toBeVisible();
+  await editor.getByRole("heading").click();
+  await expect(editor).toBeVisible();
+  await page.mouse.click(1, 1);
+  await expect(editor).toBeHidden();
+  await expect(warning).toHaveCount(0);
+
+  await opener.click();
+  await name.fill("backdrop-token");
+  await value.fill("unsaved-fixture-value");
+  await page.mouse.click(1, 1);
+  await expect(warning).toBeVisible();
+  await warning.getByRole("button", { name: "Keep editing" }).click();
+  await expect(value).toHaveValue("unsaved-fixture-value");
+  await page.mouse.click(1, 1);
+  await expect(warning).toBeVisible();
+  await warning.getByRole("button", { name: "Discard changes" }).click();
+  await expect(editor).toBeHidden();
+
+  await opener.click();
+  await expect(name).toHaveValue("");
+  await expect(value).toHaveValue("");
+  await page.mouse.click(1, 1);
+  await expect(editor).toBeHidden();
+});

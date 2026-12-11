@@ -76,6 +76,8 @@ export function initUI(): void {
     }
   });
 
+  initBackdropDismissal();
+
   // Open explicit confirmation and creation dialogs without submitting their forms.
   document.addEventListener("click", (event) => {
     const opener = target(event)?.closest("[data-open-dialog]");
@@ -87,4 +89,45 @@ export function initUI(): void {
     const closer = target(event)?.closest("[data-close-dialog]");
     if (closer) closer.closest("dialog")?.close();
   });
+}
+
+// Dismiss only a complete backdrop click, using the same cancellation guards as Escape.
+function initBackdropDismissal(): void {
+  let pressed: HTMLDialogElement | undefined;
+
+  document.addEventListener("pointerdown", (event) => {
+    pressed =
+      event.isPrimary && event.button === 0
+        ? backdropDialog(event)
+        : undefined;
+  });
+  document.addEventListener("pointercancel", () => {
+    pressed = undefined;
+  });
+  document.addEventListener("click", (event) => {
+    const dialog = backdropDialog(event);
+    const startedOutside = dialog !== undefined && dialog === pressed;
+    pressed = undefined;
+    if (!startedOutside || !dialog || event.button !== 0) return;
+    if (dialog.querySelector('form[aria-busy="true"]')) return;
+
+    // Honor unsaved-change and one-time credential guards before closing.
+    if (dialog.dispatchEvent(new Event("cancel", { cancelable: true })))
+      dialog.close();
+  });
+}
+
+// Distinguish the modal backdrop from the dialog's own padding and scrollable content.
+function backdropDialog(event: MouseEvent): HTMLDialogElement | undefined {
+  const dialog = event.target;
+  if (!(dialog instanceof HTMLDialogElement) || !dialog.matches(":modal"))
+    return undefined;
+
+  const bounds = dialog.getBoundingClientRect();
+  const inside =
+    event.clientX >= bounds.left &&
+    event.clientX < bounds.right &&
+    event.clientY >= bounds.top &&
+    event.clientY < bounds.bottom;
+  return inside ? undefined : dialog;
 }
