@@ -31,8 +31,15 @@ test("group and signal slugs preserve legacy bookmarks and ping URLs", async ({
   ).toHaveAttribute("href", href);
   await page.goto("/groups/infrastructure/settings");
   await page.getByLabel("Name", { exact: true }).fill("Renamed infrastructure");
-  await page.getByRole("button", { name: "Save", exact: true }).first().click();
+  // Saving reloads the same URL, so a URL assertion alone cannot detect completion.
+  await Promise.all([
+    page.waitForEvent("load"),
+    page.getByRole("button", { name: "Save", exact: true }).first().click(),
+  ]);
   await expect(page).toHaveURL("/groups/infrastructure/settings");
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue(
+    "Renamed infrastructure",
+  );
   await expect(page.getByLabel("URL slug")).toHaveCount(0);
   await page.goto(
     `/groups/${group.id}/signals/configure?edit=${signalID}&keep=1`,
@@ -97,7 +104,11 @@ test("enabling a ping alias on an existing signal suggests its name", async ({
   await page.goto("/groups/infrastructure/signals/database-backup/edit");
   const toggle = page.getByRole("switch", { name: "Use ping alias" });
   await toggle.uncheck();
-  await page.getByRole("button", { name: "Save changes" }).click();
+  await Promise.all([
+    page.waitForEvent("load"),
+    page.getByRole("button", { name: "Save changes" }).click(),
+  ]);
+  await expect(page).toHaveURL("/groups/infrastructure/signals");
   await page.goto("/groups/infrastructure/signals/database-backup/edit");
   const alias = page.getByLabel("Ping alias", { exact: true });
   await expect(toggle).not.toBeChecked();
