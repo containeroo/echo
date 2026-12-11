@@ -258,29 +258,31 @@
           </div>
         </div>
       </div>
-      <div class="form-section">
-        <h2>Execution monitoring</h2>
-        <label>
-          Maximum runtime
-          <input name="max_runtime" placeholder="2h" value="{{with .SignalEdit}}{{if .MaxRuntime}}{{.MaxRuntime}}{{end}}{{end}}" aria-describedby="runtime-help" />
-          <small id="runtime-help">Optional. Time allowed between start and completion pings. Leave empty to disable runtime alerts.</small>
-        </label>
-        <label>
-          Runtime warning
-          <input name="runtime_warning" placeholder="30m" value="{{with .SignalEdit}}{{if .RuntimeWarning}}{{.RuntimeWarning}}{{end}}{{end}}" />
-          <small>Warn once per execution using assigned Missing-enabled receivers. Does not change signal health; must be below maximum runtime when configured.</small>
-        </label>
-        <label>
-          Heartbeat timeout
-          <input name="heartbeat_timeout" placeholder="2m" value="{{with .SignalEdit}}{{if .HeartbeatTimeout}}{{.HeartbeatTimeout}}{{end}}{{end}}" />
-          <small>Mark missing when a correlated execution stops reporting liveness.</small>
-        </label>
-        <label>
-          Progress timeout
-          <input name="progress_timeout" placeholder="10m" value="{{with .SignalEdit}}{{if .ProgressTimeout}}{{.ProgressTimeout}}{{end}}{{end}}" />
-          <small>Mark missing without explicit progress. Heartbeats alone do not renew this deadline.</small>
-        </label>
-      </div>
+      <details class="advanced-settings">
+        <summary>Execution monitoring</summary>
+        <div class="advanced-content">
+          <label>
+            Maximum runtime
+            <input name="max_runtime" placeholder="2h" value="{{with .SignalEdit}}{{if .MaxRuntime}}{{.MaxRuntime}}{{end}}{{end}}" aria-describedby="runtime-help" />
+            <small id="runtime-help">Optional. Time allowed between start and completion pings. Leave empty to disable runtime alerts.</small>
+          </label>
+          <label>
+            Runtime warning
+            <input name="runtime_warning" placeholder="30m" value="{{with .SignalEdit}}{{if .RuntimeWarning}}{{.RuntimeWarning}}{{end}}{{end}}" />
+            <small>Warn once per execution using assigned Missing-enabled receivers. Does not change signal health; must be below maximum runtime when configured.</small>
+          </label>
+          <label>
+            Heartbeat timeout
+            <input name="heartbeat_timeout" placeholder="2m" value="{{with .SignalEdit}}{{if .HeartbeatTimeout}}{{.HeartbeatTimeout}}{{end}}{{end}}" />
+            <small>Mark missing when a correlated execution stops reporting liveness.</small>
+          </label>
+          <label>
+            Progress timeout
+            <input name="progress_timeout" placeholder="10m" value="{{with .SignalEdit}}{{if .ProgressTimeout}}{{.ProgressTimeout}}{{end}}{{end}}" />
+            <small>Mark missing without explicit progress. Heartbeats alone do not renew this deadline.</small>
+          </label>
+        </div>
+      </details>
       <div
         class="
           form-section
