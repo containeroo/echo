@@ -30,7 +30,9 @@ const (
 const (
 	// sectionSetup groups first-administrator bootstrap settings.
 	sectionSetup = "Initial setup"
-	// sectionAppearance groups theme catalog configuration.
+	// sectionConfiguration groups declarative resource provisioning settings.
+	sectionConfiguration = "Resource configuration"
+	// sectionAppearance groups theme and icon catalog configuration.
 	sectionAppearance = "Appearance"
 	// sectionNotifications groups notification delivery settings.
 	sectionNotifications = "Notifications"
@@ -38,7 +40,7 @@ const (
 	sectionMaintenance = "Maintenance"
 )
 
-// Flags holds the deployment configuration for both listeners and browser authentication.
+// Flags holds Echo's deployment configuration.
 type Flags struct {
 	// Server contains the application and management listeners, route prefix and public URL.
 	Server appkitconfig.Server
@@ -78,7 +80,7 @@ type Flags struct {
 	Overrides tinyflags.Overrides
 }
 
-// Parse registers Appkit's shared flags alongside Echo's own settings.
+// Parse registers and parses Echo's deployment configuration.
 func Parse(args []string, version string) (flags Flags, err error) {
 	tf := appkitconfig.NewFlagSet("echo", "ECHO", version)
 	tf.SectionOrder(
@@ -88,49 +90,100 @@ func Parse(args []string, version string) (flags Flags, err error) {
 		appkitconfig.SectionAuthentication,
 		appkitconfig.SectionProxy,
 		appkitconfig.SectionOIDC,
+		sectionConfiguration,
 		sectionAppearance,
 		sectionNotifications,
 		sectionMaintenance,
 		appkitconfig.SectionLogging,
 	)
-
 	tf.NoPositional()
 
+	finalizeServer := registerServerFlags(tf, &flags)
+	appkitconfig.RegisterPostgres(tf, &flags.Database, appkitconfig.PostgresOptions{})
+	registerSetupFlags(tf, &flags)
+	finalizeAuthentication := registerAuthenticationFlags(tf, &flags)
+	registerConfigurationFlags(tf, &flags)
+	registerAppearanceFlags(tf, &flags)
+	registerNotificationFlags(tf, &flags)
+	registerMaintenanceFlags(tf, &flags.Housekeeping)
+	finalizeLogging := appkitconfig.RegisterLogging(tf, &flags.Logging)
+
+	if err := tf.Parse(args); err != nil {
+		return Flags{}, err
+	}
+
+	finalizeServer()
+	finalizeAuthentication()
+	finalizeLogging()
+
+	flags.Overrides = tf.Overrides()
+
+	return flags, nil
+}
+
+// registerServerFlags binds listener settings and management instrumentation.
+func registerServerFlags(tf *tinyflags.FlagSet, flags *Flags) func() {
 	localhost := net.IPv4(127, 0, 0, 1)
-	finalizeServer := appkitconfig.RegisterServer(tf, &flags.Server, appkitconfig.ServerOptions{
+	finalize := appkitconfig.RegisterServer(tf, &flags.Server, appkitconfig.ServerOptions{
 		ListenAddress:           &net.TCPAddr{IP: localhost, Port: defaultListenPort},
 		ManagementListenAddress: &net.TCPAddr{IP: localhost, Port: defaultManagementPort},
 		PublicURL:               "http://" + net.JoinHostPort(localhost.String(), strconv.Itoa(defaultListenPort)),
 	})
 
-	finalizeAuthentication := appkitconfig.RegisterAuthMode(tf, &flags.Authentication.Mode, appkitauth.ModeLocal)
-	appkitconfig.RegisterUserRegistration(tf, &flags.Authentication.AllowUserRegistration)
-	appkitconfig.RegisterLocalLogin(tf, &flags.Authentication.LocalLogin)
-	appkitconfig.RegisterSessionLifetime(tf, &flags.Authentication.SessionLifetime, defaultSessionLifetime)
-	appkitconfig.RegisterProxy(tf, &flags.Proxy)
-	appkitconfig.RegisterOIDC(tf, &flags.OIDC)
-	finalizeLogging := appkitconfig.RegisterLogging(tf, &flags.Logging)
-
 	tf.BoolVar(&flags.Metrics, "metrics", false, "Expose Prometheus metrics on the management listener").
-		Section(appkitconfig.SectionLogging)
+		Section(appkitconfig.SectionServer)
 
-	appkitconfig.RegisterPostgres(tf, &flags.Database, appkitconfig.PostgresOptions{})
+	return finalize
+}
 
+// registerSetupFlags binds the initial administrator setup credentials.
+func registerSetupFlags(tf *tinyflags.FlagSet, flags *Flags) {
 	tf.StringVar(&flags.SetupToken, "setup-token", "", "Initial administrator setup token (at least 32 bytes until setup is complete; generate with openssl rand -hex 32)").
 		Section(sectionSetup).
 		OverriddenValueMaskFn(tinyflags.MaskFirstLastLimit(setupTokenMaskLimit))
+}
+
+// registerAuthenticationFlags binds browser authentication and external identity provider settings.
+func registerAuthenticationFlags(tf *tinyflags.FlagSet, flags *Flags) func() {
+	finalize := appkitconfig.RegisterAuthMode(tf, &flags.Authentication.Mode, appkitauth.ModeLocal)
+	appkitconfig.RegisterUserRegistration(tf, &flags.Authentication.AllowUserRegistration)
+	appkitconfig.RegisterLocalLogin(tf, &flags.Authentication.LocalLogin)
+	appkitconfig.RegisterSessionLifetime(tf, &flags.Authentication.SessionLifetime, defaultSessionLifetime)
 
 	tf.StringSliceVar(&flags.AllowedGroups, "allowed-groups", nil, "Identity-provider groups allowed to sign in; empty permits any verified identity").
 		Section(appkitconfig.SectionAuthentication)
 
-	tf.StringVar(&flags.ConfigDirectory, "config-directory", "", "Directory containing declarative resource YAML (empty disables provisioning)").
-		Section(sectionSetup)
+	appkitconfig.RegisterProxy(tf, &flags.Proxy)
+	appkitconfig.RegisterOIDC(tf, &flags.OIDC)
 
+	return func() {
+		finalize()
+
+		// An explicitly empty group flag is parsed as a single empty string.
+		if len(flags.AllowedGroups) == 1 && flags.AllowedGroups[0] == "" {
+			flags.AllowedGroups = nil
+		}
+	}
+}
+
+// registerConfigurationFlags binds declarative resource provisioning settings.
+func registerConfigurationFlags(tf *tinyflags.FlagSet, flags *Flags) {
+	tf.StringVar(&flags.ConfigDirectory, "config-directory", "", "Directory containing declarative resource YAML (empty disables provisioning)").
+		Section(sectionConfiguration)
+}
+
+// registerAppearanceFlags binds custom theme and receiver icon directories.
+func registerAppearanceFlags(tf *tinyflags.FlagSet, flags *Flags) {
 	tf.StringVar(&flags.ThemeDirectory, "theme-directory", "", "Directory containing custom theme YAML files").
 		Section(sectionAppearance)
 
 	tf.StringVar(&flags.IconDirectory, "icon-directory", "", "Directory containing additional receiver SVG icons").
 		Section(sectionAppearance)
+}
+
+// registerNotificationFlags binds receiver encryption, templates, delivery workers and retry settings.
+func registerNotificationFlags(tf *tinyflags.FlagSet, flags *Flags) {
+	defaults := signal.DefaultRetryPolicy()
 
 	tf.StringVar(&flags.ReceiverEncryptionKey, "receiver-encryption-key", "", "Receiver encryption key (exactly 32 literal bytes, not Base64-decoded; generate with openssl rand -base64 24)").
 		Section(sectionNotifications).
@@ -141,46 +194,6 @@ func Parse(args []string, version string) (flags Flags, err error) {
 	tf.StringSliceVar(&flags.TemplateDirectories, "template-directories", nil, "Additional notification template directories").
 		Section(sectionNotifications)
 
-	registerMaintenanceFlags(tf, &flags.Housekeeping)
-	registerDeliveryFlags(tf, &flags)
-
-	if err := tf.Parse(args); err != nil {
-		return Flags{}, err
-	}
-
-	finalizeServer()
-	finalizeAuthentication()
-	finalizeLogging()
-
-	// An explicitly empty group flag is parsed as a single empty string.
-	if len(flags.AllowedGroups) == 1 && flags.AllowedGroups[0] == "" {
-		flags.AllowedGroups = nil
-	}
-
-	flags.Overrides = tf.Overrides()
-
-	return flags, nil
-}
-
-// registerMaintenanceFlags binds retention and scheduling options to the housekeeping policy.
-func registerMaintenanceFlags(tf *tinyflags.FlagSet, policy *maintenance.Policy) {
-	defaults := maintenance.DefaultPolicy()
-	tf.DurationVar(&policy.HistoryRetention, "history-retention", defaults.HistoryRetention, "Retention of signal events").
-		Section(sectionMaintenance).
-		Validate(tinyflags.Between(maintenance.MinRetention, maintenance.MaxRetention))
-
-	tf.DurationVar(&policy.NotificationRetention, "notification-retention", defaults.NotificationRetention, "Retention of terminal notification records and attempts").
-		Section(sectionMaintenance).
-		Validate(tinyflags.Between(maintenance.MinRetention, maintenance.MaxRetention))
-
-	tf.DurationVar(&policy.Interval, "maintenance-interval", defaults.Interval, "Interval between housekeeping runs").
-		Section(sectionMaintenance).
-		Validate(tinyflags.Between(maintenance.MinInterval, maintenance.MaxRetention))
-}
-
-// registerDeliveryFlags binds worker and retry options and validates the backoff range.
-func registerDeliveryFlags(tf *tinyflags.FlagSet, flags *Flags) {
-	defaults := signal.DefaultRetryPolicy()
 	tf.IntVar(&flags.DeliveryWorkers, "delivery-workers", signal.DefaultDeliveryWorkers, "Concurrent notification delivery workers").
 		Section(sectionNotifications).
 		Validate(tinyflags.Between(1, signal.MaxDeliveryWorkers))
@@ -197,10 +210,31 @@ func registerDeliveryFlags(tf *tinyflags.FlagSet, flags *Flags) {
 		Section(sectionNotifications).
 		Validate(tinyflags.Between(signal.MinRetryDelay, signal.MaxRetryDelay))
 
-	tf.Validate(func() error {
-		if flags.Retry.MaxDelay < flags.Retry.InitialDelay {
-			return errors.New("retry-max-delay must be at least retry-initial-delay")
-		}
-		return nil
-	})
+	tf.Validate(flags.validateRetryPolicy)
+}
+
+// registerMaintenanceFlags binds retention and scheduling options to the housekeeping policy.
+func registerMaintenanceFlags(tf *tinyflags.FlagSet, policy *maintenance.Policy) {
+	defaults := maintenance.DefaultPolicy()
+
+	tf.DurationVar(&policy.HistoryRetention, "history-retention", defaults.HistoryRetention, "Retention of signal events").
+		Section(sectionMaintenance).
+		Validate(tinyflags.Between(maintenance.MinRetention, maintenance.MaxRetention))
+
+	tf.DurationVar(&policy.NotificationRetention, "notification-retention", defaults.NotificationRetention, "Retention of terminal notification records and attempts").
+		Section(sectionMaintenance).
+		Validate(tinyflags.Between(maintenance.MinRetention, maintenance.MaxRetention))
+
+	tf.DurationVar(&policy.Interval, "maintenance-interval", defaults.Interval, "Interval between housekeeping runs").
+		Section(sectionMaintenance).
+		Validate(tinyflags.Between(maintenance.MinInterval, maintenance.MaxRetention))
+}
+
+// validateRetryPolicy ensures the retry backoff range is consistent.
+func (f *Flags) validateRetryPolicy() error {
+	if f.Retry.MaxDelay < f.Retry.InitialDelay {
+		return errors.New("retry-max-delay must be at least retry-initial-delay")
+	}
+
+	return nil
 }

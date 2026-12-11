@@ -76,7 +76,12 @@ func (i *Infrastructure) applyConfiguration(ctx context.Context, directory strin
 }
 
 // runConfigurationReloads processes reload requests serially and keeps serving after a rejected snapshot.
-func runConfigurationReloads(ctx context.Context, reload <-chan os.Signal, apply func(context.Context) error, logger *slog.Logger) {
+func runConfigurationReloads(
+	ctx context.Context,
+	reload <-chan os.Signal,
+	apply func(context.Context) error,
+	logger *slog.Logger,
+) {
 	for {
 		select {
 		case <-ctx.Done():

@@ -310,7 +310,8 @@ func uniqueMappingKeys(node *yaml.Node) bool {
 
 // stringScalar accepts only YAML scalars explicitly resolved as strings.
 func stringScalar(node *yaml.Node) bool {
-	return node.Kind == yaml.ScalarNode && (node.Tag == "!!str" || node.Tag == "tag:yaml.org,2002:str")
+	return node.Kind == yaml.ScalarNode &&
+		(node.Tag == "!!str" || node.Tag == "tag:yaml.org,2002:str")
 }
 
 // add dispatches a validated envelope to its typed definition.
@@ -326,6 +327,7 @@ func (r *snapshotReader) add(c *Configuration, d document, origin string) error 
 	if !validRevisionNode(d.Metadata) {
 		return errors.New("metadata.revision must be a positive integer")
 	}
+
 	if !validKey(m.Name) {
 		return errors.New("resource requires a valid metadata.name")
 	}
