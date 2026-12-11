@@ -144,7 +144,7 @@
                       class="signal-name"
                       data-row-link
                       href="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/{{.PathIdentifier}}"
-                    >{{.Title}}</a>
+                    >{{.Title}}</a>{{if .Managed}} <small class="muted">{{template "ui-lock"}} Managed</small>{{end}}
                     {{if .Secure}}
                       <span
                         class="secure-indicator"
@@ -198,7 +198,7 @@
                       "
                     ></i>{{.Status.Label}}</span>
                   {{if .Late}}<small class="execution-late">Late · within grace</small>{{end}}
-                  {{if .RunningCount}}<small class="execution-running">{{.RunningCount}} running{{if .RunningSince}} · <time data-run-elapsed datetime="{{.RunningSince.UTC.Format "2006-01-02T15:04:05Z07:00"}}">{{.ElapsedRuntime .ObservedAt}}</time>{{end}}</small>{{end}}
+                  {{if .SlowCount}}<small class="execution-warning">{{.SlowCount}} slow</small>{{end}}{{if .RunningCount}}<small class="execution-running">{{.RunningCount}} running{{if .RunningSince}} · <time data-run-elapsed datetime="{{.RunningSince.UTC.Format "2006-01-02T15:04:05Z07:00"}}">{{.ElapsedRuntime .ObservedAt}}</time>{{end}}</small>{{end}}
                   {{if .FailureReason}}<small class="execution-reason" title="{{.FailureReason}}">{{.FailureReason}}</small>{{end}}
                 </td>
                 <td
@@ -292,7 +292,7 @@
                         role="status"
                       >Copy</span>
                     </button>
-                    {{if .CanEdit}}
+                    {{if and .CanEdit (not .Managed)}}
                       <a
                         class="row-link"
                         href="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/{{.PathIdentifier}}/edit"

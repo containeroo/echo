@@ -17,15 +17,23 @@ export function docker(
       stdio: quiet ? ["ignore", "pipe", "pipe"] : "inherit",
     });
     let output = "";
-    child.stdout?.on("data", (chunk: Buffer) => { output += chunk.toString(); });
-    child.stderr?.on("data", (chunk: Buffer) => { output += chunk.toString(); });
+    child.stdout?.on("data", (chunk: Buffer) => {
+      output += chunk.toString();
+    });
+    child.stderr?.on("data", (chunk: Buffer) => {
+      output += chunk.toString();
+    });
     child.once("error", reject);
     child.once("close", (code, signal) => {
       if (code === 0) {
         resolve();
         return;
       }
-      reject(new Error(`Docker ${args.join(" ")} failed (${code ?? signal})\n${output}`));
+      reject(
+        new Error(
+          `Docker ${args.join(" ")} failed (${code ?? signal})\n${output}`,
+        ),
+      );
     });
   });
 }

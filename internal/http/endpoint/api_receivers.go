@@ -68,6 +68,8 @@ type receiverSettingsInput struct {
 
 // receiverResponse exposes receiver metadata without delivery settings.
 type receiverResponse struct {
+	// Managed indicates that deployment YAML controls the resource.
+	Managed bool `json:"managed,omitempty"`
 	// ID identifies the receiver.
 	ID string `json:"id"`
 	// GroupID identifies the owning group.
@@ -91,6 +93,7 @@ type receiverResponse struct {
 // receiverView exposes only safe receiver metadata, including global availability.
 func receiverView(r signal.ReceiverMetadata) receiverResponse {
 	return receiverResponse{
+		Managed:      r.Managed,
 		ID:           r.ID,
 		GroupID:      r.GroupID,
 		Global:       r.GroupID == "",

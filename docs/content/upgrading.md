@@ -12,6 +12,10 @@ Back up PostgreSQL and the original encryption key separately. Store deployment 
 
 Databases created with the earlier development migrations (`001_initial.sql` through `009_notification_context.sql`) are not automatically upgraded to this baseline. Echo rejects the old migration history at startup. Use a fresh database for disposable development data, or plan and validate a manual migration if existing data must be retained. Never delete a populated production database or edit its migration records simply to bypass this check. Back up and review migration changes before deploying a new release.
 
+### Runtime warnings and execution stalls
+
+Migration `010_execution_health.sql` adds runtime warning, heartbeat and progress settings and timestamps. Existing signals and running executions retain disabled new limits; previously configured maximum runtime remains intact. Existing ping URLs and legacy clients continue to work when the new limits are disabled. Stop old replicas before upgrading because they do not enforce the new deadlines. Back up PostgreSQL first; start only replicas running the new version after migration. Review custom receiver templates before enabling runtime warnings.
+
 ### Optional failure messages
 
 Migration `009_failure_messages.sql` adds opt-in diagnostic storage. Existing signals default to disabled; existing receiver templates and execution history are unchanged. Failure POST bodies are limited to 2048 bytes of valid plain text. Older replicas ignore these bodies, so deploy the same version on all replicas.
@@ -47,3 +51,7 @@ The `echo-db` named volume preserves the original development volume name within
 The previous flat `.tmpl` / `.subject.tmpl` layout is no longer used. Convert custom presets to the directory layout and replace old `.Subject` references with `.Title` in body templates and `.SignalTitle` for the original signal name. Existing encrypted receiver bodies are not rewritten; reapply presets or edit and save existing configurations. The old `subject` settings field is replaced by `title`.
 
 Receivers saved using temporary development-only provider-specific template functions must be updated before sending or previewing; those functions are no longer registered. Reapply the desired preset or edit and save its templates. Remove any previously saved custom values for managed webhook headers (`User-Agent`, `Idempotency-Key`, `X-Echo-Test`, `X-Echo-Timestamp`, `X-Echo-Signature`) before saving again. Delivery ignores legacy values.
+
+### Successful execution summaries
+
+Migration `011_execution_summaries.sql` adds independently opt-in success summary storage. Existing signals default to disabled, and retained failure messages are unaffected. Explicit `/0` POST reports accept up to 2048 bytes of plain text; ordinary ping bodies remain ignored. Upgrade all replicas together.

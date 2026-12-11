@@ -1,0 +1,39 @@
+---
+version: 1
+kind: Signal
+name: postgres-backup
+group: infrastructure
+spec:
+  title: PostgreSQL backup
+  description: Daily database backup
+  ping-alias: postgres-backup
+  schedule:
+    cron: "0 2 * * *"
+    timezone: Europe/Zurich
+    grace-period: 15m
+  execution:
+    max-runtime: 2h
+    runtime-warning: 30m
+    heartbeat-timeout: 2m
+    progress-timeout: 10m
+    failure-messages: true
+    success-summaries: true
+  receivers:
+    - backup
+    - global.operations
+  labels:
+    environment: production
+    service: postgres
+---
+version: 1
+kind: Signal
+name: restic-backup
+group: infrastructure
+spec:
+  title: Restic backup
+  ping-alias: restic-backup
+  schedule:
+    every: 24h
+    grace-period: 30m
+  receivers:
+    - backup

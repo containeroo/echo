@@ -81,7 +81,11 @@ func parseHistoryCursorKey(key string) (HistoryCursor, error) {
 	if err != nil || id <= 0 {
 		return HistoryCursor{}, ErrInvalid
 	}
-	return HistoryCursor{At: at, Source: source, ID: id}, nil
+	return HistoryCursor{
+		At:     at,
+		Source: source,
+		ID:     id,
+	}, nil
 }
 
 // Encode returns the cursor suitable for a pagination link.
@@ -133,6 +137,8 @@ type HistoryEntry struct {
 	Reason string
 	// FailureMessage contains the diagnostic stored with a failed report or missing event.
 	FailureMessage string
+	// ExecutionSummary contains the summary stored with a successful completion event.
+	ExecutionSummary string
 	// OutageStart is the known start of a restored signal's outage.
 	OutageStart *time.Time
 	// Receiver is the captured receiver name, redacted across group moves.

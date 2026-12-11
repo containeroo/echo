@@ -261,9 +261,17 @@ func TestAPITokens(t *testing.T) {
 		ctx := t.Context()
 		id := createGroup(t, s, "HQ")
 		require.NoError(t, s.CreateLocalUser(ctx, "alice", "hash"))
-		personal, _, err := s.CreateToken(ctx, "admin", apitoken.Input{Kind: apitoken.Personal, Name: "Personal", AllGroups: true})
+		personal, _, err := s.CreateToken(ctx, "admin", apitoken.Input{
+			Kind:      apitoken.Personal,
+			Name:      "Personal",
+			AllGroups: true,
+		})
 		require.NoError(t, err)
-		machine, _, err := s.CreateToken(ctx, "admin", apitoken.Input{Kind: apitoken.Group, Name: "Group", GroupID: id})
+		machine, _, err := s.CreateToken(ctx, "admin", apitoken.Input{
+			Kind:    apitoken.Group,
+			Name:    "Group",
+			GroupID: id,
+		})
 		require.NoError(t, err)
 		instance, _, err := s.CreateToken(ctx, "admin", apitoken.Input{Kind: apitoken.Instance, Name: "Instance"})
 		require.NoError(t, err)

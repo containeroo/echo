@@ -18,7 +18,12 @@ func TestReceiverOwnedIcon(t *testing.T) {
 		groupID := createGroup(t, s, "Icons")
 		ctx := scoped(t, "admin", groupID)
 		image := []byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/></svg>`)
-		receiver := createReceiver(t, s, ctx, signal.Receiver{Name: "Custom", Kind: signal.ReceiverWebhook, Icon: icon.Custom, IconData: image})
+		receiver := createReceiver(t, s, ctx, signal.Receiver{
+			Name:     "Custom",
+			Kind:     signal.ReceiverWebhook,
+			Icon:     icon.Custom,
+			IconData: image,
+		})
 		assert.Equal(t, icon.Custom, receiver.Icon)
 		data, contentType, err := s.ReceiverIcon(ctx, receiver.ID)
 		require.NoError(t, err)
@@ -58,7 +63,12 @@ func TestReceiverOwnedIcon(t *testing.T) {
 		a, b := createGroup(t, s, "A"), createGroup(t, s, "B")
 		require.NoError(t, s.CreateLocalUser(t.Context(), "alice", "hash"))
 		require.NoError(t, s.SetMembership(t.Context(), "admin", a, "alice", group.Viewer))
-		record := signal.Receiver{Name: "Custom", Kind: signal.ReceiverWebhook, Icon: icon.Custom, IconData: []byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle r="2"/></svg>`)}
+		record := signal.Receiver{
+			Name:     "Custom",
+			Kind:     signal.ReceiverWebhook,
+			Icon:     icon.Custom,
+			IconData: []byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle r="2"/></svg>`),
+		}
 		private := createReceiver(t, s, scoped(t, "admin", b), record)
 		visible := createReceiver(t, s, scoped(t, "admin", a), record)
 		global := createReceiver(t, s, globalScope(t, "admin"), record)

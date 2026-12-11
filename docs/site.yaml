@@ -26,6 +26,7 @@ nav:
       - API tokens: api-tokens.md
   - Administration:
       - Configuration: configuration.md
+      - Resource configuration: resource-configuration.md
       - Authentication: authentication.md
       - Deployment: deployment.md
       - Operations: operations.md

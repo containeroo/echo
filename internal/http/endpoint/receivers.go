@@ -96,6 +96,8 @@ func loadReceiverEdit(repo receiverEditorQueries, p *Pages, w http.ResponseWrite
 		p.Problem(r, w, http.StatusNotFound, "Receiver not found.")
 	case err != nil:
 		p.failure(r, w, err, "Unable to load receiver settings.")
+	case receiver.Managed:
+		p.Problem(r, w, http.StatusForbidden, "Receiver is managed by configuration.")
 	default:
 		if canonicalResourceRedirect(p, w, r, scopePath(r)+"/receivers/"+receiver.PathIdentifier()+"/edit") {
 			return false
@@ -152,6 +154,10 @@ func loadSignalEdit(repo signal.SignalQueries, p *Pages, w http.ResponseWriter, 
 		return false
 	}
 
+	if record.Managed {
+		p.Problem(r, w, http.StatusForbidden, "Signal is managed by configuration.")
+		return false
+	}
 	if canonicalResourceRedirect(p, w, r, scopePath(r)+"/signals/"+record.PathIdentifier()+"/edit") {
 		return false
 	}

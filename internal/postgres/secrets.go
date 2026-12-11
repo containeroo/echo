@@ -41,7 +41,8 @@ func (s *Store) readSecrets(ctx context.Context, name string) ([]secret.Entry, e
 	query := `
 SELECT s.name, s.source, count(r.id),
        jsonb_agg(jsonb_build_object('id', r.id, 'name', r.name, 'slug', r.slug) ORDER BY r.name, r.id)
-           FILTER (WHERE r.id IS NOT NULL)
+           FILTER (WHERE r.id IS NOT NULL),
+       s.config_key IS NOT NULL
 FROM secrets s
 LEFT JOIN receiver_secret_refs ref ON ref.secret_id = s.id
 LEFT JOIN receivers r ON r.id = ref.receiver_id AND r.group_id IS NOT DISTINCT FROM s.group_id
@@ -99,15 +100,8 @@ WHERE group_id IS NOT DISTINCT FROM nullif($1, '') AND name = $2
 			return err
 		}
 
-		if len(sealed) < s.cipher.Overhead() {
-			return secret.ErrUnavailable
-		}
-		plain, err := s.cipher.Open(nil, nil, sealed, secretContext(id, scope.GroupID, name, source))
-		if err != nil {
-			return secret.ErrUnavailable
-		}
-		value = string(plain)
-		return nil
+		value, err = s.openSecret(id, scope.GroupID, name, source, sealed)
+		return err
 	})
 	if err != nil {
 		return "", err
@@ -181,7 +175,14 @@ func (s *Store) RotateSecret(ctx context.Context, name, value string) error {
 		if err := authorizeSecretWrite(ctx, tx, scope, source); err != nil {
 			return err
 		}
-		if err := secret.Validate(secret.Input{Name: name, Source: source, Value: value}); err != nil {
+		if err := unmanagedSecret(ctx, tx, id); err != nil {
+			return err
+		}
+		if err := secret.Validate(secret.Input{
+			Name:   name,
+			Source: source,
+			Value:  value,
+		}); err != nil {
 			return err
 		}
 		sealed := s.cipher.Seal(nil, nil, []byte(value), secretContext(id, scope.GroupID, name, source))
@@ -207,6 +208,9 @@ func (s *Store) DeleteSecret(ctx context.Context, name string) error {
 			return err
 		}
 		if err := authorizeSecretWrite(ctx, tx, scope, source); err != nil {
+			return err
+		}
+		if err := unmanagedSecret(ctx, tx, id); err != nil {
 			return err
 		}
 		var used bool
@@ -306,14 +310,26 @@ JOIN receiver_secret_refs ref ON ref.secret_id = s.id
 WHERE ref.receiver_id = $1 AND s.name = $2
   AND s.group_id IS NOT DISTINCT FROM nullif($3, '')
 `, r.ID, name, r.GroupID).Scan(&id, &source, &sealed)
-	if err != nil || len(sealed) < s.cipher.Overhead() {
-		return "", secret.ErrUnavailable
-	}
-	plain, err := s.cipher.Open(nil, nil, sealed, secretContext(id, r.GroupID, name, source))
 	if err != nil {
 		return "", secret.ErrUnavailable
 	}
-	return secret.Read(source, string(plain))
+	binding, err := s.openSecret(id, r.GroupID, name, source, sealed)
+	if err != nil {
+		return "", err
+	}
+	return secret.Read(source, binding)
+}
+
+// openSecret authenticates the stored value against its immutable identity before returning it.
+func (s *Store) openSecret(id, groupID, name string, source secret.Source, sealed []byte) (string, error) {
+	if len(sealed) < s.cipher.Overhead() {
+		return "", secret.ErrUnavailable
+	}
+	plain, err := s.cipher.Open(nil, nil, sealed, secretContext(id, groupID, name, source))
+	if err != nil {
+		return "", secret.ErrUnavailable
+	}
+	return string(plain), nil
 }
 
 // authorizeSecretMetadata permits API read scopes without exposing credential values.

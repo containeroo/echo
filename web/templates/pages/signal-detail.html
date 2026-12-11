@@ -24,13 +24,14 @@
               "
             ></i>{{.Status.Label}}</span>
           {{if .Late}}<span class="execution-late">Late · within grace</span>{{end}}
-          {{if .RunningCount}}<span class="execution-running">{{.RunningCount}} running{{if .RunningSince}} · <time data-run-elapsed datetime="{{.RunningSince.UTC.Format "2006-01-02T15:04:05Z07:00"}}">{{.ElapsedRuntime .ObservedAt}}</time>{{end}}</span>{{end}}
+          {{if .SlowCount}}<small class="execution-warning">{{.SlowCount}} slow</small>{{end}}{{if .RunningCount}}<span class="execution-running">{{.RunningCount}} running{{if .RunningSince}} · <time data-run-elapsed datetime="{{.RunningSince.UTC.Format "2006-01-02T15:04:05Z07:00"}}">{{.ElapsedRuntime .ObservedAt}}</time>{{end}}</span>{{end}}
         </div>
         <div data-signal-live="reason">
           {{if eq .Status "paused"}}
             <p class="muted">Monitoring paused {{if .PauseUntil}}until {{fmtTime .PauseUntil}}{{else if eq .PauseMode "ping"}}until the next accepted ping{{else}}until manually resumed{{end}}. Reports are retained; alerts are suspended.</p>
           {{else if .FailureReason}}<p class="execution-reason">{{.FailureReason}}</p>{{end}}
         </div>
+        {{if .Managed}}<p class="muted">{{template "ui-lock"}} Managed by configuration</p>{{end}}
         {{if .Description}}
           <p class="muted">{{.Description}}</p>
         {{end}}
@@ -62,7 +63,7 @@
               <button type="submit" class="secondary-action">Pause</button>
             </form>
           {{end}}
-          <a class="secondary-action" href="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/{{.PathIdentifier}}/edit">{{template "ui-edit"}} Edit signal</a>
+          {{if not .Managed}}<a class="secondary-action" href="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/{{.PathIdentifier}}/edit">{{template "ui-edit"}} Edit signal</a>{{end}}
         </div>
       {{end}}
     </div>
@@ -129,7 +130,11 @@
         <div><dt>Schedule</dt><dd>{{if .Cron}}<span data-cron-description="{{.Cron}}"><span class="cron-expression">{{.Cron}}</span> <small class="muted cron-timezone">{{.Timezone}}</small></span><small class="muted cron-description" data-cron-label hidden></small>{{else}}Every {{compactDuration .ExpectedEvery}}{{end}}</dd></div>
         <div><dt>Grace period</dt><dd>{{compactDuration .GracePeriod}}</dd></div>
         <div><dt>Maximum runtime</dt><dd>{{if .MaxRuntime}}{{compactDuration .MaxRuntime}}{{else}}Disabled{{end}}</dd></div>
+        {{if .RuntimeWarning}}<div><dt>Runtime warning</dt><dd>{{compactDuration .RuntimeWarning}}</dd></div>{{end}}
+        {{if .HeartbeatTimeout}}<div><dt>Heartbeat timeout</dt><dd>{{compactDuration .HeartbeatTimeout}}</dd></div>{{end}}
+        {{if .ProgressTimeout}}<div><dt>Progress timeout</dt><dd>{{compactDuration .ProgressTimeout}}</dd></div>{{end}}
         {{if .FailureMessages}}<div><dt>Failure messages</dt><dd>Enabled</dd></div>{{end}}
+        {{if .SuccessSummaries}}<div><dt>Execution summaries</dt><dd>Enabled</dd></div>{{end}}
         <div><dt>Receivers</dt><dd>{{if .ReceiverBadges}}
           <div class="overview-receivers">
             {{range $.HistorySignal.ReceiverBadges}}
@@ -309,7 +314,7 @@
           <div><small>Minimum</small><strong>{{compactDuration .Minimum}}</strong></div>
           <div><small>Maximum</small><strong>{{compactDuration .Maximum}}</strong></div>
         </div>
-        <small>{{.Measured}} measured completions. Timeouts and completions without a start are excluded from runtime statistics.</small>
+        <small>{{.Measured}} measured completions. Stalls, timeouts and completions without a start are excluded from runtime statistics.</small>
       </details>
       {{end}}
     {{end}}
@@ -336,7 +341,20 @@
                 <td>{{if .FinishedAt}}{{fmtTime .FinishedAt}}{{else}}—{{end}}</td>
                 <td>{{if and (eq .Outcome "running") .StartedAt}}<time data-run-elapsed datetime="{{.StartedAt.UTC.Format "2006-01-02T15:04:05Z07:00"}}">{{.Duration $.Executions.Now}}</time> <small class="muted">elapsed</small>{{else}}{{.Duration $.Executions.Now}}{{end}}{{if and .Deadline (ne $.HistorySignal.Status "paused")}}<small class="execution-runtime muted" title="{{fmtTime .Deadline}}">Deadline: {{fmtTime .Deadline}}</small>{{end}}</td>
                 <td>{{if .ExitCode}}{{.ExitCode}}{{else}}—{{end}}</td>
-                <td><span class="execution-{{.Outcome}}">{{.Outcome.Label}}</span>{{if .FailureMessage}}<details class="failure-message" data-failure-message-id="{{.ID}}"><summary>Failure message</summary><pre>{{.FailureMessage}}</pre></details>{{end}}</td>
+                <td>
+                  <span class="execution-{{.Outcome}}">{{.Outcome.Label}}</span>
+                  {{if .WarnedAt}}<small class="execution-warning" title="{{fmtTime .WarnedAt}}">Runtime warning</small>{{end}}
+                  {{if .TimeoutReason}}<small class="execution-runtime muted">{{.TimeoutReason}}</small>{{end}}
+                  {{if .LastHeartbeatAt}}<small class="execution-runtime muted">Heartbeat: {{fmtTime .LastHeartbeatAt}}</small>{{end}}
+                  {{if .LastProgressAt}}<small class="execution-runtime muted">Progress: {{fmtTime .LastProgressAt}}</small>{{end}}
+                  {{if and (eq .Outcome "running") (ne $.HistorySignal.Status "paused")}}
+                    {{if .HeartbeatDeadline}}<small class="execution-runtime muted">Heartbeat due: {{fmtTime .HeartbeatDeadline}}</small>{{end}}
+                    {{if .ProgressDeadline}}<small class="execution-runtime muted">Progress due: {{fmtTime .ProgressDeadline}}</small>{{end}}
+                  {{end}}
+                  {{if .ProgressMessage}}<details class="failure-message"><summary>Latest progress</summary><pre>{{.ProgressMessage}}</pre></details>{{end}}
+                  {{if .ExecutionSummary}}<details class="failure-message"><summary>Execution summary</summary><pre>{{.ExecutionSummary}}</pre></details>{{end}}
+                  {{if .FailureMessage}}<details class="failure-message" data-failure-message-id="{{.ID}}"><summary>Failure message</summary><pre>{{.FailureMessage}}</pre></details>{{end}}
+                </td>
                 <td>{{if .RunID}}<button class="icon-action" type="button" data-copy="{{.RunID}}" data-copy-label="{{printf "%.8s" .RunID}}…" data-copy-title="Copy run ID" aria-label="Copy run ID" title="{{.RunID}}">{{template "ui-copy"}} <span class="copy-feedback">{{printf "%.8s" .RunID}}…</span></button>{{else}}—{{end}}</td>
               </tr>
             {{end}}

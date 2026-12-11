@@ -43,4 +43,10 @@ if [ -z "${ECHO_TEST_DATABASE_URL:-}" ]; then
   printf 'PostgreSQL ready on 127.0.0.1:%s\n' "$port"
 fi
 
+if [ "${1:-}" = "--coverage" ]; then
+  shift
+  go test -coverpkg=./internal/... -coverprofile=coverage.out -covermode=atomic -count=1 -parallel=4 -timeout=5m "$@"
+  exit
+fi
+
 go test -race -count=1 -parallel=4 -timeout=5m ./internal/signal ./internal/postgres ./internal/notification

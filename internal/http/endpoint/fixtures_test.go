@@ -3,9 +3,13 @@ package endpoint
 import (
 	"context"
 	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 
 	appkitauth "github.com/containeroo/appkit/auth"
+	"github.com/containeroo/echo/internal/apitoken"
 	"github.com/containeroo/echo/internal/group"
 	"github.com/containeroo/echo/internal/icon"
 	"github.com/containeroo/echo/internal/secret"
@@ -15,6 +19,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// testIconCatalog loads the embedded icons for receiver validation.
 func testIconCatalog(t *testing.T) *icon.Catalog {
 	t.Helper()
 	catalog, err := icon.Load("")
@@ -22,6 +27,7 @@ func testIconCatalog(t *testing.T) *icon.Catalog {
 	return catalog
 }
 
+// testPagesConfig assembles page dependencies with the requested routing prefix.
 func testPagesConfig(t *testing.T, prefix string, logger *slog.Logger, publicURL string) PagesConfig {
 	t.Helper()
 	palettes, err := themes.Load(themes.Files, "")
@@ -47,11 +53,28 @@ func testPagesConfig(t *testing.T, prefix string, logger *slog.Logger, publicURL
 // pageResources supplies an empty, explicit preference and resource directory for template tests.
 type pageResources struct{}
 
-func (pageResources) Theme(context.Context, string) (string, error)         { return "", nil }
-func (pageResources) SaveTheme(context.Context, string, string) error       { return nil }
+func (pageResources) Theme(context.Context, string) (string, error) { return "", nil }
+
+func (pageResources) SaveTheme(context.Context, string, string) error { return nil }
+
 func (pageResources) Groups(context.Context, string) ([]group.Group, error) { return nil, nil }
+
 func (pageResources) IsAdministrator(context.Context, string) (bool, error) { return false, nil }
-func (pageResources) Secrets(context.Context) ([]secret.Entry, error)       { return nil, nil }
+
+func (pageResources) Secrets(context.Context) ([]secret.Entry, error) { return nil, nil }
+
 func (pageResources) SecretMetadata(context.Context, string) (secret.Entry, error) {
 	return secret.Entry{}, secret.ErrUnavailable
+}
+
+// apiResourceRequest builds a request with an authenticated browser principal and group scope.
+func apiResourceRequest(method, body, pathKey, pathValue string) *http.Request {
+	r := httptest.NewRequest(method, "/", strings.NewReader(body))
+	r.Header.Set("Content-Type", "application/json")
+	if pathKey != "" {
+		r.SetPathValue(pathKey, pathValue)
+	}
+	ctx := apitoken.WithPrincipal(r.Context(), apitoken.Principal{Username: "alice"})
+	ctx = group.WithScope(ctx, group.Scope{Actor: "alice", GroupID: "group-id"})
+	return r.WithContext(ctx)
 }

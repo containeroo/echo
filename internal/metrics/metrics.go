@@ -76,6 +76,8 @@ func NewRegistry(enabled bool, version string, counts func(context.Context) (sig
 	})
 	buildInfo.Set(1)
 	r.reports.WithLabelValues(string(signal.ReportStart))
+	r.reports.WithLabelValues(string(signal.ReportHeartbeat))
+	r.reports.WithLabelValues(string(signal.ReportProgress))
 	r.reports.WithLabelValues(string(signal.ReportPing))
 	r.reports.WithLabelValues(string(signal.ReportFailure))
 

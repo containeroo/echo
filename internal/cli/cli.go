@@ -64,6 +64,8 @@ type Flags struct {
 	ThemeDirectory string
 	// IconDirectory contains additional receiver SVGs loaded during startup.
 	IconDirectory string
+	// ConfigDirectory contains deployment-managed monitoring resources.
+	ConfigDirectory string
 	// TemplateDirectories lists filesystem directories that override bundled notification templates.
 	TemplateDirectories []string
 	// ReceiverEncryptionKey protects stored receiver settings with authenticated encryption.
@@ -121,6 +123,9 @@ func Parse(args []string, version string) (flags Flags, err error) {
 	tf.StringSliceVar(&flags.AllowedGroups, "allowed-groups", nil, "Identity-provider groups allowed to sign in; empty permits any verified identity").
 		Section(appkitconfig.SectionAuthentication)
 
+	tf.StringVar(&flags.ConfigDirectory, "config-directory", "", "Directory containing declarative resource YAML (empty disables provisioning)").
+		Section(sectionSetup)
+
 	tf.StringVar(&flags.ThemeDirectory, "theme-directory", "", "Directory containing custom theme YAML files").
 		Section(sectionAppearance)
 
@@ -136,40 +141,8 @@ func Parse(args []string, version string) (flags Flags, err error) {
 	tf.StringSliceVar(&flags.TemplateDirectories, "template-directories", nil, "Additional notification template directories").
 		Section(sectionNotifications)
 
-	tf.DurationVar(&flags.Housekeeping.HistoryRetention, "history-retention", maintenance.Retention, "Retention of signal events").
-		Section(sectionMaintenance).
-		Validate(tinyflags.Between(maintenance.MinRetention, maintenance.MaxRetention))
-
-	tf.DurationVar(&flags.Housekeeping.NotificationRetention, "notification-retention", maintenance.Retention, "Retention of terminal notification records and attempts").
-		Section(sectionMaintenance).
-		Validate(tinyflags.Between(maintenance.MinRetention, maintenance.MaxRetention))
-
-	tf.DurationVar(&flags.Housekeeping.Interval, "maintenance-interval", maintenance.DefaultInterval, "Interval between housekeeping runs").
-		Section(sectionMaintenance).
-		Validate(tinyflags.Between(maintenance.MinInterval, maintenance.MaxRetention))
-
-	tf.IntVar(&flags.DeliveryWorkers, "delivery-workers", signal.DefaultDeliveryWorkers, "Concurrent notification delivery workers").
-		Section(sectionNotifications).
-		Validate(tinyflags.Between(1, signal.MaxDeliveryWorkers))
-
-	tf.IntVar(&flags.Retry.MaxAttempts, "delivery-max-attempts", signal.DefaultMaxAttempts, "Maximum attempts per notification retry budget").
-		Section(sectionNotifications).
-		Validate(tinyflags.Between(1, signal.MaxDeliveryAttempts))
-
-	tf.DurationVar(&flags.Retry.InitialDelay, "retry-initial-delay", signal.DefaultRetryInitialDelay, "Initial notification retry delay").
-		Section(sectionNotifications).
-		Validate(tinyflags.Between(signal.MinRetryDelay, signal.MaxRetryDelay))
-
-	tf.DurationVar(&flags.Retry.MaxDelay, "retry-max-delay", signal.DefaultRetryMaxDelay, "Maximum notification retry delay").
-		Section(sectionNotifications).
-		Validate(tinyflags.Between(signal.MinRetryDelay, signal.MaxRetryDelay))
-
-	tf.Validate(func() error {
-		if flags.Retry.MaxDelay < flags.Retry.InitialDelay {
-			return errors.New("retry-max-delay must be at least retry-initial-delay")
-		}
-		return nil
-	})
+	registerMaintenanceFlags(tf, &flags.Housekeeping)
+	registerDeliveryFlags(tf, &flags)
 
 	if err := tf.Parse(args); err != nil {
 		return Flags{}, err
@@ -187,4 +160,47 @@ func Parse(args []string, version string) (flags Flags, err error) {
 	flags.Overrides = tf.Overrides()
 
 	return flags, nil
+}
+
+// registerMaintenanceFlags binds retention and scheduling options to the housekeeping policy.
+func registerMaintenanceFlags(tf *tinyflags.FlagSet, policy *maintenance.Policy) {
+	defaults := maintenance.DefaultPolicy()
+	tf.DurationVar(&policy.HistoryRetention, "history-retention", defaults.HistoryRetention, "Retention of signal events").
+		Section(sectionMaintenance).
+		Validate(tinyflags.Between(maintenance.MinRetention, maintenance.MaxRetention))
+
+	tf.DurationVar(&policy.NotificationRetention, "notification-retention", defaults.NotificationRetention, "Retention of terminal notification records and attempts").
+		Section(sectionMaintenance).
+		Validate(tinyflags.Between(maintenance.MinRetention, maintenance.MaxRetention))
+
+	tf.DurationVar(&policy.Interval, "maintenance-interval", defaults.Interval, "Interval between housekeeping runs").
+		Section(sectionMaintenance).
+		Validate(tinyflags.Between(maintenance.MinInterval, maintenance.MaxRetention))
+}
+
+// registerDeliveryFlags binds worker and retry options and validates the backoff range.
+func registerDeliveryFlags(tf *tinyflags.FlagSet, flags *Flags) {
+	defaults := signal.DefaultRetryPolicy()
+	tf.IntVar(&flags.DeliveryWorkers, "delivery-workers", signal.DefaultDeliveryWorkers, "Concurrent notification delivery workers").
+		Section(sectionNotifications).
+		Validate(tinyflags.Between(1, signal.MaxDeliveryWorkers))
+
+	tf.IntVar(&flags.Retry.MaxAttempts, "delivery-max-attempts", defaults.MaxAttempts, "Maximum attempts per notification retry budget").
+		Section(sectionNotifications).
+		Validate(tinyflags.Between(1, signal.MaxDeliveryAttempts))
+
+	tf.DurationVar(&flags.Retry.InitialDelay, "retry-initial-delay", defaults.InitialDelay, "Initial notification retry delay").
+		Section(sectionNotifications).
+		Validate(tinyflags.Between(signal.MinRetryDelay, signal.MaxRetryDelay))
+
+	tf.DurationVar(&flags.Retry.MaxDelay, "retry-max-delay", defaults.MaxDelay, "Maximum notification retry delay").
+		Section(sectionNotifications).
+		Validate(tinyflags.Between(signal.MinRetryDelay, signal.MaxRetryDelay))
+
+	tf.Validate(func() error {
+		if flags.Retry.MaxDelay < flags.Retry.InitialDelay {
+			return errors.New("retry-max-delay must be at least retry-initial-delay")
+		}
+		return nil
+	})
 }

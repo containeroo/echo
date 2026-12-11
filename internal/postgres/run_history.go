@@ -68,7 +68,7 @@ func runStatistics(ctx context.Context, tx pgx.Tx, id string, from, until time.T
 	var average, median, p95, minimum, maximum int64
 	err := tx.QueryRow(ctx, `
 WITH terminal AS (
-    SELECT outcome, CASE WHEN outcome <> 'timed_out' AND started_at IS NOT NULL
+    SELECT outcome, CASE WHEN outcome NOT IN ('timed_out', 'stalled') AND started_at IS NOT NULL
         THEN (extract(epoch FROM (finished_at - started_at)) * 1000000)::double precision END AS runtime_us
     FROM signal_runs
     WHERE signal_id = $1 AND finished_at >= $2 AND finished_at <= $3
@@ -91,7 +91,7 @@ FROM terminal
 // recentRuns selects running executions first, followed by the latest terminal runs in the window.
 func recentRuns(ctx context.Context, tx pgx.Tx, id string, from, until time.Time) ([]signal.Run, error) {
 	rows, err := tx.Query(ctx, `
-SELECT id, coalesce(run_id::text, ''), started_at, finished_at, deadline, exit_code, outcome, failure_message
+SELECT id, coalesce(run_id::text, ''), started_at, finished_at, deadline, exit_code, outcome, failure_message, execution_summary, warning_deadline, warned_at, last_heartbeat_at, last_progress_at, heartbeat_deadline, progress_deadline, progress_message, timeout_reason
 FROM signal_runs
 WHERE signal_id = $1 AND (outcome = 'running' OR finished_at BETWEEN $2 AND $3)
 ORDER BY finished_at DESC NULLS FIRST, started_at DESC NULLS LAST, id DESC
@@ -102,7 +102,7 @@ LIMIT $4
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (signal.Run, error) {
 		var r signal.Run
-		err := row.Scan(&r.ID, &r.RunID, &r.StartedAt, &r.FinishedAt, &r.Deadline, &r.ExitCode, &r.Outcome, &r.FailureMessage)
+		err := row.Scan(&r.ID, &r.RunID, &r.StartedAt, &r.FinishedAt, &r.Deadline, &r.ExitCode, &r.Outcome, &r.FailureMessage, &r.ExecutionSummary, &r.WarningDeadline, &r.WarnedAt, &r.LastHeartbeatAt, &r.LastProgressAt, &r.HeartbeatDeadline, &r.ProgressDeadline, &r.ProgressMessage, &r.TimeoutReason)
 		return r, err
 	})
 }
@@ -112,7 +112,7 @@ func runPoints(ctx context.Context, tx pgx.Tx, id string, from, until time.Time)
 	rows, err := tx.Query(ctx, `
 SELECT finished_at, (extract(epoch FROM (finished_at - started_at)) * 1000000)::bigint, outcome
 FROM signal_runs
-WHERE signal_id = $1 AND finished_at BETWEEN $2 AND $3 AND started_at IS NOT NULL AND outcome <> 'timed_out'
+WHERE signal_id = $1 AND finished_at BETWEEN $2 AND $3 AND started_at IS NOT NULL AND outcome NOT IN ('timed_out', 'stalled')
 ORDER BY finished_at DESC, id DESC LIMIT $4
 `, id, from, until, runChartLimit)
 	if err != nil {

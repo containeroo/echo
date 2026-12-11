@@ -20,11 +20,17 @@ type PreviewRun = {
 
 // Render common cron patterns alongside their exact expressions.
 export function renderCronDescriptions(root: ParentNode = document): void {
-  for (const expression of root.querySelectorAll<HTMLElement>("[data-cron-description]")) {
+  for (const expression of root.querySelectorAll<HTMLElement>(
+    "[data-cron-description]",
+  )) {
     const label = expression.nextElementSibling;
     const cron = expression.dataset.cronDescription ?? "";
     const description = describeCron(cron);
-    if (!(label instanceof HTMLElement) || !label.hasAttribute("data-cron-label")) continue;
+    if (
+      !(label instanceof HTMLElement) ||
+      !label.hasAttribute("data-cron-label")
+    )
+      continue;
     label.hidden = description === `Cron: ${cron}`;
     label.textContent = label.hidden ? "" : description;
   }
@@ -42,10 +48,22 @@ function initSchedule(form: HTMLFormElement): void {
   const interval = required(form, "[data-interval]", HTMLFieldSetElement);
   const cron = required(form, "[data-cron]", HTMLFieldSetElement);
   const section = required(form, "[data-cron-preview]", HTMLDivElement);
-  const summary = required(section, "[data-preview-summary]", HTMLParagraphElement);
-  const status = required(section, "[data-preview-status]", HTMLParagraphElement);
+  const summary = required(
+    section,
+    "[data-preview-summary]",
+    HTMLParagraphElement,
+  );
+  const status = required(
+    section,
+    "[data-preview-status]",
+    HTMLParagraphElement,
+  );
   const runs = required(section, "[data-preview-runs]", HTMLOListElement);
-  const template = required(section, "[data-preview-run-template]", HTMLTemplateElement);
+  const template = required(
+    section,
+    "[data-preview-run-template]",
+    HTMLTemplateElement,
+  );
   const refresh = required(section, "[data-preview]", HTMLButtonElement);
   let timer: number | undefined;
   let request: AbortController | undefined;
@@ -62,7 +80,11 @@ function initSchedule(form: HTMLFormElement): void {
     section.removeAttribute("aria-busy");
     for (const name of scheduleFields) {
       field(form, name).removeAttribute("aria-invalid");
-      const error = required(form, `[data-schedule-error="${name}"]`, HTMLElement);
+      const error = required(
+        form,
+        `[data-schedule-error="${name}"]`,
+        HTMLElement,
+      );
       error.textContent = "";
       error.hidden = true;
     }
@@ -76,7 +98,11 @@ function initSchedule(form: HTMLFormElement): void {
     for (const name of scheduleFields) {
       const message = fields?.[name];
       if (typeof message !== "string") continue;
-      const error = required(form, `[data-schedule-error="${name}"]`, HTMLElement);
+      const error = required(
+        form,
+        `[data-schedule-error="${name}"]`,
+        HTMLElement,
+      );
       error.textContent = message;
       error.hidden = false;
       field(form, name).setAttribute("aria-invalid", "true");
@@ -114,11 +140,17 @@ function initSchedule(form: HTMLFormElement): void {
         showError(result);
         return;
       }
-      if (!Array.isArray(result) || result.length !== 3 || !result.every(isPreviewRun)) {
+      if (
+        !Array.isArray(result) ||
+        result.length !== 3 ||
+        !result.every(isPreviewRun)
+      ) {
         showError(undefined);
         return;
       }
-      runs.replaceChildren(...result.map((run, index) => renderRun(template, run, index)));
+      runs.replaceChildren(
+        ...result.map((run, index) => renderRun(template, run, index)),
+      );
       summary.textContent = `${describeCron(expression)} · ${timezone}`;
       summary.hidden = runs.hidden = false;
       status.textContent = "Three upcoming runs calculated.";
@@ -132,7 +164,9 @@ function initSchedule(form: HTMLFormElement): void {
 
   // Schedule an automatic refresh without requesting previews for interval mode.
   function updateSchedule(immediate = false): void {
-    const usesCron = form.querySelector<HTMLInputElement>('input[name="schedule"]:checked')?.value === "cron";
+    const usesCron =
+      form.querySelector<HTMLInputElement>('input[name="schedule"]:checked')
+        ?.value === "cron";
     interval.hidden = interval.disabled = usesCron;
     cron.hidden = cron.disabled = !usesCron;
     section.hidden = !usesCron;
@@ -151,8 +185,11 @@ function initSchedule(form: HTMLFormElement): void {
   }
 
   form.addEventListener("input", (event) => {
-    if (event.target instanceof HTMLInputElement &&
-        (event.target.name === "schedule" || scheduleFields.includes(event.target.name))) {
+    if (
+      event.target instanceof HTMLInputElement &&
+      (event.target.name === "schedule" ||
+        scheduleFields.includes(event.target.name))
+    ) {
       updateSchedule();
     }
   });
@@ -163,17 +200,33 @@ function initSchedule(form: HTMLFormElement): void {
 // Verify the preview response before using any values to populate the DOM.
 function isPreviewRun(value: unknown): value is PreviewRun {
   const run = object(value);
-  return !!run && ["expected", "deadline", "month", "day", "year", "weekday", "time_label", "deadline_label"]
-    .every((key) => typeof run[key] === "string");
+  return (
+    !!run &&
+    [
+      "expected",
+      "deadline",
+      "month",
+      "day",
+      "year",
+      "weekday",
+      "time_label",
+      "deadline_label",
+    ].every((key) => typeof run[key] === "string")
+  );
 }
 
 // Populate a server-rendered timeline row using text nodes, not HTML strings.
-function renderRun(template: HTMLTemplateElement, run: PreviewRun, index: number): DocumentFragment {
+function renderRun(
+  template: HTMLTemplateElement,
+  run: PreviewRun,
+  index: number,
+): DocumentFragment {
   const row = template.content.cloneNode(true) as DocumentFragment;
   for (const key of ["month", "day", "year", "weekday"] as const) {
     required(row, `[data-run-${key}]`, HTMLElement).textContent = run[key];
   }
-  required(row, "[data-run-label]", HTMLElement).textContent = index === 0 ? "Next expected ping" : "Expected ping";
+  required(row, "[data-run-label]", HTMLElement).textContent =
+    index === 0 ? "Next expected ping" : "Expected ping";
   const expected = required(row, "[data-run-expected]", HTMLTimeElement);
   expected.dateTime = run.expected;
   expected.textContent = run.time_label;
@@ -189,25 +242,51 @@ function describeCron(expression: string): string {
   const parts = expression.trim().split(/\s+/);
   if (parts.length !== 5) return `Cron: ${expression}`;
   const [minute, hour, day, month, weekday] = parts;
-  if (day !== "*" || month !== "*" || minute === undefined || hour === undefined || weekday === undefined) return `Cron: ${expression}`;
+  if (
+    day !== "*" ||
+    month !== "*" ||
+    minute === undefined ||
+    hour === undefined ||
+    weekday === undefined
+  )
+    return `Cron: ${expression}`;
   if (hour === "*" && weekday === "*") {
     if (minute === "*") return "Every minute";
     if (minute === "0") return "Every hour";
     if (minute.startsWith("*/")) {
       const step = Number(minute.slice(2));
-      if ([2, 3, 4, 5, 6, 10, 12, 15, 20, 30].includes(step)) return `Every ${step} minutes`;
+      if ([2, 3, 4, 5, 6, 10, 12, 15, 20, 30].includes(step))
+        return `Every ${step} minutes`;
     }
   }
-  if (!isNumericField(minute, 59) || !isNumericField(hour, 23)) return `Cron: ${expression}`;
+  if (!isNumericField(minute, 59) || !isNumericField(hour, 23))
+    return `Cron: ${expression}`;
   const time = `${String(Number(hour)).padStart(2, "0")}:${String(Number(minute)).padStart(2, "0")}`;
   if (weekday === "*") return `Every day at ${time}`;
-  if (weekday === "1-5" || weekday.toUpperCase() === "MON-FRI") return `Weekdays at ${time}`;
-  const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-  const name = days.find((day, index) => String(index) === weekday || day.slice(0, 3).toUpperCase() === weekday.toUpperCase());
+  if (weekday === "1-5" || weekday.toUpperCase() === "MON-FRI")
+    return `Weekdays at ${time}`;
+  const days = [
+    "Sunday",
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday",
+  ];
+  const name = days.find(
+    (day, index) =>
+      String(index) === weekday ||
+      day.slice(0, 3).toUpperCase() === weekday.toUpperCase(),
+  );
   return name ? `Every ${name} at ${time}` : `Cron: ${expression}`;
 }
 
 // Accept only a single numeric cron field when describing fixed wall-clock times.
 function isNumericField(value: string, maximum: number): boolean {
-  return value.length > 0 && [...value].every((char) => char >= "0" && char <= "9") && Number(value) <= maximum;
+  return (
+    value.length > 0 &&
+    [...value].every((char) => char >= "0" && char <= "9") &&
+    Number(value) <= maximum
+  );
 }

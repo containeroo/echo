@@ -61,7 +61,11 @@ func (s *Service) UpdateIdentity(ctx context.Context, actor User, name, subject 
 		return ErrInvalidLocalInput
 	}
 
-	link := IdentityLink{Username: name, Issuer: s.issuer, Subject: subject}
+	link := IdentityLink{
+		Username: name,
+		Issuer:   s.issuer,
+		Subject:  subject,
+	}
 	if add {
 		return accountOperationError(s.repository.ApproveIdentity(ctx, link))
 	}

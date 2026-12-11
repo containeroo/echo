@@ -485,6 +485,9 @@ func sampleEvent(kind signal.EventKind, test bool) signal.Event {
 	if kind == signal.EventMissing {
 		event.FailureMessage = "Example diagnostic: destination filesystem is full"
 	}
+	if kind == signal.EventRestored {
+		event.ExecutionSummary = "Example summary: backup completed and checksums verified"
+	}
 	return event
 }
 
@@ -511,6 +514,9 @@ func sampleEventAt(kind signal.EventKind, test bool, at time.Time) signal.Event 
 		NextExpected: &nextExpected,
 	}
 
+	if kind == signal.EventRuntimeWarning {
+		event.Reason = "Runtime warning threshold exceeded"
+	}
 	if kind == signal.EventRestored {
 		outageStart := at.Add(-sampleDowntime)
 		lastPing = at

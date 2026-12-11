@@ -15,8 +15,6 @@ import (
 const (
 	// organizationLockNamespace identifies the transaction advisory lock namespace for organization mutations.
 	organizationLockNamespace int32 = 1846375902
-	// maxGroupNameLength bounds group names in bytes.
-	maxGroupNameLength = 128
 )
 
 // organizationQuery abstracts a database connection or transaction for permission checks.
@@ -107,9 +105,7 @@ func (s *Store) organizationWrite(ctx context.Context, actor string, action func
 	}
 	return pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		// Organization mutations are short; pings and workers do not take this lock.
-		if _, err := tx.Exec(ctx, `
-SELECT pg_advisory_xact_lock($1::int, 'groups'::regclass::oid::int)
-`, organizationLockNamespace); err != nil {
+		if err := lockOrganization(ctx, tx); err != nil {
 			return err
 		}
 
@@ -119,6 +115,12 @@ SELECT pg_advisory_xact_lock($1::int, 'groups'::regclass::oid::int)
 		}
 		return organizationAccountWrite(ctx, tx, actor, action)
 	})
+}
+
+// lockOrganization serializes provisioning with ordinary resource mutations.
+func lockOrganization(ctx context.Context, tx pgx.Tx) error {
+	_, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1::int, 'groups'::regclass::oid::int)`, organizationLockNamespace)
+	return err
 }
 
 // organizationTokenWrite checks live token permissions before dispatching a mutation.
@@ -214,7 +216,7 @@ func (s *Store) findGroup(ctx context.Context, actor, id string, browser bool) (
 // readGroups shares the visibility predicate between list and single-record queries.
 func (s *Store) readGroups(ctx context.Context, actor, id string, browser bool) ([]group.Group, error) {
 	query := `
-SELECT g.id, g.name, g.slug, CASE WHEN u.is_admin THEN 'manager' ELSE m.role END
+SELECT g.id, g.name, g.slug, CASE WHEN u.is_admin THEN 'manager' ELSE m.role END, g.config_key IS NOT NULL
 FROM groups g
 CROSS JOIN local_users u
 LEFT JOIN group_members m ON m.group_id = g.id AND m.user_id = u.id
@@ -244,15 +246,10 @@ ORDER BY g.name, g.id
 	return pgx.CollectRows(rows, pgx.RowToStructByPos[group.Group])
 }
 
-// validGroupName bounds group display labels.
-func validGroupName(name string) bool {
-	return len(strings.TrimSpace(name)) > 0 && len(name) <= maxGroupNameLength
-}
-
 // CreateGroup creates a group and returns its immutable identifier.
 func (s *Store) CreateGroup(ctx context.Context, actor, name string) (string, error) {
 	name = strings.TrimSpace(name)
-	if !validGroupName(name) {
+	if !group.ValidName(name) {
 		return "", group.ErrInvalid
 	}
 
@@ -297,12 +294,15 @@ func availableGroupSlug(ctx context.Context, tx pgx.Tx, name string) (string, er
 // RenameGroup changes a group display name without changing its identifier.
 func (s *Store) RenameGroup(ctx context.Context, actor, id, name string) error {
 	name = strings.TrimSpace(name)
-	if !validGroupName(name) {
+	if !group.ValidName(name) {
 		return group.ErrInvalid
 	}
 
 	return s.organizationWrite(ctx, actor, func(tx pgx.Tx) error {
 		if err := requireGroup(ctx, tx, actor, id, group.Manager); err != nil {
+			return err
+		}
+		if err := unmanagedGroup(ctx, tx, id); err != nil {
 			return err
 		}
 		_, err := tx.Exec(ctx, `
@@ -321,6 +321,9 @@ func (s *Store) DeleteGroup(ctx context.Context, actor, id string) error {
 			return err
 		}
 
+		if err := unmanagedGroup(ctx, tx, id); err != nil {
+			return err
+		}
 		result, err := tx.Exec(ctx, `
 DELETE FROM groups
 WHERE id = $1

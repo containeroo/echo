@@ -24,11 +24,12 @@ func TestReceiverKind(t *testing.T) {
 func TestEventKind(t *testing.T) {
 	t.Parallel()
 
-	t.Run("only lifecycle transitions trigger notifications", func(t *testing.T) {
+	t.Run("health transitions and runtime warnings trigger notifications", func(t *testing.T) {
 		t.Parallel()
 
 		assert.True(t, EventMissing.Notifies())
 		assert.True(t, EventRestored.Notifies())
+		assert.True(t, EventRuntimeWarning.Notifies())
 		assert.False(t, EventStarted.Notifies())
 		assert.False(t, EventPing.Notifies())
 		assert.False(t, EventFailure.Notifies())

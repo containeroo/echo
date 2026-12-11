@@ -50,6 +50,7 @@ func registerInstanceRoutes(mux routeRegistrar, config Config, access browserAcc
 	mux.Handle("POST /admin/groups", groups)
 
 	secrets := access.global(endpoint.Secrets(config.Secrets, config.Pages))
+	mux.Handle("GET /api/secrets/environment-policy", access.administrator(http.HandlerFunc(endpoint.EnvironmentPolicy)))
 	mux.Handle("GET /admin/secrets", secrets)
 	mux.Handle("POST /admin/secrets", secrets)
 

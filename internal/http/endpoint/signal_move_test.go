@@ -91,9 +91,23 @@ func TestMoveSignalReceivers(t *testing.T) {
 	t.Run("authorized group metadata only", func(t *testing.T) {
 		t.Parallel()
 		repo := &moveReceiverFixture{receivers: []signal.ReceiverMetadata{
-			{ID: "global", Name: "Global", Kind: signal.ReceiverWebhook},
-			{ID: "local", Name: "Destination receiver", GroupID: "destination", Kind: signal.ReceiverEmail},
-			{ID: "other", Name: "Other", GroupID: "other", Kind: signal.ReceiverEmail},
+			{
+				ID:   "global",
+				Name: "Global",
+				Kind: signal.ReceiverWebhook,
+			},
+			{
+				ID:      "local",
+				Name:    "Destination receiver",
+				GroupID: "destination",
+				Kind:    signal.ReceiverEmail,
+			},
+			{
+				ID:      "other",
+				Name:    "Other",
+				GroupID: "other",
+				Kind:    signal.ReceiverEmail,
+			},
 		}}
 		r := httptest.NewRequest(http.MethodGet, "/groups/source/signals/move/receivers?destination=destination", nil)
 		r = r.WithContext(group.WithScope(r.Context(), scope))
@@ -139,12 +153,20 @@ func TestSignalMoveDialog(t *testing.T) {
 	p, err := NewPages(testPagesConfig(t, "/hb", slog.Default(), ""))
 	require.NoError(t, err)
 	data := signalFormData{
-		Prefix:     "/hb",
-		ScopePath:  "/groups/source",
-		GroupName:  "Source",
-		CanManage:  true,
-		SignalEdit: &signal.Record{ID: "signal", Title: "Backup", Receivers: []string{"global"}},
-		Receivers:  []signal.ReceiverMetadata{{ID: "global", Name: "Global Slack", Kind: signal.ReceiverWebhook}},
+		Prefix:    "/hb",
+		ScopePath: "/groups/source",
+		GroupName: "Source",
+		CanManage: true,
+		SignalEdit: &signal.Record{
+			ID:        "signal",
+			Title:     "Backup",
+			Receivers: []string{"global"},
+		},
+		Receivers: []signal.ReceiverMetadata{{
+			ID:   "global",
+			Name: "Global Slack",
+			Kind: signal.ReceiverWebhook,
+		}},
 	}
 
 	t.Run("no eligible destination", func(t *testing.T) {
@@ -158,7 +180,11 @@ func TestSignalMoveDialog(t *testing.T) {
 	t.Run("eligible destination and retained global receiver", func(t *testing.T) {
 		t.Parallel()
 		data := data
-		data.MoveGroups = []group.Group{{ID: "destination", Name: "Destination", Role: group.Manager}}
+		data.MoveGroups = []group.Group{{
+			ID:   "destination",
+			Name: "Destination",
+			Role: group.Manager,
+		}}
 		var body bytes.Buffer
 		require.NoError(t, p.templates["signal-form"].ExecuteTemplate(&body, "content", data))
 		root := parseRenderedHTML(t, body.String())

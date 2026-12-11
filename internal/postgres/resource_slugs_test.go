@@ -21,7 +21,11 @@ func TestResourceSlugs(t *testing.T) {
 		b := createGroup(t, s, "NAS")
 		firstCtx := scoped(t, "admin", a)
 		secondCtx := scoped(t, "admin", b)
-		input := signal.Record{Title: "SnapRAID / Backup!", AutoPingAlias: true, ExpectedEvery: time.Hour}
+		input := signal.Record{
+			Title:         "SnapRAID / Backup!",
+			AutoPingAlias: true,
+			ExpectedEvery: time.Hour,
+		}
 		first := createSignal(t, s, firstCtx, input)
 		second := createSignal(t, s, firstCtx, input)
 		third := createSignal(t, s, secondCtx, input)
@@ -99,7 +103,11 @@ func TestResourceSlugs(t *testing.T) {
 		ctx := t.Context()
 		id := createGroup(t, s, "HQ")
 		scope := scoped(t, "admin", id)
-		first := createSignal(t, s, scope, signal.Record{Title: "Backup", PingAlias: "old-backup", ExpectedEvery: time.Hour})
+		first := createSignal(t, s, scope, signal.Record{
+			Title:         "Backup",
+			PingAlias:     "old-backup",
+			ExpectedEvery: time.Hour,
+		})
 		second := createSignal(t, s, scope, signal.Record{Title: "Backup", ExpectedEvery: time.Hour})
 		receiver := createReceiver(t, s, scope, signal.Receiver{Name: "Slack", Kind: signal.ReceiverWebhook})
 		_, err := s.db.Exec(ctx, `ALTER TABLE signals DROP COLUMN slug;

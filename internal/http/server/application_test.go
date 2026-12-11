@@ -304,3 +304,124 @@ func TestApplicationMetrics(t *testing.T) {
 		assert.NotContains(t, output, `route="/metrics"`)
 	})
 }
+
+func TestFailureMessageRoutes(t *testing.T) {
+	t.Parallel()
+
+	t.Run("legacy failure with a body reaches the execution reporter", func(t *testing.T) {
+		t.Parallel()
+
+		handlers, repo := routeFixture(t)
+		w := httptest.NewRecorder()
+		handlers.Application.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/hb/ping/backup/fail", strings.NewReader("Disk full")))
+		require.Equal(t, http.StatusOK, w.Code)
+		assert.Equal(t, "backup", repo.received)
+		assert.Equal(t, signal.RunFailure, repo.run.Action)
+		assert.Equal(t, "Disk full", repo.run.FailureMessage)
+	})
+
+	t.Run("empty body retains legacy failure route", func(t *testing.T) {
+		t.Parallel()
+
+		handlers, repo := routeFixture(t)
+		w := httptest.NewRecorder()
+		handlers.Application.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/hb/ping/backup/fail", nil))
+		require.Equal(t, http.StatusOK, w.Code)
+		assert.Equal(t, "backup", repo.failed)
+	})
+
+	t.Run("invalid and oversized body never reach persistence", func(t *testing.T) {
+		t.Parallel()
+
+		handlers, repo := routeFixture(t)
+		w := httptest.NewRecorder()
+		handlers.Application.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/hb/ping/backup/7", strings.NewReader(strings.Repeat("x", signal.MaxFailureMessageBytes+1))))
+		assert.Equal(t, http.StatusRequestEntityTooLarge, w.Code)
+		w = httptest.NewRecorder()
+		handlers.Application.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/hb/ping/backup/fail", strings.NewReader("\x00")))
+		assert.Equal(t, http.StatusBadRequest, w.Code)
+		assert.Empty(t, repo.received)
+		assert.Empty(t, repo.failed)
+	})
+}
+
+func TestExecutionRoutes(t *testing.T) {
+	t.Parallel()
+
+	t.Run("start and correlated completion use the same bearer authentication", func(t *testing.T) {
+		t.Parallel()
+
+		handlers, repo := routeFixture(t)
+		const rid = "00000000-0000-4000-8000-000000000001"
+		r := httptest.NewRequest(http.MethodPost, "/hb/ping/backup/start?rid="+rid, nil)
+		const token = "0123456789abcdef0123456789abcdef"
+		r.Header.Set("Authorization", "Bearer "+token)
+		w := httptest.NewRecorder()
+		handlers.Application.ServeHTTP(w, r)
+		require.Equal(t, http.StatusOK, w.Code)
+		assert.Equal(t, "backup", repo.received)
+		assert.Equal(t, token, repo.token)
+		assert.Equal(t, signal.RunReport{Action: signal.RunStart, ID: rid}, repo.run)
+		w = httptest.NewRecorder()
+		handlers.Application.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/hb/ping/backup/9?rid="+rid, nil))
+		require.Equal(t, http.StatusOK, w.Code)
+		assert.Equal(t, signal.RunFailure, repo.run.Action)
+		require.NotNil(t, repo.run.ExitCode)
+		assert.Equal(t, 9, *repo.run.ExitCode)
+		w = httptest.NewRecorder()
+		handlers.Application.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/hb/ping/backup?rid="+rid, nil))
+		require.Equal(t, http.StatusOK, w.Code)
+		assert.Equal(t, signal.RunSuccess, repo.run.Action)
+	})
+
+	t.Run("invalid IDs and exit codes never reach persistence", func(t *testing.T) {
+		t.Parallel()
+
+		handlers, repo := routeFixture(t)
+		w := httptest.NewRecorder()
+		handlers.Application.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/hb/ping/backup/start?rid=invalid", nil))
+		assert.Equal(t, http.StatusBadRequest, w.Code)
+		w = httptest.NewRecorder()
+		handlers.Application.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/hb/ping/backup/256", nil))
+		assert.Equal(t, http.StatusBadRequest, w.Code)
+		assert.Empty(t, repo.received)
+	})
+
+	t.Run("HEAD does not start a run", func(t *testing.T) {
+		t.Parallel()
+
+		handlers, repo := routeFixture(t)
+		w := httptest.NewRecorder()
+		handlers.Application.ServeHTTP(w, httptest.NewRequest(http.MethodHead, "/hb/ping/backup/start", nil))
+		assert.Equal(t, http.StatusMethodNotAllowed, w.Code)
+		assert.Empty(t, repo.received)
+	})
+}
+
+func TestExecutionUpdateRoutes(t *testing.T) {
+	t.Parallel()
+
+	const rid = "00000000-0000-4000-8000-000000000001"
+	t.Run("progress uses the existing authenticated reporting route", func(t *testing.T) {
+		t.Parallel()
+		handlers, repo := routeFixture(t)
+		r := httptest.NewRequest(http.MethodPost, "/hb/ping/backup/progress?rid="+rid, strings.NewReader("Uploading"))
+		const token = "0123456789abcdef0123456789abcdef"
+		r.Header.Set("Authorization", "Bearer "+token)
+		w := httptest.NewRecorder()
+		handlers.Application.ServeHTTP(w, r)
+		require.Equal(t, http.StatusOK, w.Code)
+		assert.Equal(t, "backup", repo.received)
+		assert.Equal(t, token, repo.token)
+		assert.Equal(t, signal.RunReport{ID: rid, Action: signal.RunProgress, ProgressMessage: "Uploading"}, repo.run)
+	})
+
+	t.Run("heartbeat without correlation is rejected before persistence", func(t *testing.T) {
+		t.Parallel()
+		handlers, repo := routeFixture(t)
+		w := httptest.NewRecorder()
+		handlers.Application.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/hb/ping/backup/heartbeat", nil))
+		assert.Equal(t, http.StatusBadRequest, w.Code)
+		assert.Empty(t, repo.received)
+	})
+}

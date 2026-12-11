@@ -77,7 +77,9 @@ test("send a receiver test from the editor", async ({
   await button.click();
   const dialog = page.getByRole("dialog", { name: "Test receiver" });
   await expect(dialog).toContainText("Save any changes first to test them.");
-  await dialog.getByRole("combobox", { name: "Event" }).selectOption("restored");
+  await dialog
+    .getByRole("combobox", { name: "Event" })
+    .selectOption("restored");
   await page.route("**/receivers/*/test", async (route) => {
     expect(route.request().postData()).toBe("event=restored");
     await route.fulfill({ status: 204 });

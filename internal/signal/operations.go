@@ -102,6 +102,10 @@ func (s *Service) ReportExecution(ctx context.Context, address, token string, re
 	switch report.Action {
 	case RunStart:
 		s.metrics.RecordReport(ReportStart)
+	case RunHeartbeat:
+		s.metrics.RecordReport(ReportHeartbeat)
+	case RunProgress:
+		s.metrics.RecordReport(ReportProgress)
 	case RunSuccess:
 		s.metrics.RecordReport(ReportPing)
 	case RunFailure:

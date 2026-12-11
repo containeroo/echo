@@ -16,6 +16,8 @@ type groupResponse struct {
 	Name string `json:"name"`
 	// Role is the current effective role.
 	Role group.Role `json:"role"`
+	// Managed indicates that deployment YAML controls the group.
+	Managed bool `json:"managed,omitempty"`
 }
 
 // groupInput contains the mutable group name.
@@ -33,7 +35,12 @@ func (a API) ListGroups(w http.ResponseWriter, r *http.Request) {
 
 	out := make([]groupResponse, 0, len(rows))
 	for _, g := range rows {
-		out = append(out, groupResponse{ID: g.ID, Name: g.Name, Role: g.Role})
+		out = append(out, groupResponse{
+			ID:      g.ID,
+			Name:    g.Name,
+			Role:    g.Role,
+			Managed: g.Managed,
+		})
 	}
 
 	apiJSON(w, http.StatusOK, out)
@@ -46,7 +53,12 @@ func (a API) GetGroup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	apiJSON(w, http.StatusOK, groupResponse{ID: g.ID, Name: g.Name, Role: g.Role})
+	apiJSON(w, http.StatusOK, groupResponse{
+		ID:      g.ID,
+		Name:    g.Name,
+		Role:    g.Role,
+		Managed: g.Managed,
+	})
 }
 
 // CreateGroup creates an instance-owned group and returns its ID.

@@ -38,8 +38,10 @@ func TestSignalEditForm(t *testing.T) {
 				Description: "Daily backup",
 				Labels:      signal.Labels{"service": "postgresql"},
 				Secure:      true,
-				Cron:        "0 8 * * 1", Timezone: "Europe/Zurich", GracePeriod: time.Minute,
-				Receivers: []string{"ops"},
+				Receivers:   []string{"ops"},
+				Cron:        "0 8 * * 1",
+				Timezone:    "Europe/Zurich",
+				GracePeriod: time.Minute,
 			},
 			Receivers: []signal.ReceiverMetadata{
 				{
@@ -225,8 +227,18 @@ func TestDashboardPingURL(t *testing.T) {
 					Title:     "Backup",
 					Status:    "active",
 					ReceiverBadges: []signal.ReceiverBadge{
-						{ID: "slack", Name: "Slack", Kind: signal.ReceiverWebhook, Icon: "slack"},
-						{ID: "email", Name: "Email", Kind: signal.ReceiverEmail, Icon: "removed-icon"},
+						{
+							ID:   "slack",
+							Name: "Slack",
+							Kind: signal.ReceiverWebhook,
+							Icon: "slack",
+						},
+						{
+							ID:   "email",
+							Name: "Email",
+							Kind: signal.ReceiverEmail,
+							Icon: "removed-icon",
+						},
 					},
 				},
 			},
@@ -262,9 +274,20 @@ func TestDashboardPingURL(t *testing.T) {
 			Prefix: "/echo",
 			Theme:  p.catalog[0],
 			Signals: []signal.Record{{
-				ID: "signal", GroupID: "hq", Title: "Backup", Status: signal.Active, CanEdit: true,
-				Receivers: []string{"receiver"}, DisabledReceivers: []string{"receiver"},
-				ReceiverBadges: []signal.ReceiverBadge{{ID: "receiver", Name: "Slack", Kind: signal.ReceiverWebhook, Icon: "slack", Disabled: true}},
+				ID:                "signal",
+				GroupID:           "hq",
+				Title:             "Backup",
+				Status:            signal.Active,
+				CanEdit:           true,
+				Receivers:         []string{"receiver"},
+				DisabledReceivers: []string{"receiver"},
+				ReceiverBadges: []signal.ReceiverBadge{{
+					ID:       "receiver",
+					Name:     "Slack",
+					Kind:     signal.ReceiverWebhook,
+					Icon:     "slack",
+					Disabled: true,
+				}},
 			}},
 		}
 		require.NoError(t, p.templates["dashboard"].ExecuteTemplate(&body, "base", data))
@@ -336,6 +359,7 @@ func TestPingAliasForm(t *testing.T) {
 	})
 }
 
+// submitPingAlias exercises the alias settings form and captures its response.
 func submitPingAlias(t *testing.T, enabled, name string) (*securityRepo, *httptest.ResponseRecorder) {
 	t.Helper()
 
@@ -409,6 +433,7 @@ func TestSecureSignal(t *testing.T) {
 	})
 }
 
+// secureSignalFixture prepares a signal repository and credential for reporting tests.
 func secureSignalFixture(t *testing.T) (*securityRepo, string) {
 	t.Helper()
 
@@ -442,6 +467,7 @@ func secureSignalFixture(t *testing.T) (*securityRepo, string) {
 	return repo, token
 }
 
+// checkPing verifies the endpoint response for a signal reporting request.
 func checkPing(
 	t *testing.T,
 	repo *securityRepo,
@@ -542,5 +568,50 @@ func TestScheduleFromFormGrace(t *testing.T) {
 		schedule, err := scheduleFromForm(url.Values{"every": {"1h"}, "grace-period": {"0s"}})
 		require.NoError(t, err)
 		assert.Zero(t, schedule.GracePeriod)
+	})
+}
+
+func TestExecutionMonitoringForm(t *testing.T) {
+	t.Parallel()
+
+	t.Run("configured execution section remains collapsed", func(t *testing.T) {
+		t.Parallel()
+		p, err := NewPages(testPagesConfig(t, "/echo", slog.Default(), ""))
+		require.NoError(t, err)
+		var body bytes.Buffer
+		data := signalFormData{
+			SignalEdit: &signal.Record{
+				ID:               "backup",
+				Title:            "Backup",
+				ExpectedEvery:    time.Hour,
+				MaxRuntime:       time.Minute,
+				SuccessSummaries: true,
+			},
+		}
+		require.NoError(t, p.templates["signal-form"].ExecuteTemplate(&body, "content", data))
+		root := parseRenderedHTML(t, body.String())
+		checkbox := requireElement(t, root, "input", map[string]string{"name": "success_summaries"})
+		assert.True(t, hasAttribute(checkbox, "checked"))
+		section := checkbox.Parent
+		for section != nil && section.Data != "details" {
+			section = section.Parent
+		}
+		require.NotNil(t, section)
+		assert.False(t, hasAttribute(section, "open"))
+		requireElement(t, section, "input", map[string]string{"name": "max_runtime", "value": "1m0s"})
+	})
+
+	t.Run("summary storage is independent of failure diagnostics", func(t *testing.T) {
+		t.Parallel()
+		form := url.Values{
+			"title":             {"Backup"},
+			"schedule":          {"interval"},
+			"every":             {"1h"},
+			"success_summaries": {"on"},
+		}
+		record, _, err := signalFromForm("backup", form)
+		require.NoError(t, err)
+		assert.True(t, record.SuccessSummaries)
+		assert.False(t, record.FailureMessages)
 	})
 }

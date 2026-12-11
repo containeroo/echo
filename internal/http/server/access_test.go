@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -14,6 +15,7 @@ import (
 	"github.com/containeroo/echo/internal/group"
 	"github.com/containeroo/echo/internal/http/auth"
 	"github.com/containeroo/echo/internal/http/endpoint"
+	"github.com/containeroo/echo/internal/secret"
 	"github.com/containeroo/echo/internal/security"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -52,7 +54,11 @@ func (g accessGroups) GroupByPath(_ context.Context, actor, path string) (group.
 	g.t.Helper()
 	require.Equal(g.t, "alice", actor)
 	require.Contains(g.t, []string{"hq", "group-id"}, path)
-	return group.Group{ID: "group-id", Slug: "hq", Role: g.role}, nil
+	return group.Group{
+		ID:   "group-id",
+		Slug: "hq",
+		Role: g.role,
+	}, nil
 }
 
 // accessConfig supplies real browser authentication and page rendering with a controlled permission repository.
@@ -68,7 +74,16 @@ func accessConfig(t *testing.T, role group.Role, admin bool) Config {
 	require.NoError(t, err)
 	pages, err := endpoint.NewPages(testPagesConfig(t, "", logger, "http://example.org"))
 	require.NoError(t, err)
-	return Config{Identity: identity, Pages: pages, Logger: logger, Groups: accessGroups{t: t, role: role, admin: admin}}
+	return Config{
+		Identity: identity,
+		Pages:    pages,
+		Logger:   logger,
+		Groups: accessGroups{
+			t:     t,
+			role:  role,
+			admin: admin,
+		},
+	}
 }
 
 // authenticatedAccessRequest attaches a disposable opaque session accepted by the fixture repository.
@@ -141,7 +156,11 @@ func TestBrowserAccess(t *testing.T) {
 		t.Parallel()
 		access := newBrowserAccess(accessConfig(t, group.Member, false))
 		handler := access.scoped(group.Member, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			assert.Equal(t, group.Scope{Actor: "alice", GroupID: "group-id", GroupSlug: "hq"}, group.FromContext(r.Context()))
+			assert.Equal(t, group.Scope{
+				Actor:     "alice",
+				GroupID:   "group-id",
+				GroupSlug: "hq",
+			}, group.FromContext(r.Context()))
 			w.WriteHeader(http.StatusNoContent)
 		}))
 		r := authenticatedAccessRequest(t, "/groups/hq/signals/new")
@@ -184,5 +203,41 @@ func TestBrowserAccess(t *testing.T) {
 		w := httptest.NewRecorder()
 		handler.ServeHTTP(w, authenticatedAccessRequest(t, "/history"))
 		assert.Equal(t, http.StatusNoContent, w.Code)
+	})
+}
+
+func TestEnvironmentPolicyRoute(t *testing.T) {
+	t.Parallel()
+
+	const path = "/api/secrets/environment-policy"
+
+	t.Run("administrator receives only the authoritative policy", func(t *testing.T) {
+		t.Parallel()
+
+		mux := http.NewServeMux()
+		registerProtectedRoutes(mux, accessConfig(t, group.Manager, true))
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, authenticatedAccessRequest(t, path))
+
+		require.Equal(t, http.StatusOK, w.Code)
+		assert.Equal(t, "application/json", w.Header().Get("Content-Type"))
+		assert.Equal(t, "private, no-store", w.Header().Get("Cache-Control"))
+		assert.Equal(t, "nosniff", w.Header().Get("X-Content-Type-Options"))
+
+		expected, err := json.Marshal(secret.EnvironmentBindingPolicy())
+		require.NoError(t, err)
+		assert.JSONEq(t, string(expected), w.Body.String())
+	})
+
+	t.Run("group manager cannot read administrator policy", func(t *testing.T) {
+		t.Parallel()
+
+		mux := http.NewServeMux()
+		registerProtectedRoutes(mux, accessConfig(t, group.Manager, false))
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, authenticatedAccessRequest(t, path))
+
+		assert.Equal(t, http.StatusForbidden, w.Code)
+		assert.NotContains(t, w.Body.String(), "reserved_names")
 	})
 }

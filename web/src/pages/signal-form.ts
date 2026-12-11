@@ -137,9 +137,10 @@ function suggestPingAlias(name: string): string {
 
 // Accept the same ASCII letters and digits as the server's slug generator.
 function isASCIIAlphanumeric(character: string): boolean {
-  return character.length === 1 && (
-    (character >= "A" && character <= "Z") ||
-    (character >= "a" && character <= "z") ||
-    (character >= "0" && character <= "9")
+  return (
+    character.length === 1 &&
+    ((character >= "A" && character <= "Z") ||
+      (character >= "a" && character <= "z") ||
+      (character >= "0" && character <= "9"))
   );
 }

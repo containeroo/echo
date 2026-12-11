@@ -9,7 +9,7 @@ GOLANGCI_LINT_VERSION ?= v2.16.0
 DEV_TOOLS_VERSION ?= v0.9.0
 
 # renovate: datasource=github-releases depName=kumbuka-me/cli
-KUMBUKA_CLI_VERSION ?= v0.22.1
+KUMBUKA_CLI_VERSION ?= v0.22.2
 KUMBUKA_CLI := bin/.kumbuka/$(KUMBUKA_CLI_VERSION)/kumbuka-cli
 KUMBUKA_CLI_ASSET ?= kumbuka-cli_{version}_{os}_{arch}.tar.gz
 
@@ -207,6 +207,11 @@ check-all: check test-reliability test-e2e ## Run every test suite and linting.
 .PHONY: cover
 cover: frontend ## Display Go test coverage.
 	go test -coverprofile=coverage.out -covermode=atomic -count=1 -parallel=4 -timeout=5m $(GO_PACKAGES)
+	go tool cover -html=coverage.out
+
+.PHONY: cover-all
+cover-all: frontend ## Measure cross-package coverage with a disposable PostgreSQL database.
+	sh test/reliability.sh --coverage $(GO_PACKAGES)
 	go tool cover -html=coverage.out
 
 ##@ Assets

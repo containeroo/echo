@@ -29,7 +29,11 @@ type RetryPolicy struct {
 
 // DefaultRetryPolicy returns the default delivery settings.
 func DefaultRetryPolicy() RetryPolicy {
-	return RetryPolicy{MaxAttempts: DefaultMaxAttempts, InitialDelay: DefaultRetryInitialDelay, MaxDelay: DefaultRetryMaxDelay}
+	return RetryPolicy{
+		MaxAttempts:  DefaultMaxAttempts,
+		InitialDelay: DefaultRetryInitialDelay,
+		MaxDelay:     DefaultRetryMaxDelay,
+	}
 }
 
 // Delay returns the bounded exponential delay after a failed attempt in the current budget.

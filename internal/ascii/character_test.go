@@ -34,6 +34,7 @@ func TestCharacterClasses(t *testing.T) {
 	})
 }
 
+// checkCharacterClasses checks ASCII classification across the supported character types.
 func checkCharacterClasses[C character](t *testing.T, c C) {
 	t.Helper()
 	const lower = "abcdefghijklmnopqrstuvwxyz"

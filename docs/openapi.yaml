@@ -1315,6 +1315,9 @@ components:
     Group:
       type: object
       properties:
+        managed:
+          type: boolean
+          description: True when deployment YAML controls the resource configuration; omitted for unmanaged resources.
         id:
           type: string
         name:
@@ -1364,10 +1367,23 @@ components:
         max_runtime:
           type: string
           description: Optional Go duration from start to completion; defaults to 0s (disabled).
+        runtime_warning:
+          type: string
+          description: Optional Go duration before a non-failing runtime warning; omitted or 0s disables it. Must be below max_runtime when both are enabled.
+        heartbeat_timeout:
+          type: string
+          description: Optional Go duration without a correlated liveness report; omitted or 0s disables it.
+        progress_timeout:
+          type: string
+          description: Optional Go duration without explicit correlated progress; omitted or 0s disables it.
         failure_messages:
           type: boolean
           default: false
           description: Retain bounded plain-text diagnostics submitted with failed reports.
+        success_summaries:
+          type: boolean
+          default: false
+          description: Retain bounded plain-text summaries submitted with successful /0 POST reports.
         start_immediately:
           type: boolean
         secure:
@@ -1391,6 +1407,9 @@ components:
     Signal:
       type: object
       properties:
+        managed:
+          type: boolean
+          description: True when deployment YAML controls the resource configuration; omitted for unmanaged resources.
         id:
           type: string
         group_id:
@@ -1425,9 +1444,25 @@ components:
         max_runtime:
           type: string
           description: Configured execution time limit (0s disables runtime deadlines).
+        runtime_warning:
+          type: string
+          description: Optional Go duration before a non-failing runtime warning; omitted or 0s disables it. Must be below max_runtime when both are enabled.
+        heartbeat_timeout:
+          type: string
+          description: Optional Go duration without a correlated liveness report; omitted or 0s disables it.
+        progress_timeout:
+          type: string
+          description: Optional Go duration without explicit correlated progress; omitted or 0s disables it.
+        slow_count:
+          type: integer
+          minimum: 0
+          description: Number of currently slow executions; omitted when zero.
         failure_messages:
           type: boolean
           description: Whether failure diagnostics are retained.
+        success_summaries:
+          type: boolean
+          description: Whether successful execution summaries are retained; omitted when disabled.
         last_ping:
           type: string
           format: date-time
@@ -1490,6 +1525,7 @@ components:
             - ping
             - missing
             - restored
+            - runtime_warning
         at:
           type: string
           format: date-time
@@ -1668,6 +1704,7 @@ components:
           description: Optional base64 SVG, PNG or JPEG bytes (maximum 1 MiB; SVG 256 KiB). Requires icon=custom. Omit to retain an existing custom image; a non-custom selection removes it.
         skip_missing:
           type: boolean
+          description: Suppress missing and runtime warning notifications.
         skip_restored:
           type: boolean
         keep_signing_key:
@@ -1682,6 +1719,9 @@ components:
     Receiver:
       type: object
       properties:
+        managed:
+          type: boolean
+          description: True when deployment YAML controls the resource configuration; omitted for unmanaged resources.
         id:
           type: string
         group_id:
@@ -1702,6 +1742,7 @@ components:
           description: Catalog identifier, empty for default, or custom for a receiver-owned upload. Image bytes are not included.
         skip_missing:
           type: boolean
+          description: Suppress missing and runtime warning notifications.
         skip_restored:
           type: boolean
       required:
@@ -1742,6 +1783,9 @@ components:
     Secret:
       type: object
       properties:
+        managed:
+          type: boolean
+          description: True when deployment YAML controls the resource configuration; omitted for unmanaged resources.
         name:
           type: string
         source:

@@ -70,6 +70,8 @@ func finishSaveError(p *Pages, w http.ResponseWriter, r *http.Request, err error
 	switch {
 	case errors.Is(err, signal.ErrInvalid):
 		writeInvalidSaveError(p, w, r, err)
+	case errors.Is(err, group.ErrManaged):
+		p.formProblem(r, w, http.StatusForbidden, "Resource is managed by configuration.", nil)
 	case errors.Is(err, group.ErrForbidden):
 		p.formProblem(r, w, http.StatusForbidden, "Access denied.", nil)
 	case errors.Is(err, signal.ErrUnknown):
@@ -114,11 +116,10 @@ func signalFromForm(id string, form url.Values) (signal.Record, string, error) {
 		return signal.Record{}, "", err
 	}
 
-	maxRuntime, err := runtimeFromInput(form.Get("max_runtime"))
+	limits, err := executionLimits(form.Get("max_runtime"), form.Get("runtime_warning"), form.Get("heartbeat_timeout"), form.Get("progress_timeout"))
 	if err != nil {
 		return signal.Record{}, "", err
 	}
-
 	secure := form.Get("secure") == "on"
 	token, err := pingTokenFromForm(form, secure)
 	if err != nil {
@@ -151,8 +152,12 @@ func signalFromForm(id string, form url.Values) (signal.Record, string, error) {
 		Description:       form.Get("description"),
 		Labels:            labels,
 		Schedule:          schedule,
-		MaxRuntime:        maxRuntime,
+		MaxRuntime:        limits.MaxRuntime,
+		RuntimeWarning:    limits.RuntimeWarning,
+		HeartbeatTimeout:  limits.HeartbeatTimeout,
+		ProgressTimeout:   limits.ProgressTimeout,
 		FailureMessages:   form.Get("failure_messages") == "on",
+		SuccessSummaries:  form.Get("success_summaries") == "on",
 		StartImmediately:  form.Get("start") == "now",
 		Receivers:         form["receiver"],
 		DisabledReceivers: mutedFromForm(form),
@@ -268,18 +273,6 @@ func Ping(repo signal.Reporter) http.HandlerFunc {
 // Fail accepts an explicit failure report using the same protocol as a successful ping.
 func Fail(repo signal.Reporter) http.HandlerFunc {
 	return correlatedPing(repo, "fail", repo.Fail)
-}
-
-// runtimeFromInput parses an optional nonnegative Go duration.
-func runtimeFromInput(value string) (time.Duration, error) {
-	if strings.TrimSpace(value) == "" {
-		return 0, nil
-	}
-	duration, err := time.ParseDuration(strings.TrimSpace(value))
-	if err != nil || duration < 0 {
-		return 0, signal.InvalidField("max_runtime", "Enter a nonnegative duration such as 2h or 30m.")
-	}
-	return duration, nil
 }
 
 // correlatedPing preserves legacy reports while accepting optional execution identifiers.

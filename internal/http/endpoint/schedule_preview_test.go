@@ -67,6 +67,7 @@ func TestCronPreview(t *testing.T) {
 	})
 }
 
+// assertCronPreviewError verifies that preview validation identifies the expected field.
 func assertCronPreviewError(t *testing.T, cron, timezone, grace, field string) {
 	t.Helper()
 	query := url.Values{"cron": {cron}, "timezone": {timezone}, "grace-period": {grace}}
@@ -85,7 +86,11 @@ func TestUpcomingCronRuns(t *testing.T) {
 
 	t.Run("deadline follows daylight saving transition", func(t *testing.T) {
 		t.Parallel()
-		schedule := signal.Schedule{Cron: "55 1 * * *", Timezone: "Europe/Zurich", GracePeriod: 10 * time.Minute}
+		schedule := signal.Schedule{
+			Cron:        "55 1 * * *",
+			Timezone:    "Europe/Zurich",
+			GracePeriod: 10 * time.Minute,
+		}
 		runs, err := upcomingCronRuns(schedule, time.Date(2026, 3, 28, 23, 0, 0, 0, time.UTC))
 		require.NoError(t, err)
 		require.Len(t, runs, 3)
@@ -95,7 +100,11 @@ func TestUpcomingCronRuns(t *testing.T) {
 	})
 	t.Run("deadline crosses calendar year and preserves seconds", func(t *testing.T) {
 		t.Parallel()
-		schedule := signal.Schedule{Cron: "59 23 * * *", Timezone: "UTC", GracePeriod: 90*time.Second + 500*time.Millisecond}
+		schedule := signal.Schedule{
+			Cron:        "59 23 * * *",
+			Timezone:    "UTC",
+			GracePeriod: 90*time.Second + 500*time.Millisecond,
+		}
 		runs, err := upcomingCronRuns(schedule, time.Date(2026, 12, 31, 23, 0, 0, 0, time.UTC))
 		require.NoError(t, err)
 		require.Len(t, runs, 3)

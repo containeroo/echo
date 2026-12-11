@@ -36,7 +36,9 @@ func (f apiTokenFixture) AuthenticateToken(_ context.Context, digest []byte) (ap
 }
 
 // apiGroupFixture implements scoped authorization and directory reads for route checks.
-type apiGroupFixture struct{ group.Repository }
+type apiGroupFixture struct {
+	group.Repository
+}
 
 func (apiGroupFixture) GroupRole(ctx context.Context, _ string, id string) (group.Role, error) {
 	p := apitoken.FromContext(ctx)
@@ -48,9 +50,11 @@ func (apiGroupFixture) GroupRole(ctx context.Context, _ string, id string) (grou
 	}
 	return group.Member, nil
 }
+
 func (apiGroupFixture) IsAdministrator(context.Context, string) (bool, error) {
 	return false, nil
 }
+
 func (apiGroupFixture) Groups(ctx context.Context, _ string) ([]group.Group, error) {
 	return []group.Group{
 		{
@@ -75,7 +79,9 @@ func (f apiGroupFixture) Group(ctx context.Context, actor, id string) (group.Gro
 }
 
 // apiSignalFixture returns one safe signal and records the validated API write scope.
-type apiSignalFixture struct{ signal.Operations }
+type apiSignalFixture struct {
+	signal.Operations
+}
 
 func (apiSignalFixture) Signals(ctx context.Context) ([]signal.Record, error) {
 	scope := group.FromContext(ctx)
@@ -93,7 +99,12 @@ func (apiSignalFixture) Signal(ctx context.Context, id string) (signal.Record, e
 	if id != "permanent" {
 		return signal.Record{}, signal.ErrUnknown
 	}
-	return signal.Record{ID: id, GroupID: group.FromContext(ctx).GroupID, Title: "Backup", Status: signal.Active}, nil
+	return signal.Record{
+		ID:      id,
+		GroupID: group.FromContext(ctx).GroupID,
+		Title:   "Backup",
+		Status:  signal.Active,
+	}, nil
 }
 
 // Ping accepts public signal reports for combined application route tests.

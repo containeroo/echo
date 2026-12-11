@@ -4,7 +4,9 @@ test("keep schedule fields consistent and automatically preview cron runs and de
   page,
   dashboard: _dashboard,
 }) => {
-  await page.getByRole("link", { name: "Database backup", exact: true }).click();
+  await page
+    .getByRole("link", { name: "Database backup", exact: true })
+    .click();
   await page.getByRole("link", { name: "Edit signal", exact: true }).click();
 
   const grace = page.locator('[name="grace-period"]');
@@ -36,11 +38,19 @@ test("keep schedule fields consistent and automatically preview cron runs and de
   await cron.fill("0 2 * * *");
   await page.getByLabel("Timezone").fill("UTC");
   await expect(runs).toHaveCount(3);
-  await expect(page.locator("[data-preview-summary]")).toHaveText("Every day at 02:00 · UTC");
-  await expect(runs.first().locator("[data-run-expected]")).toHaveText("02:00 UTC");
-  await expect(runs.first().locator("[data-run-deadline]")).toHaveText("02:05 UTC");
+  await expect(page.locator("[data-preview-summary]")).toHaveText(
+    "Every day at 02:00 · UTC",
+  );
+  await expect(runs.first().locator("[data-run-expected]")).toHaveText(
+    "02:00 UTC",
+  );
+  await expect(runs.first().locator("[data-run-deadline]")).toHaveText(
+    "02:05 UTC",
+  );
   await grace.fill("10m");
-  await expect(runs.first().locator("[data-run-deadline]")).toHaveText("02:10 UTC");
+  await expect(runs.first().locator("[data-run-deadline]")).toHaveText(
+    "02:10 UTC",
+  );
   await grace.fill("5m");
   await page.getByLabel("Timezone").fill("Not/AZone");
   await expect(page.locator("#timezone-error")).toHaveText("Unknown timezone.");

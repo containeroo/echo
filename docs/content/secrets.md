@@ -11,14 +11,16 @@ Encrypted values and deployment binding names are stored with authenticated encr
 Supported sources:
 
 - **Encrypted value**: provide the credential directly; authorized editors can reveal or replace it later.
-- **Environment variable**: provision a dedicated `ECHO_SECRET_*` variable on every replica, for example `ECHO_SECRET_SLACK_TOKEN`, and register that name as the binding. Restart replicas when changing environment variables.
+- **Environment variable**: provision a variable on every replica, for example `SLACK_TOKEN` or `ECHO__SECRET_SLACK_TOKEN`, and register its complete name as the binding. Restart replicas when changing environment variables.
 - **Mounted file**: mount a dedicated read-only directory at `/run/echo-secrets` and register a filename (not an arbitrary path), for example `slack-token`. Files are read for each delivery, with trailing CR/LF removed; symlinks cannot escape the mount. Do not mount other application credentials in this directory.
+
+Environment names may contain ASCII letters (upper- or lowercase), digits and underscores, and must not start with a digit. `ECHO__*` is reserved for application settings, except for `ECHO__SECRET_*` with a nonempty suffix (for example, `ECHO__SECRET_SLACK_TOKEN` and `ECHO__SECRET__SLACK_TOKEN` are both allowed). `PATH`, `HOME`, `USER`, `LOGNAME`, `SHELL`, `PWD` and `HOSTNAME` are also blocked. These restrictions are case-insensitive; actual lookup uses the supplied name unchanged. Only instance administrators may register external bindings. The denylist protects Echo settings and common system variables, not every unrelated credential in the process environment: provision only credentials that trusted administrators may use.
 
 Example Kubernetes configuration (inside the Echo container):
 
 ```yaml
 env:
-  - name: ECHO_SECRET_SLACK_TOKEN
+  - name: ECHO__SECRET_SLACK_TOKEN
     valueFrom:
       secretKeyRef:
         name: echo-notifications
@@ -41,3 +43,5 @@ volumes:
 Register the binding as `slack-token`, then set the receiver's `Authorization` header to `Bearer ${slack-token}`. Direct `${env:...}` and `${file:...}` references are not accepted in receiver fields. Literal values remain supported; `${...}` in supported fields is reserved for named secret references. When introducing secrets, replace previously saved raw credentials with references and rotate them if they were exposed elsewhere. Resolved webhook signing keys must satisfy the same 32–256 URL-safe character policy as literal keys.
 
 Global secrets are intentionally not shown in group secret lists or pickers. Groups consume the global receiver rather than its private credentials.
+
+Administrator secret editors load the environment binding policy once per page and validate names immediately, including when creating a secret from a receiver editor. The policy is the same one used by the server for configuration, mutations and delivery-time resolution. If it cannot be loaded, saving still uses authoritative backend validation. The policy response contains only rules, not environment variable values or information about which variables are set.

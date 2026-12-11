@@ -180,7 +180,11 @@ func loadPreset(source fs.FS, kind signal.ReceiverKind, id string) (Preset, erro
 	if !p.matchesConnectionKind(kind) {
 		return p, errors.New("connection defaults do not match preset kind")
 	}
-	if err := (signal.PresetMetadata{Name: p.Name, Description: p.Description, Vars: p.Vars}).Validate(); err != nil {
+	if err := (signal.PresetMetadata{
+		Name:        p.Name,
+		Description: p.Description,
+		Vars:        p.Vars,
+	}).Validate(); err != nil {
 		return p, err
 	}
 	if p.Webhook != nil {

@@ -9,14 +9,23 @@ async function openBackupDetail(page: Page): Promise<void> {
   await expect(
     page.getByRole("heading", { name: "Database backup", exact: true }),
   ).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Signal details" }).getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
+  await expect(
+    page
+      .getByRole("navigation", { name: "Signal details" })
+      .getByRole("link", { name: "Overview" }),
+  ).toHaveAttribute("aria-current", "page");
 }
 
 // Select the Activity tab and wait until incremental filtering is installed.
 async function openActivity(page: Page): Promise<void> {
-  await page.getByRole("navigation", { name: "Signal details" }).getByRole("link", { name: "Activity", exact: true }).click();
+  await page
+    .getByRole("navigation", { name: "Signal details" })
+    .getByRole("link", { name: "Activity", exact: true })
+    .click();
   await expect(page).toHaveURL(/tab=activity/);
-  await expect(page.locator("[data-history-filters]")).toHaveClass(/\bhistory-enhanced\b/);
+  await expect(page.locator("[data-history-filters]")).toHaveClass(
+    /\bhistory-enhanced\b/,
+  );
 }
 
 // Exercise the compact overview, copy controls and scoped server-side history filters.
@@ -33,11 +42,11 @@ test("signal overview and activity", async ({
   const overview = page.locator(".signal-overview");
   await expect(overview.locator(".overview-card")).toHaveCount(3);
   const config = page.getByRole("region", { name: "Signal configuration" });
-  await expect(page.getByRole("region", { name: "Execution history" })).toHaveCount(0);
-  await expect(page.locator("[data-history]")).toHaveCount(0);
   await expect(
-    config.getByText("Grace period", { exact: true }),
-  ).toBeVisible();
+    page.getByRole("region", { name: "Execution history" }),
+  ).toHaveCount(0);
+  await expect(page.locator("[data-history]")).toHaveCount(0);
+  await expect(config.getByText("Grace period", { exact: true })).toBeVisible();
   await expect(
     config.getByRole("link", { name: "Slack", exact: true }),
   ).toHaveAttribute("href", /\/receivers#receiver-/);
@@ -63,7 +72,9 @@ test("signal overview and activity", async ({
     /\/ping\/[0-9a-f-]{36}$/,
   );
 
-  await expect(page.locator(".availability-bars .availability-day")).toHaveCount(30);
+  await expect(
+    page.locator(".availability-bars .availability-day"),
+  ).toHaveCount(30);
   await openActivity(page);
   const activity = page.locator("#operational-events");
   await expect(activity.getByRole("columnheader")).toHaveCount(2);
@@ -88,11 +99,15 @@ test("signal overview and activity", async ({
   ).toHaveAttribute("href", /kind=ping/);
 
   await page.reload();
-  await expect(page.getByRole("combobox", { name: "Event type" })).toHaveValue("ping");
+  await expect(page.getByRole("combobox", { name: "Event type" })).toHaveValue(
+    "ping",
+  );
   await expect(activity.locator('tbody tr[data-event="ping"]')).toHaveCount(1);
   await page.getByRole("link", { name: "Clear filters", exact: true }).click();
   await expect(page).toHaveURL(/tab=activity$/);
-  await expect(page.getByRole("combobox", { name: "Event type" })).toHaveValue("significant");
+  await expect(page.getByRole("combobox", { name: "Event type" })).toHaveValue(
+    "significant",
+  );
 
   // The group history still identifies the signal on each row.
   await page.getByRole("link", { name: "History", exact: true }).click();

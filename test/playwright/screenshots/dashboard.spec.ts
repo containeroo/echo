@@ -31,15 +31,23 @@ async function waitForCaptureAssets(page: Page): Promise<void> {
           await image.decode();
           pending.delete(image);
         } catch {
-          throw new Error(`Cannot decode screenshot image: ${image.currentSrc || image.src}`);
+          throw new Error(
+            `Cannot decode screenshot image: ${image.currentSrc || image.src}`,
+          );
         }
       }),
     ]);
     const timeout = new Promise<never>((_, reject) => {
       timer = window.setTimeout(() => {
-        const waiting = [...pending].map((image) => image.currentSrc || image.src);
+        const waiting = [...pending].map(
+          (image) => image.currentSrc || image.src,
+        );
         if (!fontsReady) waiting.unshift("document fonts");
-        reject(new Error(`Screenshot assets not ready after 15s: ${waiting.join(", ")}`));
+        reject(
+          new Error(
+            `Screenshot assets not ready after 15s: ${waiting.join(", ")}`,
+          ),
+        );
       }, 15_000);
     });
 
@@ -80,7 +88,9 @@ test("documentation screenshots", async ({ page, stack }) => {
   await capture(page, "dashboard");
 
   await openSignal(page, "Database backup");
-  const configuration = page.getByRole("region", { name: "Signal configuration" });
+  const configuration = page.getByRole("region", {
+    name: "Signal configuration",
+  });
   await expect(configuration).toContainText("Maximum runtime");
   await expect(configuration).toContainText("Failure messages");
   await capture(page, "signal-overview");
@@ -92,7 +102,9 @@ test("documentation screenshots", async ({ page, stack }) => {
   const executions = page.getByRole("region", { name: "Execution history" });
   await expect(executions.locator(".execution-table tbody tr")).toHaveCount(14);
   await executions.getByRole("link", { name: "7d", exact: true }).click();
-  await expect(executions.getByRole("img", { name: /Runtime chart/ })).toBeVisible();
+  await expect(
+    executions.getByRole("img", { name: /Runtime chart/ }),
+  ).toBeVisible();
   const statistics = executions.locator("[data-execution-details]");
   await statistics.locator("summary").click();
   await expect(statistics).toHaveAttribute("open", "");
@@ -106,7 +118,9 @@ test("documentation screenshots", async ({ page, stack }) => {
     page.getByRole("heading", { name: "Edit signal", exact: true }),
   ).toBeVisible();
   await expect(page.getByLabel("Maximum runtime")).toHaveValue("2h0m0s");
-  await expect(page.getByRole("switch", { name: "Store failure messages" })).toBeChecked();
+  await expect(
+    page.getByRole("switch", { name: "Store failure messages" }),
+  ).toBeChecked();
   await capture(page, "signal-configuration");
 
   await openSignal(page, "Nightly snapshots");
@@ -125,8 +139,12 @@ test("documentation screenshots", async ({ page, stack }) => {
   await capture(page, "signal-activity");
 
   await openSignal(page, "Certificate renewal");
-  await expect(page.locator(".signal-detail-title .status")).toHaveText("Paused");
-  await expect(page.getByRole("button", { name: "Resume monitoring" })).toBeVisible();
+  await expect(page.locator(".signal-detail-title .status")).toHaveText(
+    "Paused",
+  );
+  await expect(
+    page.getByRole("button", { name: "Resume monitoring" }),
+  ).toBeVisible();
   await capture(page, "signal-paused");
 
   const response = await page.request.get("/api/v1/groups");

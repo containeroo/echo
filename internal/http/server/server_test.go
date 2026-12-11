@@ -57,6 +57,14 @@ func (s *recorder) Fail(_ context.Context, id, token string) error {
 	return s.err
 }
 
+// ReportExecution captures run reports in the existing public-route fixture.
+func (s *recorder) ReportExecution(_ context.Context, id, token string, report signal.RunReport) error {
+	s.received = id
+	s.token = token
+	s.run = report
+	return s.err
+}
+
 func TestOptionalMetrics(t *testing.T) {
 	t.Parallel()
 
@@ -253,12 +261,14 @@ func TestRoutes(t *testing.T) {
 	})
 }
 
+// routeFixture constructs both listeners and their request recorder.
 func routeFixture(t *testing.T) (routeHandlers, *recorder) {
 	t.Helper()
 
 	return routeFixtureWithLogging(t, slog.Default(), false)
 }
 
+// routeFixtureWithLogging constructs the listeners with explicit access log settings.
 func routeFixtureWithLogging(t *testing.T, logger *slog.Logger, accessLog bool) (routeHandlers, *recorder) {
 	t.Helper()
 
@@ -293,4 +303,10 @@ func routeFixtureWithLogging(t *testing.T, logger *slog.Logger, accessLog bool) 
 	return routeHandlers{Application: handlers.Application, Management: handlers.Management}, repo
 }
 
-type routeHandlers struct{ Application, Management http.Handler }
+// routeHandlers exposes both listeners to routing tests.
+type routeHandlers struct {
+	// Application serves the public routes.
+	Application http.Handler
+	// Management serves health and metrics.
+	Management http.Handler
+}

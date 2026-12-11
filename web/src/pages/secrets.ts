@@ -1,6 +1,7 @@
 import { markPristine } from "../components/unsaved";
 import { required, optional, field as formField } from "../lib/dom";
 import { object } from "../lib/api";
+import { bindEnvironmentPolicy } from "../components/environment-policy";
 
 // Initialize secret creation and reveal-on-demand editors.
 export function initSecrets(): void {
@@ -11,6 +12,12 @@ export function initSecrets(): void {
     const source = optional(form, "[data-secret-source]", HTMLSelectElement);
     const field = required(form, '[name="value"]', HTMLInputElement);
     if (source && field) {
+      const validateBinding = bindEnvironmentPolicy(
+        form,
+        field,
+        source.dataset.environmentPolicyUrl,
+        () => source.value === "env",
+      );
       const updateSource = () => {
         field.type = source.value === "encrypted" ? "password" : "text";
         const label = required(form, "[data-secret-value-label]", HTMLElement);
@@ -26,8 +33,8 @@ export function initSecrets(): void {
           ],
           env: [
             "Environment variable",
-            "Only explicitly provisioned ECHO_SECRET_* variables are allowed.",
-            "ECHO_SECRET_SLACK_TOKEN",
+            "Use an environment variable available to Echo. Application and reserved system variables are blocked.",
+            "WEBHOOK_TOKEN",
           ],
           file: [
             "Mounted filename",
@@ -37,8 +44,12 @@ export function initSecrets(): void {
         };
         [label.textContent, hint.textContent, field.placeholder] =
           options[source.value as keyof typeof options] ?? options.encrypted;
+        validateBinding();
       };
-      source.addEventListener("change", () => { field.value = ""; updateSource(); });
+      source.addEventListener("change", () => {
+        field.value = "";
+        updateSource();
+      });
       form.addEventListener("editor-discard", updateSource);
     }
     form.closest("dialog")?.addEventListener("close", () => {
@@ -68,12 +79,19 @@ export function initSecrets(): void {
     const hint = required(form, "[data-secret-edit-hint]", HTMLElement);
     const initialHint = hint.textContent;
     let pending: AbortController | undefined;
+    const validateBinding = bindEnvironmentPolicy(
+      form,
+      field,
+      form.dataset.environmentPolicyUrl,
+      () => true,
+    );
 
     const reset = () => {
       pending?.abort();
       pending = undefined;
       field.value = "";
       field.disabled = true;
+      validateBinding();
       fields.hidden = true;
       save.disabled = true;
       load.disabled = false;
@@ -85,6 +103,7 @@ export function initSecrets(): void {
     const show = (value: string) => {
       field.value = value;
       field.disabled = false;
+      validateBinding();
       fields.hidden = false;
       hint.textContent = "Changes take effect after saving.";
       save.disabled = false;

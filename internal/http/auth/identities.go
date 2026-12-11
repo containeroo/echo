@@ -42,7 +42,9 @@ func (s *Service) resolveExternal(ctx context.Context, identity appkitauth.Exter
 // lookupAccount resolves a verified subject without adopting accounts by name.
 func (s *Service) lookupAccount(ctx context.Context, id provisioning.Identity, registration bool) (User, error) {
 	user, err := s.Accounts.ResolveExternal(ctx, accounts.IdentityLink{
-		Issuer: id.Issuer, Subject: id.Subject, Username: id.Username,
+		Issuer:   id.Issuer,
+		Subject:  id.Subject,
+		Username: id.Username,
 	}, registration)
 	if errors.Is(err, accounts.ErrNotFound) {
 		s.logger.DebugContext(ctx, "external authorization rejected",

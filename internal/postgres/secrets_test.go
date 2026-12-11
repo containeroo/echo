@@ -90,7 +90,7 @@ WHERE name = 'token'
 			secret.Input{
 				Name:   "env",
 				Source: secret.Environment,
-				Value:  "ECHO_SECRET_TEST",
+				Value:  "ECHO__SECRET__TEST",
 			},
 		)
 		require.ErrorIs(t, createSecretErr2, group.ErrForbidden)
@@ -101,12 +101,12 @@ WHERE name = 'token'
 			secret.Input{
 				Name:   "env",
 				Source: secret.Environment,
-				Value:  "ECHO_SECRET_TEST",
+				Value:  "ECHO__SECRET__TEST",
 			},
 		)
 		require.NoError(t, createSecretErr3)
 
-		rotateSecretErr := s.RotateSecret(ctx, "env", "ECHO_SECRET_OTHER")
+		rotateSecretErr := s.RotateSecret(ctx, "env", "ECHO__SECRET__OTHER")
 		require.ErrorIs(t, rotateSecretErr, group.ErrForbidden)
 		require.ErrorIs(t, s.DeleteSecret(ctx, "env"), group.ErrForbidden)
 
@@ -221,7 +221,11 @@ WHERE name = 'token'
 		require.NoError(t, err)
 		require.Len(t, list, 1)
 		assert.EqualValues(t, 1, list[0].UsedBy)
-		assert.Equal(t, []secret.ReceiverReference{{ID: r.ID, Name: "Ops", Slug: "ops"}}, list[0].Receivers)
+		assert.Equal(t, []secret.ReceiverReference{{
+			ID:   r.ID,
+			Name: "Ops",
+			Slug: "ops",
+		}}, list[0].Receivers)
 		metadata, err := s.SecretMetadata(ctx, "token")
 		require.NoError(t, err)
 		assert.Equal(t, list[0], metadata)
@@ -347,7 +351,7 @@ func TestSecretValue(t *testing.T) {
 			secret.Input{
 				Name:   "token",
 				Source: secret.Environment,
-				Value:  "ECHO_SECRET_TOKEN",
+				Value:  "ECHO__SECRET__TOKEN",
 			},
 		)
 		require.NoError(t, createSecretErr)
@@ -368,7 +372,7 @@ func TestSecretValue(t *testing.T) {
 
 		value, err = s.SecretValue(admin, "token")
 		require.NoError(t, err)
-		assert.Equal(t, "ECHO_SECRET_TOKEN", value)
+		assert.Equal(t, "ECHO__SECRET__TOKEN", value)
 	})
 
 	t.Run("unrelated group and global secrets cannot be revealed", func(t *testing.T) {

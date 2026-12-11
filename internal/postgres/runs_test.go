@@ -22,11 +22,18 @@ const (
 
 func TestExecutionLifecycle(t *testing.T) {
 	t.Parallel()
+
 	t.Run("concurrent runs cannot conceal a newer failure", func(t *testing.T) {
 		t.Parallel()
+
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Runs"))
-		m := createSignal(t, s, ctx, signal.Record{Title: "Backup", PingAlias: "backup", ExpectedEvery: time.Hour, MaxRuntime: time.Minute})
+		m := createSignal(t, s, ctx, signal.Record{
+			Title:         "Backup",
+			PingAlias:     "backup",
+			MaxRuntime:    time.Minute,
+			ExpectedEvery: time.Hour,
+		})
 		reportRun(t, s, ctx, m.PingAlias, "", "start", runA)
 		reportRun(t, s, ctx, m.ID, "", "start", runA)
 		reportRun(t, s, ctx, m.ID, "", "start", runB)
@@ -63,11 +70,17 @@ func TestExecutionLifecycle(t *testing.T) {
 		assert.Equal(t, int64(2), history.Statistics.Succeeded)
 		assert.Equal(t, int64(3), history.Statistics.Measured)
 	})
+
 	t.Run("runtime expiry wakes the scheduler even while missing", func(t *testing.T) {
 		t.Parallel()
+
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Timeouts"))
-		m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour, MaxRuntime: 10 * time.Minute})
+		m := createSignal(t, s, ctx, signal.Record{
+			Title:         "Backup",
+			MaxRuntime:    10 * time.Minute,
+			ExpectedEvery: time.Hour,
+		})
 		reportRun(t, s, ctx, m.ID, "", "start", runA)
 		reportRun(t, s, ctx, m.ID, "", "start", runB)
 		// Backdate the first execution instead of introducing timing-dependent sleeps.
@@ -99,13 +112,20 @@ func TestExecutionLifecycle(t *testing.T) {
 		assert.Equal(t, int64(0), history.Statistics.Measured)
 		assert.Equal(t, []string{"missing"}, failureEventKinds(t, s, ctx, m.ID))
 	})
+
 	t.Run("correlated reports are authenticated and out of order completion is terminal", func(t *testing.T) {
 		t.Parallel()
+
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Secured"))
 		token, err := security.Generate()
 		require.NoError(t, err)
-		m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour, Secure: true, PingTokenHash: security.Digest(token)})
+		m := createSignal(t, s, ctx, signal.Record{
+			Title:         "Backup",
+			Secure:        true,
+			PingTokenHash: security.Digest(token),
+			ExpectedEvery: time.Hour,
+		})
 		r, err := signal.ParseRunReport("start", runA)
 		require.NoError(t, err)
 		require.ErrorIs(t, s.ReportExecution(ctx, m.ID, "", r), signal.ErrUnauthorized)
@@ -122,8 +142,10 @@ func TestExecutionLifecycle(t *testing.T) {
 		_, err = s.ExecutionHistory(other, m.ID, "24h")
 		assert.ErrorIs(t, err, signal.ErrUnknown)
 	})
+
 	t.Run("implicit start is correlated and legacy pings continue working", func(t *testing.T) {
 		t.Parallel()
+
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Implicit"))
 		m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour})
@@ -139,9 +161,221 @@ func TestExecutionLifecycle(t *testing.T) {
 	})
 }
 
+// reportRun submits an execution action and requires successful persistence.
 func reportRun(t *testing.T, s *Store, ctx context.Context, address, token, action, id string) {
 	t.Helper()
 	r, err := signal.ParseRunReport(action, id)
 	require.NoError(t, err)
 	require.NoError(t, s.ReportExecution(ctx, address, token, r))
+}
+
+func TestFailureMessagePersistence(t *testing.T) {
+	t.Parallel()
+
+	t.Run("opt in snapshots the first failure and records subsequent diagnostics", func(t *testing.T) {
+		t.Parallel()
+
+		s := testStore(t)
+		ctx := scoped(t, "admin", createGroup(t, s, "Messages"))
+		r := createReceiver(t, s, ctx, signal.Receiver{Name: "Ops", Kind: signal.ReceiverWebhook})
+		m := createSignal(t, s, ctx, signal.Record{
+			Title:           "Backup",
+			Receivers:       []string{r.ID},
+			FailureMessages: true,
+			ExpectedEvery:   time.Hour,
+		})
+		assert.True(t, m.FailureMessages)
+		report := signal.RunReport{
+			Action:         signal.RunFailure,
+			ID:             runA,
+			FailureMessage: "Disk full",
+		}
+		require.NoError(t, s.ReportExecution(ctx, m.ID, "", report))
+		report.FailureMessage = "Duplicate must not replace the original"
+		require.NoError(t, s.ReportExecution(ctx, m.ID, "", report))
+		report.ID = runB
+		report.FailureMessage = "Still full"
+		require.NoError(t, s.ReportExecution(ctx, m.ID, "", report))
+		history, err := s.ExecutionHistory(ctx, m.ID, "24h")
+		require.NoError(t, err)
+		require.Len(t, history.Runs, 2)
+		messages := []string{history.Runs[0].FailureMessage, history.Runs[1].FailureMessage}
+		assert.ElementsMatch(t, []string{"Disk full", "Still full"}, messages)
+		page, err := s.History(ctx, signal.HistoryQuery{
+			Kind:     signal.HistoryLifecycle,
+			SignalID: m.ID,
+			Search:   "Still full",
+		})
+		require.NoError(t, err)
+		require.Len(t, page.Entries, 1)
+		assert.Equal(t, signal.EventFailure, page.Entries[0].Kind)
+		assert.Equal(t, "Still full", page.Entries[0].FailureMessage)
+		result, err := s.DeliverNext(ctx, func(_ context.Context, _ signal.Receiver, event signal.Event) error {
+			assert.Equal(t, "Disk full", event.FailureMessage)
+			assert.Equal(t, "Explicit failure report", event.Reason)
+			return nil
+		})
+		require.NoError(t, err)
+		require.NoError(t, result.Failure)
+		assert.True(t, result.Attempted)
+	})
+
+	t.Run("disabled storage and unauthorized requests", func(t *testing.T) {
+		t.Parallel()
+
+		s := testStore(t)
+		ctx := scoped(t, "admin", createGroup(t, s, "Disabled messages"))
+		token, err := security.Generate()
+		require.NoError(t, err)
+		m := createSignal(t, s, ctx, signal.Record{
+			Title:         "Backup",
+			Secure:        true,
+			PingTokenHash: security.Digest(token),
+			ExpectedEvery: time.Hour,
+		})
+		report := signal.RunReport{Action: signal.RunFailure, FailureMessage: "Do not retain this"}
+		require.ErrorIs(t, s.ReportExecution(ctx, m.ID, "", report), signal.ErrUnauthorized)
+		require.NoError(t, s.ReportExecution(ctx, m.ID, token, report))
+		history, err := s.ExecutionHistory(ctx, m.ID, "24h")
+		require.NoError(t, err)
+		require.Len(t, history.Runs, 1)
+		assert.Empty(t, history.Runs[0].FailureMessage)
+		page, err := s.History(ctx, signal.HistoryQuery{
+			Kind:     signal.HistoryLifecycle,
+			SignalID: m.ID,
+			Search:   "Do not retain",
+		})
+		require.NoError(t, err)
+		assert.Empty(t, page.Entries)
+		state, err := s.Signal(ctx, m.ID)
+		require.NoError(t, err)
+		assert.Equal(t, signal.Missing, state.Status)
+	})
+
+	t.Run("manual pause retains diagnostic but suppresses alert", func(t *testing.T) {
+		t.Parallel()
+
+		s := testStore(t)
+		ctx := scoped(t, "admin", createGroup(t, s, "Paused messages"))
+		m := createSignal(t, s, ctx, signal.Record{
+			Title:           "Backup",
+			FailureMessages: true,
+			ExpectedEvery:   time.Hour,
+		})
+		require.NoError(t, s.PauseSignal(ctx, m.ID, signal.PauseRequest{Mode: signal.PauseManual}))
+		require.NoError(t, s.ReportExecution(ctx, m.ID, "", signal.RunReport{Action: signal.RunFailure, FailureMessage: "Disk full"}))
+		state, err := s.Signal(ctx, m.ID)
+		require.NoError(t, err)
+		assert.Equal(t, signal.Paused, state.Status)
+		page, err := s.History(ctx, signal.HistoryQuery{
+			Kind:     signal.HistoryLifecycle,
+			SignalID: m.ID,
+			Search:   "Disk full",
+		})
+		require.NoError(t, err)
+		require.Len(t, page.Entries, 1)
+		assert.Equal(t, signal.EventFailure, page.Entries[0].Kind)
+		assert.Equal(t, "Disk full", page.Entries[0].FailureMessage)
+	})
+}
+
+func TestExecutionSummaryPersistence(t *testing.T) {
+	t.Parallel()
+
+	t.Run("restoration snapshots summary and duplicate cannot overwrite", func(t *testing.T) {
+		t.Parallel()
+		s := testStore(t)
+		ctx := scoped(t, "admin", createGroup(t, s, "Summaries"))
+		receiver := createReceiver(t, s, ctx, signal.Receiver{Name: "Ops", Kind: signal.ReceiverWebhook})
+		m := createSignal(t, s, ctx, signal.Record{
+			Title:            "Backup",
+			ExpectedEvery:    time.Hour,
+			SuccessSummaries: true,
+			Receivers:        []string{receiver.ID},
+		})
+		assert.True(t, m.SuccessSummaries)
+		require.NoError(t, s.Fail(ctx, m.ID, ""))
+		report := signal.RunReport{ID: runA, Action: signal.RunSuccess, ExecutionSummary: "Backed up 428 files"}
+		require.NoError(t, s.ReportExecution(ctx, m.ID, "", report))
+		report.ExecutionSummary = "Duplicate text"
+		require.NoError(t, s.ReportExecution(ctx, m.ID, "", report))
+		history, err := s.ExecutionHistory(ctx, m.ID, "24h")
+		require.NoError(t, err)
+		require.Len(t, history.Runs, 2)
+		assert.EqualValues(t, 1, history.Statistics.Succeeded)
+		for _, run := range history.Runs {
+			if run.Outcome == signal.RunSucceeded {
+				assert.Equal(t, "Backed up 428 files", run.ExecutionSummary)
+			}
+		}
+		page, err := s.History(ctx, signal.HistoryQuery{Kind: signal.HistoryAll, SignalID: m.ID, Search: "428 files"})
+		require.NoError(t, err)
+		require.Len(t, page.Entries, 1)
+		assert.Equal(t, signal.EventRestored, page.Entries[0].Kind)
+		assert.Equal(t, "Backed up 428 files", page.Entries[0].ExecutionSummary)
+		var events []signal.Event
+		for range 2 {
+			result, err := s.DeliverNext(ctx, func(_ context.Context, _ signal.Receiver, event signal.Event) error {
+				events = append(events, event)
+				return nil
+			})
+			require.NoError(t, err)
+			require.True(t, result.Attempted)
+			require.NoError(t, result.Failure)
+		}
+		require.Len(t, events, 2)
+		assert.Equal(t, signal.EventMissing, events[0].Kind)
+		assert.Empty(t, events[0].ExecutionSummary)
+		assert.Equal(t, signal.EventRestored, events[1].Kind)
+		assert.Equal(t, "Backed up 428 files", events[1].ExecutionSummary)
+	})
+
+	t.Run("disabled setting discards text and unauthorized request is rejected", func(t *testing.T) {
+		t.Parallel()
+		s := testStore(t)
+		ctx := scoped(t, "admin", createGroup(t, s, "Disabled summaries"))
+		token, err := security.Generate()
+		require.NoError(t, err)
+		m := createSignal(t, s, ctx, signal.Record{
+			Title:         "Backup",
+			ExpectedEvery: time.Hour,
+			Secure:        true,
+			PingTokenHash: security.Digest(token),
+		})
+		report := signal.RunReport{ID: runA, Action: signal.RunSuccess, ExecutionSummary: "Do not retain"}
+		require.ErrorIs(t, s.ReportExecution(ctx, m.ID, "", report), signal.ErrUnauthorized)
+		require.NoError(t, s.ReportExecution(ctx, m.ID, token, report))
+		history, err := s.ExecutionHistory(ctx, m.ID, "24h")
+		require.NoError(t, err)
+		require.Len(t, history.Runs, 1)
+		assert.Empty(t, history.Runs[0].ExecutionSummary)
+		page, err := s.History(ctx, signal.HistoryQuery{Kind: signal.HistoryAll, SignalID: m.ID, Search: "Do not retain"})
+		require.NoError(t, err)
+		assert.Empty(t, page.Entries)
+	})
+
+	t.Run("started execution retains summary during manual pause", func(t *testing.T) {
+		t.Parallel()
+		s := testStore(t)
+		ctx := scoped(t, "admin", createGroup(t, s, "Paused summaries"))
+		m := createSignal(t, s, ctx, signal.Record{
+			Title:            "Backup",
+			ExpectedEvery:    time.Hour,
+			SuccessSummaries: true,
+		})
+		reportRun(t, s, ctx, m.ID, "", "start", runA)
+		require.NoError(t, s.PauseSignal(ctx, m.ID, signal.PauseRequest{Mode: signal.PauseManual}))
+		require.NoError(t, s.ReportExecution(ctx, m.ID, "", signal.RunReport{ID: runA, Action: signal.RunSuccess, ExecutionSummary: "Finished during pause"}))
+		history, err := s.ExecutionHistory(ctx, m.ID, "24h")
+		require.NoError(t, err)
+		require.Len(t, history.Runs, 1)
+		assert.Equal(t, "Finished during pause", history.Runs[0].ExecutionSummary)
+		state, err := s.Signal(ctx, m.ID)
+		require.NoError(t, err)
+		assert.Equal(t, signal.Paused, state.Status)
+		page, err := s.History(ctx, signal.HistoryQuery{Kind: signal.HistoryPings, SignalID: m.ID, Search: "Finished during pause"})
+		require.NoError(t, err)
+		require.Len(t, page.Entries, 1)
+		assert.Equal(t, "Finished during pause", page.Entries[0].ExecutionSummary)
+	})
 }

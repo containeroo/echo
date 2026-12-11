@@ -39,7 +39,7 @@
               <tr
                 data-table-search-value="{{.Name}} {{.Description}} {{.Kind}} {{if not .GroupID}}Global{{end}}"
                 id="receiver-{{.ID}}"
-                {{if .CanEdit}}data-clickable-row{{end}}
+                {{if and .CanEdit (not .Managed)}}data-clickable-row{{end}}
               >
                 <td>
                   <div class="receiver-name">
@@ -47,7 +47,7 @@
                       class="receiver-display-icon"
                       aria-hidden="true"
                     >{{template "receiver-image" (receiverImageURL .Icon .ID $.Prefix (receiverFallback .Kind))}}</span>
-                    {{if .CanEdit}}
+                    {{if and .CanEdit (not .Managed)}}
                       <a
                         class="receiver-label signal-name"
                         data-row-link
@@ -56,6 +56,7 @@
                     {{else}}
                       <span class="receiver-label">{{.Name}}</span>
                     {{end}}
+                    {{if .Managed}}<span class="receiver-tag scope-tag">{{template "ui-lock"}} Managed by configuration</span>{{end}}
                     {{if and (not .GroupID) (not $.Global)}}
                       <span
                         class="
@@ -92,11 +93,11 @@
                 </td>
                 <td class="action-column">
                   {{if .CanEdit}}
-                    <a
+                    {{if not .Managed}}<a
                       class="row-link"
                       href="{{$.Prefix}}{{$.ScopePath}}/receivers/{{.PathIdentifier}}/edit"
                       aria-label="Edit receiver {{.Name}}"
-                    >{{template "ui-edit"}} Edit</a>
+                    >{{template "ui-edit"}} Edit</a>{{end}}
                     <button
                       type="button"
                       class="row-link"
@@ -154,6 +155,7 @@
         <select data-test-event>
           <option value="missing">Missing</option>
           <option value="restored">Signal restored</option>
+          <option value="runtime_warning">Slow execution</option>
         </select>
       </label>
       <div class="dialog-actions">

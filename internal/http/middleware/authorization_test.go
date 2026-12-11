@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// permissionRepo supplies group membership and administrator decisions to the middleware.
 type permissionRepo struct {
 	group.Repository
 	role     group.Role
@@ -22,6 +23,7 @@ type permissionRepo struct {
 func (p permissionRepo) GroupRole(context.Context, string, string) (group.Role, error) {
 	return p.role, nil
 }
+
 func (p permissionRepo) GroupByPath(_ context.Context, _ string, id string) (group.Group, error) {
 	if p.selected.ID != "" {
 		if id == p.selected.ID || id == p.selected.Slug {
@@ -31,9 +33,12 @@ func (p permissionRepo) GroupByPath(_ context.Context, _ string, id string) (gro
 	}
 	return group.Group{ID: id, Role: p.role}, nil
 }
+
 func (p permissionRepo) IsAdministrator(context.Context, string) (bool, error) {
 	return p.admin, nil
 }
+
+// problemResponse writes authorization errors for middleware assertions.
 func problemResponse(
 	_ *http.Request,
 	w http.ResponseWriter,
@@ -42,6 +47,8 @@ func problemResponse(
 ) {
 	http.Error(w, message, status)
 }
+
+// requestWithActor builds a request with an authenticated test account.
 func requestWithActor(t *testing.T) *http.Request {
 	t.Helper()
 
@@ -124,9 +131,17 @@ func TestGlobalScope(t *testing.T) {
 
 func TestGroupSlugScope(t *testing.T) {
 	t.Parallel()
-	selected := group.Group{ID: "3bd0b52b-c198-425a-ba1c-3606c75d7e6e", Slug: "hq", Role: group.Manager}
+	selected := group.Group{
+		ID:   "3bd0b52b-c198-425a-ba1c-3606c75d7e6e",
+		Slug: "hq",
+		Role: group.Manager,
+	}
 	handler := GroupScope(permissionRepo{selected: selected}, problemResponse)(group.Member, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		assert.Equal(t, group.Scope{Actor: "alice", GroupID: selected.ID, GroupSlug: "hq"}, group.FromContext(r.Context()))
+		assert.Equal(t, group.Scope{
+			Actor:     "alice",
+			GroupID:   selected.ID,
+			GroupSlug: "hq",
+		}, group.FromContext(r.Context()))
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	t.Run("slug resolves immutable scope", func(t *testing.T) {

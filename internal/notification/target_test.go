@@ -100,6 +100,8 @@ func TestWebhookPresets(t *testing.T) {
 		checkPreset(t, "gotify")
 	})
 }
+
+// checkPreset checks the named webhook preset against the notification validator.
 func checkPreset(t *testing.T, name string) {
 	t.Helper()
 
@@ -185,6 +187,8 @@ func TestWebhookMethod(t *testing.T) {
 		checkWebhookMethod(t, "TRACE")
 	})
 }
+
+// checkWebhookMethod verifies the method used for an outgoing notification.
 func checkWebhookMethod(t *testing.T, method string) {
 	t.Helper()
 
@@ -338,10 +342,12 @@ func TestSendTest(t *testing.T) {
 	t.Run("uses saved method headers body and signature", func(t *testing.T) {
 		t.Parallel()
 
+		// received captures a webhook request for signature and payload assertions.
 		type received struct {
-			method         string
-			body           string
-			headers        http.Header
+			method  string
+			body    string
+			headers http.Header
+			// validSignature reports whether the received signature matched the payload.
 			validSignature bool
 		}
 		messages := make(chan received, 2)
@@ -466,7 +472,12 @@ func TestSendTestLogging(t *testing.T) {
 		var logs bytes.Buffer
 		sender := NewSender("dev")
 		sender.SetLogger(slog.New(slog.NewJSONHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
-		receiver := signal.Receiver{ID: "ops", Name: "Slack", Kind: "webhook", Settings: signal.ReceiverSettings{URL: server.URL}}
+		receiver := signal.Receiver{
+			ID:       "ops",
+			Name:     "Slack",
+			Kind:     "webhook",
+			Settings: signal.ReceiverSettings{URL: server.URL},
+		}
 
 		require.NoError(t, sender.SendTest(t.Context(), receiver, "restored"))
 		assert.Contains(t, logs.String(), `"event":"receiver_test_started"`)
@@ -488,11 +499,20 @@ func TestSendTestLogging(t *testing.T) {
 		var logs bytes.Buffer
 		sender := NewSender("dev")
 		sender.SetLogger(slog.New(slog.NewJSONHandler(&logs, nil)))
-		receiver := signal.Receiver{ID: "ops", Name: "Slack", Kind: "webhook", Settings: signal.ReceiverSettings{
-			URL:      server.URL + "/private_path",
-			Headers:  map[string]string{"Authorization": "Bearer private_token"},
-			Response: signal.ResponseRule{JSON: &signal.ResponseJSON{Pointer: "/ok", Equals: json.RawMessage(`true`), ErrorPointer: "/error"}},
-		}}
+		receiver := signal.Receiver{
+			ID:   "ops",
+			Name: "Slack",
+			Kind: "webhook",
+			Settings: signal.ReceiverSettings{
+				URL:     server.URL + "/private_path",
+				Headers: map[string]string{"Authorization": "Bearer private_token"},
+				Response: signal.ResponseRule{JSON: &signal.ResponseJSON{
+					Pointer:      "/ok",
+					Equals:       json.RawMessage(`true`),
+					ErrorPointer: "/error",
+				}},
+			},
+		}
 
 		require.ErrorIs(t, sender.SendTest(t.Context(), receiver, "missing"), signal.ErrTestDelivery)
 		assert.Contains(t, logs.String(), `"level":"WARN"`)
@@ -961,6 +981,7 @@ func TestReservedWebhookHeader(t *testing.T) {
 	})
 }
 
+// assertReservedHeader verifies that reserved webhook headers fail validation.
 func assertReservedHeader(t *testing.T, name string) {
 	t.Helper()
 
@@ -1030,4 +1051,44 @@ func TestSignalNotificationURL(t *testing.T) {
 			signal.EventMissing,
 		).SignalURL)
 	})
+}
+
+func TestFailureMessageTemplate(t *testing.T) {
+	t.Parallel()
+
+	body, err := bodyTemplate(signal.ReceiverWebhook, `{"message":{{ .FailureMessage | json }},"reason":{{ .Reason | json }}}`)
+	require.NoError(t, err)
+	data := payload(signal.Receiver{}, signal.Event{
+		Kind:           signal.EventMissing,
+		Reason:         "Explicit failure report",
+		FailureMessage: "Disk \"full\"\nRetry later",
+	})
+	rendered, err := body.Render(data.Data("Backup"))
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"message":"Disk \"full\"\nRetry later","reason":"Explicit failure report"}`, string(rendered))
+}
+
+func TestRuntimeWarningPreview(t *testing.T) {
+	t.Parallel()
+
+	t.Run("default title and status distinguish a warning from an outage", func(t *testing.T) {
+		t.Parallel()
+		title, body, err := Preview("webhook", signal.ReceiverSettings{}, signal.EventRuntimeWarning, false)
+		require.NoError(t, err)
+		assert.Contains(t, title, "Slow execution")
+		assert.Contains(t, body, `"runtime_warning"`)
+	})
+}
+
+func TestExecutionSummaryTemplate(t *testing.T) {
+	t.Parallel()
+	body, err := bodyTemplate(signal.ReceiverWebhook, `{"summary":{{ .ExecutionSummary | json }},"failure":{{ .FailureMessage | json }}}`)
+	require.NoError(t, err)
+	data := payload(signal.Receiver{}, signal.Event{
+		Kind:             signal.EventRestored,
+		ExecutionSummary: "Backed up \"database\"\nChecksums verified",
+	})
+	rendered, err := body.Render(data.Data("Backup"))
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"summary":"Backed up \"database\"\nChecksums verified","failure":""}`, string(rendered))
 }

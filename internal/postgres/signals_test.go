@@ -92,7 +92,12 @@ func TestSignalLookup(t *testing.T) {
 	b := createGroup(t, s, "B")
 	ctx := scoped(t, "admin", a)
 	receiver := createReceiver(t, s, ctx, signal.Receiver{Name: "Email", Kind: signal.ReceiverEmail})
-	first := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour, Receivers: []string{receiver.ID}, DisabledReceivers: []string{receiver.ID}})
+	first := createSignal(t, s, ctx, signal.Record{
+		Title:             "Backup",
+		ExpectedEvery:     time.Hour,
+		Receivers:         []string{receiver.ID},
+		DisabledReceivers: []string{receiver.ID},
+	})
 	createSignal(t, s, ctx, signal.Record{Title: "Other", ExpectedEvery: time.Hour})
 
 	t.Run("reads one record with complete assignment metadata", func(t *testing.T) {
@@ -101,7 +106,12 @@ func TestSignalLookup(t *testing.T) {
 		assert.Equal(t, first.ID, record.ID)
 		assert.Equal(t, []string{receiver.ID}, record.Receivers)
 		assert.Equal(t, []string{receiver.ID}, record.DisabledReceivers)
-		assert.Equal(t, []signal.ReceiverBadge{{ID: receiver.ID, Name: "Email", Kind: signal.ReceiverEmail, Disabled: true}}, record.ReceiverBadges)
+		assert.Equal(t, []signal.ReceiverBadge{{
+			ID:       receiver.ID,
+			Name:     "Email",
+			Kind:     signal.ReceiverEmail,
+			Disabled: true,
+		}}, record.ReceiverBadges)
 	})
 
 	t.Run("does not read across group boundaries", func(t *testing.T) {

@@ -18,40 +18,54 @@ const historyEventLimit = 100
 
 // SaveSignal persists a signal and returns its immutable identifier.
 func (s *Store) SaveSignal(ctx context.Context, m signal.Record) (string, error) {
+	if err := m.ValidateExecutionLimits(); err != nil {
+		return "", err
+	}
 	if err := signal.ValidateReceiverAssignments(m); err != nil {
 		return "", err
 	}
 	var saved string
 	scope := group.FromContext(ctx)
 	err := s.organizationWrite(ctx, scope.Actor, func(tx pgx.Tx) error {
-		if err := requireGroup(ctx, tx, scope.Actor, scope.GroupID, group.Member); err != nil {
-			return err
-		}
-		if err := validateReceiverScope(ctx, tx, scope.GroupID, m.Receivers); err != nil {
-			return err
-		}
-
-		id, baseline, secured, err := writeSignal(ctx, tx, scope.GroupID, m)
-		if err != nil {
-			return signalSaveError(err)
-		}
-		if m.Secure && !secured {
-			return signal.InvalidField("ping_token", "Generate or enter a token to secure this signal.")
-		}
-
-		if err := updateCronDue(ctx, tx, id, m.Schedule, baseline); err != nil {
-			return err
-		}
-		if err := replaceReceiverAssignments(ctx, tx, id, m); err != nil {
-			return err
-		}
-		saved = id
-		return nil
+		var err error
+		saved, err = saveSignal(ctx, tx, scope, m)
+		return err
 	})
 	if err != nil {
 		return "", err
 	}
 	return saved, nil
+}
+
+// saveSignal checks group access and persists the signal and its receiver assignments in one transaction.
+func saveSignal(ctx context.Context, tx pgx.Tx, scope group.Scope, m signal.Record) (string, error) {
+	if err := requireGroup(ctx, tx, scope.Actor, scope.GroupID, group.Member); err != nil {
+		return "", err
+	}
+	if m.ID != "" {
+		if err := unmanagedSignal(ctx, tx, scope.GroupID, m.ID); err != nil {
+			return "", err
+		}
+	}
+	if err := validateReceiverScope(ctx, tx, scope.GroupID, m.Receivers); err != nil {
+		return "", err
+	}
+
+	id, baseline, secured, err := writeSignal(ctx, tx, scope.GroupID, m)
+	if err != nil {
+		return "", signalSaveError(err)
+	}
+	if m.Secure && !secured {
+		return "", signal.InvalidField("ping_token", "Generate or enter a token to secure this signal.")
+	}
+
+	if err := updateCronDue(ctx, tx, id, m.Schedule, baseline); err != nil {
+		return "", err
+	}
+	if err := replaceReceiverAssignments(ctx, tx, id, m); err != nil {
+		return "", err
+	}
+	return id, nil
 }
 
 // validateReceiverScope rejects receiver IDs outside the owning group or global scope.
@@ -103,7 +117,11 @@ INSERT INTO signals (
     labels,
     slug,
     max_runtime_ns,
-    failure_messages
+    failure_messages,
+    runtime_warning_ns,
+    heartbeat_timeout_ns,
+    progress_timeout_ns,
+    success_summaries
 )
 VALUES (
     $1,
@@ -119,7 +137,11 @@ VALUES (
     coalesce($12::jsonb, '{}'::jsonb),
     $13,
     $14,
-    $15
+    $15,
+    $16,
+    $17,
+    $18,
+    $19
 )
 RETURNING id, coalesce(schedule_anchor, last_ping, armed_at), ping_token_hash IS NOT NULL
 `,
@@ -138,6 +160,10 @@ RETURNING id, coalesce(schedule_anchor, last_ping, armed_at), ping_token_hash IS
 			slug,
 			m.MaxRuntime.Nanoseconds(),
 			m.FailureMessages,
+			m.RuntimeWarning.Nanoseconds(),
+			m.HeartbeatTimeout.Nanoseconds(),
+			m.ProgressTimeout.Nanoseconds(),
+			m.SuccessSummaries,
 		).Scan(&id, &baseline, &secured)
 		return id, baseline, secured, err
 	}
@@ -155,7 +181,11 @@ SET title = $3,
     description = $12,
     labels = coalesce($13::jsonb, '{}'::jsonb),
     max_runtime_ns = $14,
-    failure_messages = $15
+    failure_messages = $15,
+    runtime_warning_ns = $16,
+    heartbeat_timeout_ns = $17,
+    progress_timeout_ns = $18,
+    success_summaries = $19
 WHERE id = $1 AND group_id = $2
 RETURNING id, coalesce(schedule_anchor, last_ping, armed_at), ping_token_hash IS NOT NULL
 `,
@@ -174,6 +204,10 @@ RETURNING id, coalesce(schedule_anchor, last_ping, armed_at), ping_token_hash IS
 		m.Labels,
 		m.MaxRuntime.Nanoseconds(),
 		m.FailureMessages,
+		m.RuntimeWarning.Nanoseconds(),
+		m.HeartbeatTimeout.Nanoseconds(),
+		m.ProgressTimeout.Nanoseconds(),
+		m.SuccessSummaries,
 	).Scan(&id, &baseline, &secured)
 	return id, baseline, secured, err
 }
@@ -281,15 +315,21 @@ SELECT
     m.alerting,
     m.max_runtime_ns,
     m.failure_messages,
+    m.success_summaries,
+    m.runtime_warning_ns,
+    m.heartbeat_timeout_ns,
+    m.progress_timeout_ns,
+    (SELECT count(*) FROM signal_runs r WHERE r.signal_id = m.id AND r.outcome = 'running'
+        AND r.warning_deadline <= now() AND m.pause_mode = '' AND (` + runFailureDeadline + ` IS NULL OR ` + runFailureDeadline + ` > now())),
     m.pause_mode,
     m.pause_until,
     (SELECT count(*) FROM signal_runs r WHERE r.signal_id = m.id AND r.outcome = 'running'),
     (SELECT min(started_at) FROM signal_runs r WHERE r.signal_id = m.id AND r.outcome = 'running'),
     (SELECT (extract(epoch FROM (finished_at - started_at)) * 1000000000)::bigint
-     FROM signal_runs r WHERE r.signal_id = m.id AND r.started_at IS NOT NULL AND r.finished_at IS NOT NULL AND r.outcome <> 'timed_out'
+     FROM signal_runs r WHERE r.signal_id = m.id AND r.started_at IS NOT NULL AND r.finished_at IS NOT NULL AND r.outcome NOT IN ('timed_out', 'stalled')
      ORDER BY finished_at DESC, id DESC LIMIT 1),
     m.failure_reason,
-    EXISTS (SELECT 1 FROM signal_runs r WHERE r.signal_id = m.id AND r.outcome = 'running' AND r.deadline <= now()),
+    coalesce((SELECT ` + runTimeoutReason + ` FROM signal_runs r WHERE r.signal_id = m.id AND r.outcome = 'running' AND ` + runFailureDeadline + ` <= now() ORDER BY ` + runFailureDeadline + `, r.id LIMIT 1), ''),
 ` + signalExpected + `,
     coalesce((
         SELECT jsonb_agg(jsonb_build_object(
@@ -305,7 +345,8 @@ SELECT
     ), '[]'::jsonb),
     m.group_id,
     g.name,
-    ` + editable + `
+    ` + editable + `,
+    m.config_key IS NOT NULL
 FROM signals m
 JOIN groups g ON g.id = m.group_id
 ` + where
@@ -335,7 +376,7 @@ func scanSignal(row pgx.CollectableRow, now time.Time) (signal.Record, error) {
 	var expected *time.Time
 	var alerting bool
 	var runtime *int64
-	var runtimeOverdue bool
+	var runtimeReason string
 	err := row.Scan(
 		&m.ID,
 		&m.Slug,
@@ -352,18 +393,24 @@ func scanSignal(row pgx.CollectableRow, now time.Time) (signal.Record, error) {
 		&alerting,
 		(*int64)(&m.MaxRuntime),
 		&m.FailureMessages,
+		&m.SuccessSummaries,
+		(*int64)(&m.RuntimeWarning),
+		(*int64)(&m.HeartbeatTimeout),
+		(*int64)(&m.ProgressTimeout),
+		&m.SlowCount,
 		&m.PauseMode,
 		&m.PauseUntil,
 		&m.RunningCount,
 		&m.RunningSince,
 		&runtime,
 		&m.FailureReason,
-		&runtimeOverdue,
+		&runtimeReason,
 		&expected,
 		&m.ReceiverBadges,
 		&m.GroupID,
 		&m.GroupName,
 		&m.CanEdit,
+		&m.Managed,
 	)
 	if err != nil {
 		return signal.Record{}, err
@@ -385,7 +432,11 @@ func scanSignal(row pgx.CollectableRow, now time.Time) (signal.Record, error) {
 		m.LastRuntime = &duration
 	}
 	m.ApplyHealth(signal.HealthObservation{
-		Now: now, Expected: expected, Alerting: alerting, RuntimeOverdue: runtimeOverdue,
+		Now:            now,
+		Expected:       expected,
+		Alerting:       alerting,
+		RuntimeOverdue: runtimeReason != "",
+		RuntimeReason:  runtimeReason,
 	})
 	return m, nil
 }
@@ -429,7 +480,8 @@ SELECT
     icon,
     skip_missing,
     skip_restored,
-    ($3 AND (group_id IS NOT NULL OR $2))
+    ($3 AND (group_id IS NOT NULL OR $2)),
+    config_key IS NOT NULL
 FROM receivers
 WHERE (group_id IS NULL OR (NOT $2 AND group_id = $1))
 `
@@ -460,6 +512,7 @@ ORDER BY group_id NULLS FIRST, name, id
 			&r.SkipMissing,
 			&r.SkipRestored,
 			&r.CanEdit,
+			&r.Managed,
 		)
 		return r, err
 	})
@@ -497,7 +550,8 @@ SELECT
     description,
     icon,
     skip_missing,
-    skip_restored
+    skip_restored,
+    config_key IS NOT NULL
 FROM receivers
 WHERE (id = $1 OR ($3 AND slug = $1)) AND group_id IS NOT DISTINCT FROM nullif($2, '')
 `, id, scope.GroupID, browser).Scan(
@@ -511,6 +565,7 @@ WHERE (id = $1 OR ($3 AND slug = $1)) AND group_id IS NOT DISTINCT FROM nullif($
 		&r.Icon,
 		&r.SkipMissing,
 		&r.SkipRestored,
+		&r.Managed,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return signal.Receiver{}, signal.ErrUnknown
@@ -566,7 +621,7 @@ JOIN signals m ON m.id = e.signal_id
 JOIN groups g ON g.id = m.group_id
 ` + where + `
 AND ($3 = '' OR m.id = $3)
-AND e.kind IN ('ping', 'missing', 'restored')
+AND e.kind IN ('ping', 'missing', 'restored', 'runtime_warning')
 ORDER BY e.id DESC
 LIMIT $4
 `

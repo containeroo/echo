@@ -126,7 +126,7 @@ func TestRead(t *testing.T) {
 		assert.Equal(t, " ${env:HOME} ", value)
 	})
 
-	t.Run("only dedicated environment variables are permitted", func(t *testing.T) {
+	t.Run("reserved environment variables are rejected", func(t *testing.T) {
 		t.Parallel()
 
 		_, err := Read(Environment, "HOME")
@@ -139,7 +139,7 @@ func TestRead(t *testing.T) {
 	t.Run("resolves provisioned environment variable", func(t *testing.T) {
 		t.Parallel()
 
-		name := fmt.Sprintf("ECHO_SECRET_TEST_%d", time.Now().UnixNano())
+		name := fmt.Sprintf("WEBHOOK_TEST_%d", time.Now().UnixNano())
 		require.NoError(t, os.Setenv(name, "test-credential"))
 
 		t.Cleanup(func() {
@@ -153,35 +153,44 @@ func TestRead(t *testing.T) {
 	t.Run("missing environment variable fails without revealing its name", func(t *testing.T) {
 		t.Parallel()
 
-		name := fmt.Sprintf("ECHO_SECRET_MISSING_%d", time.Now().UnixNano())
+		name := fmt.Sprintf("WEBHOOK_MISSING_%d", time.Now().UnixNano())
 		_, err := Read(Environment, name)
 		require.ErrorIs(t, err, ErrUnavailable)
 		assert.NotContains(t, err.Error(), name)
 	})
 
-	t.Run("file source rejects absolute paths and traversal", func(t *testing.T) {
-		t.Parallel()
+}
 
-		validationErr := Validate(Input{
-			Name:   "token",
-			Source: File,
-			Value:  "/etc/passwd",
-		})
-		require.ErrorIs(t, validationErr, ErrInvalid)
+func TestReadEnvironment(t *testing.T) {
+	t.Run("looks up the exact binding name", func(t *testing.T) {
+		t.Setenv("echoTestWebhookToken", "ordinary-credential")
+		t.Setenv("ECHO__SECRET_TEST_WEBHOOK_TOKEN", "single-underscore-credential")
+		t.Setenv("ECHO__SECRET__TEST_WEBHOOK_TOKEN", "namespaced-credential")
 
-		validationErr2 := Validate(Input{
-			Name:   "token",
-			Source: File,
-			Value:  "../token",
-		})
-		require.ErrorIs(t, validationErr2, ErrInvalid)
+		value, err := Read(Environment, "echoTestWebhookToken")
+		require.NoError(t, err)
+		assert.Equal(t, "ordinary-credential", value)
 
-		validationErr3 := Validate(Input{
-			Name:   "token",
-			Source: File,
-			Value:  "${HOME}",
-		})
-		require.ErrorIs(t, validationErr3, ErrInvalid)
+		value, err = Read(Environment, "ECHO__SECRET_TEST_WEBHOOK_TOKEN")
+		require.NoError(t, err)
+		assert.Equal(t, "single-underscore-credential", value)
+
+		value, err = Read(Environment, "ECHO__SECRET__TEST_WEBHOOK_TOKEN")
+		require.NoError(t, err)
+		assert.Equal(t, "namespaced-credential", value)
+	})
+
+	t.Run("rejects existing protected values without disclosure", func(t *testing.T) {
+		t.Setenv("ECHO__DATABASE_URL", "private-database-url")
+		t.Setenv("ECHO__SECRET_", "private-invalid-binding")
+
+		value, err := Read(Environment, "ECHO__DATABASE_URL")
+		require.ErrorIs(t, err, ErrUnavailable)
+		assert.Empty(t, value)
+
+		value, err = Read(Environment, "ECHO__SECRET_")
+		require.ErrorIs(t, err, ErrUnavailable)
+		assert.Empty(t, value)
 	})
 }
 

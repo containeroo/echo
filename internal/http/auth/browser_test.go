@@ -2,14 +2,16 @@ package auth
 
 import (
 	"context"
-	"fmt"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
 	"time"
+	"uuid"
 
 	appkitauth "github.com/containeroo/appkit/auth"
 	"github.com/containeroo/echo/internal/maintenance"
@@ -38,7 +40,7 @@ func authStore(t *testing.T) *postgres.Store {
 	require.NoError(t, err)
 
 	t.Cleanup(pool.Close)
-	schema := pgx.Identifier{fmt.Sprintf("auth_test_%d", time.Now().UnixNano())}.Sanitize()
+	schema := pgx.Identifier{"auth_test_" + uuid.NewV7().String()}.Sanitize()
 	_, err = pool.Exec(ctx, `
 CREATE SCHEMA
 `+schema)
@@ -206,5 +208,65 @@ func TestNew(t *testing.T) {
 		_, err := New(t.Context(), localConfig(), nil)
 
 		require.ErrorContains(t, err, "repository")
+	})
+}
+
+// setupRepoFixture isolates startup policy from PostgreSQL.
+type setupRepoFixture struct {
+	Repository
+	required bool
+	err      error
+	calls    int
+}
+
+func (f *setupRepoFixture) SetupRequired(context.Context) (bool, error) {
+	f.calls++
+	return f.required, f.err
+}
+
+func TestNewSetupPolicy(t *testing.T) {
+	t.Parallel()
+
+	t.Run("minimum is measured in bytes", func(t *testing.T) {
+		t.Parallel()
+
+		cfg := localConfig()
+		cfg.SetupToken = strings.Repeat("é", 16)
+		s, err := New(t.Context(), cfg, &setupRepoFixture{required: true})
+		require.NoError(t, err)
+		assert.True(t, s.SetupRequired())
+		cfg.SetupToken = strings.Repeat("a", 31)
+		_, err = New(t.Context(), cfg, &setupRepoFixture{required: true})
+		require.ErrorContains(t, err, "32 bytes")
+	})
+
+	t.Run("startup fails when setup state is unavailable", func(t *testing.T) {
+		t.Parallel()
+
+		failure := errors.New("database unavailable")
+		_, err := New(t.Context(), localConfig(), &setupRepoFixture{err: failure})
+		require.ErrorIs(t, err, failure)
+	})
+
+	t.Run("unsupported mode never queries setup", func(t *testing.T) {
+		t.Parallel()
+
+		cfg := localConfig()
+		cfg.Mode = appkitauth.ModeNone
+		repo := &setupRepoFixture{}
+		_, err := New(t.Context(), cfg, repo)
+		require.ErrorContains(t, err, "unauthenticated mode")
+		assert.Zero(t, repo.calls)
+	})
+
+	t.Run("initialized local deployment needs no setup token", func(t *testing.T) {
+		t.Parallel()
+
+		cfg := localConfig()
+		cfg.SetupToken = ""
+		s, err := New(t.Context(), cfg, &setupRepoFixture{})
+		require.NoError(t, err)
+		assert.False(t, s.SetupRequired())
+		assert.True(t, s.LocalLoginEnabled())
 	})
 }

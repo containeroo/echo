@@ -263,6 +263,7 @@ const historyTimelineSQLSuffix = `
         e.kind,
         e.reason,
         e.failure_message,
+        e.execution_summary,
         e.outage_start,
         '' AS receiver,
         '' AS trigger_kind,
@@ -294,6 +295,7 @@ const historyTimelineSQLSuffix = `
                 THEN h.last_error
             ELSE ''
         END,
+        '',
         '',
         NULL::timestamptz,
         CASE
@@ -336,7 +338,7 @@ const historyTimelineSQLSuffix = `
     WHERE (
         $4 = ''
         OR strpos(
-            lower(concat_ws(' ', title, group_name, kind, reason, failure_message, receiver, trigger_kind, status)),
+            lower(concat_ws(' ', title, group_name, kind, reason, failure_message, execution_summary, receiver, trigger_kind, status)),
             lower($4)
         ) > 0
     )
@@ -356,6 +358,7 @@ SELECT
     kind,
     reason,
     failure_message,
+    execution_summary,
     outage_start,
     receiver,
     trigger_kind,
@@ -407,8 +410,8 @@ WITH coverage AS (
             WHEN alerting THEN missing_since
             ELSE least(
                 CASE WHEN (` + signalDeadline + `) <= now() THEN (` + signalDeadline + `) END,
-                (SELECT min(r.deadline) FROM signal_runs r
-                 WHERE r.signal_id = m.id AND r.outcome = 'running' AND r.deadline <= now())
+                (SELECT min(` + runFailureDeadline + `) FROM signal_runs r
+                 WHERE r.signal_id = m.id AND r.outcome = 'running' AND ` + runFailureDeadline + ` <= now())
             )
         END AS open_outage
     FROM signals m
@@ -522,6 +525,7 @@ func scanHistoryEntry(row pgx.CollectableRow) (signal.HistoryEntry, error) {
 		&e.Kind,
 		&e.Reason,
 		&e.FailureMessage,
+		&e.ExecutionSummary,
 		&e.OutageStart,
 		&e.Receiver,
 		&e.Trigger,

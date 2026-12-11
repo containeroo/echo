@@ -37,8 +37,12 @@ test("move a signal from its editor", async ({
   await modal.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(modal).toBeHidden();
   // Closing a native dialog queues its reset handler asynchronously.
-  await expect(page.locator('#move-signal select[name="destination"]')).toHaveValue("");
-  await expect(page.locator("#move-signal [data-move-receiver-choices]")).toBeEmpty();
+  await expect(
+    page.locator('#move-signal select[name="destination"]'),
+  ).toHaveValue("");
+  await expect(
+    page.locator("#move-signal [data-move-receiver-choices]"),
+  ).toBeEmpty();
   await expect(name).toHaveValue("Unsaved backup title");
 
   await move.click();
@@ -52,11 +56,9 @@ test("move a signal from its editor", async ({
   await expect(submit).toBeEnabled();
   await submit.click();
   await expect(page).toHaveURL(/\/groups\/[^/]+\/signals$/);
-  const backup = page
-    .locator("#signal-status tbody tr")
-    .filter({
-      has: page.getByRole("link", { name: "Database backup", exact: true }),
-    });
+  const backup = page.locator("#signal-status tbody tr").filter({
+    has: page.getByRole("link", { name: "Database backup", exact: true }),
+  });
   await expect(
     backup.getByRole("button", { name: "Discord · Enabled", exact: true }),
   ).toBeVisible();

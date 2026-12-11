@@ -20,6 +20,12 @@ type reportState struct {
 	schedule signal.Schedule
 	// maxRuntime is the configured runtime limit for newly started runs.
 	maxRuntime time.Duration
+	// runtimeWarning is the warning threshold for newly started runs.
+	runtimeWarning time.Duration
+	// heartbeatTimeout is the liveness timeout for newly started runs.
+	heartbeatTimeout time.Duration
+	// progressTimeout is the explicit progress timeout for newly started runs.
+	progressTimeout time.Duration
 	// due is the next scheduled check-in.
 	due *time.Time
 	// missingSince is the beginning of the current outage.
@@ -28,6 +34,8 @@ type reportState struct {
 	lastFailure *time.Time
 	// failureMessages controls retention of authenticated failure diagnostics.
 	failureMessages bool
+	// successSummaries controls retention of authenticated successful summaries.
+	successSummaries bool
 	// pauseMode selects how suspended monitoring resumes.
 	pauseMode signal.PauseMode
 	// pausedAt begins the current suspended interval.
@@ -44,7 +52,7 @@ func loadReportState(ctx context.Context, tx pgx.Tx, address string, aliases boo
 	err := tx.QueryRow(ctx, `
 SELECT id, alerting, expected_every_ns, grace_period_ns, cron, timezone,
        max_runtime_ns, ping_token_hash, missing_since, last_failure_at,
-       pause_mode, paused_at, pause_until, failure_messages,
+       pause_mode, paused_at, pause_until, failure_messages, success_summaries, runtime_warning_ns, heartbeat_timeout_ns, progress_timeout_ns,
        (`+signalExpected+`)
 FROM signals
 WHERE id = $1 OR ($2 AND ping_alias = $1)
@@ -53,7 +61,8 @@ FOR UPDATE
 		&state.id, &state.alerting, (*int64)(&state.schedule.ExpectedEvery),
 		(*int64)(&state.schedule.GracePeriod), &state.schedule.Cron, &state.schedule.Timezone,
 		(*int64)(&state.maxRuntime), &state.digest, &state.missingSince, &state.lastFailure,
-		&state.pauseMode, &state.pausedAt, &state.pauseUntil, &state.failureMessages, &state.due,
+		&state.pauseMode, &state.pausedAt, &state.pauseUntil, &state.failureMessages, &state.successSummaries,
+		(*int64)(&state.runtimeWarning), (*int64)(&state.heartbeatTimeout), (*int64)(&state.progressTimeout), &state.due,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return reportState{}, signal.ErrUnknown
@@ -77,6 +86,9 @@ func (s *Store) ReportExecution(ctx context.Context, address, token string, repo
 		if !state.failureMessages {
 			report.FailureMessage = ""
 		}
+		if !state.successSummaries {
+			report.ExecutionSummary = ""
+		}
 		return applyRunReport(ctx, tx, &state, report, time.Now().Truncate(time.Microsecond))
 	})
 }
@@ -92,6 +104,9 @@ func applyRunReport(ctx context.Context, tx pgx.Tx, state *reportState, report s
 	run, err := findRun(ctx, tx, state.id, report)
 	if err != nil {
 		return err
+	}
+	if report.Action.IsUpdate() {
+		return updateRunProgress(ctx, tx, run, report, now)
 	}
 	if duplicateRunReport(run, report) {
 		return nil
@@ -131,7 +146,7 @@ ORDER BY id DESC LIMIT 1
 	}
 	// A new implicit start can follow a terminal run. Unkeyed completions cannot deduplicate
 	// successes, but a timed-out implicit run must not be restored by its late completion.
-	if report.ID == "" && r.Outcome != signal.RunRunning && (report.Action == signal.RunStart || r.Outcome != signal.RunTimedOut) {
+	if report.ID == "" && r.Outcome != signal.RunRunning && (report.Action == signal.RunStart || !r.Outcome.IsExpired()) {
 		return signal.Run{}, nil
 	}
 	return r, nil
@@ -139,18 +154,19 @@ ORDER BY id DESC LIMIT 1
 
 // startRun records a start, snapshots its runtime limit and advances the schedule without restoring health.
 func startRun(ctx context.Context, tx pgx.Tx, state *reportState, report signal.RunReport, now time.Time) error {
+	if report.ID == "" && (state.heartbeatTimeout > 0 || state.progressTimeout > 0) {
+		return signal.ErrInvalidRun
+	}
 	if err := recordScheduleBreach(ctx, tx, state, now); err != nil {
 		return err
 	}
-	var deadline *time.Time
-	if state.maxRuntime > 0 {
-		at := now.Add(state.maxRuntime)
-		deadline = &at
-	}
 	if _, err := tx.Exec(ctx, `
-INSERT INTO signal_runs (signal_id, run_id, started_at, deadline, outcome)
-VALUES ($1, nullif($2, '')::uuid, $3, $4, 'running')
-`, state.id, report.ID, now, deadline); err != nil {
+INSERT INTO signal_runs (signal_id, run_id, started_at, deadline, outcome,
+    warning_deadline, heartbeat_deadline, progress_deadline, heartbeat_timeout_ns, progress_timeout_ns)
+VALUES ($1, nullif($2, '')::uuid, $3, $4, 'running', $5, $6, $7, $8, $9)
+`, state.id, report.ID, now, executionDeadline(now, state.maxRuntime),
+		executionDeadline(now, state.runtimeWarning), executionDeadline(now, state.heartbeatTimeout),
+		executionDeadline(now, state.progressTimeout), state.heartbeatTimeout.Nanoseconds(), state.progressTimeout.Nanoseconds()); err != nil {
 		return err
 	}
 	next, err := nextCronDue(state.schedule, now)
@@ -187,28 +203,28 @@ func completeRun(ctx context.Context, tx pgx.Tx, state *reportState, run signal.
 		return failSignalWithMessage(ctx, tx, state.id, state.alerting, now, now, report.FailureReason(), report.FailureMessage)
 	}
 	if run.StartedAt == nil {
-		return reportSuccess(ctx, tx, state.id, state.alerting, state.schedule, state.due, now, state.missingSince)
+		return reportSuccess(ctx, tx, state.id, state.alerting, state.schedule, state.due, now, state.missingSince, report.ExecutionSummary)
 	}
-	return completeStartedRun(ctx, tx, state, *run.StartedAt, now)
+	return completeStartedRun(ctx, tx, state, *run.StartedAt, now, report.ExecutionSummary)
 }
 
 // persistCompletion inserts an uncorrelated terminal run or finishes an existing run.
 func persistCompletion(ctx context.Context, tx pgx.Tx, id string, rowID int64, report signal.RunReport, outcome signal.RunOutcome, now time.Time) error {
 	if rowID == 0 {
 		_, err := tx.Exec(ctx, `
-INSERT INTO signal_runs (signal_id, run_id, finished_at, exit_code, outcome, failure_message)
-VALUES ($1, nullif($2, '')::uuid, $3, $4, $5, $6)
-`, id, report.ID, now, report.ExitCode, outcome, report.FailureMessage)
+INSERT INTO signal_runs (signal_id, run_id, finished_at, exit_code, outcome, failure_message, execution_summary)
+VALUES ($1, nullif($2, '')::uuid, $3, $4, $5, $6, $7)
+`, id, report.ID, now, report.ExitCode, outcome, report.FailureMessage, report.ExecutionSummary)
 		return err
 	}
 	_, err := tx.Exec(ctx, `
-UPDATE signal_runs SET finished_at = $2, exit_code = $3, outcome = $4, failure_message = $5 WHERE id = $1
-`, rowID, now, report.ExitCode, outcome, report.FailureMessage)
+UPDATE signal_runs SET finished_at = $2, exit_code = $3, outcome = $4, failure_message = $5, execution_summary = $6 WHERE id = $1
+`, rowID, now, report.ExitCode, outcome, report.FailureMessage, report.ExecutionSummary)
 	return err
 }
 
 // completeStartedRun preserves the start-based schedule and only restores a sufficiently recent execution.
-func completeStartedRun(ctx context.Context, tx pgx.Tx, state *reportState, started, now time.Time) error {
+func completeStartedRun(ctx context.Context, tx pgx.Tx, state *reportState, started, now time.Time, summary string) error {
 	if err := recordScheduleBreach(ctx, tx, state, now); err != nil {
 		return err
 	}
@@ -218,12 +234,12 @@ UPDATE signals SET last_ping = $2, alerting = false, missing_since = NULL, last_
 `, state.id, now); err != nil {
 			return err
 		}
-		return recordEvent(ctx, tx, state.id, signal.EventRestored, "Successful execution", now, state.missingSince)
+		return recordEventWithSummary(ctx, tx, state.id, signal.EventRestored, "Successful execution", summary, now, state.missingSince)
 	}
 	if _, err := tx.Exec(ctx, `UPDATE signals SET last_ping = $2 WHERE id = $1`, state.id, now); err != nil {
 		return err
 	}
-	return recordEvent(ctx, tx, state.id, signal.EventPing, "Successful execution", now, nil)
+	return recordEventWithSummary(ctx, tx, state.id, signal.EventPing, "Successful execution", summary, now, nil)
 }
 
 // canRestoreRun prevents an execution started before a failure from concealing that failure.
@@ -262,20 +278,26 @@ func expireRuns(ctx context.Context, tx pgx.Tx, state *reportState, now time.Tim
 	if state.pauseMode != "" {
 		return nil
 	}
+	if err := warnSlowRuns(ctx, tx, state, now); err != nil {
+		return err
+	}
 	return expireActiveRuns(ctx, tx, state, now)
 }
 
 // expireActiveRuns processes overdue runtimes only when monitoring is enabled.
 func expireActiveRuns(ctx context.Context, tx pgx.Tx, state *reportState, now time.Time) error {
 	var first, latest *time.Time
+	var reason string
 	err := tx.QueryRow(ctx, `
 WITH expired AS (
-    UPDATE signal_runs SET finished_at = deadline, outcome = 'timed_out'
-    WHERE signal_id = $1 AND outcome = 'running' AND deadline <= $2
-    RETURNING deadline
+    UPDATE signal_runs r SET finished_at = `+runFailureDeadline+`,
+        outcome = CASE WHEN r.deadline = `+runFailureDeadline+` THEN 'timed_out' ELSE 'stalled' END,
+        timeout_reason = `+runTimeoutReason+`
+    WHERE r.signal_id = $1 AND r.outcome = 'running' AND `+runFailureDeadline+` <= $2
+    RETURNING id, finished_at, timeout_reason
 )
-SELECT min(deadline), max(deadline) FROM expired
-`, state.id, now).Scan(&first, &latest)
+SELECT min(finished_at), max(finished_at), coalesce((array_agg(timeout_reason ORDER BY finished_at, id))[1], '') FROM expired
+`, state.id, now).Scan(&first, &latest, &reason)
 	if err != nil || first == nil {
 		return err
 	}
@@ -284,7 +306,7 @@ SELECT min(deadline), max(deadline) FROM expired
 			return err
 		}
 	}
-	if err := failSignal(ctx, tx, state.id, state.alerting, now, *first, "Runtime exceeded"); err != nil {
+	if err := failSignal(ctx, tx, state.id, state.alerting, now, *first, reason); err != nil {
 		return err
 	}
 	if !state.alerting {

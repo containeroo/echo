@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// maintenanceStore delegates status reads and maintenance runs to test callbacks.
 type maintenanceStore struct {
 	status func(context.Context) (Status, error)
 	run    func(context.Context, bool) error

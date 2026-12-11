@@ -19,6 +19,8 @@ type Record struct {
 	GroupName string
 	// CanEdit indicates whether the current actor may modify the signal.
 	CanEdit bool
+	// Managed reports whether deployment YAML owns resource configuration.
+	Managed bool
 	// ID is the stable identifier used by ping URLs and persistence.
 	ID string
 	// Slug is the stable group-local browser identifier.
@@ -39,8 +41,18 @@ type Record struct {
 	Schedule
 	// MaxRuntime limits time between a start and completion; zero disables runtime deadlines.
 	MaxRuntime time.Duration
+	// RuntimeWarning triggers a non-failing warning once per running execution.
+	RuntimeWarning time.Duration
+	// HeartbeatTimeout limits the time without an execution liveness report.
+	HeartbeatTimeout time.Duration
+	// ProgressTimeout limits the time without an explicit execution progress report.
+	ProgressTimeout time.Duration
+	// SlowCount counts running executions past their warning threshold.
+	SlowCount int64 `json:"-"`
 	// FailureMessages enables retention of short diagnostics submitted with failed reports.
 	FailureMessages bool
+	// SuccessSummaries enables retention of summaries submitted with successful completion reports.
+	SuccessSummaries bool
 	// PauseMode describes the active suspension, if any.
 	PauseMode PauseMode `json:"-"`
 	// PauseUntil is the automatic resumption deadline for a timed suspension.
@@ -93,6 +105,8 @@ type ReceiverMetadata struct {
 	Description string
 	// CanEdit indicates whether the current actor may access receiver settings.
 	CanEdit bool
+	// Managed reports whether deployment YAML owns resource configuration.
+	Managed bool
 	// ID is the unique identifier of the notification receiver.
 	ID string
 	// Slug is the stable scope-local browser identifier.
@@ -101,7 +115,7 @@ type ReceiverMetadata struct {
 	Kind ReceiverKind
 	// Icon is a catalog identifier or custom; empty uses the receiver kind.
 	Icon string
-	// SkipMissing suppresses notifications for missing transitions.
+	// SkipMissing suppresses missing and runtime warning notifications.
 	SkipMissing bool
 	// SkipRestored suppresses notifications for restored transitions.
 	SkipRestored bool
@@ -117,6 +131,8 @@ type Receiver struct {
 	Description string
 	// CanEdit indicates whether the current actor may access receiver settings.
 	CanEdit bool
+	// Managed reports whether deployment YAML owns resource configuration.
+	Managed bool
 	// ID is the unique identifier of the notification receiver.
 	ID string
 	// Slug is the stable scope-local browser identifier.
@@ -127,7 +143,7 @@ type Receiver struct {
 	Icon string
 	// IconData carries uploaded image bytes on writes only.
 	IconData []byte `json:"-"`
-	// SkipMissing suppresses notifications for missing transitions.
+	// SkipMissing suppresses missing and runtime warning notifications.
 	SkipMissing bool
 	// SkipRestored suppresses notifications for restored transitions.
 	SkipRestored bool
@@ -156,6 +172,8 @@ type Event struct {
 	Reason string `db:"-" json:"-"`
 	// FailureMessage is the optional diagnostic attached to this event at report time.
 	FailureMessage string `db:"-" json:"-"`
+	// ExecutionSummary is the optional summary snapshotted with a successful completion.
+	ExecutionSummary string `db:"-" json:"-"`
 	// OutageStart records when the restored outage began, if known.
 	OutageStart *time.Time `db:"-" json:"-"`
 	// Downtime is the duration of a restored outage; OutageStart indicates coverage.
@@ -180,7 +198,7 @@ type Event struct {
 	SignalID string
 	// Test marks a transient simulated lifecycle event.
 	Test bool `db:"-" json:"-"`
-	// Kind identifies a ping, missing, or restored transition.
+	// Kind identifies the recorded event.
 	Kind EventKind
 	// At is the timestamp when the signal event occurred.
 	At time.Time
@@ -189,39 +207,39 @@ type Event struct {
 // ReceiverSettings contains the delivery parameters saved by the administrator.
 type ReceiverSettings struct {
 	// URL is the destination of webhook deliveries.
-	URL string
+	URL string `yaml:"url"`
 	// Method selects the webhook HTTP method; empty defaults to POST.
-	Method string
+	Method string `yaml:"method"`
 	// SigningKey authenticates outgoing webhooks when nonempty and is encrypted at rest.
-	SigningKey string
+	SigningKey string `yaml:"signing-key"`
 	// Headers contains additional HTTP request headers for webhooks.
-	Headers map[string]string
+	Headers map[string]string `yaml:"headers"`
 	// Host is the hostname of the SMTP server.
-	Host string
+	Host string `yaml:"host"`
 	// Port is the TCP port of the SMTP server.
-	Port int
+	Port int `yaml:"port"`
 	// User is the SMTP authentication username.
-	User string
+	User string `yaml:"user"`
 	// Password is the SMTP authentication secret.
-	Password string
+	Password string `yaml:"password"`
 	// From is the sender address for email notifications.
-	From string
+	From string `yaml:"from"`
 	// To lists recipients of email notifications.
-	To []string
+	To []string `yaml:"to"`
 	// TLS selects the SMTP transport security mode.
-	TLS string
+	TLS string `yaml:"tls"`
 	// Title is the optional notification title or email subject template.
-	Title string
+	Title string `yaml:"title"`
 	// Vars holds receiver-specific presentation variables.
-	Vars map[string]string
+	Vars map[string]string `yaml:"vars"`
 	// Preset identifies the copied preset for editor metadata only.
-	Preset string
+	Preset string `yaml:"preset"`
 	// PresetMetadata preserves the copied editor schema after catalog changes.
-	PresetMetadata *PresetMetadata
+	PresetMetadata *PresetMetadata `yaml:"preset-metadata"`
 	// Response defines optional webhook response acceptance criteria.
-	Response ResponseRule
+	Response ResponseRule `yaml:"response"`
 	// Body is the optional notification payload template.
-	Body string
+	Body string `yaml:"body"`
 }
 
 // Label returns the human-readable description of the recorded event.
@@ -235,6 +253,8 @@ func (e Event) Label() string {
 		return "Ping received"
 	case EventMissing:
 		return "Missing"
+	case EventRuntimeWarning:
+		return "Slow execution"
 	case EventRestored:
 		return "Signal restored"
 	case EventPaused:

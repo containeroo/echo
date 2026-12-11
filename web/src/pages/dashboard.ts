@@ -90,7 +90,12 @@ export function initDashboard(): void {
     const search = signalSearch.value.trim().toLowerCase();
     for (const row of rows) {
       const status = row.dataset.status;
-      if (status === "active" || status === "missing" || status === "waiting" || status === "paused")
+      if (
+        status === "active" ||
+        status === "missing" ||
+        status === "waiting" ||
+        status === "paused"
+      )
         counts[status]++; // summary counts cover all rows, regardless of search and pagination
       row.hidden =
         !(signalFilter === "all" || row.dataset.status === signalFilter) ||
@@ -177,7 +182,7 @@ export function initDashboard(): void {
     selectedLabel = labelFilter.value;
     resetFilters();
   });
-  signalTable?.addEventListener("click", (event) => {
+  signalTable.addEventListener("click", (event) => {
     const chip = target(event)?.closest<HTMLElement>("[data-label-key]");
     if (!chip || !labelFilter) return;
     const id = labelID(chip);
@@ -195,7 +200,7 @@ export function initDashboard(): void {
   }
   document.addEventListener("click", (event) => {
     if (!target(event)?.closest("[data-clear-filters]")) return;
-    if (signalTable && signalSearch) {
+    if (signalSearch) {
       signalFilter = "all";
       signalSearch.value = "";
       selectedLabel = "";
@@ -211,21 +216,22 @@ export function initDashboard(): void {
   setInterval(updateRelativeTimes, MILLISECONDS_PER_SECOND);
   compactDurations();
 
+  // Preserve active controls and pending receiver edits across both sides of the fetch.
+  function refreshBlocked(table: HTMLTableElement): boolean {
+    return document.hidden ||
+      table.contains(document.activeElement) ||
+      (labelFilter !== null && document.activeElement === labelFilter) ||
+      document.querySelector("dialog[open]") !== null ||
+      receiverControlsBusy();
+  }
+
   // Refresh only table bodies, preserving search, filters, and the focused control.
   async function refreshDashboard() {
     const live = document.querySelector("[data-live]");
     if (!live) return;
     try {
       const table = signalTable;
-      if (
-        !table ||
-        document.hidden ||
-        table.contains(document.activeElement) ||
-        (labelFilter !== null && document.activeElement === labelFilter) ||
-        document.querySelector("dialog[open]") ||
-        receiverControlsBusy()
-      )
-        return;
+      if (!table || refreshBlocked(table)) return;
       const revision = assignmentRevision;
       const response = await fetch(location.href, {
         redirect: "error",
@@ -239,14 +245,7 @@ export function initDashboard(): void {
       const body = page.querySelector(`#${table.id} tbody`);
       if (!body) throw new Error("Unexpected response");
       // Never replace a newer assignment state with HTML fetched before the mutation.
-      if (
-        revision !== assignmentRevision ||
-        table.contains(document.activeElement) ||
-        (labelFilter !== null && document.activeElement === labelFilter) ||
-        document.querySelector("dialog[open]") ||
-        receiverControlsBusy()
-      )
-        return;
+      if (revision !== assignmentRevision || refreshBlocked(table)) return;
       hideReceiverTooltip();
       table.tBodies.item(0)?.replaceWith(body);
       updateLabelOptions();
@@ -260,9 +259,8 @@ export function initDashboard(): void {
       live.classList.add("stale");
     } finally {
       // Schedule only after completion so dashboard requests cannot overlap.
-      if (signalTable)
-        setTimeout(refreshDashboard, DASHBOARD_REFRESH_INTERVAL_MS);
+      setTimeout(refreshDashboard, DASHBOARD_REFRESH_INTERVAL_MS);
     }
   }
-  if (signalTable) setTimeout(refreshDashboard, DASHBOARD_REFRESH_INTERVAL_MS);
+  setTimeout(refreshDashboard, DASHBOARD_REFRESH_INTERVAL_MS);
 }

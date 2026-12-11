@@ -31,6 +31,8 @@ type layoutData struct {
 	GroupSlug string
 	// GroupName is the selected group's display label.
 	GroupName string
+	// GroupManaged reports whether the selected group is provisioned by YAML.
+	GroupManaged bool
 	// ScopePath is the prefix-free resource path for the selected scope.
 	ScopePath string
 	// Admin reports instance-wide administration privileges.

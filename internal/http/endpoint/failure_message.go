@@ -10,7 +10,7 @@ import (
 	"github.com/containeroo/echo/internal/signal"
 )
 
-// runReportFromRequest validates the correlation identifier and reads diagnostics only for failed POST reports.
+// runReportFromRequest validates correlation and reads bounded text for failure, progress and explicit success POST reports.
 func runReportFromRequest(r *http.Request, action string) (signal.RunReport, error) {
 	query, err := url.ParseQuery(r.URL.RawQuery)
 	if err != nil {
@@ -24,14 +24,24 @@ func runReportFromRequest(r *http.Request, action string) (signal.RunReport, err
 	if err != nil {
 		return signal.RunReport{}, err
 	}
-	if report.Action == signal.RunFailure && r.Method == http.MethodPost {
-		report.FailureMessage, err = readFailureMessage(r)
+	if r.Method != http.MethodPost {
+		return report, nil
+	}
+
+	switch {
+	case report.Action == signal.RunFailure:
+		report.FailureMessage, err = readReportText(r)
+	case report.Action == signal.RunProgress:
+		report.ProgressMessage, err = readReportText(r)
+	case action == "0":
+		// Only explicit success reports carry a summary. Ordinary pings ignore their body.
+		report.ExecutionSummary, err = readReportText(r)
 	}
 	return report, err
 }
 
-// readFailureMessage reads one extra byte to distinguish an exact-limit body from a truncated body.
-func readFailureMessage(r *http.Request) (string, error) {
+// readReportText reads bounded report text without silently truncating oversized bodies.
+func readReportText(r *http.Request) (string, error) {
 	if r.ContentLength > signal.MaxFailureMessageBytes {
 		return "", signal.ErrFailureMessageTooLarge
 	}
@@ -63,9 +73,9 @@ func writePingError(w http.ResponseWriter, err error) {
 	case errors.Is(err, signal.ErrInvalidRun):
 		http.Error(w, "Invalid run ID or exit code", http.StatusBadRequest)
 	case errors.Is(err, signal.ErrFailureMessageTooLarge):
-		http.Error(w, "Failure message too large", http.StatusRequestEntityTooLarge)
+		http.Error(w, "Report message too large", http.StatusRequestEntityTooLarge)
 	case errors.Is(err, signal.ErrInvalidFailureMessage):
-		http.Error(w, "Invalid failure message", http.StatusBadRequest)
+		http.Error(w, "Invalid report message", http.StatusBadRequest)
 	default:
 		http.Error(w, "Ping unavailable", http.StatusServiceUnavailable)
 	}

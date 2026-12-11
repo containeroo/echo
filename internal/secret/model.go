@@ -51,6 +51,8 @@ type Entry struct {
 	UsedBy int64
 	// Receivers identifies the referencing receivers within the authorized scope.
 	Receivers []ReceiverReference
+	// Managed reports whether deployment YAML owns this credential binding.
+	Managed bool
 }
 
 // ReceiverReference contains only the metadata needed to navigate to a referencing receiver.
@@ -105,7 +107,9 @@ type Repository interface {
 
 // ValidName accepts a short lowercase reference name without path or expression syntax.
 func ValidName(name string) bool {
-	return len(name) > 0 && len(name) <= maxNameLength && ascii.All(name, ascii.IsLowerAlphanumeric[byte], "-_")
+	return len(name) > 0 &&
+		len(name) <= maxNameLength &&
+		ascii.All(name, ascii.IsLowerAlphanumeric[byte], "-_")
 }
 
 // Validate checks the provider-specific definition without resolving external values.
@@ -113,33 +117,30 @@ func Validate(input Input) error {
 	if !ValidName(input.Name) || !validInputValue(input.Value) {
 		return ErrInvalid
 	}
+
 	switch input.Source {
 	case Encrypted:
 		return nil
 	case Environment:
-		if validEnvironmentBinding(input.Value) {
-			return nil
-		}
+		return environmentPolicy.Validate(input.Value)
 	case File:
 		if validFileBinding(input.Value) {
 			return nil
 		}
 	}
+
 	return ErrInvalid
 }
 
 // validInputValue accepts nonblank credential values within the size limit.
 func validInputValue(value string) bool {
-	return len(value) <= MaxValueSize && strings.TrimSpace(value) != ""
-}
-
-// validEnvironmentBinding accepts only explicitly named Echo secret variables.
-func validEnvironmentBinding(value string) bool {
-	const prefix = "ECHO_SECRET_"
-	return strings.HasPrefix(value, prefix) && len(value) > len(prefix) && ascii.All(value, ascii.IsUpperAlphanumeric[byte], "_")
+	return len(value) <= MaxValueSize &&
+		strings.TrimSpace(value) != ""
 }
 
 // validFileBinding accepts bounded, non-hidden filenames without directory separators.
 func validFileBinding(value string) bool {
-	return len(value) <= maxFileNameLength && !strings.HasPrefix(value, ".") && ascii.All(value, ascii.IsAlphanumeric[byte], "_.-")
+	return len(value) <= maxFileNameLength &&
+		!strings.HasPrefix(value, ".") &&
+		ascii.All(value, ascii.IsAlphanumeric[byte], "_.-")
 }

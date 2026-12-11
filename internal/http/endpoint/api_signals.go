@@ -28,8 +28,16 @@ type signalInput struct {
 	GracePeriod string `json:"grace_period"`
 	// MaxRuntime is the optional maximum execution duration.
 	MaxRuntime string `json:"max_runtime"`
+	// RuntimeWarning is the optional runtime warning threshold.
+	RuntimeWarning string `json:"runtime_warning,omitempty"`
+	// HeartbeatTimeout is the optional liveness timeout.
+	HeartbeatTimeout string `json:"heartbeat_timeout,omitempty"`
+	// ProgressTimeout is the optional explicit progress timeout.
+	ProgressTimeout string `json:"progress_timeout,omitempty"`
 	// FailureMessages enables retention of diagnostics submitted with failed reports.
 	FailureMessages bool `json:"failure_messages"`
+	// SuccessSummaries controls retention of successful execution summaries.
+	SuccessSummaries bool `json:"success_summaries,omitempty"`
 	// StartImmediately arms a signal without waiting for its first ping.
 	StartImmediately bool `json:"start_immediately"`
 	// Secure requires ping authentication.
@@ -49,11 +57,10 @@ func (i signalInput) record(id string) (signal.Record, error) {
 		return signal.Record{}, err
 	}
 
-	maxRuntime, err := runtimeFromInput(i.MaxRuntime)
+	limits, err := executionLimits(i.MaxRuntime, i.RuntimeWarning, i.HeartbeatTimeout, i.ProgressTimeout)
 	if err != nil {
 		return signal.Record{}, err
 	}
-
 	digest, err := i.pingDigest()
 	if err != nil {
 		return signal.Record{}, err
@@ -66,8 +73,12 @@ func (i signalInput) record(id string) (signal.Record, error) {
 		Labels:            i.Labels,
 		PingAlias:         i.PingAlias,
 		Schedule:          schedule,
-		MaxRuntime:        maxRuntime,
+		MaxRuntime:        limits.MaxRuntime,
+		RuntimeWarning:    limits.RuntimeWarning,
+		HeartbeatTimeout:  limits.HeartbeatTimeout,
+		ProgressTimeout:   limits.ProgressTimeout,
 		FailureMessages:   i.FailureMessages,
+		SuccessSummaries:  i.SuccessSummaries,
 		StartImmediately:  i.StartImmediately,
 		Secure:            i.Secure,
 		PingTokenHash:     digest,
@@ -128,6 +139,8 @@ func (i signalInput) pingDigest() ([]byte, error) {
 
 // signalResponse contains public signal metadata without authentication material.
 type signalResponse struct {
+	// Managed indicates that deployment YAML controls the resource.
+	Managed bool `json:"managed,omitempty"`
 	// ID identifies the signal.
 	ID string `json:"id"`
 	// GroupID identifies the owning group.
@@ -154,8 +167,18 @@ type signalResponse struct {
 	GracePeriod string `json:"grace_period"`
 	// MaxRuntime is the configured maximum execution duration.
 	MaxRuntime string `json:"max_runtime"`
+	// RuntimeWarning is the optional runtime warning threshold.
+	RuntimeWarning string `json:"runtime_warning,omitempty"`
+	// HeartbeatTimeout is the optional liveness timeout.
+	HeartbeatTimeout string `json:"heartbeat_timeout,omitempty"`
+	// ProgressTimeout is the optional explicit progress timeout.
+	ProgressTimeout string `json:"progress_timeout,omitempty"`
+	// SlowCount counts running executions past their warning threshold.
+	SlowCount int64 `json:"slow_count,omitempty"`
 	// FailureMessages reports whether failure diagnostics are retained.
 	FailureMessages bool `json:"failure_messages"`
+	// SuccessSummaries controls retention of successful execution summaries.
+	SuccessSummaries bool `json:"success_summaries,omitempty"`
 	// LastPing records the last successful ping.
 	LastPing *time.Time `json:"last_ping"`
 	// Status describes current signal health.
@@ -185,6 +208,7 @@ func signalView(r signal.Record) signalResponse {
 	}
 
 	return signalResponse{
+		Managed:             r.Managed,
 		ID:                  r.ID,
 		GroupID:             r.GroupID,
 		Title:               r.Title,
@@ -198,7 +222,12 @@ func signalView(r signal.Record) signalResponse {
 		Timezone:            r.Timezone,
 		GracePeriod:         r.GracePeriod.String(),
 		MaxRuntime:          r.MaxRuntime.String(),
+		RuntimeWarning:      optionalDuration(r.RuntimeWarning),
+		HeartbeatTimeout:    optionalDuration(r.HeartbeatTimeout),
+		ProgressTimeout:     optionalDuration(r.ProgressTimeout),
+		SlowCount:           r.SlowCount,
 		FailureMessages:     r.FailureMessages,
+		SuccessSummaries:    r.SuccessSummaries,
 		LastPing:            r.LastPing,
 		Status:              r.Status,
 		PauseMode:           r.PauseMode,
@@ -267,7 +296,11 @@ func (a API) SaveSignal(w http.ResponseWriter, r *http.Request) {
 		status = http.StatusCreated
 	}
 
-	apiJSON(w, status, savedSignalResponse{ID: id, PingPath: preferredPingPath(id, record.PingAlias), PermanentPingPath: "/ping/" + id})
+	apiJSON(w, status, savedSignalResponse{
+		ID:                id,
+		PingPath:          preferredPingPath(id, record.PingAlias),
+		PermanentPingPath: "/ping/" + id,
+	})
 }
 
 // receiverEnabledInput requires an explicit desired assignment state.

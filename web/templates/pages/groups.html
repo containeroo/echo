@@ -29,7 +29,7 @@
                     class="signal-name"
                     data-row-link
                     href="{{$.Prefix}}/groups/{{.PathIdentifier}}/signals"
-                  >{{.Name}}</a>
+                  >{{.Name}}</a>{{if .Managed}} <span class="muted">{{template "ui-lock"}} Managed by configuration</span>{{end}}
                 </td>
                 <td class="action-column">
                   <div class="table-actions">
@@ -41,7 +41,7 @@
                       class="row-link"
                       href="{{$.Prefix}}/groups/{{.PathIdentifier}}/settings"
                     >{{template "ui-settings"}} Settings</a>
-                    <button
+                    {{if not .Managed}}<button
                       type="button"
                       class="
                         row-link
@@ -49,7 +49,7 @@
                       "
                       data-open-dialog="delete-group-{{.ID}}"
                       aria-haspopup="dialog"
-                    >{{template "ui-trash"}} Delete</button>
+                    >{{template "ui-trash"}} Delete</button>{{end}}
                   </div>
                 </td>
               </tr>
@@ -112,7 +112,7 @@
       </div>
     </form>
   </dialog>
-  {{range .ManagedGroups}}
+  {{range .ManagedGroups}}{{if not .Managed}}
     <dialog
       class="compact-dialog"
       id="delete-group-{{.ID}}"
@@ -146,5 +146,5 @@
         "confirmation-actions" "Delete group"}}
       </form>
     </dialog>
-  {{end}}
+  {{end}}{{end}}
 {{end}}

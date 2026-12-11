@@ -16,6 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// testIconCatalog loads the embedded icons for receiver validation.
 func testIconCatalog(t *testing.T) *icon.Catalog {
 	t.Helper()
 	catalog, err := icon.Load("")
@@ -23,6 +24,7 @@ func testIconCatalog(t *testing.T) *icon.Catalog {
 	return catalog
 }
 
+// testPagesConfig assembles page dependencies with the requested routing prefix.
 func testPagesConfig(t *testing.T, prefix string, logger *slog.Logger, publicURL string) endpoint.PagesConfig {
 	t.Helper()
 	palettes, err := themes.Load(themes.Files, "")
@@ -48,11 +50,16 @@ func testPagesConfig(t *testing.T, prefix string, logger *slog.Logger, publicURL
 // pageResources supplies an empty, explicit preference and resource directory for template tests.
 type pageResources struct{}
 
-func (pageResources) Theme(context.Context, string) (string, error)         { return "", nil }
-func (pageResources) SaveTheme(context.Context, string, string) error       { return nil }
+func (pageResources) Theme(context.Context, string) (string, error) { return "", nil }
+
+func (pageResources) SaveTheme(context.Context, string, string) error { return nil }
+
 func (pageResources) Groups(context.Context, string) ([]group.Group, error) { return nil, nil }
+
 func (pageResources) IsAdministrator(context.Context, string) (bool, error) { return false, nil }
-func (pageResources) Secrets(context.Context) ([]secret.Entry, error)       { return nil, nil }
+
+func (pageResources) Secrets(context.Context) ([]secret.Entry, error) { return nil, nil }
+
 func (pageResources) SecretMetadata(context.Context, string) (secret.Entry, error) {
 	return secret.Entry{}, secret.ErrUnavailable
 }

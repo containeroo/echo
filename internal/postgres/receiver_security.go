@@ -43,6 +43,9 @@ SELECT gen_random_uuid()::text
 			}
 			return s.createReceiver(ctx, tx, scope.GroupID, r, contentType)
 		}
+		if err := unmanagedReceiver(ctx, tx, scope.GroupID, r.ID); err != nil {
+			return err
+		}
 		return s.updateReceiver(ctx, tx, scope.GroupID, r, contentType)
 	})
 	if err != nil {

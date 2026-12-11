@@ -81,8 +81,12 @@ type Workers struct {
 	done <-chan struct{}
 }
 
-// Close cancels the loops and waits for their database work to finish.
+// Close cancels the loops and waits for their database work to finish; nil is a no-op.
 func (w *Workers) Close() {
+	if w == nil {
+		return
+	}
+
 	w.cancel()
 	<-w.done
 }

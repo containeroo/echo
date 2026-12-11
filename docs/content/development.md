@@ -73,6 +73,10 @@ ECHO_TEST_HOOKGLASS_URL='http://127.0.0.1:8080/hmac?channel=ops%2Ftest&source=ec
 
 The test first requires HTTP 401 for an unsigned request. It then sends signed Missing and Restored notifications through the actual PostgreSQL queue and sender, checks that both deliveries succeed and verifies that no pending delivery remains eligible. Hookglass verifies the timestamp, method, escaped request target (including query) and raw body, and should log two accepted synthetic payloads. Use only a local development instance and disposable credentials; Hookglass's `/echo` endpoint remains unauthenticated. Deterministic signing and failure tests remain part of the ordinary suite.
 
+## Coverage
+
+`make cover` measures ordinary per-package coverage. Without `ECHO_TEST_DATABASE_URL`, database-dependent tests are skipped. Use `make cover-all` to start a disposable PostgreSQL instance and measure cross-package coverage of `internal/` across all Go test packages. An explicitly supplied disposable `ECHO_TEST_DATABASE_URL` is reused instead. The HTML report opens automatically; `go tool cover -func=coverage.out` lists individual functions. Never use a production database for either test target.
+
 ## Frontend
 
 The root `package.json` and `package-lock.json` pin frontend and Playwright dependencies. TypeScript sources live in `web/src/`. `make frontend` checks them and bundles them with esbuild to `web/static/js/app.js`. The build also copies the pinned Scalar standalone browser bundle and compiles the separate API reference entry point into `web/static/js/`. These generated assets are ignored by Git and embedded in the Go binary at compilation time. `make build`, `make run`, `make test` and the release pipeline build it automatically. A direct `go build`, `go run` or `go test` from a clean checkout requires `make frontend` first.

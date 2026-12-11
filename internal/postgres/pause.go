@@ -93,14 +93,18 @@ func resumeExpiredPause(ctx context.Context, tx pgx.Tx, state *reportState, now 
 	return resumeSignal(ctx, tx, state, *state.pauseUntil)
 }
 
-// resumeSignal restarts the schedule and excludes suspended time from outstanding runtime deadlines.
+// resumeSignal restarts the schedule and excludes suspended time from outstanding execution deadlines.
 func resumeSignal(ctx context.Context, tx pgx.Tx, state *reportState, at time.Time) error {
 	if err := restartPausedSchedule(ctx, tx, state, at); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(ctx, `
-UPDATE signal_runs SET deadline = deadline + ($2::timestamptz - greatest(started_at, $3::timestamptz))
-WHERE signal_id = $1 AND outcome = 'running' AND deadline IS NOT NULL
+UPDATE signal_runs SET
+    deadline = deadline + ($2::timestamptz - greatest(started_at, $3::timestamptz)),
+    warning_deadline = warning_deadline + ($2::timestamptz - greatest(started_at, $3::timestamptz)),
+    heartbeat_deadline = heartbeat_deadline + ($2::timestamptz - greatest(started_at, $3::timestamptz, last_heartbeat_at)),
+    progress_deadline = progress_deadline + ($2::timestamptz - greatest(started_at, $3::timestamptz, last_progress_at))
+WHERE signal_id = $1 AND outcome = 'running'
 `, state.id, at, state.pausedAt); err != nil {
 		return err
 	}
@@ -144,5 +148,5 @@ func recordPausedCompletion(ctx context.Context, tx pgx.Tx, state *reportState, 
 	if _, err := tx.Exec(ctx, `UPDATE signals SET last_ping = $2 WHERE id = $1`, state.id, now); err != nil {
 		return err
 	}
-	return recordEvent(ctx, tx, state.id, signal.EventPing, "Successful ping while paused", now, nil)
+	return recordEventWithSummary(ctx, tx, state.id, signal.EventPing, "Successful ping while paused", report.ExecutionSummary, now, nil)
 }

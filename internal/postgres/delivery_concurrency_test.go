@@ -49,15 +49,32 @@ func TestConcurrentDeliveries(t *testing.T) {
 	defer server.Close()
 	defer unblock()
 
-	slow := createReceiver(t, s, ctx, signal.Receiver{Name: "Slow", Kind: signal.ReceiverWebhook, Settings: signal.ReceiverSettings{URL: server.URL + "/slow"}})
-	fast := createReceiver(t, s, ctx, signal.Receiver{Name: "Fast", Kind: signal.ReceiverWebhook, Settings: signal.ReceiverSettings{URL: server.URL + "/fast"}})
-	first := createSignal(t, s, ctx, signal.Record{Title: "First", ExpectedEvery: time.Hour, Receivers: []string{slow.ID}})
-	second := createSignal(t, s, ctx, signal.Record{Title: "Second", ExpectedEvery: time.Hour, Receivers: []string{fast.ID}})
+	slow := createReceiver(t, s, ctx, signal.Receiver{
+		Name:     "Slow",
+		Kind:     signal.ReceiverWebhook,
+		Settings: signal.ReceiverSettings{URL: server.URL + "/slow"},
+	})
+	fast := createReceiver(t, s, ctx, signal.Receiver{
+		Name:     "Fast",
+		Kind:     signal.ReceiverWebhook,
+		Settings: signal.ReceiverSettings{URL: server.URL + "/fast"},
+	})
+	first := createSignal(t, s, ctx, signal.Record{
+		Title:         "First",
+		ExpectedEvery: time.Hour,
+		Receivers:     []string{slow.ID},
+	})
+	second := createSignal(t, s, ctx, signal.Record{
+		Title:         "Second",
+		ExpectedEvery: time.Hour,
+		Receivers:     []string{fast.ID},
+	})
 	require.NoError(t, s.Fail(ctx, first.ID, ""))
 	require.NoError(t, s.Ping(ctx, first.ID, ""))
 	require.NoError(t, s.Fail(ctx, second.ID, ""))
 
 	sender := notification.NewSender("test")
+	// attempt returns the result of the background delivery transaction.
 	type attempt struct {
 		result signal.DeliveryResult
 		err    error
@@ -119,7 +136,11 @@ func TestDeliveryReplayAfterCancellation(t *testing.T) {
 	s := testStore(t)
 	ctx := scoped(t, "admin", createGroup(t, s, "Interrupted delivery"))
 	receiver := createReceiver(t, s, ctx, signal.Receiver{Name: "Receiver", Kind: signal.ReceiverWebhook})
-	record := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour, Receivers: []string{receiver.ID}})
+	record := createSignal(t, s, ctx, signal.Record{
+		Title:         "Backup",
+		ExpectedEvery: time.Hour,
+		Receivers:     []string{receiver.ID},
+	})
 	require.NoError(t, s.Fail(ctx, record.ID, ""))
 
 	interrupted, cancel := context.WithCancel(ctx)
@@ -211,7 +232,11 @@ func TestConcurrentReports(t *testing.T) {
 	ctx, cancel := context.WithTimeout(scoped(t, "admin", createGroup(t, s, "Concurrent reports")), 20*time.Second)
 	defer cancel()
 	receiver := createReceiver(t, s, ctx, signal.Receiver{Name: "Receiver", Kind: signal.ReceiverWebhook})
-	record := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour, Receivers: []string{receiver.ID}})
+	record := createSignal(t, s, ctx, signal.Record{
+		Title:         "Backup",
+		ExpectedEvery: time.Hour,
+		Receivers:     []string{receiver.ID},
+	})
 
 	report := func(fn func(context.Context, string, string) error) {
 		t.Helper()
@@ -263,13 +288,18 @@ func TestReceiverMutationDuringDelivery(t *testing.T) {
 	})
 }
 
+// testReceiverMutationDuringDelivery exercises receiver changes during an active delivery.
 func testReceiverMutationDuringDelivery(t *testing.T, deleting bool) {
 	t.Helper()
 	s := testStore(t)
 	ctx, cancel := context.WithTimeout(scoped(t, "admin", createGroup(t, s, "Receiver mutation during delivery")), 15*time.Second)
 	defer cancel()
 	receiver := createReceiver(t, s, ctx, signal.Receiver{Name: "Receiver", Kind: signal.ReceiverWebhook})
-	record := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour, Receivers: []string{receiver.ID}})
+	record := createSignal(t, s, ctx, signal.Record{
+		Title:         "Backup",
+		ExpectedEvery: time.Hour,
+		Receivers:     []string{receiver.ID},
+	})
 	require.NoError(t, s.Fail(ctx, record.ID, ""))
 	require.NoError(t, s.Ping(ctx, record.ID, ""))
 
