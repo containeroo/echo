@@ -29,10 +29,10 @@ func TestExecutionLifecycle(t *testing.T) {
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Runs"))
 		m := createSignal(t, s, ctx, signal.Record{
-			Title:      "Backup",
-			PingAlias:  "backup",
-			MaxRuntime: time.Minute,
-			Schedule:   signal.Schedule{ExpectedEvery: time.Hour},
+			Title:         "Backup",
+			PingAlias:     "backup",
+			MaxRuntime:    time.Minute,
+			ExpectedEvery: time.Hour,
 		})
 		reportRun(t, s, ctx, m.PingAlias, "", "start", runA)
 		reportRun(t, s, ctx, m.ID, "", "start", runA)
@@ -77,9 +77,9 @@ func TestExecutionLifecycle(t *testing.T) {
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Timeouts"))
 		m := createSignal(t, s, ctx, signal.Record{
-			Title:      "Backup",
-			MaxRuntime: 10 * time.Minute,
-			Schedule:   signal.Schedule{ExpectedEvery: time.Hour},
+			Title:         "Backup",
+			MaxRuntime:    10 * time.Minute,
+			ExpectedEvery: time.Hour,
 		})
 		reportRun(t, s, ctx, m.ID, "", "start", runA)
 		reportRun(t, s, ctx, m.ID, "", "start", runB)
@@ -124,7 +124,7 @@ func TestExecutionLifecycle(t *testing.T) {
 			Title:         "Backup",
 			Secure:        true,
 			PingTokenHash: security.Digest(token),
-			Schedule:      signal.Schedule{ExpectedEvery: time.Hour},
+			ExpectedEvery: time.Hour,
 		})
 		r, err := signal.ParseRunReport("start", runA)
 		require.NoError(t, err)
@@ -148,7 +148,7 @@ func TestExecutionLifecycle(t *testing.T) {
 
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Implicit"))
-		m := createSignal(t, s, ctx, signal.Record{Title: "Backup", Schedule: signal.Schedule{ExpectedEvery: time.Hour}})
+		m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour})
 		reportRun(t, s, ctx, m.ID, "", "start", "")
 		reportRun(t, s, ctx, m.ID, "", "start", "")
 		require.NoError(t, s.Ping(ctx, m.ID, ""))
@@ -181,7 +181,7 @@ func TestFailureMessagePersistence(t *testing.T) {
 			Title:           "Backup",
 			Receivers:       []string{r.ID},
 			FailureMessages: true,
-			Schedule:        signal.Schedule{ExpectedEvery: time.Hour},
+			ExpectedEvery:   time.Hour,
 		})
 		assert.True(t, m.FailureMessages)
 		report := signal.RunReport{
@@ -230,7 +230,7 @@ func TestFailureMessagePersistence(t *testing.T) {
 			Title:         "Backup",
 			Secure:        true,
 			PingTokenHash: security.Digest(token),
-			Schedule:      signal.Schedule{ExpectedEvery: time.Hour},
+			ExpectedEvery: time.Hour,
 		})
 		report := signal.RunReport{Action: signal.RunFailure, FailureMessage: "Do not retain this"}
 		require.ErrorIs(t, s.ReportExecution(ctx, m.ID, "", report), signal.ErrUnauthorized)
@@ -259,7 +259,7 @@ func TestFailureMessagePersistence(t *testing.T) {
 		m := createSignal(t, s, ctx, signal.Record{
 			Title:           "Backup",
 			FailureMessages: true,
-			Schedule:        signal.Schedule{ExpectedEvery: time.Hour},
+			ExpectedEvery:   time.Hour,
 		})
 		require.NoError(t, s.PauseSignal(ctx, m.ID, signal.PauseRequest{Mode: signal.PauseManual}))
 		require.NoError(t, s.ReportExecution(ctx, m.ID, "", signal.RunReport{Action: signal.RunFailure, FailureMessage: "Disk full"}))
@@ -288,7 +288,7 @@ func TestExecutionSummaryPersistence(t *testing.T) {
 		receiver := createReceiver(t, s, ctx, signal.Receiver{Name: "Ops", Kind: signal.ReceiverWebhook})
 		m := createSignal(t, s, ctx, signal.Record{
 			Title:            "Backup",
-			Schedule:         signal.Schedule{ExpectedEvery: time.Hour},
+			ExpectedEvery:    time.Hour,
 			SuccessSummaries: true,
 			Receivers:        []string{receiver.ID},
 		})
@@ -337,7 +337,7 @@ func TestExecutionSummaryPersistence(t *testing.T) {
 		require.NoError(t, err)
 		m := createSignal(t, s, ctx, signal.Record{
 			Title:         "Backup",
-			Schedule:      signal.Schedule{ExpectedEvery: time.Hour},
+			ExpectedEvery: time.Hour,
 			Secure:        true,
 			PingTokenHash: security.Digest(token),
 		})
@@ -359,7 +359,7 @@ func TestExecutionSummaryPersistence(t *testing.T) {
 		ctx := scoped(t, "admin", createGroup(t, s, "Paused summaries"))
 		m := createSignal(t, s, ctx, signal.Record{
 			Title:            "Backup",
-			Schedule:         signal.Schedule{ExpectedEvery: time.Hour},
+			ExpectedEvery:    time.Hour,
 			SuccessSummaries: true,
 		})
 		reportRun(t, s, ctx, m.ID, "", "start", runA)

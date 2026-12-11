@@ -42,6 +42,11 @@ func saveSignal(ctx context.Context, tx pgx.Tx, scope group.Scope, m signal.Reco
 	if err := requireGroup(ctx, tx, scope.Actor, scope.GroupID, group.Member); err != nil {
 		return "", err
 	}
+	if m.ID != "" {
+		if err := unmanagedSignal(ctx, tx, scope.GroupID, m.ID); err != nil {
+			return "", err
+		}
+	}
 	if err := validateReceiverScope(ctx, tx, scope.GroupID, m.Receivers); err != nil {
 		return "", err
 	}
@@ -340,7 +345,8 @@ SELECT
     ), '[]'::jsonb),
     m.group_id,
     g.name,
-    ` + editable + `
+    ` + editable + `,
+    m.config_key IS NOT NULL
 FROM signals m
 JOIN groups g ON g.id = m.group_id
 ` + where
@@ -404,6 +410,7 @@ func scanSignal(row pgx.CollectableRow, now time.Time) (signal.Record, error) {
 		&m.GroupID,
 		&m.GroupName,
 		&m.CanEdit,
+		&m.Managed,
 	)
 	if err != nil {
 		return signal.Record{}, err
@@ -473,7 +480,8 @@ SELECT
     icon,
     skip_missing,
     skip_restored,
-    ($3 AND (group_id IS NOT NULL OR $2))
+    ($3 AND (group_id IS NOT NULL OR $2)),
+    config_key IS NOT NULL
 FROM receivers
 WHERE (group_id IS NULL OR (NOT $2 AND group_id = $1))
 `
@@ -504,6 +512,7 @@ ORDER BY group_id NULLS FIRST, name, id
 			&r.SkipMissing,
 			&r.SkipRestored,
 			&r.CanEdit,
+			&r.Managed,
 		)
 		return r, err
 	})
@@ -541,7 +550,8 @@ SELECT
     description,
     icon,
     skip_missing,
-    skip_restored
+    skip_restored,
+    config_key IS NOT NULL
 FROM receivers
 WHERE (id = $1 OR ($3 AND slug = $1)) AND group_id IS NOT DISTINCT FROM nullif($2, '')
 `, id, scope.GroupID, browser).Scan(
@@ -555,6 +565,7 @@ WHERE (id = $1 OR ($3 AND slug = $1)) AND group_id IS NOT DISTINCT FROM nullif($
 		&r.Icon,
 		&r.SkipMissing,
 		&r.SkipRestored,
+		&r.Managed,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return signal.Receiver{}, signal.ErrUnknown

@@ -19,6 +19,8 @@ type Record struct {
 	GroupName string
 	// CanEdit indicates whether the current actor may modify the signal.
 	CanEdit bool
+	// Managed reports whether deployment YAML owns resource configuration.
+	Managed bool
 	// ID is the stable identifier used by ping URLs and persistence.
 	ID string
 	// Slug is the stable group-local browser identifier.
@@ -103,6 +105,8 @@ type ReceiverMetadata struct {
 	Description string
 	// CanEdit indicates whether the current actor may access receiver settings.
 	CanEdit bool
+	// Managed reports whether deployment YAML owns resource configuration.
+	Managed bool
 	// ID is the unique identifier of the notification receiver.
 	ID string
 	// Slug is the stable scope-local browser identifier.
@@ -127,6 +131,8 @@ type Receiver struct {
 	Description string
 	// CanEdit indicates whether the current actor may access receiver settings.
 	CanEdit bool
+	// Managed reports whether deployment YAML owns resource configuration.
+	Managed bool
 	// ID is the unique identifier of the notification receiver.
 	ID string
 	// Slug is the stable scope-local browser identifier.
@@ -201,39 +207,39 @@ type Event struct {
 // ReceiverSettings contains the delivery parameters saved by the administrator.
 type ReceiverSettings struct {
 	// URL is the destination of webhook deliveries.
-	URL string
+	URL string `yaml:"url"`
 	// Method selects the webhook HTTP method; empty defaults to POST.
-	Method string
+	Method string `yaml:"method"`
 	// SigningKey authenticates outgoing webhooks when nonempty and is encrypted at rest.
-	SigningKey string
+	SigningKey string `yaml:"signing-key"`
 	// Headers contains additional HTTP request headers for webhooks.
-	Headers map[string]string
+	Headers map[string]string `yaml:"headers"`
 	// Host is the hostname of the SMTP server.
-	Host string
+	Host string `yaml:"host"`
 	// Port is the TCP port of the SMTP server.
-	Port int
+	Port int `yaml:"port"`
 	// User is the SMTP authentication username.
-	User string
+	User string `yaml:"user"`
 	// Password is the SMTP authentication secret.
-	Password string
+	Password string `yaml:"password"`
 	// From is the sender address for email notifications.
-	From string
+	From string `yaml:"from"`
 	// To lists recipients of email notifications.
-	To []string
+	To []string `yaml:"to"`
 	// TLS selects the SMTP transport security mode.
-	TLS string
+	TLS string `yaml:"tls"`
 	// Title is the optional notification title or email subject template.
-	Title string
+	Title string `yaml:"title"`
 	// Vars holds receiver-specific presentation variables.
-	Vars map[string]string
+	Vars map[string]string `yaml:"vars"`
 	// Preset identifies the copied preset for editor metadata only.
-	Preset string
+	Preset string `yaml:"preset"`
 	// PresetMetadata preserves the copied editor schema after catalog changes.
-	PresetMetadata *PresetMetadata
+	PresetMetadata *PresetMetadata `yaml:"preset-metadata"`
 	// Response defines optional webhook response acceptance criteria.
-	Response ResponseRule
+	Response ResponseRule `yaml:"response"`
 	// Body is the optional notification payload template.
-	Body string
+	Body string `yaml:"body"`
 }
 
 // Label returns the human-readable description of the recorded event.

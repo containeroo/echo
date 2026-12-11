@@ -31,6 +31,7 @@
             <p class="muted">Monitoring paused {{if .PauseUntil}}until {{fmtTime .PauseUntil}}{{else if eq .PauseMode "ping"}}until the next accepted ping{{else}}until manually resumed{{end}}. Reports are retained; alerts are suspended.</p>
           {{else if .FailureReason}}<p class="execution-reason">{{.FailureReason}}</p>{{end}}
         </div>
+        {{if .Managed}}<p class="muted">{{template "ui-lock"}} Managed by configuration</p>{{end}}
         {{if .Description}}
           <p class="muted">{{.Description}}</p>
         {{end}}
@@ -62,7 +63,7 @@
               <button type="submit" class="secondary-action">Pause</button>
             </form>
           {{end}}
-          <a class="secondary-action" href="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/{{.PathIdentifier}}/edit">{{template "ui-edit"}} Edit signal</a>
+          {{if not .Managed}}<a class="secondary-action" href="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/{{.PathIdentifier}}/edit">{{template "ui-edit"}} Edit signal</a>{{end}}
         </div>
       {{end}}
     </div>

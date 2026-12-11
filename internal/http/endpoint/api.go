@@ -108,6 +108,8 @@ func (a API) apiError(w http.ResponseWriter, r *http.Request, err error) bool {
 		return false
 	}
 	switch {
+	case errors.Is(err, group.ErrManaged):
+		response.Problem(w, http.StatusForbidden, "Resource is managed by configuration.", nil)
 	case errors.Is(err, group.ErrForbidden), errors.Is(err, appkitauth.ErrForbidden):
 		response.Problem(w, http.StatusForbidden, "Access denied.", nil)
 	case errors.Is(err, signal.ErrUnknown), errors.Is(err, group.ErrNotFound), errors.Is(err, secret.ErrUnavailable), errors.Is(err, apitoken.ErrNotFound):

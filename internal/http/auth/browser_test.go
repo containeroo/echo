@@ -3,7 +3,6 @@ package auth
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -12,6 +11,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"uuid"
 
 	appkitauth "github.com/containeroo/appkit/auth"
 	"github.com/containeroo/echo/internal/maintenance"
@@ -40,7 +40,7 @@ func authStore(t *testing.T) *postgres.Store {
 	require.NoError(t, err)
 
 	t.Cleanup(pool.Close)
-	schema := pgx.Identifier{fmt.Sprintf("auth_test_%d", time.Now().UnixNano())}.Sanitize()
+	schema := pgx.Identifier{"auth_test_" + uuid.NewV7().String()}.Sanitize()
 	_, err = pool.Exec(ctx, `
 CREATE SCHEMA
 `+schema)

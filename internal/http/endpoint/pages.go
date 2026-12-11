@@ -319,6 +319,7 @@ func (p *Pages) navigation(r *http.Request, data *layoutData) {
 			continue
 		}
 		data.GroupName = g.Name
+		data.GroupManaged = g.Managed
 		data.CanWrite = g.Role.Allows(group.Member)
 		data.CanManage = g.Role.Allows(group.Manager)
 		break

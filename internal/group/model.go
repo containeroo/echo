@@ -4,16 +4,29 @@ package group
 import (
 	"context"
 	"errors"
+	"fmt"
+	"strings"
 )
 
 // ErrForbidden indicates that the current user lacks the required permission.
 var ErrForbidden = errors.New("group access denied")
+
+// ErrManaged indicates a resource whose configuration is controlled by deployment YAML.
+var ErrManaged = fmt.Errorf("resource is managed by configuration: %w", ErrForbidden)
 
 // ErrInvalid indicates an invalid group operation.
 var ErrInvalid = errors.New("invalid group operation")
 
 // ErrNotFound indicates a group that is absent or not visible.
 var ErrNotFound = errors.New("group not found")
+
+// maxNameLength bounds group display names in bytes.
+const maxNameLength = 128
+
+// ValidName reports whether a group display name is nonblank and within the byte limit.
+func ValidName(name string) bool {
+	return strings.TrimSpace(name) != "" && len(name) <= maxNameLength
+}
 
 // Role describes a user's permission within one group.
 type Role string
@@ -51,6 +64,8 @@ type Group struct {
 	Slug string
 	// Role is the current actor's effective group role.
 	Role Role
+	// Managed reports whether deployment YAML owns group configuration.
+	Managed bool
 }
 
 // Membership describes one user assigned to a group.

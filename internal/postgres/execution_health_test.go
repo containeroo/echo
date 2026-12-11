@@ -36,7 +36,7 @@ func TestWarnSlowRuns(t *testing.T) {
 		receiver := createReceiver(t, s, ctx, signal.Receiver{Name: "Ops", Kind: signal.ReceiverWebhook})
 		m := createSignal(t, s, ctx, signal.Record{
 			Title:          "Backup",
-			Schedule:       signal.Schedule{ExpectedEvery: time.Hour},
+			ExpectedEvery:  time.Hour,
 			RuntimeWarning: time.Minute,
 			MaxRuntime:     10 * time.Minute,
 			Receivers:      []string{receiver.ID},
@@ -85,7 +85,7 @@ func TestWarnSlowRuns(t *testing.T) {
 		ctx := scoped(t, "admin", createGroup(t, s, "Overdue"))
 		m := createSignal(t, s, ctx, signal.Record{
 			Title:          "Backup",
-			Schedule:       signal.Schedule{ExpectedEvery: time.Hour},
+			ExpectedEvery:  time.Hour,
 			RuntimeWarning: time.Minute,
 			MaxRuntime:     2 * time.Minute,
 		})
@@ -110,7 +110,7 @@ func TestUpdateRunProgress(t *testing.T) {
 		ctx := scoped(t, "admin", createGroup(t, s, "Progress"))
 		m := createSignal(t, s, ctx, signal.Record{
 			Title:            "Backup",
-			Schedule:         signal.Schedule{ExpectedEvery: time.Hour},
+			ExpectedEvery:    time.Hour,
 			HeartbeatTimeout: 5 * time.Minute,
 			ProgressTimeout:  10 * time.Minute,
 		})
@@ -161,7 +161,7 @@ func TestUpdateRunProgress(t *testing.T) {
 		require.NoError(t, err)
 		m := createSignal(t, s, ctx, signal.Record{
 			Title:            "Backup",
-			Schedule:         signal.Schedule{ExpectedEvery: time.Hour},
+			ExpectedEvery:    time.Hour,
 			Secure:           true,
 			PingTokenHash:    security.Digest(token),
 			HeartbeatTimeout: time.Minute,
@@ -182,7 +182,7 @@ func TestUpdateRunProgress(t *testing.T) {
 		ctx := scoped(t, "admin", createGroup(t, s, "Liveness"))
 		m := createSignal(t, s, ctx, signal.Record{
 			Title:            "Backup",
-			Schedule:         signal.Schedule{ExpectedEvery: time.Hour},
+			ExpectedEvery:    time.Hour,
 			HeartbeatTimeout: time.Minute,
 		})
 		reportRun(t, s, ctx, m.ID, "", "start", runA)
@@ -210,7 +210,7 @@ func TestExecutionLimitSnapshots(t *testing.T) {
 		ctx := scoped(t, "admin", createGroup(t, s, "Snapshots"))
 		m := createSignal(t, s, ctx, signal.Record{
 			Title:           "Backup",
-			Schedule:        signal.Schedule{ExpectedEvery: time.Hour},
+			ExpectedEvery:   time.Hour,
 			RuntimeWarning:  time.Minute,
 			ProgressTimeout: 5 * time.Minute,
 		})
@@ -246,7 +246,7 @@ func TestExecutionLimitSnapshots(t *testing.T) {
 		ctx := scoped(t, "admin", createGroup(t, s, "Pause progress"))
 		m := createSignal(t, s, ctx, signal.Record{
 			Title:            "Backup",
-			Schedule:         signal.Schedule{ExpectedEvery: time.Hour},
+			ExpectedEvery:    time.Hour,
 			RuntimeWarning:   5 * time.Minute,
 			HeartbeatTimeout: 5 * time.Minute,
 			ProgressTimeout:  10 * time.Minute,

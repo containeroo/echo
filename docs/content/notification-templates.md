@@ -22,7 +22,7 @@ Variables are strings, stored with the encrypted receiver settings. They are ava
 | `.Description`                                     | Current signal description                                                                                                      |
 | `.Labels`                                          | Current signal key/value labels                                                                                                 |
 | `.Title`                                           | Rendered title in the body; original signal title while rendering the title template                                            |
-| `.Status`, `.Kind`                                 | `missing`, `restored` or `runtime_warning` for notifications                                                                                       |
+| `.Status`, `.Kind`                                 | `missing`, `restored` or `runtime_warning` for notifications                                                                    |
 | `.EventLabel`                                      | Default human-readable event label                                                                                              |
 | `.Test`                                            | Boolean indicating a simulated event                                                                                            |
 | `.Vars`                                            | Receiver-specific string variables                                                                                              |
@@ -30,7 +30,7 @@ Variables are strings, stored with the encrypted receiver settings. They are ava
 | `.At`, `.Timestamp`                                | Original event time                                                                                                             |
 | `.GroupID`, `.SignalURL`                           | Current owning group ID and authenticated browser overview URL (not a ping URL; absent for actual test sends)                   |
 | `.Reason`                                          | Recorded lifecycle reason, when available                                                                                       |
-| `.ExecutionSummary` | Optional short success summary snapshotted with a restored notification; empty for other events. |
+| `.ExecutionSummary`                                | Optional short success summary snapshotted with a restored notification; empty for other events.                                |
 | `.FailureMessage`                                  | Optional short diagnostic snapshotted with a failed report that caused this notification; empty for other events.               |
 | `.OutageStart`, `.Downtime`                        | Outage start (`*time.Time`, possibly nil) and restored outage duration (`time.Duration`); check `.OutageStart` before rendering |
 | `.LateAfter`, `.Cron`, `.Timezone`, `.GracePeriod` | Event-time interval, cron expression, IANA timezone and grace period                                                            |

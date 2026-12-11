@@ -163,8 +163,8 @@ func validIDCharacters(id string) bool {
 	return ascii.All(id, ascii.IsAlphanumeric[byte], "_-")
 }
 
-// validateSignal checks a submitted signal without persisting it.
-func validateSignal(m Record) error {
+// ValidateSignal checks a submitted signal without persisting it.
+func ValidateSignal(m Record) error {
 	if err := validateOptionalID(m.ID); err != nil {
 		return err
 	}
@@ -216,8 +216,8 @@ func validatePingAlias(alias string) error {
 	return nil
 }
 
-// validateReceiverInput checks submitted settings without persisting them.
-func (s *Service) validateReceiverInput(r Receiver) error {
+// ValidateReceiverInput checks submitted settings without persisting them.
+func (s *Service) ValidateReceiverInput(r Receiver) error {
 	if err := validateReceiverMetadata(r); err != nil {
 		return err
 	}
@@ -268,7 +268,7 @@ func validateOptionalID(id string) error {
 
 // SaveSignal validates and saves a signal, returning its generated identifier.
 func (s *Service) SaveSignal(ctx context.Context, m Record) (string, error) {
-	if err := validateSignal(m); err != nil {
+	if err := ValidateSignal(m); err != nil {
 		return "", err
 	}
 	return s.repository.SaveSignal(ctx, m)
@@ -276,7 +276,7 @@ func (s *Service) SaveSignal(ctx context.Context, m Record) (string, error) {
 
 // SaveReceiver validates and saves a receiver, returning its generated identifier.
 func (s *Service) SaveReceiver(ctx context.Context, r Receiver) (string, error) {
-	if err := s.validateReceiverInput(r); err != nil {
+	if err := s.ValidateReceiverInput(r); err != nil {
 		return "", err
 	}
 	return s.repository.SaveReceiver(ctx, r)

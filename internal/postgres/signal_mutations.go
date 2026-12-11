@@ -45,6 +45,9 @@ func prepareSignalTransfer(ctx context.Context, tx pgx.Tx, actor, source, destin
 	if err := lockSignal(ctx, tx, source, id); err != nil {
 		return err
 	}
+	if err := unmanagedSignal(ctx, tx, source, id); err != nil {
+		return err
+	}
 	return validateReceiverScope(ctx, tx, destination, receivers)
 }
 
@@ -114,6 +117,9 @@ func (s *Store) DeleteSignal(ctx context.Context, id string) error {
 		if err := lockSignal(ctx, tx, scope.GroupID, id); err != nil {
 			return err
 		}
+		if err := unmanagedSignal(ctx, tx, scope.GroupID, id); err != nil {
+			return err
+		}
 		_, err := tx.Exec(ctx, `
 DELETE FROM signals
 WHERE id = $1 AND group_id = $2
@@ -128,6 +134,9 @@ func (s *Store) DeleteReceiver(ctx context.Context, id string) error {
 	scope := group.FromContext(ctx)
 	return s.organizationWrite(ctx, scope.Actor, func(tx pgx.Tx) error {
 		if err := authorizeReceiverWrite(ctx, tx, scope); err != nil {
+			return err
+		}
+		if err := unmanagedReceiver(ctx, tx, scope.GroupID, id); err != nil {
 			return err
 		}
 		result, err := tx.Exec(ctx, `

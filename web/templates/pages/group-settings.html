@@ -13,6 +13,7 @@
     "
   >
     <h2>Group name</h2>
+    {{if .GroupManaged}}<p>{{.GroupName}}</p><p class="muted">{{template "ui-lock"}} Managed by configuration</p>{{else}}
     <form
       method="post"
       action="{{.Prefix}}{{.ScopePath}}/settings"
@@ -36,7 +37,7 @@
         class="primary-action"
         type="submit"
       >Save</button>
-    </form>
+    </form>{{end}}
   </section>
   <section
     class="

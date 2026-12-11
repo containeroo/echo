@@ -45,7 +45,7 @@ func TestUpdateIdentity(t *testing.T) {
 	t.Run("cannot unlink own active external identity", func(t *testing.T) {
 		t.Parallel()
 
-		repo := &identityAccountFixture{accountRepoFixture: accountRepoFixture{admin: true}}
+		repo := &identityAccountFixture{admin: true}
 		actor := User{
 			Name:    "alice",
 			Issuer:  "issuer",
@@ -58,7 +58,7 @@ func TestUpdateIdentity(t *testing.T) {
 	t.Run("links opaque subject in active issuer", func(t *testing.T) {
 		t.Parallel()
 
-		repo := &identityAccountFixture{accountRepoFixture: accountRepoFixture{admin: true}}
+		repo := &identityAccountFixture{admin: true}
 		require.NoError(t, New(repo, true, "issuer").UpdateIdentity(t.Context(), User{Name: "alice"}, "bob", " subject ", true))
 		assert.Equal(t, IdentityLink{
 			Username: "bob",
@@ -70,7 +70,7 @@ func TestUpdateIdentity(t *testing.T) {
 	t.Run("missing active issuer rejects mutation", func(t *testing.T) {
 		t.Parallel()
 
-		repo := &identityAccountFixture{accountRepoFixture: accountRepoFixture{admin: true}}
+		repo := &identityAccountFixture{admin: true}
 		require.ErrorIs(t, New(repo, true, "").UpdateIdentity(t.Context(), User{Name: "alice"}, "bob", "subject", true), ErrInvalidLocalInput)
 		assert.Empty(t, repo.link)
 	})

@@ -1315,6 +1315,9 @@ components:
     Group:
       type: object
       properties:
+        managed:
+          type: boolean
+          description: True when deployment YAML controls the resource configuration; omitted for unmanaged resources.
         id:
           type: string
         name:
@@ -1404,6 +1407,9 @@ components:
     Signal:
       type: object
       properties:
+        managed:
+          type: boolean
+          description: True when deployment YAML controls the resource configuration; omitted for unmanaged resources.
         id:
           type: string
         group_id:
@@ -1713,6 +1719,9 @@ components:
     Receiver:
       type: object
       properties:
+        managed:
+          type: boolean
+          description: True when deployment YAML controls the resource configuration; omitted for unmanaged resources.
         id:
           type: string
         group_id:
@@ -1774,6 +1783,9 @@ components:
     Secret:
       type: object
       properties:
+        managed:
+          type: boolean
+          description: True when deployment YAML controls the resource configuration; omitted for unmanaged resources.
         name:
           type: string
         source:

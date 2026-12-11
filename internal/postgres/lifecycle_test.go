@@ -521,7 +521,7 @@ func TestSecretDelivery(t *testing.T) {
 				Name:   "token",
 				Source: secret.Environment,
 				Value: fmt.Sprintf(
-					"ECHO_SECRET_MISSING_%d",
+					"ECHO__SECRET__MISSING_%d",
 					time.Now().UnixNano(),
 				),
 			},

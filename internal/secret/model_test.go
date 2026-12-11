@@ -59,20 +59,20 @@ func TestValidate(t *testing.T) {
 		}), ErrInvalid)
 	})
 
-	t.Run("requires dedicated environment bindings", func(t *testing.T) {
+	t.Run("accepts arbitrary environment bindings and rejects application configuration", func(t *testing.T) {
 		t.Parallel()
 
 		input := Input{
 			Name:   "token",
 			Source: Environment,
-			Value:  "ECHO_SECRET_TOKEN_1",
+			Value:  "WEBHOOK_TOKEN",
 		}
 		require.NoError(t, Validate(input))
-		input.Value = "ECHO_SECRET_"
-		assert.ErrorIs(t, Validate(input), ErrInvalid)
-		input.Value = "ECHO_SECRET_lowercase"
-		assert.ErrorIs(t, Validate(input), ErrInvalid)
-		input.Value = "HOME"
+
+		input.Value = "ECHO__SECRET__WEBHOOK_TOKEN"
+		require.NoError(t, Validate(input))
+
+		input.Value = "ECHO__DATABASE_URL"
 		assert.ErrorIs(t, Validate(input), ErrInvalid)
 	})
 

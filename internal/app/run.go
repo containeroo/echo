@@ -57,6 +57,16 @@ func Run(ctx context.Context, args []string, assets fs.FS, version string, stdou
 	}
 	defer infrastructure.Close()
 
+	configurationWorker, err := infrastructure.StartConfiguration(ctx, flags.ConfigDirectory, logger.With("component", "configuration"))
+	if err != nil {
+		setupLogger.Error("initialize resource configuration",
+			"event", "configuration_init_failed",
+			"error", err,
+		)
+		return err
+	}
+	defer configurationWorker.Close()
+
 	application, err := bootstrap.NewApplication(ctx, flags, infrastructure, logger)
 	if err != nil {
 		setupLogger.Error("initialize application",

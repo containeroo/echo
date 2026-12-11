@@ -1,9 +1,11 @@
 package group
 
 import (
+	"strings"
+	"testing"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"testing"
 )
 
 func TestAllows(t *testing.T) {
@@ -52,5 +54,24 @@ func TestScope(t *testing.T) {
 		scope := Scope{Actor: "alice", GroupID: "group"}
 		assert.Equal(t, scope, FromContext(WithScope(t.Context(), scope)))
 		assert.Empty(t, FromContext(t.Context()))
+	})
+}
+
+func TestValidName(t *testing.T) {
+	t.Parallel()
+
+	t.Run("accepts names at the byte limit", func(t *testing.T) {
+		t.Parallel()
+
+		assert.True(t, ValidName("Infrastructure"))
+		assert.True(t, ValidName(strings.Repeat("a", maxNameLength)))
+		assert.False(t, ValidName(strings.Repeat("a", maxNameLength+1)))
+	})
+
+	t.Run("rejects blank names", func(t *testing.T) {
+		t.Parallel()
+
+		assert.False(t, ValidName(""))
+		assert.False(t, ValidName(" \t\n"))
 	})
 }

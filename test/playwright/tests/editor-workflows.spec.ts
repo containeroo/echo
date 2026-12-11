@@ -96,6 +96,14 @@ test("create and insert a secret in a receiver and refresh from another tab", as
   await row.getByRole("button", { name: "Create secret", exact: true }).click();
   const creation = page.getByRole("dialog", { name: "Create secret", exact: true });
   await creation.getByLabel("Name", { exact: true }).fill("inline-token");
+  const source = creation.locator('[name="source"]');
+  const binding = creation.locator('[name="value"]');
+  await source.selectOption("env");
+  await binding.fill("ECHO__DATABASE_URL");
+  await expect(creation.locator("[data-environment-error]")).toContainText("reserved namespace");
+  expect(await binding.evaluate(node => (node as HTMLInputElement).checkValidity())).toBeFalsy();
+  await source.selectOption("encrypted");
+  await expect(creation.locator("[data-environment-error]")).toBeHidden();
   await creation.getByLabel("Value", { exact: true }).fill("fixture-only-credential");
   await creation.getByRole("button", { name: "Create and insert" }).click();
   await expect(creation).toBeHidden();

@@ -137,6 +137,8 @@ func finishSecretMutation(p *Pages, w http.ResponseWriter, r *http.Request, err 
 	switch {
 	case err == nil:
 		p.redirect(w, r, scopePath(r)+"/secrets")
+	case errors.Is(err, group.ErrManaged):
+		p.formProblem(r, w, http.StatusForbidden, "Resource is managed by configuration.", nil)
 	case errors.Is(err, group.ErrForbidden):
 		p.formProblem(r, w, http.StatusForbidden, "Secret access denied.", nil)
 	case errors.Is(err, secret.ErrExists):
@@ -146,7 +148,7 @@ func finishSecretMutation(p *Pages, w http.ResponseWriter, r *http.Request, err 
 	case errors.Is(err, secret.ErrUnavailable):
 		p.formProblem(r, w, http.StatusNotFound, "Secret not found.", nil)
 	case errors.Is(err, secret.ErrInvalid):
-		p.formProblem(r, w, http.StatusBadRequest, "Check the secret name, source and value. External bindings must use the approved namespace.", nil)
+		p.formProblem(r, w, http.StatusBadRequest, "Check the secret name, source and value. External bindings must use permitted environment names or mounted filenames.", nil)
 	default:
 		p.failure(r, w, errors.New("secret storage operation failed"), "Unable to complete secret operation.")
 	}
@@ -158,4 +160,13 @@ func writeSecretCatalog(w http.ResponseWriter, entries []secret.Entry) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	_ = json.NewEncoder(w).Encode(secretViews(entries))
+}
+
+// EnvironmentPolicy returns only the static environment binding rules for administrator editors.
+func EnvironmentPolicy(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Cache-Control", "private, no-store")
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+
+	_ = json.NewEncoder(w).Encode(secret.EnvironmentBindingPolicy())
 }

@@ -56,7 +56,7 @@ func TestUnavailableSecretDeliveryExhaustsBudget(t *testing.T) {
 
 	s := testStore(t)
 	ctx := scoped(t, "admin", createGroup(t, s, "Delivery"))
-	name := fmt.Sprintf("ECHO_SECRET_MISSING_%d", time.Now().UnixNano())
+	name := fmt.Sprintf("ECHO__SECRET__MISSING_%d", time.Now().UnixNano())
 	input := secret.Input{
 		Name:   "token",
 		Source: secret.Environment,

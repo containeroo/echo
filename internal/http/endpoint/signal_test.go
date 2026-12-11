@@ -39,11 +39,9 @@ func TestSignalEditForm(t *testing.T) {
 				Labels:      signal.Labels{"service": "postgresql"},
 				Secure:      true,
 				Receivers:   []string{"ops"},
-				Schedule: signal.Schedule{
-					Cron:        "0 8 * * 1",
-					Timezone:    "Europe/Zurich",
-					GracePeriod: time.Minute,
-				},
+				Cron:        "0 8 * * 1",
+				Timezone:    "Europe/Zurich",
+				GracePeriod: time.Minute,
 			},
 			Receivers: []signal.ReceiverMetadata{
 				{
@@ -582,7 +580,7 @@ func TestExecutionMonitoringForm(t *testing.T) {
 			SignalEdit: &signal.Record{
 				ID:               "backup",
 				Title:            "Backup",
-				Schedule:         signal.Schedule{ExpectedEvery: time.Hour},
+				ExpectedEvery:    time.Hour,
 				MaxRuntime:       time.Minute,
 				SuccessSummaries: true,
 			},

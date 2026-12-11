@@ -111,7 +111,11 @@ func TestSecretForms(t *testing.T) {
 				Admin:     true,
 				Global:    true,
 				CanWrite:  true,
+				Prefix:    "/echo",
 				ScopePath: "/admin",
+				Secrets: []secret.Entry{
+					{Name: "environment-binding", Source: secret.Environment},
+				},
 			},
 		)
 		require.NoError(t, renderErr)
@@ -120,7 +124,14 @@ func TestSecretForms(t *testing.T) {
 
 		assert.Contains(t, body.String(), `Global secrets`)
 
-		source := requireElement(t, root, "select", map[string]string{"name": "source"})
+		source := requireElement(t, root, "select", map[string]string{
+			"name":                        "source",
+			"data-environment-policy-url": "/echo/api/secrets/environment-policy",
+		})
+		requireElement(t, root, "form", map[string]string{
+			"data-secret-edit":            "",
+			"data-environment-policy-url": "/echo/api/secrets/environment-policy",
+		})
 		requireElement(t, source, "option", map[string]string{"value": "env"})
 		requireElement(t, source, "option", map[string]string{"value": "file"})
 		requireElement(

@@ -2,11 +2,11 @@ package postgres
 
 import (
 	"context"
-	"fmt"
 	"log/slog"
 	"os"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/containeroo/echo/internal/group"
 	"github.com/containeroo/echo/internal/maintenance"
@@ -30,7 +30,7 @@ func testStore(t *testing.T) *Store {
 	require.NoError(t, err)
 
 	t.Cleanup(pool.Close)
-	schema := pgx.Identifier{fmt.Sprintf("echo_test_%d", time.Now().UnixNano())}.Sanitize()
+	schema := pgx.Identifier{"echo_test_" + uuid.NewV7().String()}.Sanitize()
 	_, err = pool.Exec(ctx, `
 CREATE SCHEMA
 `+schema)

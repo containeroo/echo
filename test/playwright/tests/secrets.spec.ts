@@ -120,3 +120,86 @@ test("protect an edited secret from reset actions", async ({
   await expect(value).toBeHidden();
   await expect(value).toHaveValue("");
 });
+
+// Both dialogs consume the same server policy; backend writes remain independently protected.
+test("validate environment bindings using the shared policy", async ({
+  page,
+  stack,
+  dashboard: _dashboard,
+}) => {
+  let policyRequests = 0;
+  await page.route("**/api/secrets/environment-policy", async route => {
+    policyRequests++;
+    const response = await route.fetch();
+    const policy = await response.json();
+    // Add a restriction that the frontend could not know at build time.
+    policy.reserved_names.push("BROWSER_POLICY_TEST");
+    await route.fulfill({ response, json: policy });
+  });
+
+  for (const scope of ["/admin", "/groups/infrastructure"]) {
+    const created = await page.request.post(`${scope}/secrets`, {
+      headers: { Origin: stack.origin, Accept: "application/json" },
+      form: {
+        operation: "create-inline",
+        name: "environment-binding",
+        source: "env",
+        value: "WEBHOOK_TOKEN",
+      },
+    });
+    expect(created.status()).toBe(204);
+
+    const requestsBefore = policyRequests;
+    await page.goto(`${scope}/secrets`);
+    await page.locator('[data-open-dialog="create-secret"]').click();
+    const create = page.locator("#create-secret");
+    const source = create.locator('[name="source"]');
+    const value = create.locator('[name="value"]');
+    const feedback = create.locator("[data-environment-error]");
+    await source.selectOption("env");
+    await value.fill("echo__database_url");
+    await expect(feedback).toHaveText(
+      "Environment variables starting with ECHO__ are reserved for application configuration. Use ECHO__SECRET_ or a variable outside the reserved namespace.",
+    );
+    await expect(value).toHaveAttribute("aria-invalid", "true");
+    await value.fill("BROWSER_POLICY_TEST");
+    await expect(feedback).toHaveText("This environment variable is reserved.");
+    await value.fill("ECHO__SECRET_");
+    await expect(feedback).toContainText("after the allowed prefix");
+    for (const name of ["ECHO__SECRET_TOKEN", "ECHO__SECRET__TOKEN", "ECHO__SECRET___TOKEN", "ECHO__SECRET__"]) {
+      await value.fill(name);
+      await expect(feedback).toBeHidden();
+      await expect(value).not.toHaveAttribute("aria-invalid", "true");
+    }
+    await value.fill("HOME");
+    await expect(feedback).toContainText("reserved");
+    await source.selectOption("encrypted");
+    await value.fill("HOME");
+    await expect(feedback).toBeHidden();
+    expect(await value.evaluate(node => (node as HTMLInputElement).checkValidity())).toBeTruthy();
+    await create.getByRole("button", { name: "Cancel" }).click();
+    await page.getByRole("dialog", { name: "Unsaved changes" }).getByRole("button", { name: "Discard changes" }).click();
+    await expect(create).toBeHidden();
+
+    await page.locator('[data-open-dialog="edit-secret-environment-binding"]').click();
+    const edit = page.locator("#edit-secret-environment-binding");
+    await edit.getByRole("button", { name: "Show current binding" }).click();
+    const binding = edit.locator('[name="value"]');
+    await expect(binding).toHaveValue("WEBHOOK_TOKEN");
+    await binding.fill("BROWSER_POLICY_TEST");
+    await expect(edit.locator("[data-environment-error]")).toContainText("reserved");
+    expect(await binding.evaluate(node => (node as HTMLInputElement).checkValidity())).toBeFalsy();
+    await binding.fill("smtpPassword");
+    await expect(edit.locator("[data-environment-error]")).toBeHidden();
+    expect(policyRequests - requestsBefore).toBe(1);
+    await edit.getByRole("button", { name: "Cancel" }).click();
+    await page.getByRole("dialog", { name: "Unsaved changes" }).getByRole("button", { name: "Discard changes" }).click();
+    await expect(edit).toBeHidden();
+
+    const forbidden = await page.request.post(`${scope}/secrets`, {
+      headers: { Origin: stack.origin, Accept: "application/json" },
+      form: { operation: "create-inline", name: "forbidden-binding", source: "env", value: "ECHO__DATABASE_URL" },
+    });
+    expect(forbidden.status()).toBe(400);
+  }
+});

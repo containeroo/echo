@@ -70,6 +70,8 @@ func finishSaveError(p *Pages, w http.ResponseWriter, r *http.Request, err error
 	switch {
 	case errors.Is(err, signal.ErrInvalid):
 		writeInvalidSaveError(p, w, r, err)
+	case errors.Is(err, group.ErrManaged):
+		p.formProblem(r, w, http.StatusForbidden, "Resource is managed by configuration.", nil)
 	case errors.Is(err, group.ErrForbidden):
 		p.formProblem(r, w, http.StatusForbidden, "Access denied.", nil)
 	case errors.Is(err, signal.ErrUnknown):

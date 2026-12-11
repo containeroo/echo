@@ -144,7 +144,7 @@
                       class="signal-name"
                       data-row-link
                       href="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/{{.PathIdentifier}}"
-                    >{{.Title}}</a>
+                    >{{.Title}}</a>{{if .Managed}} <small class="muted">{{template "ui-lock"}} Managed</small>{{end}}
                     {{if .Secure}}
                       <span
                         class="secure-indicator"
@@ -292,7 +292,7 @@
                         role="status"
                       >Copy</span>
                     </button>
-                    {{if .CanEdit}}
+                    {{if and .CanEdit (not .Managed)}}
                       <a
                         class="row-link"
                         href="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/{{.PathIdentifier}}/edit"

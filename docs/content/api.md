@@ -33,6 +33,8 @@ Receiver settings (including URLs, headers, credentials, signing keys and notifi
 
 Token management, credential revelation, user-account mutations, membership changes and signal transfers remain browser-only. Instance read/write tokens can manage groups, group resources and global resources, but cannot grant roles or create additional API tokens. Treat read/write tokens as trusted credentials: receiver editors can configure arbitrary destinations and therefore can use any secret available in their scope.
 
+YAML-managed resources return `managed: true` in metadata. Configuration updates and deletion are forbidden even for administrators. Operational receiver muting remains available; see [Declarative resource configuration](resource-configuration.md).
+
 ## Routes
 
 The paths below are relative to `/api/v1`. Include any deployment route prefix before `/api/v1`. The `group` and `id` parameters use the identifiers returned by the API; secret endpoints use the immutable secret name.

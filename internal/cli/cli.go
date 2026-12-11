@@ -64,6 +64,8 @@ type Flags struct {
 	ThemeDirectory string
 	// IconDirectory contains additional receiver SVGs loaded during startup.
 	IconDirectory string
+	// ConfigDirectory contains deployment-managed monitoring resources.
+	ConfigDirectory string
 	// TemplateDirectories lists filesystem directories that override bundled notification templates.
 	TemplateDirectories []string
 	// ReceiverEncryptionKey protects stored receiver settings with authenticated encryption.
@@ -120,6 +122,9 @@ func Parse(args []string, version string) (flags Flags, err error) {
 
 	tf.StringSliceVar(&flags.AllowedGroups, "allowed-groups", nil, "Identity-provider groups allowed to sign in; empty permits any verified identity").
 		Section(appkitconfig.SectionAuthentication)
+
+	tf.StringVar(&flags.ConfigDirectory, "config-directory", "", "Directory containing declarative resource YAML (empty disables provisioning)").
+		Section(sectionSetup)
 
 	tf.StringVar(&flags.ThemeDirectory, "theme-directory", "", "Directory containing custom theme YAML files").
 		Section(sectionAppearance)

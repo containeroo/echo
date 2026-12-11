@@ -158,7 +158,7 @@ func TestCreateLocalUser(t *testing.T) {
 	t.Run("disabled local login prevents creation", func(t *testing.T) {
 		t.Parallel()
 
-		repo := &localAccountFixture{accountRepoFixture: accountRepoFixture{admin: true}}
+		repo := &localAccountFixture{admin: true}
 		require.ErrorIs(t, New(repo, false, "").CreateLocalUser(t.Context(), User{Name: "alice"}, "bob", "new-password-123"), appkitauth.ErrForbidden)
 		assert.Empty(t, repo.newHash)
 	})
@@ -166,7 +166,7 @@ func TestCreateLocalUser(t *testing.T) {
 	t.Run("normalizes username and persists only hash", func(t *testing.T) {
 		t.Parallel()
 
-		repo := &localAccountFixture{accountRepoFixture: accountRepoFixture{admin: true}}
+		repo := &localAccountFixture{admin: true}
 		require.NoError(t, New(repo, true, "").CreateLocalUser(t.Context(), User{Name: "alice"}, " bob ", "new-password-123"))
 		assert.Equal(t, "bob", repo.username)
 		assert.NotEqual(t, "new-password-123", repo.newHash)
@@ -188,7 +188,7 @@ func TestSetLocalAccess(t *testing.T) {
 	t.Run("maps transactional authorization rejection", func(t *testing.T) {
 		t.Parallel()
 
-		repo := &accountMutationFixture{accountRepoFixture: accountRepoFixture{admin: true}, mutationErr: group.ErrForbidden}
+		repo := &accountMutationFixture{admin: true, mutationErr: group.ErrForbidden}
 		require.ErrorIs(t, New(repo, true, "").SetLocalAccess(t.Context(), User{Name: "alice"}, "bob", false), appkitauth.ErrForbidden)
 	})
 }

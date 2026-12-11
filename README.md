@@ -21,6 +21,7 @@ Echo succeeds [Heartbeats](https://github.com/containeroo/heartbeats) with durab
 - Personal, group and instance API tokens with read-only or read/write access.
 - Local, OpenID Connect (OIDC) and trusted-proxy authentication.
 - PostgreSQL persistence, high availability and Prometheus metrics.
+- Declarative group, secret, receiver and signal configuration from a YAML directory.
 
 ## Getting started
 

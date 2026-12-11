@@ -139,6 +139,8 @@ func (i signalInput) pingDigest() ([]byte, error) {
 
 // signalResponse contains public signal metadata without authentication material.
 type signalResponse struct {
+	// Managed indicates that deployment YAML controls the resource.
+	Managed bool `json:"managed,omitempty"`
 	// ID identifies the signal.
 	ID string `json:"id"`
 	// GroupID identifies the owning group.
@@ -206,6 +208,7 @@ func signalView(r signal.Record) signalResponse {
 	}
 
 	return signalResponse{
+		Managed:             r.Managed,
 		ID:                  r.ID,
 		GroupID:             r.GroupID,
 		Title:               r.Title,

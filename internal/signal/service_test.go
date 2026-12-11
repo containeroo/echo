@@ -275,7 +275,7 @@ func TestSaveSignal(t *testing.T) {
 		service := New(repo, nil, nil, nil)
 		record := Record{
 			Title:         "Backup",
-			Schedule:      Schedule{ExpectedEvery: time.Hour},
+			ExpectedEvery: time.Hour,
 			Secure:        true,
 			PingTokenHash: security.Digest("test credential"),
 		}
@@ -292,7 +292,7 @@ func TestSaveSignal(t *testing.T) {
 		repo := &mutationFixture{}
 		_, err := New(repo, nil, nil, nil).SaveSignal(t.Context(), Record{
 			Title:         "Backup",
-			Schedule:      Schedule{ExpectedEvery: time.Hour},
+			ExpectedEvery: time.Hour,
 			PingTokenHash: security.Digest("test credential"),
 		})
 		var field *FieldError
@@ -306,9 +306,9 @@ func TestSaveSignal(t *testing.T) {
 
 		repo := &mutationFixture{}
 		_, err := New(repo, nil, nil, nil).SaveSignal(t.Context(), Record{
-			Title:      "Backup",
-			Schedule:   Schedule{ExpectedEvery: time.Hour},
-			MaxRuntime: -time.Second,
+			Title:         "Backup",
+			ExpectedEvery: time.Hour,
+			MaxRuntime:    -time.Second,
 		})
 		var field *FieldError
 		require.ErrorAs(t, err, &field)
@@ -319,7 +319,7 @@ func TestSaveSignal(t *testing.T) {
 	t.Run("missing title rejected", func(t *testing.T) {
 		t.Parallel()
 
-		_, err := New(nil, nil, nil, nil).SaveSignal(t.Context(), Record{Schedule: Schedule{ExpectedEvery: time.Hour}})
+		_, err := New(nil, nil, nil, nil).SaveSignal(t.Context(), Record{ExpectedEvery: time.Hour})
 		var field *FieldError
 		require.ErrorAs(t, err, &field)
 		assert.Equal(t, "title", field.Field)
@@ -330,8 +330,8 @@ func TestSaveSignal(t *testing.T) {
 
 		repo := &mutationFixture{err: group.ErrForbidden}
 		_, err := New(repo, nil, nil, nil).SaveSignal(t.Context(), Record{
-			Title:    "Backup",
-			Schedule: Schedule{ExpectedEvery: time.Hour},
+			Title:         "Backup",
+			ExpectedEvery: time.Hour,
 		})
 		require.ErrorIs(t, err, group.ErrForbidden)
 	})

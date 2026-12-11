@@ -63,7 +63,7 @@ func TestApplyHealth(t *testing.T) {
 		t.Parallel()
 
 		m := Record{
-			Schedule:      Schedule{GracePeriod: time.Minute},
+			GracePeriod:   time.Minute,
 			FailureReason: "old failure",
 		}
 		m.ApplyHealth(HealthObservation{Now: now, Expected: &expected})

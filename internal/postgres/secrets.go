@@ -41,7 +41,8 @@ func (s *Store) readSecrets(ctx context.Context, name string) ([]secret.Entry, e
 	query := `
 SELECT s.name, s.source, count(r.id),
        jsonb_agg(jsonb_build_object('id', r.id, 'name', r.name, 'slug', r.slug) ORDER BY r.name, r.id)
-           FILTER (WHERE r.id IS NOT NULL)
+           FILTER (WHERE r.id IS NOT NULL),
+       s.config_key IS NOT NULL
 FROM secrets s
 LEFT JOIN receiver_secret_refs ref ON ref.secret_id = s.id
 LEFT JOIN receivers r ON r.id = ref.receiver_id AND r.group_id IS NOT DISTINCT FROM s.group_id
@@ -181,6 +182,9 @@ func (s *Store) RotateSecret(ctx context.Context, name, value string) error {
 		if err := authorizeSecretWrite(ctx, tx, scope, source); err != nil {
 			return err
 		}
+		if err := unmanagedSecret(ctx, tx, id); err != nil {
+			return err
+		}
 		if err := secret.Validate(secret.Input{
 			Name:   name,
 			Source: source,
@@ -211,6 +215,9 @@ func (s *Store) DeleteSecret(ctx context.Context, name string) error {
 			return err
 		}
 		if err := authorizeSecretWrite(ctx, tx, scope, source); err != nil {
+			return err
+		}
+		if err := unmanagedSecret(ctx, tx, id); err != nil {
 			return err
 		}
 		var used bool

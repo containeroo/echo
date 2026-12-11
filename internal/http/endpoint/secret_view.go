@@ -4,6 +4,8 @@ import "github.com/containeroo/echo/internal/secret"
 
 // secretResponse contains non-sensitive secret metadata.
 type secretResponse struct {
+	// Managed indicates that deployment YAML controls the resource.
+	Managed bool `json:"managed,omitempty"`
 	// Name is the immutable reference name.
 	Name string `json:"name"`
 	// Source identifies the credential provider.
@@ -15,9 +17,10 @@ type secretResponse struct {
 // secretView contains only non-sensitive credential metadata.
 func secretView(s secret.Entry) secretResponse {
 	return secretResponse{
-		Name:   s.Name,
-		Source: s.Source,
-		UsedBy: s.UsedBy,
+		Managed: s.Managed,
+		Name:    s.Name,
+		Source:  s.Source,
+		UsedBy:  s.UsedBy,
 	}
 }
 

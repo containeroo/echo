@@ -276,6 +276,14 @@ func TestPolicyFlags(t *testing.T) {
 	})
 }
 
+func TestSecretEnvironment(t *testing.T) {
+	t.Setenv("ECHO__SECRET_WEBHOOK_TOKEN", "test-credential")
+	t.Setenv("WEBHOOK_TOKEN", "test-credential")
+
+	_, err := Parse([]string{"--receiver-encryption-key", testReceiverEncryptionKey, "--database-url", "postgres://localhost/echo"}, "test")
+	require.NoError(t, err)
+}
+
 func TestPolicyEnvironment(t *testing.T) {
 	t.Run("environment values bind directly", func(t *testing.T) {
 		t.Setenv("ECHO__HISTORY_RETENTION", "48h")
