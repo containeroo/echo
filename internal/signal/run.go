@@ -2,12 +2,12 @@ package signal
 
 import (
 	"context"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"strconv"
 	"strings"
 	"time"
+	"uuid"
 )
 
 // ErrInvalidRun identifies a malformed execution report.
@@ -139,17 +139,16 @@ func completionAction(code int) RunAction {
 	return RunFailure
 }
 
-// validRunID accepts an empty or canonical UUID without adding a UUID dependency.
+// validRunID accepts an omitted run ID or a UUID in standard hyphenated form.
 func validRunID(id string) bool {
 	if id == "" {
 		return true
 	}
-	if len(id) != 36 || id[8] != '-' || id[13] != '-' || id[18] != '-' || id[23] != '-' {
+	if len(id) != 36 {
 		return false
 	}
-	// Decoding exactly 16 bytes also rejects extra separators beyond the four required positions.
-	b, err := hex.DecodeString(strings.ReplaceAll(id, "-", ""))
-	return err == nil && len(b) == 16
+	_, err := uuid.Parse(id)
+	return err == nil
 }
 
 // Validate rejects inconsistent reports before storage or authentication side effects.

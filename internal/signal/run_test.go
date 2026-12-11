@@ -22,6 +22,13 @@ func TestParseRunReport(t *testing.T) {
 		assert.Nil(t, r.ExitCode)
 	})
 
+	t.Run("rejects a compact UUID", func(t *testing.T) {
+		t.Parallel()
+
+		_, err := ParseRunReport("start", "a0000000000040008000000000000001")
+		assert.ErrorIs(t, err, ErrInvalidRun)
+	})
+
 	t.Run("zero exit code", func(t *testing.T) {
 		t.Parallel()
 
