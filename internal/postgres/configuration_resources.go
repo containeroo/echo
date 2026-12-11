@@ -11,8 +11,19 @@ import (
 // group reconciles a display name without changing the group's existing UUID or browser slug.
 func (r configurationReconciler) group(ctx context.Context, v configuration.Group) error {
 	current, err := resolveManaged(ctx, r.tx,
-		`SELECT id,config_digest,config_revision FROM groups WHERE $1::text = '' AND config_key=$2`,
-		`SELECT id FROM groups WHERE $1::text = '' AND id=$2 AND config_key IS NULL`, "", v.Identity)
+		`
+SELECT id, config_digest, config_revision
+FROM groups
+WHERE $1::text = ''
+  AND config_key = $2
+`,
+		`
+SELECT id
+FROM groups
+WHERE $1::text = ''
+  AND id = $2
+  AND config_key IS NULL
+`, "", v.Identity)
 	if err != nil {
 		return err
 	}
@@ -22,7 +33,13 @@ func (r configurationReconciler) group(ctx context.Context, v configuration.Grou
 		return err
 	}
 
-	const markSQL = `UPDATE groups SET config_key=$2,config_digest=$3,config_revision=$4 WHERE id=$1`
+	const markSQL = `
+UPDATE groups
+SET config_key = $2,
+    config_digest = $3,
+    config_revision = $4
+WHERE id = $1
+`
 	skip, err := r.skipUnchanged(ctx, markSQL, "group", current, v.Identity, digest)
 	if err != nil {
 		return err
@@ -60,7 +77,13 @@ func (r configurationReconciler) secret(ctx context.Context, v configuration.Sec
 		return err
 	}
 
-	const markSQL = `UPDATE secrets SET config_key=$2,config_digest=$3,config_revision=$4 WHERE id=$1`
+	const markSQL = `
+UPDATE secrets
+SET config_key = $2,
+    config_digest = $3,
+    config_revision = $4
+WHERE id = $1
+`
 	skip, err := r.skipUnchanged(ctx, markSQL, "secret", current, v.Identity, digest)
 	if err != nil {
 		return err
@@ -108,8 +131,19 @@ WHERE group_id IS NOT DISTINCT FROM nullif($1,'') AND name=$2
 func (r configurationReconciler) receiver(ctx context.Context, v configuration.Receiver) error {
 	groupID := r.groups[v.Group]
 	current, err := resolveManaged(ctx, r.tx,
-		`SELECT id,config_digest,config_revision FROM receivers WHERE group_id IS NOT DISTINCT FROM nullif($1,'') AND config_key=$2`,
-		`SELECT id FROM receivers WHERE group_id IS NOT DISTINCT FROM nullif($1,'') AND id=$2 AND config_key IS NULL`, groupID, v.Identity)
+		`
+SELECT id, config_digest, config_revision
+FROM receivers
+WHERE group_id IS NOT DISTINCT FROM nullif($1, '')
+  AND config_key = $2
+`,
+		`
+SELECT id
+FROM receivers
+WHERE group_id IS NOT DISTINCT FROM nullif($1, '')
+  AND id = $2
+  AND config_key IS NULL
+`, groupID, v.Identity)
 	if err != nil {
 		return err
 	}
@@ -119,7 +153,13 @@ func (r configurationReconciler) receiver(ctx context.Context, v configuration.R
 		return err
 	}
 
-	const markSQL = `UPDATE receivers SET config_key=$2,config_digest=$3,config_revision=$4 WHERE id=$1`
+	const markSQL = `
+UPDATE receivers
+SET config_key = $2,
+    config_digest = $3,
+    config_revision = $4
+WHERE id = $1
+`
 	skip, err := r.skipUnchanged(ctx, markSQL, "receiver", current, v.Identity, digest)
 	if err != nil {
 		return err
@@ -146,8 +186,19 @@ func (r configurationReconciler) receiver(ctx context.Context, v configuration.R
 func (r configurationReconciler) signal(ctx context.Context, v configuration.Signal) error {
 	groupID := r.groups[v.Group]
 	current, err := resolveManaged(ctx, r.tx,
-		`SELECT id,config_digest,config_revision FROM signals WHERE group_id=$1 AND config_key=$2`,
-		`SELECT id FROM signals WHERE group_id=$1 AND id=$2 AND config_key IS NULL`, groupID, v.Identity)
+		`
+SELECT id, config_digest, config_revision
+FROM signals
+WHERE group_id = $1
+  AND config_key = $2
+`,
+		`
+SELECT id
+FROM signals
+WHERE group_id = $1
+  AND id = $2
+  AND config_key IS NULL
+`, groupID, v.Identity)
 	if err != nil {
 		return err
 	}
@@ -179,7 +230,13 @@ func (r configurationReconciler) signal(ctx context.Context, v configuration.Sig
 		return err
 	}
 
-	const markSQL = `UPDATE signals SET config_key=$2,config_digest=$3,config_revision=$4 WHERE id=$1`
+	const markSQL = `
+UPDATE signals
+SET config_key = $2,
+    config_digest = $3,
+    config_revision = $4
+WHERE id = $1
+`
 	skip, err := r.skipUnchanged(ctx, markSQL, "signal", current, v.Identity, digest)
 	if err != nil {
 		return err

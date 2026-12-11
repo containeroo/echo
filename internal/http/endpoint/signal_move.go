@@ -24,7 +24,7 @@ func moveDestinations(groups []group.Group, source string) []group.Group {
 // MoveSignal performs the authorized atomic signal transfer from the editor modal.
 func MoveSignal(repo signal.SignalMutations, p *Pages) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if err := parseForm(w, r); err != nil {
+		if err := parseForm(w, r, maxFormBodySize); err != nil {
 			p.formProblem(r, w, http.StatusBadRequest, "Invalid transfer form.", nil)
 			return
 		}

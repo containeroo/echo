@@ -56,7 +56,7 @@ func Users(identity *auth.Service, pages *Pages) http.HandlerFunc {
 
 // submitUserMutation handles account operations and maps their errors.
 func submitUserMutation(w http.ResponseWriter, r *http.Request, identity *auth.Service, pages *Pages, actor auth.User) {
-	if err := parseForm(w, r); err != nil {
+	if err := parseForm(w, r, maxFormBodySize); err != nil {
 		pages.formProblem(r, w, http.StatusBadRequest, "Invalid user form.", nil)
 		return
 	}

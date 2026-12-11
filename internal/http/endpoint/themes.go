@@ -33,7 +33,7 @@ func (p *Pages) accountTheme(ctx context.Context, name string) themes.Theme {
 
 // SaveTheme records a catalog selection for the authenticated local account.
 func (p *Pages) SaveTheme(w http.ResponseWriter, r *http.Request) {
-	if err := parseForm(w, r); err != nil {
+	if err := parseForm(w, r, maxFormBodySize); err != nil {
 		p.formProblem(r, w, http.StatusBadRequest, "Invalid theme form.", nil)
 		return
 	}

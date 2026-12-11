@@ -206,15 +206,19 @@ func completeRun(ctx context.Context, tx pgx.Tx, state *reportState, run signal.
 	}
 	if outcome == signal.RunFailed {
 		if report.ExitCode == nil && run.ID == 0 {
-			return reportFailure(ctx, tx, state.id, state.alerting, state.schedule, state.due, now, report.FailureMessage)
+			return reportFailure(ctx, tx, state, now, report.FailureMessage)
 		}
 		if err := recordScheduleBreach(ctx, tx, state, now); err != nil {
 			return err
 		}
-		return failSignalWithMessage(ctx, tx, state.id, state.alerting, now, now, report.FailureReason(), report.FailureMessage)
+		return failSignal(ctx, tx, state, now, failureTransition{
+			at:      now,
+			reason:  report.FailureReason(),
+			message: report.FailureMessage,
+		})
 	}
 	if run.StartedAt == nil {
-		return reportSuccess(ctx, tx, state.id, state.alerting, state.schedule, state.due, now, state.missingSince, report.ExecutionSummary)
+		return reportSuccess(ctx, tx, state, now, report.ExecutionSummary)
 	}
 	return completeStartedRun(ctx, tx, state, *run.StartedAt, now, report.ExecutionSummary)
 }
@@ -248,12 +252,29 @@ UPDATE signals SET last_ping = $2, alerting = false, missing_since = NULL, last_
 `, state.id, now); err != nil {
 			return err
 		}
-		return recordEventWithSummary(ctx, tx, state.id, signal.EventRestored, "Successful execution", summary, now, state.missingSince)
+		return recordEvent(ctx, tx, signal.Event{
+			SignalID:         state.id,
+			Kind:             signal.EventRestored,
+			Reason:           "Successful execution",
+			At:               now,
+			ExecutionSummary: summary,
+			OutageStart:      state.missingSince,
+		})
 	}
-	if _, err := tx.Exec(ctx, `UPDATE signals SET last_ping = $2 WHERE id = $1`, state.id, now); err != nil {
+	if _, err := tx.Exec(ctx, `
+UPDATE signals
+SET last_ping = $2
+WHERE id = $1
+`, state.id, now); err != nil {
 		return err
 	}
-	return recordEventWithSummary(ctx, tx, state.id, signal.EventPing, "Successful execution", summary, now, nil)
+	return recordEvent(ctx, tx, signal.Event{
+		SignalID:         state.id,
+		Kind:             signal.EventPing,
+		Reason:           "Successful execution",
+		At:               now,
+		ExecutionSummary: summary,
+	})
 }
 
 // canRestoreRun prevents an execution started before a failure from concealing that failure.
@@ -284,7 +305,12 @@ UPDATE signals SET alerting = true, missing_since = $2, last_failure_at = $2, fa
 		return err
 	}
 	state.alerting, state.missingSince, state.lastFailure = true, &at, &at
-	return recordEvent(ctx, tx, state.id, signal.EventMissing, "Ping deadline exceeded", at, nil)
+	return recordEvent(ctx, tx, signal.Event{
+		SignalID: state.id,
+		Kind:     signal.EventMissing,
+		Reason:   "Ping deadline exceeded",
+		At:       at,
+	})
 }
 
 // expireRuns marks every overdue execution terminal and records the outage using the earliest breach.
@@ -320,7 +346,10 @@ SELECT min(finished_at), max(finished_at), coalesce((array_agg(timeout_reason OR
 			return err
 		}
 	}
-	if err := failSignal(ctx, tx, state.id, state.alerting, now, *first, reason); err != nil {
+	if err := failSignal(ctx, tx, state, now, failureTransition{
+		at:     *first,
+		reason: reason,
+	}); err != nil {
 		return err
 	}
 	if !state.alerting {
@@ -330,6 +359,10 @@ SELECT min(finished_at), max(finished_at), coalesce((array_agg(timeout_reason OR
 	if state.lastFailure == nil || latest.After(*state.lastFailure) {
 		state.lastFailure = latest
 	}
-	_, err = tx.Exec(ctx, `UPDATE signals SET last_failure_at = greatest(last_failure_at, $2) WHERE id = $1`, state.id, latest)
+	_, err = tx.Exec(ctx, `
+UPDATE signals
+SET last_failure_at = greatest(last_failure_at, $2)
+WHERE id = $1
+`, state.id, latest)
 	return err
 }

@@ -16,7 +16,7 @@ type pauseOperations interface {
 // PauseSignal suspends monitoring using an authorized browser form submission.
 func PauseSignal(repo pauseOperations, p *Pages) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if err := parseForm(w, r); err != nil {
+		if err := parseForm(w, r, maxFormBodySize); err != nil {
 			finishGroupMutation(p, w, r, signal.ErrInvalid, "")
 			return
 		}

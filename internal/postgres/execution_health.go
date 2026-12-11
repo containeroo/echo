@@ -60,7 +60,12 @@ RETURNING warned_at
 		return err
 	}
 	for _, at := range warnings {
-		if err := recordEvent(ctx, tx, state.id, signal.EventRuntimeWarning, "Runtime warning threshold exceeded", at, nil); err != nil {
+		if err := recordEvent(ctx, tx, signal.Event{
+			SignalID: state.id,
+			Kind:     signal.EventRuntimeWarning,
+			Reason:   "Runtime warning threshold exceeded",
+			At:       at,
+		}); err != nil {
 			return err
 		}
 	}

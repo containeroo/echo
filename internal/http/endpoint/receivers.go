@@ -109,7 +109,7 @@ const maxReceiverFormBodySize = 5 * 1024 * 1024
 // SaveReceiver validates submitted receiver settings and saves the receiver.
 func SaveReceiver(repo signal.ReceiverMutations, p *Pages) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if err := parseFormLimit(w, r, maxReceiverFormBodySize); err != nil {
+		if err := parseForm(w, r, maxReceiverFormBodySize); err != nil {
 			p.formProblem(r, w, http.StatusBadRequest, "Unable to read the submitted form.", nil)
 			return
 		}
@@ -275,7 +275,7 @@ func TestReceiver(test func(context.Context, string, signal.EventKind) error, p 
 			return
 		}
 
-		if err := parseForm(w, r); err != nil {
+		if err := parseForm(w, r, maxFormBodySize); err != nil {
 			p.formProblem(r, w, http.StatusBadRequest, "Choose Missing or Signal restored.", nil)
 			return
 		}
@@ -467,7 +467,7 @@ type receiverPreviewResponse struct {
 // ReceiverPreview renders unsaved templates with synthetic data without delivering a notification.
 func ReceiverPreview(w http.ResponseWriter, r *http.Request) {
 	var input receiverPreviewInput
-	if !apiDecode(w, r, &input) {
+	if !apiDecode(w, r, &input, maxAPIRequestBodySize) {
 		return
 	}
 

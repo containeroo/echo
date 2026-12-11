@@ -58,7 +58,9 @@ func (s *Store) persistReceiver(ctx context.Context, tx pgx.Tx, groupID string, 
 		return r.ID, s.updateReceiver(ctx, tx, groupID, r, contentType)
 	}
 
-	if err := tx.QueryRow(ctx, `SELECT gen_random_uuid()::text`).Scan(&r.ID); err != nil {
+	if err := tx.QueryRow(ctx, `
+SELECT gen_random_uuid()::text
+`).Scan(&r.ID); err != nil {
 		return "", err
 	}
 	return r.ID, s.createReceiver(ctx, tx, groupID, r, contentType)

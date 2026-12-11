@@ -23,7 +23,7 @@ func SetupPage(identity *auth.Service, pages *Pages) http.HandlerFunc {
 // SetupLocal verifies the bootstrap token and atomically provisions the local administrator.
 func SetupLocal(identity *auth.Service, pages *Pages) http.HandlerFunc {
 	return whileSetupRequired(identity, pages, func(w http.ResponseWriter, r *http.Request) {
-		if err := parseForm(w, r); err != nil {
+		if err := parseForm(w, r, maxFormBodySize); err != nil {
 			pages.Problem(r, w, http.StatusBadRequest, "Invalid setup form.")
 			return
 		}

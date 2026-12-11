@@ -119,7 +119,9 @@ func (s *Store) organizationWrite(ctx context.Context, actor string, action func
 
 // lockOrganization serializes provisioning with ordinary resource mutations.
 func lockOrganization(ctx context.Context, tx pgx.Tx) error {
-	_, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1::int, 'groups'::regclass::oid::int)`, organizationLockNamespace)
+	_, err := tx.Exec(ctx, `
+SELECT pg_advisory_xact_lock($1::int, 'groups'::regclass::oid::int)
+`, organizationLockNamespace)
 	return err
 }
 
@@ -295,7 +297,7 @@ RETURNING id
 
 // availableGroupSlug chooses a unique suggestion under the organization write lock.
 func availableGroupSlug(ctx context.Context, tx pgx.Tx, name string) (string, error) {
-	base := group.SuggestSlug(name)
+	base := group.SlugFromName(name, "group")
 	for number := 1; ; number++ {
 		candidate := group.SlugCandidate(base, number)
 		var exists bool

@@ -9,36 +9,31 @@ import (
 	"github.com/containeroo/echo/internal/signal"
 )
 
-// recordEvent persists a signal event and enqueues notifications for eligible events.
-func recordEvent(ctx context.Context, tx pgx.Tx, id string, kind signal.EventKind, reason string, now time.Time, outageStart *time.Time) error {
-	return recordEventWithMessage(ctx, tx, id, kind, reason, "", now, outageStart)
-}
-
-// recordEventWithMessage snapshots a failure diagnostic together with the lifecycle event and its deliveries.
-func recordEventWithMessage(ctx context.Context, tx pgx.Tx, id string, kind signal.EventKind, reason, message string, now time.Time, outageStart *time.Time) error {
-	return recordEventWithText(ctx, tx, id, kind, reason, message, "", now, outageStart)
-}
-
-// recordEventWithSummary snapshots a successful completion summary with its lifecycle event.
-func recordEventWithSummary(ctx context.Context, tx pgx.Tx, id string, kind signal.EventKind, reason, summary string, now time.Time, outageStart *time.Time) error {
-	return recordEventWithText(ctx, tx, id, kind, reason, "", summary, now, outageStart)
-}
-
 // insertSignalEventSQL inserts an activity event with optional report text.
 const insertSignalEventSQL = `
 INSERT INTO signal_events (signal_id, kind, occurred_at, reason, outage_start, failure_message, execution_summary)
 VALUES ($1, $2, $3, $4, $5, $6, $7)
 `
 
-// recordEventWithText persists optional report text and enqueues eligible notifications atomically.
-func recordEventWithText(ctx context.Context, tx pgx.Tx, id string, kind signal.EventKind, reason, message, summary string, now time.Time, outageStart *time.Time) error {
-	var event int64
-	err := tx.QueryRow(ctx, insertSignalEventSQL+`RETURNING id`, id, kind, now, reason, outageStart, message, summary).Scan(&event)
+// recordEvent persists a signal event and enqueues eligible notifications atomically.
+func recordEvent(ctx context.Context, tx pgx.Tx, event signal.Event) error {
+	var eventID int64
+	err := tx.QueryRow(
+		ctx,
+		insertSignalEventSQL+`RETURNING id`,
+		event.SignalID,
+		event.Kind,
+		event.At,
+		event.Reason,
+		event.OutageStart,
+		event.FailureMessage,
+		event.ExecutionSummary,
+	).Scan(&eventID)
 	if err != nil {
 		return err
 	}
 
-	if !kind.Notifies() {
+	if !event.Kind.Notifies() {
 		return nil
 	}
 
@@ -64,7 +59,7 @@ JOIN receivers r ON r.id = sr.receiver_id
 WHERE sr.signal_id = $2 AND sr.enabled
   AND (($3 IN ('missing', 'runtime_warning') AND NOT r.skip_missing)
     OR ($3 = 'restored' AND NOT r.skip_restored))
-`, event, id, kind)
+`, eventID, event.SignalID, event.Kind)
 	return err
 }
 
@@ -75,29 +70,26 @@ func shouldRecordMissingOnPing(alerting bool, schedule signal.Schedule, due *tim
 
 // Ping atomically records a ping and any associated recovery event.
 func (s *Store) Ping(ctx context.Context, address, token string) error {
-	return s.reportSignal(ctx, address, token, false)
+	return s.ReportExecution(ctx, address, token, signal.RunReport{Action: signal.RunSuccess})
 }
 
 // Fail atomically marks a signal missing without recording a successful ping.
 func (s *Store) Fail(ctx context.Context, address, token string) error {
-	return s.reportSignal(ctx, address, token, true)
-}
-
-// reportSignal routes legacy success and failure pings through execution tracking.
-func (s *Store) reportSignal(ctx context.Context, address, token string, failed bool) error {
-	report := signal.RunReport{Action: signal.RunSuccess}
-	if failed {
-		report.Action = signal.RunFailure
-	}
-	return s.ReportExecution(ctx, address, token, report)
+	return s.ReportExecution(ctx, address, token, signal.RunReport{Action: signal.RunFailure})
 }
 
 // reportFailure records an explicit failure at the earliest known missed deadline.
-func reportFailure(ctx context.Context, tx pgx.Tx, id string, alerting bool, schedule signal.Schedule, due *time.Time, now time.Time, message string) error {
-	if shouldRecordMissingOnPing(alerting, schedule, due, now) {
-		return failSignalWithMessage(ctx, tx, id, alerting, now, due.Add(schedule.GracePeriod), "Ping deadline exceeded", message)
+func reportFailure(ctx context.Context, tx pgx.Tx, state *reportState, now time.Time, message string) error {
+	failure := failureTransition{
+		at:      now,
+		reason:  "Explicit failure report",
+		message: message,
 	}
-	return failSignalWithMessage(ctx, tx, id, alerting, now, now, "Explicit failure report", message)
+	if shouldRecordMissingOnPing(state.alerting, state.schedule, state.due, now) {
+		failure.at = state.due.Add(state.schedule.GracePeriod)
+		failure.reason = "Ping deadline exceeded"
+	}
+	return failSignal(ctx, tx, state, now, failure)
 }
 
 // updateSignalSuccessSQL advances a standalone success and clears persisted failure state.
@@ -114,43 +106,52 @@ WHERE id = $1
 `
 
 // reportSuccess advances the schedule and records any overdue and recovery transitions.
-func reportSuccess(
-	ctx context.Context,
-	tx pgx.Tx,
-	id string,
-	alerting bool,
-	schedule signal.Schedule,
-	due *time.Time,
-	now time.Time,
-	missingSince *time.Time,
-	summary string,
-) error {
+func reportSuccess(ctx context.Context, tx pgx.Tx, state *reportState, now time.Time, summary string) error {
+	alerting, missingSince := state.alerting, state.missingSince
+
 	// A late successful ping must still record the missed deadline before restoring the signal.
-	if shouldRecordMissingOnPing(alerting, schedule, due, now) {
-		deadline := due.Add(schedule.GracePeriod)
+	if shouldRecordMissingOnPing(alerting, state.schedule, state.due, now) {
+		deadline := state.due.Add(state.schedule.GracePeriod)
 		missingSince = &deadline
-		if err := recordEvent(ctx, tx, id, signal.EventMissing, "Ping deadline exceeded", deadline, nil); err != nil {
+		if err := recordEvent(ctx, tx, signal.Event{
+			SignalID: state.id,
+			Kind:     signal.EventMissing,
+			Reason:   "Ping deadline exceeded",
+			At:       deadline,
+		}); err != nil {
 			return err
 		}
 
 		alerting = true // ensure this same ping also records the recovery transition
 	}
 
-	nextDue, err := nextCronDue(schedule, now)
+	nextDue, err := nextCronDue(state.schedule, now)
 	if err != nil {
 		return err
 	}
 
-	_, err = tx.Exec(ctx, updateSignalSuccessSQL, id, now, nextDue)
+	_, err = tx.Exec(ctx, updateSignalSuccessSQL, state.id, now, nextDue)
 	if err != nil {
 		return err
 	}
 
 	if alerting {
-		return recordEventWithSummary(ctx, tx, id, signal.EventRestored, "Successful ping", summary, now, missingSince)
+		return recordEvent(ctx, tx, signal.Event{
+			SignalID:         state.id,
+			Kind:             signal.EventRestored,
+			Reason:           "Successful ping",
+			At:               now,
+			ExecutionSummary: summary,
+			OutageStart:      missingSince,
+		})
 	}
 
-	return recordEventWithSummary(ctx, tx, id, signal.EventPing, "", summary, now, nil)
+	return recordEvent(ctx, tx, signal.Event{
+		SignalID:         state.id,
+		Kind:             signal.EventPing,
+		At:               now,
+		ExecutionSummary: summary,
+	})
 }
 
 // nextCronDue returns a persisted deadline only for cron schedules.
@@ -165,18 +166,33 @@ func nextCronDue(schedule signal.Schedule, now time.Time) (*time.Time, error) {
 	return &next, nil
 }
 
-// failSignal records a missing transition once while preserving the last successful ping.
-func failSignal(ctx context.Context, tx pgx.Tx, id string, alerting bool, now, missingAt time.Time, reason string) error {
-	return failSignalWithMessage(ctx, tx, id, alerting, now, missingAt, reason, "")
+// failureTransition describes a reported failure and its effective outage timestamp.
+type failureTransition struct {
+	// at is the effective failure or missed deadline timestamp.
+	at time.Time
+	// reason describes why the signal failed.
+	reason string
+	// message is an optional authenticated failure diagnostic.
+	message string
 }
 
-// failSignalWithMessage preserves the diagnostic for each explicit failure and the initial outage notification.
-func failSignalWithMessage(ctx context.Context, tx pgx.Tx, id string, alerting bool, now, missingAt time.Time, reason, message string) error {
-	if alerting {
-		if _, err := tx.Exec(ctx, `UPDATE signals SET last_failure_at = greatest(last_failure_at, $2), failure_reason = $3 WHERE id = $1`, id, missingAt, reason); err != nil {
+// failSignal records failures and the first missing transition without changing the last successful ping.
+func failSignal(ctx context.Context, tx pgx.Tx, state *reportState, now time.Time, failure failureTransition) error {
+	if state.alerting {
+		if _, err := tx.Exec(ctx, `
+UPDATE signals
+SET last_failure_at = greatest(last_failure_at, $2), failure_reason = $3
+WHERE id = $1
+`, state.id, failure.at, failure.reason); err != nil {
 			return err
 		}
-		return recordEventWithMessage(ctx, tx, id, signal.EventFailure, reason, message, now, nil)
+		return recordEvent(ctx, tx, signal.Event{
+			SignalID:       state.id,
+			Kind:           signal.EventFailure,
+			Reason:         failure.reason,
+			At:             now,
+			FailureMessage: failure.message,
+		})
 	}
 
 	// Arm a previously waiting signal to satisfy the persisted lifecycle constraint.
@@ -191,15 +207,27 @@ SET alerting = true,
         ELSE armed_at
     END
 WHERE id = $1
-`, id, now, missingAt, reason)
+`, state.id, now, failure.at, failure.reason)
 	if err != nil {
 		return err
 	}
 
-	if err := recordEventWithMessage(ctx, tx, id, signal.EventFailure, reason, message, now, nil); err != nil {
+	if err := recordEvent(ctx, tx, signal.Event{
+		SignalID:       state.id,
+		Kind:           signal.EventFailure,
+		Reason:         failure.reason,
+		At:             now,
+		FailureMessage: failure.message,
+	}); err != nil {
 		return err
 	}
-	return recordEventWithMessage(ctx, tx, id, signal.EventMissing, reason, message, missingAt, nil)
+	return recordEvent(ctx, tx, signal.Event{
+		SignalID:       state.id,
+		Kind:           signal.EventMissing,
+		Reason:         failure.reason,
+		At:             failure.at,
+		FailureMessage: failure.message,
+	})
 }
 
 // signalExpected calculates the next expected ping timestamp in SQL.

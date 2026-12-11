@@ -45,7 +45,7 @@ type secretNameResponse struct {
 // CreateSecret stores a credential or administrator-approved binding.
 func (a API) CreateSecret(w http.ResponseWriter, r *http.Request) {
 	var i secretInput
-	if !apiDecode(w, r, &i) {
+	if !apiDecode(w, r, &i, maxAPIRequestBodySize) {
 		return
 	}
 
@@ -64,7 +64,7 @@ func (a API) CreateSecret(w http.ResponseWriter, r *http.Request) {
 // UpdateSecret replaces a value without changing its immutable source or name.
 func (a API) UpdateSecret(w http.ResponseWriter, r *http.Request) {
 	var i secretReplacement
-	if !apiDecode(w, r, &i) {
+	if !apiDecode(w, r, &i, maxAPIRequestBodySize) {
 		return
 	}
 

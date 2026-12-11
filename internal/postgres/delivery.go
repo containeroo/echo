@@ -278,7 +278,12 @@ func deliveryDiagnostic(err error) string {
 }
 
 // deliveryOutcome determines the terminal status or next retry deadline for a completed attempt.
-func deliveryOutcome(policy signal.RetryPolicy, used int, now time.Time, failure error) (status signal.DeliveryStatus, nextAttempt, finishedAt *time.Time) {
+func deliveryOutcome(
+	policy signal.RetryPolicy,
+	used int,
+	now time.Time,
+	failure error,
+) (status signal.DeliveryStatus, nextAttempt, finishedAt *time.Time) {
 	if failure == nil {
 		return signal.DeliveryDelivered, nil, &now
 	}
@@ -291,7 +296,14 @@ func deliveryOutcome(policy signal.RetryPolicy, used int, now time.Time, failure
 }
 
 // finishDelivery records the completed attempt and updates the queue atomically.
-func (s *Store) finishDelivery(ctx context.Context, tx pgx.Tx, claim *signal.DeliveryClaim, completion deliveryCompletion, failure error, diagnostic string) (signal.DeliveryStatus, error) {
+func (s *Store) finishDelivery(
+	ctx context.Context,
+	tx pgx.Tx,
+	claim *signal.DeliveryClaim,
+	completion deliveryCompletion,
+	failure error,
+	diagnostic string,
+) (signal.DeliveryStatus, error) {
 	number := completion.attemptCount + 1
 	used := completion.budgetUsed + 1
 	now := time.Now()

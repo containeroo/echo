@@ -72,7 +72,7 @@ func LoginLocal(identity *auth.Service, pages *Pages) http.HandlerFunc {
 			return
 		}
 
-		if err := parseForm(w, r); err != nil {
+		if err := parseForm(w, r, maxFormBodySize); err != nil {
 			pages.Problem(r, w, http.StatusBadRequest, "Invalid login form.")
 			return
 		}

@@ -72,10 +72,18 @@ SELECT count(*) OVER (), at, id FROM removed ORDER BY at DESC, id DESC LIMIT 1
 `
 
 // countPrunedEventsSQL records committed event deletion progress.
-const countPrunedEventsSQL = `UPDATE maintenance_status SET deleted_events = deleted_events + $1 WHERE singleton`
+const countPrunedEventsSQL = `
+UPDATE maintenance_status
+SET deleted_events = deleted_events + $1
+WHERE singleton
+`
 
 // countPrunedDeliveriesSQL records committed terminal delivery deletion progress.
-const countPrunedDeliveriesSQL = `UPDATE maintenance_status SET deleted_deliveries = deleted_deliveries + $1 WHERE singleton`
+const countPrunedDeliveriesSQL = `
+UPDATE maintenance_status
+SET deleted_deliveries = deleted_deliveries + $1
+WHERE singleton
+`
 
 // retentionCursor advances through the existing time indexes without rescanning older deleted rows.
 type retentionCursor struct {
@@ -189,7 +197,11 @@ DELETE FROM sessions s USING candidates c WHERE s.token_hash = c.token_hash
 			if count == 0 {
 				return nil
 			}
-			_, err = tx.Exec(ctx, `UPDATE maintenance_status SET deleted_sessions = deleted_sessions + $1 WHERE singleton`, count)
+			_, err = tx.Exec(ctx, `
+UPDATE maintenance_status
+SET deleted_sessions = deleted_sessions + $1
+WHERE singleton
+`, count)
 			return err
 		})
 		if err != nil {

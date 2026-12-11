@@ -38,7 +38,12 @@ func (s *Store) ExecutionHistory(ctx context.Context, id, window string) (signal
 			return err
 		}
 		var found string
-		err := tx.QueryRow(ctx, `SELECT id FROM signals WHERE id = $1 AND group_id = $2`, id, scope.GroupID).Scan(&found)
+		err := tx.QueryRow(ctx, `
+SELECT id
+FROM signals
+WHERE id = $1
+  AND group_id = $2
+`, id, scope.GroupID).Scan(&found)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return signal.ErrUnknown
 		}

@@ -74,7 +74,7 @@ const maxSignalFormBodySize = 256 * 1024
 // SaveSignal parses and persists an interval-based or cron-based signal.
 func SaveSignal(repo signal.SignalMutations, p *Pages) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if err := parseFormLimit(w, r, maxSignalFormBodySize); err != nil {
+		if err := parseForm(w, r, maxSignalFormBodySize); err != nil {
 			p.formProblem(r, w, http.StatusBadRequest, "Unable to read the submitted form.", nil)
 			return
 		}

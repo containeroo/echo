@@ -26,18 +26,22 @@ func (s *Store) History(ctx context.Context, q signal.HistoryQuery) (signal.Hist
 	if err := q.Validate(); err != nil {
 		return signal.HistoryPage{}, err
 	}
+
 	scope := group.FromContext(ctx)
 	if err := authorizeHistoryRead(ctx, s.db, scope); err != nil {
 		return signal.HistoryPage{}, err
 	}
+
 	_, where, args, err := signalReadScope(ctx, scope)
 	if err != nil {
 		return signal.HistoryPage{}, err
 	}
+
 	var before *time.Time // nil disables the exclusive cursor predicate on the first page
 	if !q.Before.At.IsZero() {
 		before = &q.Before.At
 	}
+
 	// Use (timestamp, source, ID) as a total ordering: IDs from the two event tables can overlap.
 	query := historyTimelineSQLPrefix + where + historyTimelineSQLSuffix
 	rows, err := s.db.Query(ctx, query, append(args,
@@ -53,6 +57,7 @@ func (s *Store) History(ctx context.Context, q signal.HistoryQuery) (signal.Hist
 	if err != nil {
 		return signal.HistoryPage{}, err
 	}
+
 	entries, err := pgx.CollectRows(rows, scanHistoryEntry)
 	if err != nil {
 		return signal.HistoryPage{}, err
@@ -86,13 +91,16 @@ func (s *Store) Availability(ctx context.Context, id string) (signal.Availabilit
 	if !isBrowserGroupHistoryScope(ctx, scope) {
 		return signal.Availability{}, group.ErrForbidden
 	}
+
 	if err := requireGroup(ctx, s.db, scope.Actor, scope.GroupID, group.Viewer); err != nil {
 		return signal.Availability{}, err
 	}
+
 	_, where, args, err := signalReadScope(ctx, scope)
 	if err != nil {
 		return signal.Availability{}, err
 	}
+
 	// Clip outages and daily buckets to the measured window; unobserved time must not count as uptime.
 	query := availabilitySQLPrefix + where + availabilitySQLSuffix
 	var result signal.Availability
@@ -110,6 +118,7 @@ func (s *Store) Availability(ctx context.Context, id string) (signal.Availabilit
 	if errors.Is(err, pgx.ErrNoRows) {
 		return signal.Availability{}, signal.ErrUnknown
 	}
+
 	return result, err
 }
 
@@ -119,6 +128,7 @@ func (s *Store) RetryDelivery(ctx context.Context, id int64) error {
 	if !isBrowserGroupHistoryScope(ctx, scope) {
 		return group.ErrForbidden
 	}
+
 	return s.organizationWrite(ctx, scope.Actor, func(tx pgx.Tx) error {
 		return retryDelivery(ctx, tx, scope, id)
 	})
@@ -129,6 +139,7 @@ func retryDelivery(ctx context.Context, tx pgx.Tx, scope group.Scope, id int64) 
 	if err := requireGroup(ctx, tx, scope.Actor, scope.GroupID, group.Manager); err != nil {
 		return err
 	}
+
 	target, err := loadExhaustedDelivery(ctx, tx, scope.GroupID, id)
 	if err != nil {
 		return err
@@ -138,12 +149,15 @@ func retryDelivery(ctx context.Context, tx pgx.Tx, scope group.Scope, id int64) 
 	if err := lockSignal(ctx, tx, scope.GroupID, target.signalID); err != nil {
 		return err
 	}
+
 	if err := lockAssignedReceiver(ctx, tx, scope.GroupID, target); err != nil {
 		return err
 	}
+
 	if err := resetDeliveryBudget(ctx, tx, id); err != nil {
 		return err
 	}
+
 	return enqueueRetriedDelivery(ctx, tx, target)
 }
 

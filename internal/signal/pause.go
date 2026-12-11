@@ -60,7 +60,7 @@ func (s *Service) PauseSignal(ctx context.Context, id string, request PauseReque
 	if err := request.Validate(); err != nil {
 		return err
 	}
-	return s.repository.PauseSignal(ctx, id, request)
+	return s.serviceOperations.PauseSignal(ctx, id, request)
 }
 
 // ResumeSignal validates the signal identifier before restarting monitoring.
@@ -68,5 +68,5 @@ func (s *Service) ResumeSignal(ctx context.Context, id string) error {
 	if err := validateID(id); err != nil {
 		return err
 	}
-	return s.repository.ResumeSignal(ctx, id)
+	return s.serviceOperations.ResumeSignal(ctx, id)
 }

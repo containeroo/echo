@@ -35,7 +35,7 @@ func Groups(repo group.Repository, p *Pages) http.HandlerFunc {
 
 // mutateGroups handles submitted instance group operations.
 func mutateGroups(w http.ResponseWriter, r *http.Request, repo group.Repository, p *Pages, actor string) {
-	if err := parseForm(w, r); err != nil {
+	if err := parseForm(w, r, maxFormBodySize); err != nil {
 		p.formProblem(r, w, http.StatusBadRequest, "Invalid group form.", nil)
 		return
 	}
@@ -84,7 +84,7 @@ func GroupSettings(repo group.Repository, p *Pages) http.HandlerFunc {
 
 // mutateGroupSettings handles submitted group settings operations.
 func mutateGroupSettings(w http.ResponseWriter, r *http.Request, repo group.Repository, p *Pages, scope group.Scope) {
-	if err := parseForm(w, r); err != nil {
+	if err := parseForm(w, r, maxFormBodySize); err != nil {
 		p.formProblem(r, w, http.StatusBadRequest, "Invalid group form.", nil)
 		return
 	}
@@ -116,7 +116,7 @@ func DeleteReceiver(repo signal.ReceiverMutations, p *Pages) http.HandlerFunc {
 // deleteResource bounds destructive form input and checks its confirmation.
 func deleteResource(p *Pages, remove func(*http.Request, string) error, destination func(*http.Request) string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if err := parseForm(w, r); err != nil {
+		if err := parseForm(w, r, maxFormBodySize); err != nil {
 			p.formProblem(r, w, http.StatusBadRequest, "Invalid deletion form.", nil)
 			return
 		}

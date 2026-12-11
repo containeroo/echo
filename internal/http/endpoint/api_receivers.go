@@ -6,6 +6,9 @@ import (
 	"github.com/containeroo/echo/internal/signal"
 )
 
+// maxReceiverAPIRequestBodySize bounds receiver JSON including uploaded artwork.
+const maxReceiverAPIRequestBodySize = 2 * 1024 * 1024
+
 // receiverInput contains a full receiver definition; delivery settings are write-only.
 type receiverInput struct {
 	// Name is the receiver display name.
@@ -134,7 +137,7 @@ func (a API) GetReceiver(w http.ResponseWriter, r *http.Request) {
 // SaveReceiver validates and persists a complete receiver definition.
 func (a API) SaveReceiver(w http.ResponseWriter, r *http.Request) {
 	var i receiverInput
-	if !apiDecodeLimit(w, r, &i, 2*1024*1024) {
+	if !apiDecode(w, r, &i, maxReceiverAPIRequestBodySize) {
 		return
 	}
 

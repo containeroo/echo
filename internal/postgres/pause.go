@@ -37,7 +37,11 @@ func (s *Store) ResumeSignal(ctx context.Context, id string) error {
 }
 
 // changePause restricts controls to authorized browser group members and locks the signal.
-func (s *Store) changePause(ctx context.Context, id string, change func(pgx.Tx, *reportState, time.Time) error) error {
+func (s *Store) changePause(
+	ctx context.Context,
+	id string,
+	change func(pgx.Tx, *reportState, time.Time) error,
+) error {
 	scope := group.FromContext(ctx)
 	if !isBrowserGroupHistoryScope(ctx, scope) {
 		return group.ErrForbidden
@@ -49,20 +53,29 @@ func (s *Store) changePause(ctx context.Context, id string, change func(pgx.Tx, 
 		if err := lockSignal(ctx, tx, scope.GroupID, id); err != nil {
 			return err
 		}
+
 		state, err := loadReportState(ctx, tx, id, false)
 		if err != nil {
 			return err
 		}
+
 		now := time.Now().Truncate(time.Microsecond)
 		if err := resumeExpiredPause(ctx, tx, &state, now); err != nil {
 			return err
 		}
+
 		return change(tx, &state, now)
 	})
 }
 
 // pauseSignal closes the active outage, suspends deadlines and cancels unsent notifications.
-func pauseSignal(ctx context.Context, tx pgx.Tx, state *reportState, request signal.PauseRequest, now time.Time) error {
+func pauseSignal(
+	ctx context.Context,
+	tx pgx.Tx,
+	state *reportState,
+	request signal.PauseRequest,
+	now time.Time,
+) error {
 	var until *time.Time
 	if request.Mode == signal.PauseTimed {
 		at := now.Add(request.Duration)
@@ -75,14 +88,28 @@ WHERE id = $1
 `, state.id, request.Mode, now, until); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `INSERT INTO signal_pauses (signal_id, started_at) VALUES ($1, $2)`, state.id, now); err != nil {
+	if _, err := tx.Exec(ctx, `
+INSERT INTO signal_pauses (signal_id, started_at)
+VALUES ($1, $2)
+`, state.id, now); err != nil {
 		return err
 	}
 	// Deleting queue rows invalidates outstanding claims and preserves their terminal history.
-	if _, err := tx.Exec(ctx, `DELETE FROM deliveries d USING signal_events e WHERE d.event_id = e.id AND e.signal_id = $1`, state.id); err != nil {
+	if _, err := tx.Exec(ctx, `
+DELETE FROM deliveries d
+USING signal_events e
+WHERE d.event_id = e.id
+  AND e.signal_id = $1
+`, state.id); err != nil {
 		return err
 	}
-	return recordEvent(ctx, tx, state.id, signal.EventPaused, "Monitoring paused", now, state.missingSince)
+	return recordEvent(ctx, tx, signal.Event{
+		SignalID:    state.id,
+		Kind:        signal.EventPaused,
+		Reason:      "Monitoring paused",
+		At:          now,
+		OutageStart: state.missingSince,
+	})
 }
 
 // resumeExpiredPause handles timed expiry before any new report or deadline check.
@@ -108,10 +135,20 @@ WHERE signal_id = $1 AND outcome = 'running'
 `, state.id, at, state.pausedAt); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `UPDATE signal_pauses SET ended_at = $2 WHERE signal_id = $1 AND ended_at IS NULL`, state.id, at); err != nil {
+	if _, err := tx.Exec(ctx, `
+UPDATE signal_pauses
+SET ended_at = $2
+WHERE signal_id = $1
+  AND ended_at IS NULL
+`, state.id, at); err != nil {
 		return err
 	}
-	if err := recordEvent(ctx, tx, state.id, signal.EventResumed, "Monitoring resumed", at, nil); err != nil {
+	if err := recordEvent(ctx, tx, signal.Event{
+		SignalID: state.id,
+		Kind:     signal.EventResumed,
+		Reason:   "Monitoring resumed",
+		At:       at,
+	}); err != nil {
 		return err
 	}
 	fresh, err := loadReportState(ctx, tx, state.id, false)
@@ -138,15 +175,41 @@ WHERE id = $1
 }
 
 // recordPausedCompletion keeps execution outcomes without changing health or sending notifications.
-func recordPausedCompletion(ctx context.Context, tx pgx.Tx, state *reportState, report signal.RunReport, now time.Time) error {
+func recordPausedCompletion(
+	ctx context.Context,
+	tx pgx.Tx,
+	state *reportState,
+	report signal.RunReport,
+	now time.Time,
+) error {
 	if report.Action == signal.RunFailure {
-		if _, err := tx.Exec(ctx, `UPDATE signals SET armed_at = coalesce(armed_at, $2) WHERE id = $1`, state.id, now); err != nil {
+		if _, err := tx.Exec(ctx, `
+UPDATE signals
+SET armed_at = coalesce(armed_at, $2)
+WHERE id = $1
+`, state.id, now); err != nil {
 			return err
 		}
-		return recordEventWithMessage(ctx, tx, state.id, signal.EventFailure, report.FailureReason(), report.FailureMessage, now, nil)
+		return recordEvent(ctx, tx, signal.Event{
+			SignalID:       state.id,
+			Kind:           signal.EventFailure,
+			Reason:         report.FailureReason(),
+			At:             now,
+			FailureMessage: report.FailureMessage,
+		})
 	}
-	if _, err := tx.Exec(ctx, `UPDATE signals SET last_ping = $2 WHERE id = $1`, state.id, now); err != nil {
+	if _, err := tx.Exec(ctx, `
+UPDATE signals
+SET last_ping = $2
+WHERE id = $1
+`, state.id, now); err != nil {
 		return err
 	}
-	return recordEventWithSummary(ctx, tx, state.id, signal.EventPing, "Successful ping while paused", report.ExecutionSummary, now, nil)
+	return recordEvent(ctx, tx, signal.Event{
+		SignalID:         state.id,
+		Kind:             signal.EventPing,
+		Reason:           "Successful ping while paused",
+		At:               now,
+		ExecutionSummary: report.ExecutionSummary,
+	})
 }

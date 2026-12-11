@@ -75,3 +75,46 @@ func TestReportExecution(t *testing.T) {
 		assert.Empty(t, observer.reports)
 	})
 }
+
+// serviceDelegationFixture records a direct query without implementing unrelated operations.
+type serviceDelegationFixture struct {
+	Repository
+	id  string
+	err error
+}
+
+func (f *serviceDelegationFixture) Signal(_ context.Context, id string) (Record, error) {
+	f.id = id
+	return Record{ID: id}, f.err
+}
+
+func TestServiceDelegation(t *testing.T) {
+	t.Parallel()
+
+	t.Run("query forwards result and identifier", func(t *testing.T) {
+		t.Parallel()
+
+		repo := &serviceDelegationFixture{}
+		var service Operations = New(repo, nil, nil, nil)
+		record, err := service.Signal(t.Context(), "backup")
+		require.NoError(t, err)
+		assert.Equal(t, "backup", record.ID)
+		assert.Equal(t, "backup", repo.id)
+	})
+
+	t.Run("query forwards storage error", func(t *testing.T) {
+		t.Parallel()
+
+		repo := &serviceDelegationFixture{err: ErrUnknown}
+		_, err := New(repo, nil, nil, nil).Signal(t.Context(), "missing")
+		require.ErrorIs(t, err, ErrUnknown)
+	})
+
+	t.Run("credential loader is not an application operation", func(t *testing.T) {
+		t.Parallel()
+
+		service := New(&serviceDelegationFixture{}, nil, nil, nil)
+		_, exposed := any(service).(receiverTestLoader)
+		assert.False(t, exposed)
+	})
+}

@@ -82,11 +82,16 @@ type Operations interface {
 	ReceiverByPath(context.Context, string) (Receiver, error)
 }
 
+// receiverTestLoader exposes resolved receiver settings only for manual delivery tests.
+type receiverTestLoader interface {
+	// ReceiverForTest loads authorized settings with credentials resolved.
+	ReceiverForTest(context.Context, string) (Receiver, error)
+}
+
 // Repository adds the persistence-only operation used for a manual delivery test.
 type Repository interface {
 	Operations
-	// ReceiverForTest loads authorized settings with credentials resolved.
-	ReceiverForTest(context.Context, string) (Receiver, error)
+	receiverTestLoader
 }
 
 // ReportMetrics records accepted signal reports without exposing signal identity.
@@ -101,10 +106,17 @@ type noopReportMetrics struct{}
 // RecordReport intentionally discards accepted report metrics.
 func (noopReportMetrics) RecordReport(ReportKind) {}
 
+// serviceOperations promotes only application operations, never persistence-only credential reads.
+type serviceOperations interface {
+	Operations
+}
+
 // Service validates signal definitions and delegates transactional changes to storage.
 type Service struct {
-	// repository persists authorized signal and receiver operations.
-	repository Repository
+	// serviceOperations delegates operations that need no additional service behavior.
+	serviceOperations
+	// testReceivers is deliberately not embedded so resolved credential reads cannot be promoted.
+	testReceivers receiverTestLoader
 	// icons validates receiver catalog selections.
 	icons *icon.Catalog
 	// metrics records successful reports when configured.
@@ -119,16 +131,17 @@ func New(repo Repository, validate func(Receiver) error, metrics ReportMetrics, 
 		metrics = noopReportMetrics{}
 	}
 	return &Service{
-		repository:       repo,
-		icons:            catalog,
-		validateReceiver: validate,
-		metrics:          metrics,
+		serviceOperations: repo,
+		testReceivers:     repo,
+		icons:             catalog,
+		validateReceiver:  validate,
+		metrics:           metrics,
 	}
 }
 
 // Ping records a successful report only after its persistence operation commits.
 func (s *Service) Ping(ctx context.Context, address, token string) error {
-	if err := s.repository.Ping(ctx, address, token); err != nil {
+	if err := s.serviceOperations.Ping(ctx, address, token); err != nil {
 		return err
 	}
 	s.metrics.RecordReport(ReportPing)
@@ -137,7 +150,7 @@ func (s *Service) Ping(ctx context.Context, address, token string) error {
 
 // Fail records an accepted explicit failure only after its persistence operation commits.
 func (s *Service) Fail(ctx context.Context, address, token string) error {
-	if err := s.repository.Fail(ctx, address, token); err != nil {
+	if err := s.serviceOperations.Fail(ctx, address, token); err != nil {
 		return err
 	}
 	s.metrics.RecordReport(ReportFailure)
@@ -271,7 +284,7 @@ func (s *Service) SaveSignal(ctx context.Context, m Record) (string, error) {
 	if err := ValidateSignal(m); err != nil {
 		return "", err
 	}
-	return s.repository.SaveSignal(ctx, m)
+	return s.serviceOperations.SaveSignal(ctx, m)
 }
 
 // SaveReceiver validates and saves a receiver, returning its generated identifier.
@@ -279,7 +292,7 @@ func (s *Service) SaveReceiver(ctx context.Context, r Receiver) (string, error) 
 	if err := s.ValidateReceiverInput(r); err != nil {
 		return "", err
 	}
-	return s.repository.SaveReceiver(ctx, r)
+	return s.serviceOperations.SaveReceiver(ctx, r)
 }
 
 // ErrTestDelivery reports a failed receiver test without exposing delivery credentials.
@@ -308,7 +321,7 @@ func (s *Service) TestReceiver(ctx context.Context, id string, send func(context
 	}
 	ctx, cancel := context.WithTimeout(ctx, receiverTestTimeout)
 	defer cancel()
-	receiver, err := s.repository.ReceiverForTest(ctx, id)
+	receiver, err := s.testReceivers.ReceiverForTest(ctx, id)
 	if err != nil {
 		return err
 	}

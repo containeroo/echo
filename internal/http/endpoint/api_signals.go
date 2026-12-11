@@ -276,7 +276,7 @@ type savedSignalResponse struct {
 // SaveSignal creates or fully replaces a signal using the existing service validation.
 func (a API) SaveSignal(w http.ResponseWriter, r *http.Request) {
 	var input signalInput
-	if !apiDecode(w, r, &input) {
+	if !apiDecode(w, r, &input, maxAPIRequestBodySize) {
 		return
 	}
 
@@ -296,9 +296,10 @@ func (a API) SaveSignal(w http.ResponseWriter, r *http.Request) {
 		status = http.StatusCreated
 	}
 
+	record.ID = id
 	apiJSON(w, status, savedSignalResponse{
 		ID:                id,
-		PingPath:          preferredPingPath(id, record.PingAlias),
+		PingPath:          record.PingPath(),
 		PermanentPingPath: "/ping/" + id,
 	})
 }
@@ -312,7 +313,7 @@ type receiverEnabledInput struct {
 // SetSignalReceiverEnabled updates one assignment without replacing signal configuration.
 func (a API) SetSignalReceiverEnabled(w http.ResponseWriter, r *http.Request) {
 	var input receiverEnabledInput
-	if !apiDecode(w, r, &input) {
+	if !apiDecode(w, r, &input, maxAPIRequestBodySize) {
 		return
 	}
 
@@ -376,11 +377,6 @@ func (a API) History(w http.ResponseWriter, r *http.Request) {
 	}
 
 	apiJSON(w, http.StatusOK, out)
-}
-
-// preferredPingPath returns the readable endpoint when configured.
-func preferredPingPath(id, alias string) string {
-	return (signal.Record{ID: id, PingAlias: alias}).PingPath()
 }
 
 // SignalHistory returns up to 100 events for an existing scoped signal.

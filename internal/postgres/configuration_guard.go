@@ -29,20 +29,38 @@ func requireUnmanaged(ctx context.Context, tx pgx.Tx, query string, args ...any)
 
 // unmanagedSignal protects signal configuration but deliberately not its operational controls.
 func unmanagedSignal(ctx context.Context, tx pgx.Tx, groupID, id string) error {
-	return requireUnmanaged(ctx, tx, `SELECT config_key IS NOT NULL FROM signals WHERE group_id=$1 AND id=$2`, groupID, id)
+	return requireUnmanaged(ctx, tx, `
+SELECT config_key IS NOT NULL
+FROM signals
+WHERE group_id = $1
+  AND id = $2
+`, groupID, id)
 }
 
 // unmanagedReceiver checks the receiver's actual owner scope.
 func unmanagedReceiver(ctx context.Context, tx pgx.Tx, groupID, id string) error {
-	return requireUnmanaged(ctx, tx, `SELECT config_key IS NOT NULL FROM receivers WHERE group_id IS NOT DISTINCT FROM nullif($1,'') AND id=$2`, groupID, id)
+	return requireUnmanaged(ctx, tx, `
+SELECT config_key IS NOT NULL
+FROM receivers
+WHERE group_id IS NOT DISTINCT FROM nullif($1, '')
+  AND id = $2
+`, groupID, id)
 }
 
 // unmanagedGroup protects the owning group against edits and cascading deletion.
 func unmanagedGroup(ctx context.Context, tx pgx.Tx, id string) error {
-	return requireUnmanaged(ctx, tx, `SELECT config_key IS NOT NULL FROM groups WHERE id=$1`, id)
+	return requireUnmanaged(ctx, tx, `
+SELECT config_key IS NOT NULL
+FROM groups
+WHERE id = $1
+`, id)
 }
 
 // unmanagedSecret protects a credential's binding from replacement or deletion.
 func unmanagedSecret(ctx context.Context, tx pgx.Tx, id string) error {
-	return requireUnmanaged(ctx, tx, `SELECT config_key IS NOT NULL FROM secrets WHERE id=$1`, id)
+	return requireUnmanaged(ctx, tx, `
+SELECT config_key IS NOT NULL
+FROM secrets
+WHERE id = $1
+`, id)
 }

@@ -172,7 +172,13 @@ SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2))
 }
 
 // resolveLockedExternalAccount rechecks ownership and provisions or records a pending identity under the transaction lock.
-func resolveLockedExternalAccount(ctx context.Context, tx pgx.Tx, link accounts.IdentityLink, fallback string, registration bool) (string, error) {
+func resolveLockedExternalAccount(
+	ctx context.Context,
+	tx pgx.Tx,
+	link accounts.IdentityLink,
+	fallback string,
+	registration bool,
+) (string, error) {
 	name, linked, err := linkedExternalAccount(ctx, tx, link)
 	if err != nil {
 		return "", err
@@ -228,7 +234,12 @@ WHERE issuer = $1
 }
 
 // provisionExternalAccount tries the verified username and its fallback before recording a pending request.
-func provisionExternalAccount(ctx context.Context, tx pgx.Tx, link accounts.IdentityLink, fallback string) (string, error) {
+func provisionExternalAccount(
+	ctx context.Context,
+	tx pgx.Tx,
+	link accounts.IdentityLink,
+	fallback string,
+) (string, error) {
 	// A username collision never grants ownership of an existing account.
 	err := insertExternalAccount(ctx, tx, link)
 	if errors.Is(err, accounts.ErrUsernameTaken) && link.Username != fallback {

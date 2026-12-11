@@ -234,13 +234,8 @@ func currentUser(r *http.Request) auth.User {
 // maxFormBodySize limits browser form submissions to 16 KiB.
 const maxFormBodySize = 16 * 1024
 
-// parseForm bounds the size of a browser form before parsing it.
-func parseForm(w http.ResponseWriter, r *http.Request) error {
-	return parseFormLimit(w, r, maxFormBodySize)
-}
-
-// parseFormLimit bounds a form using the limit appropriate for its resource.
-func parseFormLimit(w http.ResponseWriter, r *http.Request, limit int64) error {
+// parseForm bounds a form using the limit appropriate for its resource.
+func parseForm(w http.ResponseWriter, r *http.Request, limit int64) error {
 	r.Body = http.MaxBytesReader(w, r.Body, limit)
 	return r.ParseForm()
 }

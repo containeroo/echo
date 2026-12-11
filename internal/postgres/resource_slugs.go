@@ -10,13 +10,34 @@ import (
 )
 
 // signalSlugQuery checks the destination group's browser namespace.
-const signalSlugQuery = `SELECT EXISTS (SELECT 1 FROM signals WHERE group_id = $1 AND slug = $2)`
+const signalSlugQuery = `
+SELECT EXISTS (
+    SELECT 1
+    FROM signals
+    WHERE group_id = $1
+      AND slug = $2
+)
+`
 
 // receiverSlugQuery checks the group or global receiver namespace.
-const receiverSlugQuery = `SELECT EXISTS (SELECT 1 FROM receivers WHERE group_id IS NOT DISTINCT FROM nullif($1, '') AND slug = $2)`
+const receiverSlugQuery = `
+SELECT EXISTS (
+    SELECT 1
+    FROM receivers
+    WHERE group_id IS NOT DISTINCT FROM nullif($1, '')
+      AND slug = $2
+)
+`
 
 // pingAliasQuery checks the instance-wide ping namespace.
-const pingAliasQuery = `SELECT EXISTS (SELECT 1 FROM signals WHERE ping_alias = $2 AND $1::text = '')`
+const pingAliasQuery = `
+SELECT EXISTS (
+    SELECT 1
+    FROM signals
+    WHERE ping_alias = $2
+      AND $1::text = ''
+)
+`
 
 // reservedResourceSlug reports names that overlap static browser routes.
 func reservedResourceSlug(slug string) bool {

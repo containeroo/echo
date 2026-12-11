@@ -70,7 +70,7 @@ func (a API) GetGroup(w http.ResponseWriter, r *http.Request) {
 // CreateGroup creates an instance-owned group and returns its ID.
 func (a API) CreateGroup(w http.ResponseWriter, r *http.Request) {
 	var input groupInput
-	if !apiDecode(w, r, &input) {
+	if !apiDecode(w, r, &input, maxAPIRequestBodySize) {
 		return
 	}
 
@@ -86,7 +86,7 @@ func (a API) CreateGroup(w http.ResponseWriter, r *http.Request) {
 // UpdateGroup renames an existing group under instance authorization.
 func (a API) UpdateGroup(w http.ResponseWriter, r *http.Request) {
 	var input groupInput
-	if !apiDecode(w, r, &input) {
+	if !apiDecode(w, r, &input, maxAPIRequestBodySize) {
 		return
 	}
 

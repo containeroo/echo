@@ -27,7 +27,7 @@ func TestAPIInput(t *testing.T) {
 		w := httptest.NewRecorder()
 		var i groupInput
 
-		assert.False(t, apiDecode(w, r, &i))
+		assert.False(t, apiDecode(w, r, &i, maxAPIRequestBodySize))
 		assert.Equal(t, 400, w.Code)
 	})
 
@@ -39,7 +39,7 @@ func TestAPIInput(t *testing.T) {
 		w := httptest.NewRecorder()
 		var i groupInput
 
-		assert.False(t, apiDecode(w, r, &i))
+		assert.False(t, apiDecode(w, r, &i, maxAPIRequestBodySize))
 		assert.Equal(t, 400, w.Code)
 	})
 
@@ -50,7 +50,7 @@ func TestAPIInput(t *testing.T) {
 		r.Header.Set("Content-Type", "application/json")
 		w := httptest.NewRecorder()
 		i := groupInput{Name: "unchanged"}
-		assert.False(t, apiDecode(w, r, &i))
+		assert.False(t, apiDecode(w, r, &i, maxAPIRequestBodySize))
 		assert.Equal(t, 400, w.Code)
 		assert.Equal(t, "unchanged", i.Name)
 	})
@@ -62,7 +62,7 @@ func TestAPIInput(t *testing.T) {
 		r.Header.Set("Content-Type", "application/json")
 		w := httptest.NewRecorder()
 		i := groupInput{Name: "unchanged"}
-		assert.False(t, apiDecode(w, r, &i))
+		assert.False(t, apiDecode(w, r, &i, maxAPIRequestBodySize))
 		assert.Equal(t, "unchanged", i.Name)
 	})
 
@@ -73,7 +73,7 @@ func TestAPIInput(t *testing.T) {
 		r.Header.Set("Content-Type", "application/json")
 		w := httptest.NewRecorder()
 		var i groupInput
-		assert.True(t, apiDecode(w, r, &i))
+		assert.True(t, apiDecode(w, r, &i, maxAPIRequestBodySize))
 		assert.Equal(t, "hq", i.Name)
 	})
 }
@@ -89,7 +89,7 @@ func TestAPIDecodeLimit(t *testing.T) {
 		r.Header.Set("Content-Type", "application/json; charset=utf-8")
 		w := httptest.NewRecorder()
 		var input groupInput
-		assert.True(t, apiDecodeLimit(w, r, &input, int64(len(body))))
+		assert.True(t, apiDecode(w, r, &input, int64(len(body))))
 		assert.Equal(t, "hq", input.Name)
 	})
 
@@ -100,7 +100,7 @@ func TestAPIDecodeLimit(t *testing.T) {
 		r.Header.Set("Content-Type", "application/json")
 		w := httptest.NewRecorder()
 		input := groupInput{Name: "unchanged"}
-		assert.False(t, apiDecodeLimit(w, r, &input, int64(len(body))))
+		assert.False(t, apiDecode(w, r, &input, int64(len(body))))
 		assert.Equal(t, http.StatusBadRequest, w.Code)
 		assert.Equal(t, "unchanged", input.Name)
 	})
@@ -112,7 +112,7 @@ func TestAPIDecodeLimit(t *testing.T) {
 		r.Header.Set("Content-Type", "text/plain")
 		w := httptest.NewRecorder()
 		var input groupInput
-		assert.False(t, apiDecode(w, r, &input))
+		assert.False(t, apiDecode(w, r, &input, maxAPIRequestBodySize))
 		assert.Equal(t, http.StatusUnsupportedMediaType, w.Code)
 	})
 }

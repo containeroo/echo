@@ -23,10 +23,10 @@ func TestSlug(t *testing.T) {
 	t.Parallel()
 	t.Run("suggest readable name", func(t *testing.T) {
 		t.Parallel()
-		assert.Equal(t, "home-infrastructure", SuggestSlug(" Home Infrastructure! "))
-		assert.Equal(t, "hq", SuggestSlug("HQ"))
-		assert.Equal(t, "group", SuggestSlug("🌍"))
-		assert.Equal(t, "a-b", SuggestSlug("A / B"))
+		assert.Equal(t, "home-infrastructure", SlugFromName(" Home Infrastructure! ", "group"))
+		assert.Equal(t, "hq", SlugFromName("HQ", "group"))
+		assert.Equal(t, "group", SlugFromName("🌍", "group"))
+		assert.Equal(t, "a-b", SlugFromName("A / B", "group"))
 	})
 	t.Run("reject unsafe identifiers and UUIDs", func(t *testing.T) {
 		t.Parallel()
@@ -41,7 +41,7 @@ func TestSlug(t *testing.T) {
 	})
 	t.Run("collision suffix stays within limit", func(t *testing.T) {
 		t.Parallel()
-		base := SuggestSlug(strings.Repeat("A", 128))
+		base := SlugFromName(strings.Repeat("A", 128), "group")
 		assert.Len(t, base, MaxSlugLength)
 		next := SlugCandidate(base, 2)
 		assert.Len(t, next, MaxSlugLength)

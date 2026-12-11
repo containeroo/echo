@@ -48,7 +48,7 @@ const maxSecretFormBodySize = 4 * secret.MaxValueSize
 
 // submitSecretMutation handles bounded secret forms and explicit revelation.
 func submitSecretMutation(w http.ResponseWriter, r *http.Request, repo secret.Repository, p *Pages) {
-	if err := parseFormLimit(w, r, maxSecretFormBodySize); err != nil {
+	if err := parseForm(w, r, maxSecretFormBodySize); err != nil {
 		p.formProblem(r, w, http.StatusBadRequest, "Invalid secret form.", nil)
 		return
 	}

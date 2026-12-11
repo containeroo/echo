@@ -10,11 +10,6 @@ import (
 // MaxSlugLength keeps slugs short and disjoint from 36-character UUIDs.
 const MaxSlugLength = 32
 
-// SuggestSlug converts an arbitrary group name to an ASCII route identifier.
-func SuggestSlug(name string) string {
-	return SlugFromName(name, "group")
-}
-
 // SlugFromName normalizes a name and uses a resource-specific fallback.
 func SlugFromName(name, fallback string) string {
 	var b strings.Builder

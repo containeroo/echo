@@ -49,7 +49,7 @@ func APITokens(repo apitoken.Repository, p *Pages, kind apitoken.Kind) http.Hand
 
 // mutateAPITokens handles issuance and revocation without exposing credentials in redirects.
 func mutateAPITokens(w http.ResponseWriter, r *http.Request, repo apitoken.Repository, p *Pages, actor string, kind apitoken.Kind, groupID string, data tokenData) {
-	if err := parseForm(w, r); err != nil {
+	if err := parseForm(w, r, maxFormBodySize); err != nil {
 		p.Problem(r, w, http.StatusBadRequest, "Invalid token form.")
 		return
 	}

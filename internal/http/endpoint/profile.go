@@ -11,7 +11,7 @@ import (
 // SaveProfile updates the authenticated user's display name without changing identity or permissions.
 func SaveProfile(identity *auth.Service, pages *Pages) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if err := parseForm(w, r); err != nil {
+		if err := parseForm(w, r, maxFormBodySize); err != nil {
 			pages.formProblem(r, w, http.StatusBadRequest, "Invalid profile form.", nil)
 			return
 		}

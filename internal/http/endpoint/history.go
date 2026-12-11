@@ -229,7 +229,7 @@ func loadExecutionHistory(p *Pages, w http.ResponseWriter, r *http.Request, repo
 // RetryNotification requeues an exhausted notification after group-manager authorization.
 func RetryNotification(repo signal.HistoryRepository, p *Pages) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if err := parseForm(w, r); err != nil {
+		if err := parseForm(w, r, maxFormBodySize); err != nil {
 			p.Problem(r, w, http.StatusBadRequest, "Invalid retry request.")
 			return
 		}
