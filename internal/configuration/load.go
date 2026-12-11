@@ -10,8 +10,8 @@ import (
 	"os"
 	"path"
 	"strings"
+	"uuid"
 
-	"github.com/containeroo/echo/internal/ascii"
 	"github.com/containeroo/echo/internal/signal"
 	presets "github.com/containeroo/echo/templates"
 	"go.yaml.in/yaml/v4"
@@ -447,18 +447,13 @@ func validAdoptionFields(kind string, m metadata) bool {
 	return !m.Adopt && (m.AdoptID == "" || validAdoptionID(m.AdoptID))
 }
 
-// validAdoptionID accepts the canonical hyphenated UUID shape, never a browser slug.
+// validAdoptionID accepts a UUID in standard hyphenated form.
 func validAdoptionID(id string) bool {
-	parts := strings.Split(id, "-")
-	if len(parts) != 5 {
+	if len(id) != 36 {
 		return false
 	}
-	for i, length := range [...]int{8, 4, 4, 4, 12} {
-		if len(parts[i]) != length || !ascii.All(parts[i], ascii.IsHexDigit[byte], "") {
-			return false
-		}
-	}
-	return true
+	_, err := uuid.Parse(id)
+	return err == nil
 }
 
 // displayTitle defaults an omitted title, preserving explicit empty values for validation.
