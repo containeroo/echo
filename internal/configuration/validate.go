@@ -19,10 +19,6 @@ func validKey(name string) bool { return name != "global" && secret.ValidName(na
 
 // Validate sorts resources deterministically, rejects conflicts, checks references and validates local domain constraints.
 func (c *Configuration) Validate() error {
-	if c.Revision <= 0 {
-		return errors.New("missing Configuration manifest with positive revision")
-	}
-
 	slices.SortFunc(c.Groups, func(a, b Group) int { return compareIdentity(a.Identity, b.Identity) })
 	slices.SortFunc(c.Secrets, func(a, b Secret) int { return compareIdentity(a.Identity, b.Identity) })
 	slices.SortFunc(c.Receivers, func(a, b Receiver) int { return compareIdentity(a.Identity, b.Identity) })
@@ -45,6 +41,14 @@ func (c *Configuration) Validate() error {
 	return validateSignals(c.Signals, groups, receivers)
 }
 
+// validateRevision accepts omitted revisions or positive integers.
+func validateRevision(revision *int64) error {
+	if revision != nil && *revision <= 0 {
+		return errors.New("metadata.revision must be positive")
+	}
+	return nil
+}
+
 // compareIdentity orders scope before resource key, independent of file order.
 func compareIdentity(a, b Identity) int {
 	return cmp.Or(cmp.Compare(a.Group, b.Group), cmp.Compare(a.Name, b.Name))
@@ -55,6 +59,10 @@ func (i Identity) key() string { return i.Group + "/" + i.Name }
 
 // checkIdentity validates scoped uniqueness and group references.
 func checkIdentity(i Identity, seen map[string]bool, groups map[string]bool) error {
+	if err := validateRevision(i.Revision); err != nil {
+		return err
+	}
+
 	if !validKey(i.Name) || (i.Group != "" && !groups[i.Group]) {
 		return errors.New("invalid resource identity or unknown group")
 	}
@@ -74,6 +82,9 @@ func validateGroups(values []Group) (map[string]bool, error) {
 	names := map[string]bool{}
 
 	for _, g := range values {
+		if err := validateRevision(g.Revision); err != nil {
+			return nil, fmt.Errorf("%s: %w", g.Origin, err)
+		}
 		name := g.Spec.Name
 		if !validGroupDefinition(g) || names[name] || groups[g.Name] {
 			return nil, fmt.Errorf("%s: invalid or duplicate group", g.Origin)

@@ -71,6 +71,16 @@ func TestDeclarativeResolvedRevision(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, 4, result.Unchanged)
 
+	// An unrelated unversioned resource can change without advancing the receiver revision.
+	same.Groups[0].Spec.Name = "Renamed infrastructure"
+	result, err = s.ReconcileConfiguration(ctx, same)
+	require.NoError(t, err)
+	assert.Equal(t, 1, result.Updated)
+	assert.Equal(t, 3, result.Unchanged)
+	result, err = s.ReconcileConfiguration(ctx, cfg)
+	require.NoError(t, err)
+	assert.Equal(t, 1, result.Updated)
+
 	writeConfigurationFixture(t, directory, "templates/title.tmpl", "Second {{ .SignalTitle }}")
 	changed, err := load()
 	require.NoError(t, err)
@@ -128,6 +138,55 @@ func TestDeclarativeResolvedRevision(t *testing.T) {
 	require.NoError(t, err)
 }
 
+func TestUnversionedReceiverPresetChanges(t *testing.T) {
+	t.Parallel()
+	s := testStore(t)
+	directory, custom := t.TempDir(), t.TempDir()
+	writeConfigurationFixture(t, custom, "webhook/default/title.tmpl", "{{ .SignalTitle }}")
+	writeConfigurationFixture(t, custom, "webhook/default/body.tmpl", `{"text": {{ .Title | json }}}`)
+	writeConfigurationPreset(t, custom, "first", "Custom preset")
+	writeConfigurationFixture(t, directory, "templates/title.tmpl", "First {{ .SignalTitle }}")
+	writeConfigurationFixture(t, directory, "receiver.yaml", `version: 1
+kind: Receiver
+metadata:
+  name: operations
+  scope: global
+spec:
+  type: webhook
+  preset: default
+  settings:
+    url: https://example.invalid/notify
+  templates:
+    title:
+      file: templates/title.tmpl
+`)
+	validator := signal.New(nil, notification.Validate, nil, testIconCatalog(t))
+	apply := func() ConfigurationResult {
+		catalog, err := presets.Load([]string{custom})
+		require.NoError(t, err)
+		cfg, err := configuration.Load(directory, catalog, validator.ValidateReceiverInput)
+		require.NoError(t, err)
+		result, err := s.ReconcileConfiguration(t.Context(), cfg)
+		require.NoError(t, err)
+		return result
+	}
+	assert.Equal(t, 1, apply().Created)
+	var id string
+	require.NoError(t, s.db.QueryRow(t.Context(), `SELECT id FROM receivers WHERE config_key='operations'`).Scan(&id))
+
+	writeConfigurationFixture(t, directory, "templates/title.tmpl", "Second {{ .SignalTitle }}")
+	assert.Equal(t, 1, apply().Updated)
+	writeConfigurationPreset(t, custom, "second", "Changed metadata")
+	assert.Equal(t, 1, apply().Updated)
+	assert.Equal(t, 1, apply().Unchanged)
+
+	var after string
+	var revision *int64
+	require.NoError(t, s.db.QueryRow(t.Context(), `SELECT id, config_revision FROM receivers WHERE config_key='operations'`).Scan(&after, &revision))
+	assert.Equal(t, id, after)
+	assert.Nil(t, revision)
+}
+
 // writeConfigurationFixture creates a resource or preset file beneath its test directory.
 func writeConfigurationFixture(t *testing.T, directory, name, content string) {
 	t.Helper()
@@ -153,10 +212,6 @@ vars:
 // adoptionConfiguration describes all existing resources through the new metadata envelope.
 func adoptionConfiguration(revision int, groupID, receiverID, signalID, url string) string {
 	return fmt.Sprintf(`version: 1
-kind: Configuration
-revision: %d
----
-version: 1
 kind: Group
 metadata:
   name: infra
@@ -179,6 +234,7 @@ kind: Receiver
 metadata:
   name: operations
   group: infra
+  revision: %d
   adopt-id: %s
 spec:
   type: webhook
@@ -199,5 +255,5 @@ spec:
   schedule:
     every: 1h
   receivers: [operations]
-`, revision, groupID, receiverID, url, signalID)
+`, groupID, revision, receiverID, url, signalID)
 }

@@ -15,11 +15,9 @@ import (
 
 // ConfigurationResult summarizes committed resource changes without revealing settings.
 type ConfigurationResult struct {
-	// Revision identifies the applied snapshot.
-	Revision int64
 	// Created counts newly provisioned resources.
 	Created int
-	// Updated counts changed or adopted resources.
+	// Updated counts changed or adopted resources, including revision-only updates.
 	Updated int
 	// Unchanged counts resources left untouched.
 	Unchanged int
@@ -34,14 +32,9 @@ func (s *Store) ReconcileConfiguration(ctx context.Context, cfg configuration.Co
 		return ConfigurationResult{}, err
 	}
 
-	digest, err := configurationDigest(cfg)
-	if err != nil {
-		return ConfigurationResult{}, err
-	}
-
-	result := ConfigurationResult{Revision: cfg.Revision}
-	err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
-		return s.reconcileConfiguration(ctx, tx, cfg, digest, &result)
+	var result ConfigurationResult
+	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		return s.reconcileConfiguration(ctx, tx, cfg, &result)
 	})
 	if err != nil {
 		var state interface{ SQLState() string }
@@ -65,19 +58,10 @@ func (s *Store) validateConfiguredReceiverPreferences(cfg configuration.Configur
 	return nil
 }
 
-// reconcileConfiguration serializes writes and commits the new revision with all resource changes.
-func (s *Store) reconcileConfiguration(ctx context.Context, tx pgx.Tx, cfg configuration.Configuration, digest []byte, result *ConfigurationResult) error {
+// reconcileConfiguration serializes all resource changes in a single transaction.
+func (s *Store) reconcileConfiguration(ctx context.Context, tx pgx.Tx, cfg configuration.Configuration, result *ConfigurationResult) error {
 	if err := lockOrganization(ctx, tx); err != nil {
 		return err
-	}
-
-	apply, err := s.checkConfigurationRevision(ctx, tx, cfg.Revision, digest)
-	if err != nil {
-		return err
-	}
-	if !apply {
-		result.Unchanged = len(cfg.Groups) + len(cfg.Secrets) + len(cfg.Receivers) + len(cfg.Signals)
-		return nil
 	}
 
 	r := configurationReconciler{
@@ -87,41 +71,7 @@ func (s *Store) reconcileConfiguration(ctx context.Context, tx pgx.Tx, cfg confi
 		receivers: map[string]string{},
 		result:    result,
 	}
-	if err := r.apply(ctx, cfg); err != nil {
-		return err
-	}
-
-	_, err = tx.Exec(ctx, `
-INSERT INTO configuration_revision (singleton, revision, digest) VALUES (true, $1, $2)
-ON CONFLICT (singleton) DO UPDATE SET revision = EXCLUDED.revision, digest = EXCLUDED.digest
-`, cfg.Revision, s.sealConfigurationDigest("revision", digest))
-
-	return err
-}
-
-// checkConfigurationRevision rejects stale revisions and conflicting snapshots at the same revision.
-func (s *Store) checkConfigurationRevision(ctx context.Context, tx pgx.Tx, revision int64, digest []byte) (bool, error) {
-	var previous int64
-	var sealed []byte
-	err := tx.QueryRow(ctx, `SELECT revision, digest FROM configuration_revision WHERE singleton`).Scan(&previous, &sealed)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return true, nil
-	}
-	if err != nil {
-		return false, err
-	}
-
-	if revision < previous {
-		return false, &configurationConflict{fmt.Sprintf("configuration revision %d is older than applied revision %d", revision, previous)}
-	}
-	if revision > previous {
-		return true, nil
-	}
-	if !s.matchesConfigurationDigest("revision", sealed, digest) {
-		return false, &configurationConflict{"configuration changed without increasing its revision"}
-	}
-
-	return false, nil
+	return r.apply(ctx, cfg)
 }
 
 // configurationDigest fingerprints typed desired settings independently of file placement.
@@ -161,11 +111,11 @@ type configurationReconciler struct {
 	groups map[string]string
 	// receivers maps scoped receiver keys to immutable receiver IDs.
 	receivers map[string]string
-	// result accumulates changes committed together with the revision.
+	// result accumulates changes committed in this transaction.
 	result *ConfigurationResult
 }
 
-// apply reconciles resources in dependency order after the revision check.
+// apply reconciles resources in dependency order with per-resource revision checks.
 func (r configurationReconciler) apply(ctx context.Context, cfg configuration.Configuration) error {
 	for _, v := range cfg.Groups {
 		if err := r.group(ctx, v); err != nil {
@@ -232,18 +182,20 @@ type configurationConflict struct {
 // Error returns the safe ownership diagnostic.
 func (e *configurationConflict) Error() string { return e.message }
 
-// managedIdentity is the existing immutable ID and encrypted desired-state fingerprint.
+// managedIdentity is the existing immutable ID, revision and encrypted desired-state fingerprint.
 type managedIdentity struct {
 	// id identifies the existing row, or is empty for creation.
 	id string
 	// digest records the previously applied definition.
 	digest []byte
+	// revision protects previously versioned resources from stale definitions.
+	revision *int64
 }
 
 // resolveManaged finds a managed resource or verifies explicit adoption within the same scope.
 func resolveManaged(ctx context.Context, tx pgx.Tx, lookup, adoptLookup, groupID string, i configuration.Identity) (managedIdentity, error) {
 	var current managedIdentity
-	err := tx.QueryRow(ctx, lookup, groupID, i.Name).Scan(&current.id, &current.digest)
+	err := tx.QueryRow(ctx, lookup, groupID, i.Name).Scan(&current.id, &current.digest, &current.revision)
 	if err == nil {
 		if i.AdoptID != "" && i.AdoptID != current.id {
 			return managedIdentity{}, &configurationConflict{"adopt-id does not match the managed resource"}
@@ -266,22 +218,45 @@ func resolveManaged(ctx context.Context, tx pgx.Tx, lookup, adoptLookup, groupID
 	return current, err
 }
 
-// unchanged compares a resource's encrypted fingerprint and counts a true no-op.
-func (r configurationReconciler) unchanged(kind string, current managedIdentity, digest []byte) bool {
-	identity := kind + "/" + current.id
-	if current.id == "" || !r.store.matchesConfigurationDigest(identity, current.digest, digest) {
-		return false
+// checkResourceRevision rejects stale definitions and prevents disabling revision protection by omission.
+func checkResourceRevision(previous, next *int64, identical bool) error {
+	if previous == nil {
+		return nil
+	}
+	if next == nil {
+		return &configurationConflict{"metadata.revision is required for an already versioned resource"}
+	}
+	if *next < *previous {
+		return &configurationConflict{fmt.Sprintf("resource revision %d is older than applied revision %d", *next, *previous)}
+	}
+	if *next == *previous && !identical {
+		return &configurationConflict{"resource changed without increasing its revision"}
+	}
+	return nil
+}
+
+// skipUnchanged checks revision protection and records revision-only updates without rewriting settings.
+func (r configurationReconciler) skipUnchanged(ctx context.Context, query, kind string, current managedIdentity, identity configuration.Identity, digest []byte) (bool, error) {
+	identical := current.id != "" && r.store.matchesConfigurationDigest(kind+"/"+current.id, current.digest, digest)
+	if err := checkResourceRevision(current.revision, identity.Revision, identical); err != nil {
+		return false, err
+	}
+	if !identical {
+		return false, nil
+	}
+
+	if identity.Revision != nil && (current.revision == nil || *identity.Revision > *current.revision) {
+		return true, r.mark(ctx, query, kind, current.id, identity, false, digest)
 	}
 
 	r.result.Unchanged++
-
-	return true
+	return true, nil
 }
 
-// mark persists ownership and records the action after a resource write.
-func (r configurationReconciler) mark(ctx context.Context, query, kind, id, key string, created bool, digest []byte) error {
+// mark persists ownership, revision and fingerprint and records the action after a resource write.
+func (r configurationReconciler) mark(ctx context.Context, query, kind, id string, identity configuration.Identity, created bool, digest []byte) error {
 	sealed := r.store.sealConfigurationDigest(kind+"/"+id, digest)
-	if _, err := r.tx.Exec(ctx, query, id, key, sealed); err != nil {
+	if _, err := r.tx.Exec(ctx, query, id, identity.Name, sealed, identity.Revision); err != nil {
 		return err
 	}
 
@@ -291,6 +266,5 @@ func (r configurationReconciler) mark(ctx context.Context, query, kind, id, key 
 	}
 
 	r.result.Updated++
-
 	return nil
 }

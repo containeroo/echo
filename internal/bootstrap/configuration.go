@@ -67,7 +67,6 @@ func (i *Infrastructure) applyConfiguration(ctx context.Context, directory strin
 
 	logger.Info("resource configuration applied",
 		"event", "configuration_applied",
-		"revision", result.Revision,
 		"created", result.Created,
 		"updated", result.Updated,
 		"unchanged", result.Unchanged,

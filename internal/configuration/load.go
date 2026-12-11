@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"math"
 	"os"
 	"path"
 	"strings"
@@ -37,8 +38,6 @@ type document struct {
 	Kind string `yaml:"kind"`
 	// Metadata contains the resource identity and adoption fields.
 	Metadata yaml.Node `yaml:"metadata"`
-	// Revision is used only by the Configuration manifest.
-	Revision int64 `yaml:"revision"`
 	// Spec is decoded strictly into the selected concrete model.
 	Spec yaml.Node `yaml:"spec"`
 }
@@ -59,6 +58,8 @@ type metadata struct {
 	Scope string `yaml:"scope"`
 	// AdoptID selects an existing resource by its immutable ID.
 	AdoptID string `yaml:"adopt-id"`
+	// Revision optionally protects this resource from stale configurations.
+	Revision *int64 `yaml:"revision"`
 	// Adopt permits adoption of a secret by name.
 	Adopt bool `yaml:"adopt"`
 }
@@ -81,7 +82,7 @@ func Load(directory string, catalog presets.Catalog, validate func(signal.Receiv
 	}
 	defer root.Close() //nolint:errcheck
 
-	// A ConfigMap volume swaps ..data atomically. Pin that directory so the revision and resources come from one projection.
+	// A ConfigMap volume swaps ..data atomically. Pin that directory so resources and templates come from one projection.
 	snapshot, err := projectedSnapshot(root)
 	if err != nil {
 		return Configuration{}, err
@@ -318,16 +319,15 @@ func (r *snapshotReader) add(c *Configuration, d document, origin string) error 
 		return fmt.Errorf("unsupported configuration version; expected %d", schemaVersion)
 	}
 
-	if d.Kind == "Configuration" {
-		return c.addManifest(d)
-	}
-
 	var m metadata
 	if err := decodeSpec(d.Metadata, &m); err != nil {
 		return errors.New("invalid metadata, unknown field or duplicate key")
 	}
-	if d.Revision != 0 || !validKey(m.Name) {
-		return errors.New("resource requires a valid metadata.name and no revision")
+	if !validRevisionNode(d.Metadata) {
+		return errors.New("metadata.revision must be a positive integer")
+	}
+	if !validKey(m.Name) {
+		return errors.New("resource requires a valid metadata.name")
 	}
 
 	if err := validateEnvelope(d.Kind, m); err != nil {
@@ -335,10 +335,11 @@ func (r *snapshotReader) add(c *Configuration, d document, origin string) error 
 	}
 
 	id := Identity{
-		Name:    m.Name,
-		Group:   m.Group,
-		AdoptID: m.AdoptID,
-		Origin:  origin,
+		Name:     m.Name,
+		Group:    m.Group,
+		AdoptID:  m.AdoptID,
+		Revision: m.Revision,
+		Origin:   origin,
 	}
 
 	switch d.Kind {
@@ -386,20 +387,28 @@ func decodeGroupSpec(node yaml.Node, name string) (GroupSpec, error) {
 	return GroupSpec{Name: displayTitle(node, input.Title, name)}, nil
 }
 
-// addManifest accepts exactly one positive revision for the whole directory.
-func (c *Configuration) addManifest(d document) error {
-	if c.Revision != 0 || !validManifest(d) {
-		return errors.New("expected exactly one Configuration manifest with a positive revision and no resource fields")
+// validRevisionNode rejects coercion of fractional, boolean or string YAML values into integer revisions.
+func validRevisionNode(node yaml.Node) bool {
+	for i := 0; i < len(node.Content); i += 2 {
+		if node.Content[i].Value != "revision" {
+			continue
+		}
+
+		var value any
+		if err := node.Content[i+1].Load(&value); err != nil {
+			return false
+		}
+
+		switch revision := value.(type) {
+		case nil, int, int64:
+			return true
+		case uint64:
+			return revision <= math.MaxInt64
+		default:
+			return false
+		}
 	}
-
-	c.Revision = d.Revision
-
-	return nil
-}
-
-// validManifest accepts a positive revision without resource-specific fields.
-func validManifest(d document) bool {
-	return d.Revision > 0 && d.Metadata.Kind == 0 && d.Spec.Kind == 0
+	return true
 }
 
 // validateEnvelope prevents ambiguous or inappropriate resource scope and adoption fields.

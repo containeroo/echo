@@ -64,7 +64,7 @@ func TestSharedSignalMutationSchedule(t *testing.T) {
 		t.Parallel()
 
 		s := testStore(t)
-		cfg := resourceConfiguration(1)
+		cfg := resourceConfiguration()
 		cfg.Signals[0].Spec.Schedule = configuration.Schedule{Cron: "0 2 * * *", Timezone: "UTC"}
 		_, err := s.ReconcileConfiguration(t.Context(), cfg)
 		require.NoError(t, err)
@@ -79,7 +79,7 @@ func TestSharedSignalMutationSchedule(t *testing.T) {
 		assertMutationCronDue(t, s, ctx, m.ID, m.Schedule)
 
 		original := setMutationCronDue(t, s, ctx, m.ID)
-		cfg.Revision++
+
 		cfg.Signals[0].Spec.Title = "Renamed backup"
 		_, err = s.ReconcileConfiguration(t.Context(), cfg)
 		require.NoError(t, err)
@@ -87,7 +87,6 @@ func TestSharedSignalMutationSchedule(t *testing.T) {
 		require.NotNil(t, due)
 		assert.True(t, original.Equal(*due))
 
-		cfg.Revision++
 		cfg.Signals[0].Spec.Schedule.Cron = "30 3 * * *"
 		_, err = s.ReconcileConfiguration(t.Context(), cfg)
 		require.NoError(t, err)
@@ -95,7 +94,6 @@ func TestSharedSignalMutationSchedule(t *testing.T) {
 		require.NoError(t, err)
 		assertMutationCronDue(t, s, ctx, m.ID, m.Schedule)
 
-		cfg.Revision++
 		cfg.Signals[0].Spec.Schedule = configuration.Schedule{Every: "1h"}
 		_, err = s.ReconcileConfiguration(t.Context(), cfg)
 		require.NoError(t, err)
@@ -138,7 +136,7 @@ func TestSharedResourceMutationAdoption(t *testing.T) {
 		DisabledReceivers: []string{r.ID},
 	})
 
-	cfg := resourceConfiguration(1)
+	cfg := resourceConfiguration()
 	cfg.Groups[0].AdoptID = id
 	cfg.Secrets[0].Adopt = true
 	cfg.Receivers[0].AdoptID = r.ID
@@ -253,7 +251,7 @@ func TestSharedConfigurationMutationAssignments(t *testing.T) {
 	t.Parallel()
 
 	s := testStore(t)
-	cfg := resourceConfiguration(1)
+	cfg := resourceConfiguration()
 	cfg.Receivers[0].Spec.Settings.URL = "https://example.invalid/notify"
 	_, err := s.ReconcileConfiguration(t.Context(), cfg)
 	require.NoError(t, err)
@@ -271,7 +269,6 @@ func TestSharedConfigurationMutationAssignments(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, claim)
 
-	cfg.Revision++
 	cfg.Signals[0].Spec.Receivers = nil
 	_, err = s.ReconcileConfiguration(ctx, cfg)
 	require.NoError(t, err)
@@ -291,7 +288,6 @@ SELECT (SELECT count(*) FROM deliveries),
 	assert.Zero(t, pending)
 	assert.Equal(t, 1, cancelled)
 
-	cfg.Revision++
 	cfg.Signals[0].Spec.Receivers = []string{"operations"}
 	_, err = s.ReconcileConfiguration(ctx, cfg)
 	require.NoError(t, err)

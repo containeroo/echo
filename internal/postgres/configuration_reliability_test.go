@@ -117,10 +117,6 @@ func TestConfigurationReloadDuringExecution(t *testing.T) {
 func loadExecutionConfiguration(t *testing.T, directory string, revision int, title, runtime, warning, heartbeat, progress string) configuration.Configuration {
 	t.Helper()
 	body := fmt.Sprintf(`version: 1
-kind: Configuration
-revision: %d
----
-version: 1
 kind: Group
 metadata:
   name: infra
@@ -144,6 +140,7 @@ kind: Signal
 metadata:
   name: backup
   group: infra
+  revision: %d
 spec:
   title: %q
   ping-alias: backup

@@ -15,9 +15,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// manifestYAML defines the manifest document used by the loader tests.
-const manifestYAML = "version: 1\nkind: Configuration\nrevision: 1\n"
-
 // groupYAML defines the group document used by the loader tests.
 const groupYAML = "version: 1\nkind: Group\nmetadata:\n  name: infra\nspec:\n  title: Infrastructure\n"
 
@@ -91,9 +88,8 @@ func TestLoad(t *testing.T) {
 	t.Run("loads recursive files and multiple documents independently of order", func(t *testing.T) {
 		t.Parallel()
 		dir := t.TempDir()
-		writeResource(t, dir, "a/signals.yml", signalYAML)
-		writeResource(t, dir, "b/receivers.yaml", receiverYAML)
-		writeResource(t, dir, "z/groups.yaml", manifestYAML+"---\n"+groupYAML)
+		writeResource(t, dir, "a/resources.yml", signalYAML+"---\n"+receiverYAML)
+		writeResource(t, dir, "z/groups.yaml", groupYAML)
 		writeResource(t, dir, "README.txt", "not YAML")
 		writeResource(t, dir, ".ignored/broken.yaml", "broken")
 		cfg, err := loadTestConfiguration(t, dir, nil)
@@ -101,7 +97,7 @@ func TestLoad(t *testing.T) {
 		require.Len(t, cfg.Groups, 1)
 		require.Len(t, cfg.Receivers, 1)
 		require.Len(t, cfg.Signals, 1)
-		assert.Equal(t, int64(1), cfg.Revision)
+		assert.Nil(t, cfg.Groups[0].Revision)
 		assert.Equal(t, "Infrastructure", cfg.Groups[0].Spec.Name)
 		assert.Equal(t, "Operations", cfg.Receivers[0].Spec.Name)
 		assert.Equal(t, "Backup", cfg.Signals[0].Spec.Title)
@@ -118,32 +114,37 @@ func TestLoad(t *testing.T) {
 	t.Run("pins a Kubernetes projected volume", func(t *testing.T) {
 		t.Parallel()
 		dir := t.TempDir()
-		writeResource(t, dir, "..old/resources.yaml", manifestYAML+"---\n"+groupYAML)
-		writeResource(t, dir, "..new/resources.yaml", strings.Replace(manifestYAML, "revision: 1", "revision: 2", 1)+"---\n"+groupYAML)
+		writeResource(t, dir, "..old/resources.yaml", groupYAML)
+		writeResource(t, dir, "..new/resources.yaml", strings.Replace(groupYAML, "name: infra", "name: infra\n  revision: 2", 1))
 		require.NoError(t, os.Symlink("..new", filepath.Join(dir, "..data")))
 		require.NoError(t, os.Symlink("..data/resources.yaml", filepath.Join(dir, "resources.yaml")))
 		cfg, err := loadTestConfiguration(t, dir, nil)
 		require.NoError(t, err)
-		assert.Equal(t, int64(2), cfg.Revision)
 		require.Len(t, cfg.Groups, 1)
+		require.NotNil(t, cfg.Groups[0].Revision)
+		assert.Equal(t, int64(2), *cfg.Groups[0].Revision)
 	})
 	t.Run("rejects out-of-root YAML symlinks", func(t *testing.T) {
 		t.Parallel()
 		dir, outside := t.TempDir(), t.TempDir()
-		writeResource(t, outside, "outside.yaml", manifestYAML)
+		writeResource(t, outside, "outside.yaml", groupYAML)
 		require.NoError(t, os.Symlink(filepath.Join(outside, "outside.yaml"), filepath.Join(dir, "outside.yaml")))
 		_, err := loadTestConfiguration(t, dir, nil)
 		require.ErrorContains(t, err, "outside.yaml")
 	})
-	t.Run("requires a manifest", func(t *testing.T) {
+	t.Run("accepts an empty directory without pruning", func(t *testing.T) {
 		t.Parallel()
-		_, err := loadTestConfiguration(t, t.TempDir(), nil)
-		require.ErrorContains(t, err, "manifest")
+		cfg, err := loadTestConfiguration(t, t.TempDir(), nil)
+		require.NoError(t, err)
+		assert.Empty(t, cfg.Groups)
+		assert.Empty(t, cfg.Secrets)
+		assert.Empty(t, cfg.Receivers)
+		assert.Empty(t, cfg.Signals)
 	})
 	t.Run("rejects duplicate resource identities across files", func(t *testing.T) {
 		t.Parallel()
 		dir := t.TempDir()
-		writeResource(t, dir, "a.yaml", manifestYAML+"---\n"+groupYAML)
+		writeResource(t, dir, "a.yaml", groupYAML)
 		writeResource(t, dir, "b.yaml", groupYAML)
 		_, err := loadTestConfiguration(t, dir, nil)
 		require.ErrorContains(t, err, "duplicate group")
@@ -151,29 +152,29 @@ func TestLoad(t *testing.T) {
 	t.Run("rejects unknown nested fields without logging values", func(t *testing.T) {
 		t.Parallel()
 		dir := t.TempDir()
-		writeResource(t, dir, "resources.yaml", manifestYAML+"---\n"+groupYAML+"  typo: very-private-value\n")
+		writeResource(t, dir, "resources.yaml", groupYAML+"  typo: very-private-value\n")
 		_, err := loadTestConfiguration(t, dir, nil)
-		require.ErrorContains(t, err, "document 2")
+		require.ErrorContains(t, err, "document 1")
 		assert.NotContains(t, err.Error(), "very-private-value")
 	})
 	t.Run("rejects duplicate keys", func(t *testing.T) {
 		t.Parallel()
 		dir := t.TempDir()
-		writeResource(t, dir, "resources.yaml", manifestYAML+"---\n"+groupYAML+"  title: Other\n")
+		writeResource(t, dir, "resources.yaml", groupYAML+"  title: Other\n")
 		_, err := loadTestConfiguration(t, dir, nil)
-		require.ErrorContains(t, err, "document 2")
+		require.ErrorContains(t, err, "document 1")
 	})
 	t.Run("rejects unknown receiver references", func(t *testing.T) {
 		t.Parallel()
 		dir := t.TempDir()
-		writeResource(t, dir, "resources.yaml", manifestYAML+"---\n"+groupYAML+"---\n"+signalYAML)
+		writeResource(t, dir, "resources.yaml", groupYAML+"---\n"+signalYAML)
 		_, err := loadTestConfiguration(t, dir, nil)
 		require.ErrorContains(t, err, "unknown or duplicate receiver reference")
 	})
 	t.Run("rejects invalid execution limits", func(t *testing.T) {
 		t.Parallel()
 		dir := t.TempDir()
-		writeResource(t, dir, "resources.yaml", manifestYAML+"---\n"+groupYAML+"---\n"+receiverYAML+"---\n"+strings.Replace(signalYAML, "runtime-warning: 30m", "runtime-warning: 3h", 1))
+		writeResource(t, dir, "resources.yaml", groupYAML+"---\n"+receiverYAML+"---\n"+strings.Replace(signalYAML, "runtime-warning: 30m", "runtime-warning: 3h", 1))
 		_, err := loadTestConfiguration(t, dir, nil)
 		require.ErrorContains(t, err, "Runtime warning")
 	})
@@ -181,8 +182,7 @@ func TestLoad(t *testing.T) {
 		t.Parallel()
 
 		dir := t.TempDir()
-		writeResource(t, dir, "resources.yaml", manifestYAML+`---
-version: 1
+		writeResource(t, dir, "resources.yaml", `version: 1
 kind: Secret
 metadata:
   name: token
@@ -202,8 +202,7 @@ spec:
 		t.Parallel()
 
 		dir := t.TempDir()
-		writeResource(t, dir, "resources.yaml", manifestYAML+`---
-version: 1
+		writeResource(t, dir, "resources.yaml", `version: 1
 kind: Secret
 metadata:
   name: token
@@ -220,8 +219,7 @@ spec:
 	t.Run("rejects plaintext secret sources", func(t *testing.T) {
 		t.Parallel()
 		dir := t.TempDir()
-		writeResource(t, dir, "resources.yaml", manifestYAML+`---
-version: 1
+		writeResource(t, dir, "resources.yaml", `version: 1
 kind: Secret
 metadata:
   name: token
@@ -238,7 +236,7 @@ spec:
 func TestPingTokenBinding(t *testing.T) {
 	t.Setenv("BACKUP_PING_TOKEN", strings.Repeat("a", 32))
 	dir := t.TempDir()
-	writeResource(t, dir, "resources.yaml", manifestYAML+"---\n"+groupYAML+"---\n"+receiverYAML+"---\n"+signalYAML+`  ping-token:
+	writeResource(t, dir, "resources.yaml", groupYAML+"---\n"+receiverYAML+"---\n"+signalYAML+`  ping-token:
     source: env
     binding: BACKUP_PING_TOKEN
 `)
@@ -263,8 +261,7 @@ func TestResourceMetadata(t *testing.T) {
 	t.Run("defaults titles without creating a ping alias", func(t *testing.T) {
 		t.Parallel()
 		dir := t.TempDir()
-		writeResource(t, dir, "resources.yaml", manifestYAML+`---
-version: 1
+		writeResource(t, dir, "resources.yaml", `version: 1
 kind: Group
 metadata:
   name: infra
@@ -321,7 +318,7 @@ spec:
 			groupYAML + "---\n" + receiverYAML + "---\n" + strings.Replace(signalYAML, "title: Backup", "title: ''", 1),
 		} {
 			dir := t.TempDir()
-			writeResource(t, dir, "resources.yaml", manifestYAML+"---\n"+resource)
+			writeResource(t, dir, "resources.yaml", resource)
 			_, err := loadTestConfiguration(t, dir, nil)
 			require.Error(t, err)
 		}
@@ -342,9 +339,79 @@ spec:
 			"version: 1\nkind: Group\nname: legacy\nspec:\n  title: Legacy\n",
 		} {
 			dir := t.TempDir()
-			writeResource(t, dir, "resources.yaml", manifestYAML+"---\n"+resource)
+			writeResource(t, dir, "resources.yaml", resource)
 			_, err := loadTestConfiguration(t, dir, nil)
 			require.Error(t, err)
 		}
+	})
+}
+
+func TestResourceRevisionMetadata(t *testing.T) {
+	t.Parallel()
+	t.Run("accepts independently versioned resources", func(t *testing.T) {
+		t.Parallel()
+		dir := t.TempDir()
+		writeResource(t, dir, "groups.yaml", strings.Replace(groupYAML, "name: infra", "name: infra\n  revision: 1", 1))
+		writeResource(t, dir, "receivers.yaml", strings.Replace(receiverYAML, "name: operations", "name: operations\n  revision: 2", 1))
+		writeResource(t, dir, "signals.yaml", strings.Replace(signalYAML, "name: backup", "name: backup\n  revision: 3", 1))
+		writeResource(t, dir, "secrets.yaml", `version: 1
+kind: Secret
+metadata:
+  name: token
+  scope: global
+  revision: 4
+spec:
+  source: env
+  binding: WEBHOOK_TOKEN
+`)
+		cfg, err := loadTestConfiguration(t, dir, nil)
+		require.NoError(t, err)
+		require.NotNil(t, cfg.Groups[0].Revision)
+		require.NotNil(t, cfg.Receivers[0].Revision)
+		require.NotNil(t, cfg.Signals[0].Revision)
+		require.NotNil(t, cfg.Secrets[0].Revision)
+		assert.Equal(t, int64(1), *cfg.Groups[0].Revision)
+		assert.Equal(t, int64(2), *cfg.Receivers[0].Revision)
+		assert.Equal(t, int64(3), *cfg.Signals[0].Revision)
+		assert.Equal(t, int64(4), *cfg.Secrets[0].Revision)
+	})
+	t.Run("null is equivalent to omission", func(t *testing.T) {
+		t.Parallel()
+		dir := t.TempDir()
+		writeResource(t, dir, "groups.yaml", strings.Replace(groupYAML, "name: infra", "name: infra\n  revision: null", 1))
+		cfg, err := loadTestConfiguration(t, dir, nil)
+		require.NoError(t, err)
+		require.Len(t, cfg.Groups, 1)
+		assert.Nil(t, cfg.Groups[0].Revision)
+	})
+
+	t.Run("accepts largest signed revision", func(t *testing.T) {
+		t.Parallel()
+		dir := t.TempDir()
+		writeResource(t, dir, "groups.yaml", strings.Replace(groupYAML, "name: infra", "name: infra\n  revision: 9223372036854775807", 1))
+		cfg, err := loadTestConfiguration(t, dir, nil)
+		require.NoError(t, err)
+		require.Len(t, cfg.Groups, 1)
+		require.NotNil(t, cfg.Groups[0].Revision)
+		assert.Equal(t, int64(9223372036854775807), *cfg.Groups[0].Revision)
+	})
+
+	t.Run("rejects invalid revisions", func(t *testing.T) {
+		t.Parallel()
+		for _, value := range []string{"0", "-1", "1.0", "1.5", "1e0", "true", "'1'", "'null'", "invalid", "[]", "{}", "9223372036854775808"} {
+			t.Run(value, func(t *testing.T) {
+				dir := t.TempDir()
+				writeResource(t, dir, "groups.yaml", strings.Replace(groupYAML, "name: infra", "name: infra\n  revision: "+value, 1))
+				_, err := loadTestConfiguration(t, dir, nil)
+				require.Error(t, err)
+			})
+		}
+	})
+	t.Run("rejects obsolete global revision documents", func(t *testing.T) {
+		t.Parallel()
+		dir := t.TempDir()
+		writeResource(t, dir, "configuration.yaml", "version: 1\nkind: Configuration\nrevision: 1\n")
+		_, err := loadTestConfiguration(t, dir, nil)
+		require.Error(t, err)
 	})
 }

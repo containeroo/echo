@@ -11,7 +11,7 @@ import (
 // group reconciles a display name without changing the group's existing UUID or browser slug.
 func (r configurationReconciler) group(ctx context.Context, v configuration.Group) error {
 	current, err := resolveManaged(ctx, r.tx,
-		`SELECT id,config_digest FROM groups WHERE $1::text = '' AND config_key=$2`,
+		`SELECT id,config_digest,config_revision FROM groups WHERE $1::text = '' AND config_key=$2`,
 		`SELECT id FROM groups WHERE $1::text = '' AND id=$2 AND config_key IS NULL`, "", v.Identity)
 	if err != nil {
 		return err
@@ -22,7 +22,12 @@ func (r configurationReconciler) group(ctx context.Context, v configuration.Grou
 		return err
 	}
 
-	if r.unchanged("group", current, digest) {
+	const markSQL = `UPDATE groups SET config_key=$2,config_digest=$3,config_revision=$4 WHERE id=$1`
+	skip, err := r.skipUnchanged(ctx, markSQL, "group", current, v.Identity, digest)
+	if err != nil {
+		return err
+	}
+	if skip {
 		r.groups[v.Name] = current.id
 		return nil
 	}
@@ -35,7 +40,7 @@ func (r configurationReconciler) group(ctx context.Context, v configuration.Grou
 
 	r.groups[v.Name] = id
 
-	return r.mark(ctx, `UPDATE groups SET config_key=$2,config_digest=$3 WHERE id=$1`, "group", id, v.Name, created, digest)
+	return r.mark(ctx, markSQL, "group", id, v.Identity, created, digest)
 }
 
 // secret reconciles a named external credential binding without resolving or storing its plaintext.
@@ -55,7 +60,12 @@ func (r configurationReconciler) secret(ctx context.Context, v configuration.Sec
 		return err
 	}
 
-	if r.unchanged("secret", current, digest) {
+	const markSQL = `UPDATE secrets SET config_key=$2,config_digest=$3,config_revision=$4 WHERE id=$1`
+	skip, err := r.skipUnchanged(ctx, markSQL, "secret", current, v.Identity, digest)
+	if err != nil {
+		return err
+	}
+	if skip {
 		return nil
 	}
 
@@ -65,7 +75,7 @@ func (r configurationReconciler) secret(ctx context.Context, v configuration.Sec
 		return err
 	}
 
-	return r.mark(ctx, `UPDATE secrets SET config_key=$2,config_digest=$3 WHERE id=$1`, "secret", id, v.Name, created, digest)
+	return r.mark(ctx, markSQL, "secret", id, v.Identity, created, digest)
 }
 
 // resolveSecret finds the scoped credential and checks explicit adoption before returning its identity.
@@ -73,10 +83,10 @@ func (r configurationReconciler) resolveSecret(ctx context.Context, groupID stri
 	var current managedIdentity
 	var key *string
 	err := r.tx.QueryRow(ctx, `
-SELECT id, config_key, config_digest
+SELECT id, config_key, config_digest, config_revision
 FROM secrets
 WHERE group_id IS NOT DISTINCT FROM nullif($1,'') AND name=$2
-`, groupID, v.Name).Scan(&current.id, &key, &current.digest)
+`, groupID, v.Name).Scan(&current.id, &key, &current.digest, &current.revision)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return managedIdentity{}, nil
 	}
@@ -98,7 +108,7 @@ WHERE group_id IS NOT DISTINCT FROM nullif($1,'') AND name=$2
 func (r configurationReconciler) receiver(ctx context.Context, v configuration.Receiver) error {
 	groupID := r.groups[v.Group]
 	current, err := resolveManaged(ctx, r.tx,
-		`SELECT id,config_digest FROM receivers WHERE group_id IS NOT DISTINCT FROM nullif($1,'') AND config_key=$2`,
+		`SELECT id,config_digest,config_revision FROM receivers WHERE group_id IS NOT DISTINCT FROM nullif($1,'') AND config_key=$2`,
 		`SELECT id FROM receivers WHERE group_id IS NOT DISTINCT FROM nullif($1,'') AND id=$2 AND config_key IS NULL`, groupID, v.Identity)
 	if err != nil {
 		return err
@@ -109,7 +119,12 @@ func (r configurationReconciler) receiver(ctx context.Context, v configuration.R
 		return err
 	}
 
-	if r.unchanged("receiver", current, digest) {
+	const markSQL = `UPDATE receivers SET config_key=$2,config_digest=$3,config_revision=$4 WHERE id=$1`
+	skip, err := r.skipUnchanged(ctx, markSQL, "receiver", current, v.Identity, digest)
+	if err != nil {
+		return err
+	}
+	if skip {
 		r.receivers[v.Group+"/"+v.Name] = current.id
 		return nil
 	}
@@ -124,14 +139,14 @@ func (r configurationReconciler) receiver(ctx context.Context, v configuration.R
 
 	r.receivers[v.Group+"/"+v.Name] = id
 
-	return r.mark(ctx, `UPDATE receivers SET config_key=$2,config_digest=$3 WHERE id=$1`, "receiver", id, v.Name, created, digest)
+	return r.mark(ctx, markSQL, "receiver", id, v.Identity, created, digest)
 }
 
 // signal reconciles desired settings while preserving operational state and muted assignments.
 func (r configurationReconciler) signal(ctx context.Context, v configuration.Signal) error {
 	groupID := r.groups[v.Group]
 	current, err := resolveManaged(ctx, r.tx,
-		`SELECT id,config_digest FROM signals WHERE group_id=$1 AND config_key=$2`,
+		`SELECT id,config_digest,config_revision FROM signals WHERE group_id=$1 AND config_key=$2`,
 		`SELECT id FROM signals WHERE group_id=$1 AND id=$2 AND config_key IS NULL`, groupID, v.Identity)
 	if err != nil {
 		return err
@@ -164,7 +179,12 @@ func (r configurationReconciler) signal(ctx context.Context, v configuration.Sig
 		return err
 	}
 
-	if r.unchanged("signal", current, digest) {
+	const markSQL = `UPDATE signals SET config_key=$2,config_digest=$3,config_revision=$4 WHERE id=$1`
+	skip, err := r.skipUnchanged(ctx, markSQL, "signal", current, v.Identity, digest)
+	if err != nil {
+		return err
+	}
+	if skip {
 		return nil
 	}
 
@@ -174,7 +194,7 @@ func (r configurationReconciler) signal(ctx context.Context, v configuration.Sig
 		return err
 	}
 
-	return r.mark(ctx, `UPDATE signals SET config_key=$2,config_digest=$3 WHERE id=$1`, "signal", id, v.Name, created, digest)
+	return r.mark(ctx, markSQL, "signal", id, v.Identity, created, digest)
 }
 
 // resolveReceiverAssignments translates configuration keys to immutable receiver IDs.

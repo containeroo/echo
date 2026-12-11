@@ -40,6 +40,44 @@ INSERT INTO groups (id, name) VALUES
 		require.NoError(t, s.Migrate(ctx, slog.Default()))
 	})
 
+	t.Run("resource revisions preserve existing managed resources", func(t *testing.T) {
+		t.Parallel()
+		s := testStore(t)
+		ctx := t.Context()
+		cfg := resourceConfiguration()
+		result, err := s.ReconcileConfiguration(ctx, cfg)
+		require.NoError(t, err)
+		assert.Equal(t, 4, result.Created)
+
+		// Recreate the schema before migration 014 without changing ownership or fingerprints.
+		_, err = s.db.Exec(ctx, `
+ALTER TABLE groups DROP COLUMN config_revision;
+ALTER TABLE secrets DROP COLUMN config_revision;
+ALTER TABLE receivers DROP COLUMN config_revision;
+ALTER TABLE signals DROP COLUMN config_revision;
+CREATE TABLE configuration_revision (
+    singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
+    revision bigint NOT NULL CHECK (revision > 0),
+    digest bytea NOT NULL
+);
+INSERT INTO configuration_revision (revision, digest) VALUES (7, decode('00', 'hex'));
+DELETE FROM echo_schema_migrations WHERE version = 14;
+`)
+		require.NoError(t, err)
+		require.NoError(t, s.Migrate(ctx, slog.Default()))
+		result, err = s.ReconcileConfiguration(ctx, cfg)
+		require.NoError(t, err)
+		assert.Equal(t, 4, result.Unchanged)
+
+		var oldTable *string
+		require.NoError(t, s.db.QueryRow(ctx, `SELECT to_regclass('configuration_revision')::text`).Scan(&oldTable))
+		assert.Nil(t, oldTable)
+		var revision *int64
+		require.NoError(t, s.db.QueryRow(ctx, `SELECT config_revision FROM groups WHERE config_key='infra'`).Scan(&revision))
+		assert.Nil(t, revision)
+		createGroup(t, s, "Unmanaged group")
+	})
+
 	t.Run("fresh schema is idempotent and bound to the encryption key", func(t *testing.T) {
 		t.Parallel()
 

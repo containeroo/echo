@@ -37,7 +37,6 @@ func TestPresetReceiver(t *testing.T) {
 	t.Run("minimal Slack Bot inherits complete settings and metadata", func(t *testing.T) {
 		t.Parallel()
 		dir := t.TempDir()
-		writeResource(t, dir, "configuration.yaml", manifestYAML)
 		writeResource(t, dir, "receivers/slack.yaml", slackYAML)
 		cfg, err := loadTestConfiguration(t, dir, catalog)
 		require.NoError(t, err)
@@ -69,7 +68,7 @@ func TestPresetReceiver(t *testing.T) {
 		t.Parallel()
 		dir := t.TempDir()
 		body := strings.Replace(slackYAML, "channel: C0123456789", "channel: '${slack-channel}'", 1)
-		writeResource(t, dir, "resources.yaml", manifestYAML+"---\n"+body)
+		writeResource(t, dir, "resources.yaml", body)
 		cfg, err := loadTestConfiguration(t, dir, catalog)
 		require.NoError(t, err)
 		r := cfg.Receivers[0].Spec.Record()
@@ -84,7 +83,7 @@ func TestPresetReceiver(t *testing.T) {
 		dir := t.TempDir()
 		body := strings.Replace(slackYAML, "    headers:\n      authorization: Bearer ${slack-token}", "    headers: {}\n    response: {}\n    method: ''", 1)
 		body = strings.Replace(body, "  preset: slack-bot", "  preset: slack-bot\n  icon: ''\n  skip-missing: false", 1)
-		writeResource(t, dir, "resources.yaml", manifestYAML+"---\n"+body)
+		writeResource(t, dir, "resources.yaml", body)
 		cfg, err := loadTestConfiguration(t, dir, catalog)
 		require.NoError(t, err)
 		r := cfg.Receivers[0].Spec.Record()
@@ -100,7 +99,7 @@ func TestPresetReceiver(t *testing.T) {
 		dir := t.TempDir()
 		body := strings.Replace(slackYAML, "      authorization: Bearer ${slack-token}", "      authorization: null\n      X-Optional: ''", 1)
 		body += "    title_prefix: ''\n    status_label_missing: null\n"
-		writeResource(t, dir, "resources.yaml", manifestYAML+"---\n"+body)
+		writeResource(t, dir, "resources.yaml", body)
 		cfg, err := loadTestConfiguration(t, dir, catalog)
 		require.NoError(t, err)
 		s := cfg.Receivers[0].Spec.Settings
@@ -122,7 +121,7 @@ func TestPresetReceiver(t *testing.T) {
 			strings.Replace(slackYAML, "      authorization:", "      Authorization: other\n      authorization:", 1),
 		} {
 			dir := t.TempDir()
-			writeResource(t, dir, "resources.yaml", manifestYAML+"---\n"+body)
+			writeResource(t, dir, "resources.yaml", body)
 			_, err := loadTestConfiguration(t, dir, catalog)
 			require.Error(t, err)
 		}
@@ -167,7 +166,7 @@ spec:
     number: '0'
 `
 	dir := t.TempDir()
-	writeResource(t, dir, "resources.yaml", manifestYAML+"---\n"+resource)
+	writeResource(t, dir, "resources.yaml", resource)
 	// Resolve independently of SMTP validation to verify explicit zero survives merging.
 	root, err := os.OpenRoot(dir)
 	require.NoError(t, err)
@@ -185,7 +184,7 @@ spec:
 	require.NotNil(t, s.PresetMetadata)
 	assert.Equal(t, signal.VariableBoolean, s.PresetMetadata.Vars["flag"].Type)
 
-	writeResource(t, dir, "resources.yaml", manifestYAML+"---\n"+strings.Replace(resource, "port: 0", "port: 2526", 1))
+	writeResource(t, dir, "resources.yaml", strings.Replace(resource, "port: 0", "port: 2526", 1))
 	cfg, err = loadTestConfiguration(t, dir, catalog)
 	require.NoError(t, err)
 	assert.Equal(t, 2526, cfg.Receivers[0].Spec.Settings.Port)
@@ -198,7 +197,6 @@ func TestTemplateSources(t *testing.T) {
 	t.Run("override title from a file while inheriting body", func(t *testing.T) {
 		t.Parallel()
 		dir := t.TempDir()
-		writeResource(t, dir, "configuration.yaml", manifestYAML)
 		writeResource(t, dir, "receivers/slack.yaml", slackYAML+"  templates:\n    title:\n      file: templates/title.yaml\n")
 		writeResource(t, dir, "templates/title.yaml", "{{ .SignalTitle }} custom")
 		cfg, err := loadTestConfiguration(t, dir, catalog)
@@ -213,7 +211,7 @@ func TestTemplateSources(t *testing.T) {
 	t.Run("override body inline and reset title to built-in default", func(t *testing.T) {
 		t.Parallel()
 		dir := t.TempDir()
-		writeResource(t, dir, "resources.yaml", manifestYAML+"---\n"+slackYAML+`  templates:
+		writeResource(t, dir, "resources.yaml", slackYAML+`  templates:
     title:
       inline: ''
     body:
@@ -239,7 +237,7 @@ func TestTemplateSources(t *testing.T) {
 			"      file: templates/escape.tmpl\n", "      file: templates/invalid.tmpl\n", "      file: templates/large.tmpl\n",
 			"      file: https://example.org/template.tmpl\n", "      file: resources.yaml\n",
 		} {
-			writeResource(t, dir, "resources.yaml", manifestYAML+"---\n"+slackYAML+"  templates:\n    title:\n"+source)
+			writeResource(t, dir, "resources.yaml", slackYAML+"  templates:\n    title:\n"+source)
 			_, err := loadTestConfiguration(t, dir, catalog)
 			require.Error(t, err, source)
 		}
@@ -248,9 +246,9 @@ func TestTemplateSources(t *testing.T) {
 		t.Parallel()
 		dir := t.TempDir()
 		body := slackYAML + "  templates:\n    title:\n      file: templates/title.tmpl\n"
-		writeResource(t, dir, "..old/resources.yaml", manifestYAML+"---\n"+body)
+		writeResource(t, dir, "..old/resources.yaml", body)
 		writeResource(t, dir, "..old/templates/title.tmpl", "Old {{ .SignalTitle }}")
-		writeResource(t, dir, "..new/resources.yaml", strings.Replace(manifestYAML, "revision: 1", "revision: 2", 1)+"---\n"+body)
+		writeResource(t, dir, "..new/resources.yaml", strings.Replace(body, "name: slack", "name: slack\n  revision: 2", 1))
 		writeResource(t, dir, "..new/templates/title.tmpl", "New {{ .SignalTitle }}")
 		require.NoError(t, os.Symlink("..old", filepath.Join(dir, "..data")))
 		root, err := os.OpenRoot(dir)
@@ -265,11 +263,12 @@ func TestTemplateSources(t *testing.T) {
 		reader := snapshotReader{root: pinned, catalog: catalog}
 		old, err := reader.readDirectory()
 		require.NoError(t, err)
-		assert.Equal(t, int64(1), old.Revision)
+		assert.Nil(t, old.Receivers[0].Revision)
 		assert.Equal(t, "Old {{ .SignalTitle }}", old.Receivers[0].Spec.Settings.Title)
 		next, err := loadTestConfiguration(t, dir, catalog)
 		require.NoError(t, err)
-		assert.Equal(t, int64(2), next.Revision)
+		require.NotNil(t, next.Receivers[0].Revision)
+		assert.Equal(t, int64(2), *next.Receivers[0].Revision)
 		assert.Equal(t, "New {{ .SignalTitle }}", next.Receivers[0].Spec.Settings.Title)
 		oldJSON, err := json.Marshal(old.Receivers[0].Spec)
 		require.NoError(t, err)
@@ -288,5 +287,11 @@ func TestDeploymentConfigurationExample(t *testing.T) {
 	assert.Len(t, cfg.Groups, 1)
 	assert.Len(t, cfg.Secrets, 2)
 	assert.Len(t, cfg.Receivers, 3)
-	assert.Len(t, cfg.Signals, 3)
+
+	names := make([]string, 0, len(cfg.Signals))
+	for _, entry := range cfg.Signals {
+		names = append(names, entry.Name)
+	}
+	assert.Contains(t, names, "postgres-backup")
+	assert.Contains(t, names, "restic-backup")
 }

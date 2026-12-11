@@ -12,10 +12,8 @@ import (
 	"github.com/containeroo/echo/internal/signal"
 )
 
-// Configuration is a complete, revisioned snapshot of desired resources.
+// Configuration is a complete snapshot of desired resources.
 type Configuration struct {
-	// Revision prevents stale replicas from applying older configurations.
-	Revision int64
 	// Groups contains group definitions.
 	Groups []Group
 	// Secrets contains global and group credential bindings.
@@ -34,6 +32,8 @@ type Identity struct {
 	Group string
 	// AdoptID explicitly selects an existing unmanaged resource by UUID.
 	AdoptID string
+	// Revision optionally protects this resource from stale configurations.
+	Revision *int64
 	// Origin identifies the source file and document for diagnostics.
 	Origin string `json:"-"`
 }
@@ -299,6 +299,7 @@ func (s *Signal) resolveToken() error {
 	if err != nil || !security.ValidSecret(value) {
 		return errors.New("ping token must resolve to 32–256 URL-safe ASCII characters")
 	}
+
 	s.TokenDigest = security.Digest(value)
 
 	return nil

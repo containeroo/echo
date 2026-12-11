@@ -12,10 +12,9 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// resourceConfiguration builds a revision containing one resource of each kind.
-func resourceConfiguration(revision int64) configuration.Configuration {
+// resourceConfiguration builds an unversioned snapshot containing one resource of each kind.
+func resourceConfiguration() configuration.Configuration {
 	return configuration.Configuration{
-		Revision: revision,
 		Groups: []configuration.Group{{
 			Identity: configuration.Identity{Name: "infra"},
 			Spec:     configuration.GroupSpec{Name: "Infrastructure"},
@@ -47,7 +46,7 @@ func TestReconcileConfiguration(t *testing.T) {
 	t.Run("creates and updates resources without resetting monitoring or mute state", func(t *testing.T) {
 		t.Parallel()
 		s := testStore(t)
-		cfg := resourceConfiguration(1)
+		cfg := resourceConfiguration()
 		result, err := s.ReconcileConfiguration(t.Context(), cfg)
 		require.NoError(t, err)
 		assert.Equal(t, 4, result.Created)
@@ -70,7 +69,7 @@ func TestReconcileConfiguration(t *testing.T) {
 		result, err = s.ReconcileConfiguration(t.Context(), cfg)
 		require.NoError(t, err)
 		assert.Equal(t, 4, result.Unchanged)
-		next := resourceConfiguration(2)
+		next := resourceConfiguration()
 		next.Signals[0].Spec.Title = "Renamed backup"
 		result, err = s.ReconcileConfiguration(t.Context(), next)
 		require.NoError(t, err)
@@ -105,45 +104,29 @@ func TestReconcileConfiguration(t *testing.T) {
 		// Operational controls and independently created resources remain available.
 		require.NoError(t, s.PauseSignal(ctx, after.ID, signal.PauseRequest{Mode: signal.PauseManual}))
 		require.NoError(t, s.ResumeSignal(ctx, after.ID))
-		unmanaged, err := s.SaveSignal(ctx, signal.Record{Title: "Manual", ExpectedEvery: time.Hour})
+		unmanaged, err := s.SaveSignal(ctx, signal.Record{Title: "Manual", Schedule: signal.Schedule{ExpectedEvery: time.Hour}})
 		require.NoError(t, err)
 		require.NoError(t, s.DeleteSignal(ctx, unmanaged))
 		// Omission never prunes.
-		result, err = s.ReconcileConfiguration(t.Context(), configuration.Configuration{Revision: 3})
+		result, err = s.ReconcileConfiguration(t.Context(), configuration.Configuration{})
 		require.NoError(t, err)
 		assert.Zero(t, result.Updated)
 		after, err = s.Signal(ctx, before.ID)
 		require.NoError(t, err)
 		assert.True(t, after.Managed)
 	})
-	t.Run("rejects stale or conflicting revisions", func(t *testing.T) {
-		t.Parallel()
-		s := testStore(t)
-		_, err := s.ReconcileConfiguration(t.Context(), resourceConfiguration(2))
-		require.NoError(t, err)
-		_, err = s.ReconcileConfiguration(t.Context(), resourceConfiguration(1))
-		require.ErrorContains(t, err, "older")
-		changed := resourceConfiguration(2)
-		changed.Groups[0].Spec.Name = "Conflicting"
-		_, err = s.ReconcileConfiguration(t.Context(), changed)
-		require.ErrorContains(t, err, "increasing its revision")
-		groups, err := s.Groups(t.Context(), "admin")
-		require.NoError(t, err)
-		require.Len(t, groups, 1)
-		assert.Equal(t, "Infrastructure", groups[0].Name)
-	})
 	t.Run("rolls back all writes when a receiver references an unknown secret", func(t *testing.T) {
 		t.Parallel()
 		s := testStore(t)
-		cfg := resourceConfiguration(1)
+		cfg := resourceConfiguration()
 		cfg.Receivers[0].Spec.Settings.URL = "${unknown}"
 		_, err := s.ReconcileConfiguration(t.Context(), cfg)
 		require.Error(t, err)
 		groups, err := s.Groups(t.Context(), "admin")
 		require.NoError(t, err)
 		assert.Empty(t, groups)
-		// The failed revision was not committed and can be retried after correction.
-		result, err := s.ReconcileConfiguration(t.Context(), resourceConfiguration(1))
+		// The failed configuration was not committed and can be retried after correction.
+		result, err := s.ReconcileConfiguration(t.Context(), resourceConfiguration())
 		require.NoError(t, err)
 		assert.Equal(t, 4, result.Created)
 	})
@@ -152,7 +135,7 @@ func TestReconcileConfiguration(t *testing.T) {
 
 		s := testStore(t)
 		id := createGroup(t, s, "Infrastructure")
-		cfg := resourceConfiguration(1)
+		cfg := resourceConfiguration()
 		cfg.Groups[0].AdoptID = "infrastructure"
 		_, err := s.ReconcileConfiguration(t.Context(), cfg)
 		require.Error(t, err)
@@ -171,7 +154,7 @@ func TestReconcileConfiguration(t *testing.T) {
 		t.Parallel()
 		s := testStore(t)
 		id := createGroup(t, s, "Infrastructure")
-		cfg := resourceConfiguration(1)
+		cfg := resourceConfiguration()
 		_, err := s.ReconcileConfiguration(t.Context(), cfg)
 		require.Error(t, err)
 		cfg.Groups[0].AdoptID = id
@@ -181,5 +164,142 @@ func TestReconcileConfiguration(t *testing.T) {
 		g, err := s.Group(t.Context(), "admin", id)
 		require.NoError(t, err)
 		assert.True(t, g.Managed)
+	})
+}
+
+func TestResourceRevisions(t *testing.T) {
+	t.Parallel()
+	t.Run("group", func(t *testing.T) {
+		t.Parallel()
+		testResourceRevision(t, func(c *configuration.Configuration) *configuration.Identity { return &c.Groups[0].Identity }, func(c *configuration.Configuration) { c.Groups[0].Spec.Name = "Updated group" })
+	})
+	t.Run("secret", func(t *testing.T) {
+		t.Parallel()
+		testResourceRevision(t, func(c *configuration.Configuration) *configuration.Identity { return &c.Secrets[0].Identity }, func(c *configuration.Configuration) { c.Secrets[0].Spec.Binding = "ECHO__SECRET_NEW" })
+	})
+	t.Run("receiver", func(t *testing.T) {
+		t.Parallel()
+		testResourceRevision(t, func(c *configuration.Configuration) *configuration.Identity { return &c.Receivers[0].Identity }, func(c *configuration.Configuration) { c.Receivers[0].Spec.Name = "Updated receiver" })
+	})
+	t.Run("signal", func(t *testing.T) {
+		t.Parallel()
+		testResourceRevision(t, func(c *configuration.Configuration) *configuration.Identity { return &c.Signals[0].Identity }, func(c *configuration.Configuration) { c.Signals[0].Spec.Title = "Updated signal" })
+	})
+	t.Run("late conflict rolls back earlier resource and revision changes", func(t *testing.T) {
+		t.Parallel()
+		s := testStore(t)
+		cfg := resourceConfiguration()
+		revision := int64(2)
+		cfg.Signals[0].Revision = &revision
+		_, err := s.ReconcileConfiguration(t.Context(), cfg)
+		require.NoError(t, err)
+
+		cfg.Groups[0].Spec.Name = "Updated group"
+		groupRevision := int64(1)
+		cfg.Groups[0].Revision = &groupRevision
+		cfg.Signals[0].Spec.Title = "Conflicting signal"
+		result, err := s.ReconcileConfiguration(t.Context(), cfg)
+		require.ErrorContains(t, err, "increasing its revision")
+		assert.Equal(t, ConfigurationResult{}, result)
+		var name string
+		var storedRevision *int64
+		require.NoError(t, s.db.QueryRow(t.Context(), `SELECT name, config_revision FROM groups WHERE config_key='infra'`).Scan(&name, &storedRevision))
+		assert.Equal(t, "Infrastructure", name)
+		assert.Nil(t, storedRevision)
+
+		revision = 3
+		result, err = s.ReconcileConfiguration(t.Context(), cfg)
+		require.NoError(t, err)
+		assert.Equal(t, 2, result.Updated)
+		assert.Equal(t, 2, result.Unchanged)
+	})
+}
+
+// testResourceRevision exercises the same revision lifecycle against each resource's real persistence path.
+func testResourceRevision(t *testing.T, identity func(*configuration.Configuration) *configuration.Identity, change func(*configuration.Configuration)) {
+	t.Helper()
+	s := testStore(t)
+	cfg := resourceConfiguration()
+	result, err := s.ReconcileConfiguration(t.Context(), cfg)
+	require.NoError(t, err)
+	assert.Equal(t, 4, result.Created)
+
+	// Unversioned resources can change and roll back without revision bookkeeping.
+	change(&cfg)
+	result, err = s.ReconcileConfiguration(t.Context(), cfg)
+	require.NoError(t, err)
+	assert.Equal(t, 1, result.Updated)
+	cfg = resourceConfiguration()
+	result, err = s.ReconcileConfiguration(t.Context(), cfg)
+	require.NoError(t, err)
+	assert.Equal(t, 1, result.Updated)
+
+	revision := int64(2)
+	identity(&cfg).Revision = &revision
+	result, err = s.ReconcileConfiguration(t.Context(), cfg)
+	require.NoError(t, err)
+	assert.Equal(t, 1, result.Updated)
+	assert.Equal(t, 3, result.Unchanged)
+	result, err = s.ReconcileConfiguration(t.Context(), cfg)
+	require.NoError(t, err)
+	assert.Equal(t, 4, result.Unchanged)
+
+	identity(&cfg).Revision = nil
+	_, err = s.ReconcileConfiguration(t.Context(), cfg)
+	require.ErrorContains(t, err, "already versioned")
+	revision = 1
+	identity(&cfg).Revision = &revision
+	_, err = s.ReconcileConfiguration(t.Context(), cfg)
+	require.ErrorContains(t, err, "older")
+	revision = 2
+	identity(&cfg).Revision = &revision
+	change(&cfg)
+	_, err = s.ReconcileConfiguration(t.Context(), cfg)
+	require.ErrorContains(t, err, "increasing its revision")
+
+	revision = 3
+	identity(&cfg).Revision = &revision
+	result, err = s.ReconcileConfiguration(t.Context(), cfg)
+	require.NoError(t, err)
+	assert.Equal(t, 1, result.Updated)
+	assert.Equal(t, 3, result.Unchanged)
+	result, err = s.ReconcileConfiguration(t.Context(), cfg)
+	require.NoError(t, err)
+	assert.Equal(t, 4, result.Unchanged)
+
+	// A higher revision with unchanged settings still protects against stale replicas.
+	revision = 4
+	identity(&cfg).Revision = &revision
+	result, err = s.ReconcileConfiguration(t.Context(), cfg)
+	require.NoError(t, err)
+	assert.Equal(t, 1, result.Updated)
+	revision = 3
+	identity(&cfg).Revision = &revision
+	_, err = s.ReconcileConfiguration(t.Context(), cfg)
+	require.ErrorContains(t, err, "older")
+}
+
+func TestCheckResourceRevision(t *testing.T) {
+	t.Parallel()
+	one, two, three := int64(1), int64(2), int64(3)
+	t.Run("unversioned resource", func(t *testing.T) {
+		t.Parallel()
+		require.NoError(t, checkResourceRevision(nil, nil, false))
+		require.NoError(t, checkResourceRevision(nil, &one, false))
+	})
+	t.Run("same revision", func(t *testing.T) {
+		t.Parallel()
+		require.NoError(t, checkResourceRevision(&two, &two, true))
+		require.ErrorContains(t, checkResourceRevision(&two, &two, false), "increasing its revision")
+	})
+	t.Run("higher revision", func(t *testing.T) {
+		t.Parallel()
+		require.NoError(t, checkResourceRevision(&two, &three, true))
+		require.NoError(t, checkResourceRevision(&two, &three, false))
+	})
+	t.Run("stale or omitted revision", func(t *testing.T) {
+		t.Parallel()
+		require.ErrorContains(t, checkResourceRevision(&two, &one, true), "older")
+		require.ErrorContains(t, checkResourceRevision(&two, nil, true), "already versioned")
 	})
 }
