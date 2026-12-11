@@ -95,7 +95,7 @@ func TestReadFailureMessage(t *testing.T) {
 
 		message := strings.Repeat("x", signal.MaxFailureMessageBytes)
 		r := httptest.NewRequest(http.MethodPost, "/ping/backup/fail", strings.NewReader(message))
-		got, err := readFailureMessage(r)
+		got, err := readReportText(r)
 		require.NoError(t, err)
 		assert.Equal(t, message, got)
 	})
@@ -104,7 +104,7 @@ func TestReadFailureMessage(t *testing.T) {
 		t.Parallel()
 
 		r := httptest.NewRequest(http.MethodPost, "/ping/backup/fail", strings.NewReader("first\rsecond"))
-		got, err := readFailureMessage(r)
+		got, err := readReportText(r)
 		require.NoError(t, err)
 		assert.Equal(t, "first\nsecond", got)
 	})
@@ -113,7 +113,7 @@ func TestReadFailureMessage(t *testing.T) {
 		t.Parallel()
 
 		r := httptest.NewRequest(http.MethodPost, "/ping/backup/fail", strings.NewReader("\xff"))
-		_, err := readFailureMessage(r)
+		_, err := readReportText(r)
 		assert.ErrorIs(t, err, signal.ErrInvalidFailureMessage)
 	})
 }

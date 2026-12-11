@@ -24,20 +24,24 @@ func runReportFromRequest(r *http.Request, action string) (signal.RunReport, err
 	if err != nil {
 		return signal.RunReport{}, err
 	}
-	if report.Action == signal.RunFailure && r.Method == http.MethodPost {
-		report.FailureMessage, err = readFailureMessage(r)
+	if r.Method != http.MethodPost {
+		return report, nil
 	}
-	if report.Action == signal.RunProgress && r.Method == http.MethodPost {
-		report.ProgressMessage, err = readFailureMessage(r)
-	}
-	if action == "0" && r.Method == http.MethodPost {
-		report.ExecutionSummary, err = readFailureMessage(r)
+
+	switch {
+	case report.Action == signal.RunFailure:
+		report.FailureMessage, err = readReportText(r)
+	case report.Action == signal.RunProgress:
+		report.ProgressMessage, err = readReportText(r)
+	case action == "0":
+		// Only explicit success reports carry a summary. Ordinary pings ignore their body.
+		report.ExecutionSummary, err = readReportText(r)
 	}
 	return report, err
 }
 
-// readFailureMessage reads bounded report text without silently truncating oversized bodies.
-func readFailureMessage(r *http.Request) (string, error) {
+// readReportText reads bounded report text without silently truncating oversized bodies.
+func readReportText(r *http.Request) (string, error) {
 	if r.ContentLength > signal.MaxFailureMessageBytes {
 		return "", signal.ErrFailureMessageTooLarge
 	}
