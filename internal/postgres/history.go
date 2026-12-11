@@ -409,7 +409,7 @@ WITH coverage AS (
             WHEN pause_mode <> '' THEN NULL
             WHEN alerting THEN missing_since
             ELSE least(
-                CASE WHEN (` + signalDeadline + `) <= now() THEN (` + signalDeadline + `) END,
+                CASE WHEN m.schedule_deadline <= now() THEN m.schedule_deadline END,
                 (SELECT min(` + runFailureDeadline + `) FROM signal_runs r
                  WHERE r.signal_id = m.id AND r.outcome = 'running' AND ` + runFailureDeadline + ` <= now())
             )

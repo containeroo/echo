@@ -197,46 +197,6 @@ WHERE id = $1
 	return recordEventWithMessage(ctx, tx, id, signal.EventMissing, reason, message, missingAt, nil)
 }
 
-// MarkMissing processes warnings and deadline breaches and returns the number of signals processed after commit.
-func (s *Store) MarkMissing(ctx context.Context) (int, error) {
-	var processed int
-	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `
-SELECT id FROM signals
-WHERE pause_until <= $1
-   OR (pause_mode = '' AND (
-       (NOT alerting AND (`+signalDeadline+`) <= $1)
-       OR EXISTS (SELECT 1 FROM signal_runs r WHERE r.signal_id = signals.id
-                  AND r.outcome = 'running' AND (`+runFailureDeadline+` <= $1 OR (r.warned_at IS NULL AND r.warning_deadline <= $1)))
-   ))
-ORDER BY id
-FOR UPDATE
-`, time.Now())
-		if err != nil {
-			return err
-		}
-		ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
-		if err != nil {
-			return err
-		}
-		for _, id := range ids {
-			state, err := loadReportState(ctx, tx, id, false)
-			if err != nil {
-				return err
-			}
-			if err := processDeadlines(ctx, tx, &state, time.Now().Truncate(time.Microsecond)); err != nil {
-				return err
-			}
-		}
-		processed = len(ids)
-		return nil
-	})
-	if err != nil {
-		return 0, err
-	}
-	return processed, nil
-}
-
 // signalExpected calculates the next expected ping timestamp in SQL.
 const signalExpected = `
 CASE
@@ -244,42 +204,3 @@ CASE
     ELSE coalesce(schedule_anchor, last_ping, armed_at) + (expected_every_ns::float8 / 1000) * interval '1 microsecond'
 END
 `
-
-// signalDeadline extends the expected ping timestamp by its grace period.
-const signalDeadline = signalExpected + `
-+ (grace_period_ns::float8 / 1000) * interval '1 microsecond'
-`
-
-// NextSignalDeadline returns the earliest pending schedule or execution deadline.
-func (s *Store) NextSignalDeadline(ctx context.Context) (time.Time, error) {
-	return s.nextDeadline(ctx, nextSignalDeadlineSQL)
-}
-
-// nextSignalDeadlineSQL is shared by the scheduler and its lag metric.
-const nextSignalDeadlineSQL = `
-SELECT min(deadline) FROM (
-    SELECT (` + signalDeadline + `) AS deadline FROM signals WHERE NOT alerting AND pause_mode = ''
-    UNION ALL
-    SELECT ` + runFailureDeadline + ` FROM signal_runs r JOIN signals s ON s.id = r.signal_id
-    WHERE r.outcome = 'running' AND s.pause_mode = ''
-    UNION ALL
-    SELECT r.warning_deadline FROM signal_runs r JOIN signals s ON s.id = r.signal_id
-    WHERE r.outcome = 'running' AND r.warned_at IS NULL AND s.pause_mode = ''
-    UNION ALL
-    SELECT pause_until FROM signals WHERE pause_mode = 'timed'
-) deadlines
-`
-
-// nextDeadline reads the earliest pending signal or delivery deadline.
-func (s *Store) nextDeadline(ctx context.Context, query string) (time.Time, error) {
-	var deadline *time.Time
-	if err := s.db.QueryRow(ctx, query).Scan(&deadline); err != nil {
-		return time.Time{}, err
-	}
-
-	if deadline == nil {
-		return time.Time{}, nil
-	}
-
-	return *deadline, nil
-}
