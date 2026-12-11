@@ -27,34 +27,40 @@ func (s *Store) SaveSignal(ctx context.Context, m signal.Record) (string, error)
 	var saved string
 	scope := group.FromContext(ctx)
 	err := s.organizationWrite(ctx, scope.Actor, func(tx pgx.Tx) error {
-		if err := requireGroup(ctx, tx, scope.Actor, scope.GroupID, group.Member); err != nil {
-			return err
-		}
-		if err := validateReceiverScope(ctx, tx, scope.GroupID, m.Receivers); err != nil {
-			return err
-		}
-
-		id, baseline, secured, err := writeSignal(ctx, tx, scope.GroupID, m)
-		if err != nil {
-			return signalSaveError(err)
-		}
-		if m.Secure && !secured {
-			return signal.InvalidField("ping_token", "Generate or enter a token to secure this signal.")
-		}
-
-		if err := updateCronDue(ctx, tx, id, m.Schedule, baseline); err != nil {
-			return err
-		}
-		if err := replaceReceiverAssignments(ctx, tx, id, m); err != nil {
-			return err
-		}
-		saved = id
-		return nil
+		var err error
+		saved, err = saveSignal(ctx, tx, scope, m)
+		return err
 	})
 	if err != nil {
 		return "", err
 	}
 	return saved, nil
+}
+
+// saveSignal checks group access and persists the signal and its receiver assignments in one transaction.
+func saveSignal(ctx context.Context, tx pgx.Tx, scope group.Scope, m signal.Record) (string, error) {
+	if err := requireGroup(ctx, tx, scope.Actor, scope.GroupID, group.Member); err != nil {
+		return "", err
+	}
+	if err := validateReceiverScope(ctx, tx, scope.GroupID, m.Receivers); err != nil {
+		return "", err
+	}
+
+	id, baseline, secured, err := writeSignal(ctx, tx, scope.GroupID, m)
+	if err != nil {
+		return "", signalSaveError(err)
+	}
+	if m.Secure && !secured {
+		return "", signal.InvalidField("ping_token", "Generate or enter a token to secure this signal.")
+	}
+
+	if err := updateCronDue(ctx, tx, id, m.Schedule, baseline); err != nil {
+		return "", err
+	}
+	if err := replaceReceiverAssignments(ctx, tx, id, m); err != nil {
+		return "", err
+	}
+	return id, nil
 }
 
 // validateReceiverScope rejects receiver IDs outside the owning group or global scope.
@@ -109,7 +115,8 @@ INSERT INTO signals (
     failure_messages,
     runtime_warning_ns,
     heartbeat_timeout_ns,
-    progress_timeout_ns
+    progress_timeout_ns,
+    success_summaries
 )
 VALUES (
     $1,
@@ -128,7 +135,8 @@ VALUES (
     $15,
     $16,
     $17,
-    $18
+    $18,
+    $19
 )
 RETURNING id, coalesce(schedule_anchor, last_ping, armed_at), ping_token_hash IS NOT NULL
 `,
@@ -150,6 +158,7 @@ RETURNING id, coalesce(schedule_anchor, last_ping, armed_at), ping_token_hash IS
 			m.RuntimeWarning.Nanoseconds(),
 			m.HeartbeatTimeout.Nanoseconds(),
 			m.ProgressTimeout.Nanoseconds(),
+			m.SuccessSummaries,
 		).Scan(&id, &baseline, &secured)
 		return id, baseline, secured, err
 	}
@@ -170,7 +179,8 @@ SET title = $3,
     failure_messages = $15,
     runtime_warning_ns = $16,
     heartbeat_timeout_ns = $17,
-    progress_timeout_ns = $18
+    progress_timeout_ns = $18,
+    success_summaries = $19
 WHERE id = $1 AND group_id = $2
 RETURNING id, coalesce(schedule_anchor, last_ping, armed_at), ping_token_hash IS NOT NULL
 `,
@@ -192,6 +202,7 @@ RETURNING id, coalesce(schedule_anchor, last_ping, armed_at), ping_token_hash IS
 		m.RuntimeWarning.Nanoseconds(),
 		m.HeartbeatTimeout.Nanoseconds(),
 		m.ProgressTimeout.Nanoseconds(),
+		m.SuccessSummaries,
 	).Scan(&id, &baseline, &secured)
 	return id, baseline, secured, err
 }
@@ -299,6 +310,7 @@ SELECT
     m.alerting,
     m.max_runtime_ns,
     m.failure_messages,
+    m.success_summaries,
     m.runtime_warning_ns,
     m.heartbeat_timeout_ns,
     m.progress_timeout_ns,
@@ -375,6 +387,7 @@ func scanSignal(row pgx.CollectableRow, now time.Time) (signal.Record, error) {
 		&alerting,
 		(*int64)(&m.MaxRuntime),
 		&m.FailureMessages,
+		&m.SuccessSummaries,
 		(*int64)(&m.RuntimeWarning),
 		(*int64)(&m.HeartbeatTimeout),
 		(*int64)(&m.ProgressTimeout),

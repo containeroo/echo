@@ -49,6 +49,8 @@ type Record struct {
 	SlowCount int64 `json:"-"`
 	// FailureMessages enables retention of short diagnostics submitted with failed reports.
 	FailureMessages bool
+	// SuccessSummaries enables retention of summaries submitted with successful completion reports.
+	SuccessSummaries bool
 	// PauseMode describes the active suspension, if any.
 	PauseMode PauseMode `json:"-"`
 	// PauseUntil is the automatic resumption deadline for a timed suspension.
@@ -164,6 +166,8 @@ type Event struct {
 	Reason string `db:"-" json:"-"`
 	// FailureMessage is the optional diagnostic attached to this event at report time.
 	FailureMessage string `db:"-" json:"-"`
+	// ExecutionSummary is the optional summary snapshotted with a successful completion.
+	ExecutionSummary string `db:"-" json:"-"`
 	// OutageStart records when the restored outage began, if known.
 	OutageStart *time.Time `db:"-" json:"-"`
 	// Downtime is the duration of a restored outage; OutageStart indicates coverage.

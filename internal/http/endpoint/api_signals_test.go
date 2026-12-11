@@ -126,9 +126,10 @@ func TestSignalView(t *testing.T) {
 			PingTokenHash:     []byte("private"),
 			Receivers:         []string{"receiver"},
 			DisabledReceivers: []string{"receiver"},
-
-			ExpectedEvery: 24 * time.Hour,
-			GracePeriod:   30 * time.Minute,
+			Schedule: signal.Schedule{
+				ExpectedEvery: 24 * time.Hour,
+				GracePeriod:   30 * time.Minute,
+			},
 		}
 		encoded, err := json.Marshal(signalView(record))
 		require.NoError(t, err)
@@ -141,9 +142,11 @@ func TestSignalView(t *testing.T) {
 		t.Parallel()
 
 		record := signal.Record{
-			ID:       "id",
-			Cron:     "0 8 * * 1",
-			Timezone: "UTC",
+			ID: "id",
+			Schedule: signal.Schedule{
+				Cron:     "0 8 * * 1",
+				Timezone: "UTC",
+			},
 		}
 		encoded, err := json.Marshal(signalView(record))
 		require.NoError(t, err)
@@ -160,12 +163,13 @@ func TestEventView(t *testing.T) {
 		t.Parallel()
 
 		event := signal.Event{
-			SignalID:   "id",
-			Kind:       "restored",
-			Title:      "Backup",
-			GroupName:  "group",
-			DeliveryID: "internal",
-			At:         time.Date(2026, 12, 6, 8, 0, 0, 0, time.UTC),
+			SignalID:         "id",
+			Kind:             "restored",
+			Title:            "Backup",
+			GroupName:        "group",
+			DeliveryID:       "internal",
+			ExecutionSummary: "private summary",
+			At:               time.Date(2026, 12, 6, 8, 0, 0, 0, time.UTC),
 		}
 		encoded, err := json.Marshal(eventView(event))
 		require.NoError(t, err)
@@ -347,5 +351,25 @@ func TestSignalAPIExecutionLimits(t *testing.T) {
 		var field *signal.FieldError
 		require.ErrorAs(t, err, &field)
 		assert.Equal(t, "progress_timeout", field.Field)
+	})
+}
+
+func TestSuccessSummaries(t *testing.T) {
+	t.Parallel()
+	t.Run("enabled setting round trips", func(t *testing.T) {
+		t.Parallel()
+		var input signalInput
+		require.NoError(t, json.Unmarshal([]byte(`{"title":"Backup","every":"24h","success_summaries":true}`), &input))
+		record, err := input.record("")
+		require.NoError(t, err)
+		assert.True(t, record.SuccessSummaries)
+		assert.False(t, record.FailureMessages)
+		assert.True(t, signalView(record).SuccessSummaries)
+	})
+	t.Run("disabled setting is omitted", func(t *testing.T) {
+		t.Parallel()
+		body, err := json.Marshal(signalView(signal.Record{}))
+		require.NoError(t, err)
+		assert.NotContains(t, string(body), "success_summaries")
 	})
 }

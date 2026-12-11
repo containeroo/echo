@@ -1072,3 +1072,16 @@ func TestRuntimeWarningPreview(t *testing.T) {
 		assert.Contains(t, body, `"runtime_warning"`)
 	})
 }
+
+func TestExecutionSummaryTemplate(t *testing.T) {
+	t.Parallel()
+	body, err := bodyTemplate(signal.ReceiverWebhook, `{"summary":{{ .ExecutionSummary | json }},"failure":{{ .FailureMessage | json }}}`)
+	require.NoError(t, err)
+	data := payload(signal.Receiver{}, signal.Event{
+		Kind:             signal.EventRestored,
+		ExecutionSummary: "Backed up \"database\"\nChecksums verified",
+	})
+	rendered, err := body.Render(data.Data("Backup"))
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"summary":"Backed up \"database\"\nChecksums verified","failure":""}`, string(rendered))
+}

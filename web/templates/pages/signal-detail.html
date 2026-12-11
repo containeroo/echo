@@ -133,6 +133,7 @@
         {{if .HeartbeatTimeout}}<div><dt>Heartbeat timeout</dt><dd>{{compactDuration .HeartbeatTimeout}}</dd></div>{{end}}
         {{if .ProgressTimeout}}<div><dt>Progress timeout</dt><dd>{{compactDuration .ProgressTimeout}}</dd></div>{{end}}
         {{if .FailureMessages}}<div><dt>Failure messages</dt><dd>Enabled</dd></div>{{end}}
+        {{if .SuccessSummaries}}<div><dt>Execution summaries</dt><dd>Enabled</dd></div>{{end}}
         <div><dt>Receivers</dt><dd>{{if .ReceiverBadges}}
           <div class="overview-receivers">
             {{range $.HistorySignal.ReceiverBadges}}
@@ -350,6 +351,7 @@
                     {{if .ProgressDeadline}}<small class="execution-runtime muted">Progress due: {{fmtTime .ProgressDeadline}}</small>{{end}}
                   {{end}}
                   {{if .ProgressMessage}}<details class="failure-message"><summary>Latest progress</summary><pre>{{.ProgressMessage}}</pre></details>{{end}}
+                  {{if .ExecutionSummary}}<details class="failure-message"><summary>Execution summary</summary><pre>{{.ExecutionSummary}}</pre></details>{{end}}
                   {{if .FailureMessage}}<details class="failure-message" data-failure-message-id="{{.ID}}"><summary>Failure message</summary><pre>{{.FailureMessage}}</pre></details>{{end}}
                 </td>
                 <td>{{if .RunID}}<button class="icon-action" type="button" data-copy="{{.RunID}}" data-copy-label="{{printf "%.8s" .RunID}}…" data-copy-title="Copy run ID" aria-label="Copy run ID" title="{{.RunID}}">{{template "ui-copy"}} <span class="copy-feedback">{{printf "%.8s" .RunID}}…</span></button>{{else}}—{{end}}</td>

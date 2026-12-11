@@ -79,6 +79,8 @@ type RunReport struct {
 	ExitCode *int
 	// FailureMessage contains an optional caller-supplied diagnostic for a failed report.
 	FailureMessage string
+	// ExecutionSummary contains optional bounded text for a successful completion.
+	ExecutionSummary string
 	// ProgressMessage is optional bounded text supplied with an explicit progress report.
 	ProgressMessage string
 }
@@ -173,6 +175,12 @@ func (r RunReport) Validate() error {
 	if r.ProgressMessage != "" && r.Action != RunProgress {
 		return ErrInvalidFailureMessage
 	}
+	if r.ExecutionSummary != "" && r.Action != RunSuccess {
+		return ErrInvalidFailureMessage
+	}
+	if err := ValidateFailureMessage(r.ExecutionSummary); err != nil {
+		return err
+	}
 	if err := ValidateFailureMessage(r.ProgressMessage); err != nil {
 		return err
 	}
@@ -223,6 +231,8 @@ type Run struct {
 	Outcome RunOutcome
 	// FailureMessage is the optional retained diagnostic for a failed execution.
 	FailureMessage string
+	// ExecutionSummary contains optional bounded text for a successful completion.
+	ExecutionSummary string
 	// WarningDeadline snapshots the runtime warning threshold at execution start.
 	WarningDeadline *time.Time
 	// WarnedAt records the warning threshold crossing, if one was emitted.

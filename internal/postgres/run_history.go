@@ -91,7 +91,7 @@ FROM terminal
 // recentRuns selects running executions first, followed by the latest terminal runs in the window.
 func recentRuns(ctx context.Context, tx pgx.Tx, id string, from, until time.Time) ([]signal.Run, error) {
 	rows, err := tx.Query(ctx, `
-SELECT id, coalesce(run_id::text, ''), started_at, finished_at, deadline, exit_code, outcome, failure_message, warning_deadline, warned_at, last_heartbeat_at, last_progress_at, heartbeat_deadline, progress_deadline, progress_message, timeout_reason
+SELECT id, coalesce(run_id::text, ''), started_at, finished_at, deadline, exit_code, outcome, failure_message, execution_summary, warning_deadline, warned_at, last_heartbeat_at, last_progress_at, heartbeat_deadline, progress_deadline, progress_message, timeout_reason
 FROM signal_runs
 WHERE signal_id = $1 AND (outcome = 'running' OR finished_at BETWEEN $2 AND $3)
 ORDER BY finished_at DESC NULLS FIRST, started_at DESC NULLS LAST, id DESC
@@ -102,7 +102,7 @@ LIMIT $4
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (signal.Run, error) {
 		var r signal.Run
-		err := row.Scan(&r.ID, &r.RunID, &r.StartedAt, &r.FinishedAt, &r.Deadline, &r.ExitCode, &r.Outcome, &r.FailureMessage, &r.WarningDeadline, &r.WarnedAt, &r.LastHeartbeatAt, &r.LastProgressAt, &r.HeartbeatDeadline, &r.ProgressDeadline, &r.ProgressMessage, &r.TimeoutReason)
+		err := row.Scan(&r.ID, &r.RunID, &r.StartedAt, &r.FinishedAt, &r.Deadline, &r.ExitCode, &r.Outcome, &r.FailureMessage, &r.ExecutionSummary, &r.WarningDeadline, &r.WarnedAt, &r.LastHeartbeatAt, &r.LastProgressAt, &r.HeartbeatDeadline, &r.ProgressDeadline, &r.ProgressMessage, &r.TimeoutReason)
 		return r, err
 	})
 }

@@ -155,6 +155,7 @@ func signalFromForm(id string, form url.Values) (signal.Record, string, error) {
 		HeartbeatTimeout:  limits.HeartbeatTimeout,
 		ProgressTimeout:   limits.ProgressTimeout,
 		FailureMessages:   form.Get("failure_messages") == "on",
+		SuccessSummaries:  form.Get("success_summaries") == "on",
 		StartImmediately:  form.Get("start") == "now",
 		Receivers:         form["receiver"],
 		DisabledReceivers: mutedFromForm(form),

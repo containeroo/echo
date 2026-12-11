@@ -485,6 +485,9 @@ func sampleEvent(kind signal.EventKind, test bool) signal.Event {
 	if kind == signal.EventMissing {
 		event.FailureMessage = "Example diagnostic: destination filesystem is full"
 	}
+	if kind == signal.EventRestored {
+		event.ExecutionSummary = "Example summary: backup completed and checksums verified"
+	}
 	return event
 }
 

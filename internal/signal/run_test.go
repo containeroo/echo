@@ -162,3 +162,21 @@ func TestRunUpdates(t *testing.T) {
 		assert.Equal(t, "Stalled", RunStalled.Label())
 	})
 }
+
+func TestRunReportExecutionSummary(t *testing.T) {
+	t.Parallel()
+	t.Run("successful completion accepts bounded summary", func(t *testing.T) {
+		t.Parallel()
+		report := RunReport{Action: RunSuccess, ExecutionSummary: strings.Repeat("x", MaxFailureMessageBytes)}
+		require.NoError(t, report.Validate())
+		report.ExecutionSummary += "x"
+		assert.ErrorIs(t, report.Validate(), ErrFailureMessageTooLarge)
+	})
+	t.Run("summary cannot be attached to failure or start", func(t *testing.T) {
+		t.Parallel()
+		report := RunReport{Action: RunFailure, ExecutionSummary: "Not a failure diagnostic"}
+		assert.ErrorIs(t, report.Validate(), ErrInvalidFailureMessage)
+		report.Action = RunStart
+		assert.ErrorIs(t, report.Validate(), ErrInvalidFailureMessage)
+	})
+}

@@ -36,6 +36,8 @@ type signalInput struct {
 	ProgressTimeout string `json:"progress_timeout,omitempty"`
 	// FailureMessages enables retention of diagnostics submitted with failed reports.
 	FailureMessages bool `json:"failure_messages"`
+	// SuccessSummaries controls retention of successful execution summaries.
+	SuccessSummaries bool `json:"success_summaries,omitempty"`
 	// StartImmediately arms a signal without waiting for its first ping.
 	StartImmediately bool `json:"start_immediately"`
 	// Secure requires ping authentication.
@@ -76,6 +78,7 @@ func (i signalInput) record(id string) (signal.Record, error) {
 		HeartbeatTimeout:  limits.HeartbeatTimeout,
 		ProgressTimeout:   limits.ProgressTimeout,
 		FailureMessages:   i.FailureMessages,
+		SuccessSummaries:  i.SuccessSummaries,
 		StartImmediately:  i.StartImmediately,
 		Secure:            i.Secure,
 		PingTokenHash:     digest,
@@ -172,6 +175,8 @@ type signalResponse struct {
 	SlowCount int64 `json:"slow_count,omitempty"`
 	// FailureMessages reports whether failure diagnostics are retained.
 	FailureMessages bool `json:"failure_messages"`
+	// SuccessSummaries controls retention of successful execution summaries.
+	SuccessSummaries bool `json:"success_summaries,omitempty"`
 	// LastPing records the last successful ping.
 	LastPing *time.Time `json:"last_ping"`
 	// Status describes current signal health.
@@ -219,6 +224,7 @@ func signalView(r signal.Record) signalResponse {
 		ProgressTimeout:     optionalDuration(r.ProgressTimeout),
 		SlowCount:           r.SlowCount,
 		FailureMessages:     r.FailureMessages,
+		SuccessSummaries:    r.SuccessSummaries,
 		LastPing:            r.LastPing,
 		Status:              r.Status,
 		PauseMode:           r.PauseMode,

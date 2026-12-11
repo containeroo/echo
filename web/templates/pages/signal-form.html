@@ -281,6 +281,11 @@
             <input name="progress_timeout" placeholder="10m" value="{{with .SignalEdit}}{{if .ProgressTimeout}}{{.ProgressTimeout}}{{end}}{{end}}" />
             <small>Mark missing without explicit progress. Heartbeats alone do not renew this deadline.</small>
           </label>
+          <label class="check">
+            <input type="checkbox" role="switch" name="success_summaries" {{if and .SignalEdit .SignalEdit.SuccessSummaries}}checked{{end}} />
+            Store execution summaries
+          </label>
+          <small>Accept optional plain text (up to 2 KiB) with successful /0 POST reports. Do not send credentials or full logs.</small>
         </div>
       </details>
       <div

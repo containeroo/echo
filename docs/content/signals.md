@@ -127,6 +127,17 @@ The optional notification-template variable `.FailureMessage` is separate from `
 
 ## Execution monitoring
 
+### Execution summaries
+
+Enable **Store execution summaries** in the Execution monitoring section to retain an optional short success summary (disabled by default). Failure diagnostics continue to use the independent **Store failure messages** setting. Submit raw UTF-8 text with an explicit `/0` POST completion, for example:
+
+```sh
+curl -fsS -X POST --data-binary "Backed up 428 files; checksums verified" "$PING_URL/0?rid=$RID"
+```
+
+The same 2048-byte limit, text validation and bearer authentication as for failure reports apply. Valid text is discarded if storage is disabled; ordinary ping bodies and GET bodies remain ignored. The summary does not affect execution health. Duplicate correlated reports cannot overwrite the first completion. Summaries appear in Executions and in Activity under the All or Ping filters, or with the restored event if the completion restores the signal. They are searchable, follow existing history retention, and are available as `.ExecutionSummary` in restored-notification templates. No additional notification is emitted for routine successes. Avoid sending credentials or sensitive logs. The REST setting is `success_summaries`; include it in full replacement requests to keep it enabled.
+
+
 Start pings are optional. Existing success-only jobs do not need to change. Each start opens an execution and each completion closes it. Runtime is measured on the server, between receipt of the start and receipt of the completion.
 
 | Path                                    | Meaning                                           |

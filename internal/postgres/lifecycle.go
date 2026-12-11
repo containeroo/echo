@@ -16,12 +16,22 @@ func recordEvent(ctx context.Context, tx pgx.Tx, id string, kind signal.EventKin
 
 // recordEventWithMessage snapshots a failure diagnostic together with the lifecycle event and its deliveries.
 func recordEventWithMessage(ctx context.Context, tx pgx.Tx, id string, kind signal.EventKind, reason, message string, now time.Time, outageStart *time.Time) error {
+	return recordEventWithText(ctx, tx, id, kind, reason, message, "", now, outageStart)
+}
+
+// recordEventWithSummary snapshots a successful completion summary with its lifecycle event.
+func recordEventWithSummary(ctx context.Context, tx pgx.Tx, id string, kind signal.EventKind, reason, summary string, now time.Time, outageStart *time.Time) error {
+	return recordEventWithText(ctx, tx, id, kind, reason, "", summary, now, outageStart)
+}
+
+// recordEventWithText persists optional report text and enqueues eligible notifications atomically.
+func recordEventWithText(ctx context.Context, tx pgx.Tx, id string, kind signal.EventKind, reason, message, summary string, now time.Time, outageStart *time.Time) error {
 	var event int64
 	err := tx.QueryRow(ctx, `
-INSERT INTO signal_events (signal_id, kind, occurred_at, reason, outage_start, failure_message)
-VALUES ($1, $2, $3, $4, $5, $6)
+INSERT INTO signal_events (signal_id, kind, occurred_at, reason, outage_start, failure_message, execution_summary)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
 RETURNING id
-`, id, kind, now, reason, outageStart, message).Scan(&event)
+`, id, kind, now, reason, outageStart, message, summary).Scan(&event)
 	if err != nil {
 		return err
 	}
@@ -98,6 +108,7 @@ func reportSuccess(
 	due *time.Time,
 	now time.Time,
 	missingSince *time.Time,
+	summary string,
 ) error {
 	// A late successful ping must still record the missed deadline before restoring the signal.
 	if shouldRecordMissingOnPing(alerting, schedule, due, now) {
@@ -131,10 +142,10 @@ WHERE id = $1
 	}
 
 	if alerting {
-		return recordEvent(ctx, tx, id, signal.EventRestored, "Successful ping", now, missingSince)
+		return recordEventWithSummary(ctx, tx, id, signal.EventRestored, "Successful ping", summary, now, missingSince)
 	}
 
-	return recordEvent(ctx, tx, id, signal.EventPing, "", now, nil)
+	return recordEventWithSummary(ctx, tx, id, signal.EventPing, "", summary, now, nil)
 }
 
 // nextCronDue returns a persisted deadline only for cron schedules.

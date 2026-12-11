@@ -15,7 +15,6 @@ import (
 
 // apiSecretFixture captures scoped metadata and mutations without exposing secret reads.
 type apiSecretFixture struct {
-	apiSecrets
 	rows  []secret.Entry
 	input secret.Input
 	scope group.Scope

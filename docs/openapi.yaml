@@ -1377,6 +1377,10 @@ components:
           type: boolean
           default: false
           description: Retain bounded plain-text diagnostics submitted with failed reports.
+        success_summaries:
+          type: boolean
+          default: false
+          description: Retain bounded plain-text summaries submitted with successful /0 POST reports.
         start_immediately:
           type: boolean
         secure:
@@ -1450,6 +1454,9 @@ components:
         failure_messages:
           type: boolean
           description: Whether failure diagnostics are retained.
+        success_summaries:
+          type: boolean
+          description: Whether successful execution summaries are retained; omitted when disabled.
         last_ping:
           type: string
           format: date-time

@@ -10,7 +10,7 @@ import (
 	"github.com/containeroo/echo/internal/signal"
 )
 
-// runReportFromRequest validates correlation and reads bounded text for failure and progress POST reports.
+// runReportFromRequest validates correlation and reads bounded text for failure, progress and explicit success POST reports.
 func runReportFromRequest(r *http.Request, action string) (signal.RunReport, error) {
 	query, err := url.ParseQuery(r.URL.RawQuery)
 	if err != nil {
@@ -29,6 +29,9 @@ func runReportFromRequest(r *http.Request, action string) (signal.RunReport, err
 	}
 	if report.Action == signal.RunProgress && r.Method == http.MethodPost {
 		report.ProgressMessage, err = readFailureMessage(r)
+	}
+	if action == "0" && r.Method == http.MethodPost {
+		report.ExecutionSummary, err = readFailureMessage(r)
 	}
 	return report, err
 }
@@ -66,9 +69,9 @@ func writePingError(w http.ResponseWriter, err error) {
 	case errors.Is(err, signal.ErrInvalidRun):
 		http.Error(w, "Invalid run ID or exit code", http.StatusBadRequest)
 	case errors.Is(err, signal.ErrFailureMessageTooLarge):
-		http.Error(w, "Failure message too large", http.StatusRequestEntityTooLarge)
+		http.Error(w, "Report message too large", http.StatusRequestEntityTooLarge)
 	case errors.Is(err, signal.ErrInvalidFailureMessage):
-		http.Error(w, "Invalid failure message", http.StatusBadRequest)
+		http.Error(w, "Invalid report message", http.StatusBadRequest)
 	default:
 		http.Error(w, "Ping unavailable", http.StatusServiceUnavailable)
 	}
