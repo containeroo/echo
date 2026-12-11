@@ -1,12 +1,28 @@
 # Declarative resource configuration
 
-Set `--config-directory` (or `ECHO__CONFIG_DIRECTORY`) to a dedicated read-only directory containing the desired groups, secrets, receivers and signals. Echo loads the directory at startup and reconciles it into PostgreSQL before starting listeners and workers. An empty flag disables provisioning without deleting or unlocking previously managed resources. This is separate from deployment flags, authentication and account management.
+Set `--config-directory` (`ECHO__CONFIG_DIRECTORY`) to a dedicated read-only directory of desired groups, secrets, receivers and signals. Echo validates and resolves the complete configuration before reconciling it into PostgreSQL at startup. An empty flag disables provisioning without deleting or unlocking previously managed resources.
 
 ## Files and revision
 
-See `deploy/configuration/` for a complete example. Files can be organized into subdirectories; paths have no resource semantics. Echo discovers `.yaml` and `.yml` files recursively, ignores hidden entries, accepts multiple YAML documents separated by `---`, and rejects duplicate resource keys, unknown fields, unsupported kinds and invalid references. Files are limited to 2 MiB each, 16 MiB total and 4096 documents. Spec aliases and anchors are not supported. Files must be regular files within the root; Kubernetes projected volume snapshots are supported. Directory symlinks are not traversed. Publish a complete directory snapshot rather than modifying files while a reload is in progress.
+See [deploy/configuration](https://github.com/containeroo/echo/tree/main/deploy/configuration) for a working resource layout. File locations do not determine resource identity or ownership. Echo discovers visible `.yaml` and `.yml` files recursively, except the reserved root `templates/` directory. Multiple documents separated by `---` are supported. Hidden entries and directory symlinks are not traversed; YAML aliases and anchors, unknown fields, duplicate keys and duplicate resource identities are rejected. Resource files are limited to 2 MiB each, templates to 256 KiB each, and the snapshot to 16 MiB of resource and referenced template reads and 4096 resource documents.
 
-Every configuration directory must contain exactly one manifest (its filename is arbitrary):
+```text
+resources/
+├── configuration.yaml
+├── groups/
+│   └── hq.yaml
+├── receivers/
+│   └── slack.yaml
+├── secrets/
+│   └── slack-token.yaml
+├── signals/
+│   └── prometheus-watchdog.yaml
+└── templates/
+    ├── slack-title.tmpl
+    └── slack-body.tmpl
+```
+
+Every directory must contain exactly one manifest with a positive revision:
 
 ```yaml
 version: 1
@@ -14,73 +30,188 @@ kind: Configuration
 revision: 1
 ```
 
-Increment `revision` whenever changing the desired configuration or a resolved signal ping token. This revision covers the entire directory, not each file. An identical revision and identical typed configuration is a no-op. A lower revision or changed configuration with the same revision is rejected. To roll back, publish the previous desired definitions with a new, higher revision. Use the same configuration on every replica; the shared PostgreSQL organization lock serializes reconciliation with ordinary resource mutations. Upgrade all replicas to a version supporting provisioning before enabling it.
+Increment `revision` whenever the effective configuration changes, including resolved preset defaults, preset metadata, referenced template contents and resolved signal ping credentials. An identical revision and identical effective configuration is a no-op. Lower revisions and changed configurations with the same revision are rejected. Moving resource files or changing YAML formatting without changing the effective configuration does not require a new revision. To roll back, publish the desired previous settings with a higher revision.
+
+## Resource metadata
+
+All resource documents use `version: 1`, `kind`, `metadata` and `spec`. `metadata.name` is a stable configuration key, not the display title, browser slug or immutable database UUID. Keys contain 1–64 lowercase ASCII letters, digits, underscores or hyphens; `global` is reserved. Signals require `metadata.group`. Receivers and secrets require either `metadata.group` or `metadata.scope: global`, never both. The group value references a group declared in this directory. Groups themselves have neither group nor scope.
+
+Groups, receivers and signals use `spec.title`; omitting it defaults to `metadata.name`. An explicit empty or otherwise invalid title is rejected. The group's entire `spec` may be omitted. Signal ping aliases remain independent of resource names.
 
 ## Groups
 
 ```yaml
 version: 1
 kind: Group
-name: infrastructure
+metadata:
+  name: hq
 spec:
-  name: Infrastructure
+  title: Headquarters
 ```
 
-The top-level `name` is a stable configuration key, distinct from the editable display name, browser slug and immutable UUID. Resource keys contain 1–64 lowercase ASCII letters, digits, underscores or hyphens; `global` is reserved. Declare each owning group in the directory. Existing groups are not silently adopted by display name. Group memberships and API tokens remain independently managed through the existing Web UI.
+Group memberships and API tokens remain independently managed in the Web UI. Existing groups are not silently adopted by display title.
 
 ## Secrets
+
+Declare deployment bindings, not plaintext credentials. The existing secret subsystem resolves receiver credentials at delivery time. See [Secrets](secrets.md) for binding restrictions.
 
 ```yaml
 version: 1
 kind: Secret
-name: slack-token
-group: infrastructure
+metadata:
+  name: slack-token
+  scope: global
 spec:
   source: env
   binding: ECHO__SECRET_SLACK_TOKEN
+---
+version: 1
+kind: Secret
+metadata:
+  name: backup-webhook
+  group: hq
+spec:
+  source: file
+  binding: backup-webhook
 ```
 
-Use `scope: global` instead of `group` for global secrets. `source: file` registers a filename under `/run/echo-secrets`. The existing secret subsystem resolves these credentials during notification delivery. The configuration contains the complete environment variable name or mounted filename, not its plaintext value. Environment bindings follow the restrictions described in [Secrets](secrets.md). Only `env` and `file` sources are accepted for declarative secrets. Set the environment variable or mount the file on every replica. Do not commit literal credentials in receiver definitions. Existing secret reference syntax `${slack-token}` remains unchanged.
+`source: file` refers to a filename under `/run/echo-secrets`, not a configuration template. Provision the environment variables and mounted secrets on every replica. Global receivers can reference only global secrets; group receivers can reference only secrets in their own group. Use `${slack-token}` in supported receiver connection fields.
 
 ## Receivers
+
+The following receiver inherits Slack Bot's endpoint, method, headers, response validation, templates, icon and variable definitions from the existing preset catalog. Only the authorization header and required channel need to be supplied.
 
 ```yaml
 version: 1
 kind: Receiver
-name: slack
-group: infrastructure
+metadata:
+  name: slack
+  scope: global
 spec:
-  name: Slack
-  kind: webhook
-  icon: slack
+  type: webhook
+  preset: slack-bot
   settings:
-    url: https://slack.com/api/chat.postMessage
-    method: POST
     headers:
       Authorization: Bearer ${slack-token}
-      Content-Type: application/json
-    title: "{{ .SignalTitle }}: {{ .EventLabel }}"
-    body: |
-      {"channel": "C0123456789", "text": {{ .Title | json }}}
-    response:
-      json:
-        pointer: /ok
-        equals: true
+  vars:
+    channel: C0123456789
 ```
 
-Use `scope: global` for global receivers. `spec` accepts `name`, `description`, `kind`, `icon`, `skip-missing`, `skip-restored` and `settings`. Settings are the complete existing webhook or email definition, including `signing-key`, `headers`, `host`, `port`, `user`, `password`, `from`, `to`, `tls`, `title`, `body`, `vars`, `preset`, `preset-metadata` and `response`. YAML uses kebab-case. Preset IDs do not apply defaults; specify the full settings. The receiver type cannot change after creation, and custom image uploads are not supported by this YAML format. See [Receivers](receivers.md) for delivery options and [Notification templates](notification-templates.md) for template variables.
+`spec.type` is `webhook` or `email`; it cannot change after creation. Other optional fields are `title`, `description`, `preset`, `icon`, `skip-missing`, `skip-restored`, `settings`, `templates` and `vars`. Custom uploaded icons are not supported in declarative YAML. See [Receivers](receivers.md) and [Notification templates](notification-templates.md).
+
+### Preset inheritance and overrides
+
+Echo uses the same built-in and custom preset catalog as the browser. A preset ID is resolved within the specified receiver type. Later `--template-directories` replace complete earlier presets with the same type and ID. An unknown or incompatible preset rejects the configuration. The selected preset's connection settings, response validation, templates, variable defaults and editor metadata are copied before applying resource overrides.
+
+| Field                               | Override behaviour                                                                                                                                                                                                  |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `icon`, connection strings, port    | Omitted or `null` inherits; explicit empty strings and zero replace the inherited value and undergo normal validation. An empty icon selects the default receiver icon.                                             |
+| `settings.headers`                  | Merge by case-insensitive header name. `{}` clears all inherited headers; a key with `null` removes that header. An empty string is an explicit header value. Case-only duplicate keys in one mapping are rejected. |
+| `vars`                              | Merge by exact key; `{}` clears inherited variables, `null` as a key's value removes it. Quote string values such as `'false'` and `'0'`. Preset-required variables must remain valid.                              |
+| `settings.to`                       | Replaces the complete recipient list, including an explicit `[]`.                                                                                                                                                   |
+| `settings.response`                 | Replaces the complete response rule; `{}` clears the inherited rule and restores default HTTP success validation.                                                                                                   |
+| `templates.title`, `templates.body` | Override each source independently; omission inherits. `inline: ''` resets that template to Echo's generic built-in default.                                                                                        |
+
+For mappings, a `null` mapping itself is treated as omitted; use `{}` to clear it where supported. Explicit values are not a way to bypass required connection fields or preset variable validation. The existing receiver validator checks the complete resolved configuration without sending notifications or reading plaintext notification credentials.
+
+Presets are loaded at process startup, just as for browser-managed receivers. SIGHUP reloads resources and referenced template files using that startup catalog. Restart Echo to load changed custom presets. When upgrading Echo or changing custom presets, increment the resource revision if inherited settings, templates or metadata change. The resolved templates, variables, connection settings and generated preset metadata are stored with encrypted receiver settings. Delivery never reloads templates or presets from the configuration directory. Browser and REST receiver management continue to use their existing behaviour.
+
+### Receiver without a preset
+
+Specify the destination explicitly. Without a preset or template override, Echo copies its generic built-in title and body templates into the receiver.
+
+```yaml
+version: 1
+kind: Receiver
+metadata:
+  name: backup
+  group: hq
+spec:
+  title: Backup notifications
+  type: webhook
+  settings:
+    url: ${backup-webhook}
+    method: POST
+    headers:
+      Content-Type: application/json
+  templates:
+    title:
+      inline: "{{ .SignalTitle }}: {{ .EventLabel }}"
+    body:
+      file: templates/backup-body.tmpl
+```
+
+For webhooks, `settings` accepts `url`, `method`, `signing-key`, `headers` and `response`. For email, the connection fields are `host`, `port`, `user`, `password`, `from`, `to` and `tls`. Response validation uses the existing `status-codes`, `text` and `json` rules.
+
+### Email receiver
+
+```yaml
+version: 1
+kind: Receiver
+metadata:
+  name: mail
+  scope: global
+spec:
+  title: Operations email
+  type: email
+  preset: default
+  settings:
+    host: smtp.example.com
+    port: 587
+    tls: starttls
+    from: echo@example.com
+    to:
+      - ops@example.com
+  vars:
+    title_prefix: "[Echo]"
+```
+
+When authentication is required, set `settings.user` and `settings.password` using named secrets in the receiver's scope.
+
+### Template files and inline overrides
+
+Each template source must specify exactly one of `inline` and `file`. Override only the title, only the body or both. The other template remains inherited from the preset or the generic fallback.
+
+```yaml
+templates:
+  title:
+    inline: "{{ .SignalTitle }}: {{ .EventLabel }}"
+  body:
+    file: templates/slack-body.tmpl
+```
+
+Paths are relative to the configuration directory, not the declaring YAML file or process working directory. Absolute paths, traversal components, URLs and escaping symlinks are rejected. Use `templates/` for template files; `.yaml` and `.yml` template files must be inside this reserved directory so resource discovery cannot interpret them as documents. Files must be readable, regular, nonempty UTF-8 files within the template size limit. Templates use the existing Go template syntax and helper functions. An invalid template rejects the complete snapshot. The loader reads templates from the same pinned Kubernetes projection as resource documents.
 
 ## Signals
+
+An interval signal can omit the title, retaining the configuration key as its display title:
 
 ```yaml
 version: 1
 kind: Signal
-name: postgres-backup
-group: infrastructure
+metadata:
+  name: prometheus-watchdog
+  group: hq
+spec:
+  ping-alias: prometheus-watchdog
+  schedule:
+    every: 15m
+    grace-period: 1m
+  receivers:
+    - global.slack
+```
+
+A cron signal can enable detailed execution monitoring:
+
+```yaml
+version: 1
+kind: Signal
+metadata:
+  name: postgres-backup
+  group: hq
 spec:
   title: PostgreSQL backup
   description: Daily PostgreSQL backup
-  ping-alias: postgres-backup
   schedule:
     cron: "0 2 * * *"
     timezone: Europe/Zurich
@@ -93,13 +224,15 @@ spec:
     failure-messages: true
     success-summaries: true
   receivers:
-    - slack
-    - global.operations
+    - backup
+    - global.slack
   labels:
     environment: production
 ```
 
-Declare referenced receivers in the same directory. Unqualified receiver keys resolve within the signal's group; `global.` selects global receivers. Use `schedule.every: 24h` instead of `cron` and `timezone` for interval scheduling. All durations use Go duration syntax. `start-immediately: true` arms a newly created signal; updates and adoption do not rearm existing signals. Omit `ping-alias` to use only the UUID. To secure a signal, add the following within `spec`:
+Unqualified receiver keys resolve within the signal's group; `global.` selects global receivers. All referenced receivers must be declared in the directory. Durations use Go duration syntax. `start-immediately: true` arms only a newly created signal; updates and adoption do not rearm existing signals. Omitting `ping-alias` leaves only the UUID-based ping URL, as in the cron example.
+
+To secure a signal, add the following within `spec`:
 
 ```yaml
 ping-token:
@@ -107,39 +240,109 @@ ping-token:
   binding: ECHO__SECRET_POSTGRES_PING_TOKEN
 ```
 
-The token must resolve during provisioning to a valid 32–256-character URL-safe credential. Echo stores its existing SHA-256 digest, not the raw token. Coordinate rotation with the monitored workload and increment the configuration revision. Omitting the binding makes the signal unsecured; when adopting a secured signal, explicitly retain its credential by supplying the appropriate binding.
+The token must resolve during provisioning to a valid 32–256-character URL-safe credential. Echo stores its existing SHA-256 digest, not the raw token. Coordinate rotation with the monitored workload and increment the configuration revision. Omitting the binding makes the signal unsecured; explicitly retain credentials when adopting a secured signal.
 
 ## Applying and reloading
 
-All files are decoded before database writes. Reconciliation runs in one transaction in dependency order: groups, secrets, receivers, signals. Conflicts, invalid receiver settings or missing required references reject the complete snapshot. Startup fails on an invalid configuration; a failed reload keeps the last committed configuration. Unchanged resources are not rewritten. Updates preserve UUIDs, browser slugs, history, pause state, active executions, last successful ping and existing muted receiver assignments; changes to schedules recalculate scheduling as usual. New receiver assignments start enabled.
+Reconciliation runs in one PostgreSQL transaction in dependency order: groups, secrets, receivers, signals. Invalid resources, conflicting revisions and missing required dependencies reject the complete snapshot. Startup fails on invalid configuration; failed reloads retain the last committed state. Unchanged resources are not rewritten. Updates preserve UUIDs, browser slugs, history, pause state, active executions, last successful ping and existing muted assignments. Schedule changes recalculate scheduling as usual. New receiver assignments start enabled.
 
-To reload explicitly without restarting, send SIGHUP to the Echo process:
+There is no automatic filesystem watcher. Publish complete directory snapshots rather than modifying files during a reload. Reload explicitly with SIGHUP; SIGINT and SIGTERM retain their normal shutdown behaviour. All replicas must use the same configuration revision and preset catalog. The database serializes reconciliation with ordinary mutations.
 
-```sh
-docker kill --signal=HUP echo
+### Docker
+
+For Compose, add these settings to the existing Echo service (alongside its database and authentication configuration):
+
+```yaml
+services:
+  echo:
+    environment:
+      ECHO__CONFIG_DIRECTORY: /etc/echo/resources
+      ECHO__SECRET_SLACK_TOKEN: ${SLACK_TOKEN}
+    volumes:
+      - ./resources:/etc/echo/resources:ro
+      - ./notification-secrets:/run/echo-secrets:ro
 ```
 
-There is no automatic filesystem watcher. SIGINT and SIGTERM retain their normal shutdown behaviour. Reload attempts are serialized in each process and coordinated across replicas by the database. Successful logs include the revision and counts of created, updated and unchanged resources; rejected reloads log a safe diagnostic.
+Supply `SLACK_TOKEN` securely and create `notification-secrets/backup-webhook` if using the example backup receiver. Reload without restarting the container:
 
-For Kubernetes and Flux, prefer a hash-named ConfigMap from Kustomize's `configMapGenerator`:
+```sh
+docker compose kill --signal=HUP echo
+```
+
+### Kubernetes and Flux
+
+Use a hash-named ConfigMap from Kustomize's `configMapGenerator`. ConfigMap keys cannot contain `/`, so assign flat keys and explicitly map them to nested paths in the volume. Include every resource and referenced template in the generator. For the directory layout above, a `kustomization.yaml` beside `resources/` can contain:
 
 ```yaml
 configMapGenerator:
   - name: echo-resources
     files:
-      - resources/configuration.yaml
-      - resources/groups.yaml
-      - resources/secrets.yaml
-      - resources/receivers.yaml
-      - resources/signals.yaml
+      - configuration.yaml=resources/configuration.yaml
+      - group-hq.yaml=resources/groups/hq.yaml
+      - receiver-slack.yaml=resources/receivers/slack.yaml
+      - secret-slack-token.yaml=resources/secrets/slack-token.yaml
+      - signal-watchdog.yaml=resources/signals/prometheus-watchdog.yaml
+      - slack-title.tmpl=resources/templates/slack-title.tmpl
+      - slack-body.tmpl=resources/templates/slack-body.tmpl
 ```
 
-In the Deployment, set `ECHO__CONFIG_DIRECTORY=/etc/echo/resources` and mount the ConfigMap read-only at that path. Reference `echo-resources` by name in the same Kustomize build; its content hash triggers a rollout when resources change. Do not use `subPath` for projected files if you intend to reload them in place. Keep secret values in Kubernetes Secrets or your existing secret management system.
+In the Echo Deployment's pod template, add the following container configuration and volume:
+
+```yaml
+spec:
+  containers:
+    - name: echo
+      env:
+        - name: ECHO__CONFIG_DIRECTORY
+          value: /etc/echo/resources
+        - name: ECHO__SECRET_SLACK_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: echo-notifications
+              key: slack-token
+      volumeMounts:
+        - name: resources
+          mountPath: /etc/echo/resources
+          readOnly: true
+  volumes:
+    - name: resources
+      configMap:
+        name: echo-resources
+        items:
+          - key: configuration.yaml
+            path: configuration.yaml
+          - key: group-hq.yaml
+            path: groups/hq.yaml
+          - key: receiver-slack.yaml
+            path: receivers/slack.yaml
+          - key: secret-slack-token.yaml
+            path: secrets/slack-token.yaml
+          - key: signal-watchdog.yaml
+            path: signals/prometheus-watchdog.yaml
+          - key: slack-title.tmpl
+            path: templates/slack-title.tmpl
+          - key: slack-body.tmpl
+            path: templates/slack-body.tmpl
+```
+
+Reference the ConfigMap by name in the same Kustomize build; its content hash triggers a rollout when resources change. For a preset-only configuration, omit the template keys and paths. Do not use `subPath` for projected files when reloading in place. The loader pins the `..data` projection before reading files, so a projection switch cannot silently mix two revisions. Keep credentials in Kubernetes Secrets, not ConfigMaps.
 
 ## Ownership and adoption
 
-File-managed resources display a managed indicator in the Web UI and return `managed: true` in REST metadata. Configuration mutations and deletion are rejected for browser and API callers, including administrators. Group membership management, manual resource creation within managed groups, receiver tests, signal reports, pauses, resumes and temporary receiver muting remain available.
+File-managed resources display a managed indicator in the Web UI and return `managed: true` in REST metadata. Browser and API callers, including administrators, cannot edit or delete managed configuration. Group membership management, independently created resources, receiver tests, signal reports, pauses, resumes and temporary receiver muting remain available.
 
-To migrate existing groups, signals or receivers without losing IDs or history, specify `adopt-id: <existing-uuid>` in the document envelope. Unlike REST API group paths, `adopt-id` accepts only an immutable UUID, not a slug. The existing resource must be unmanaged and in the declared owner scope. To adopt an existing secret by its immutable scoped name, specify `adopt: true`. Adoption replaces its desired configuration, so supply the complete settings (including aliases and credential bindings). After adoption, future revisions can omit the adoption directive. Resources are never matched implicitly by display name or browser slug. Receiver and signal titles need not be unique, so explicitly adopt existing resources instead of creating a second resource with the same title.
+To adopt an existing group, receiver or signal, provide its immutable UUID as `metadata.adopt-id`. A slug is not accepted. The existing resource must be unmanaged and belong to the declared scope. For example:
 
-Removing a resource document does not delete or unlock that resource. There is deliberately no pruning, automatic deletion, unmanage operation or Web UI import in this first implementation. A directory containing only the revision manifest is valid and leaves existing resources intact.
+```yaml
+version: 1
+kind: Group
+metadata:
+  name: hq
+  adopt-id: 550e8400-e29b-41d4-a716-446655440000
+spec:
+  title: Headquarters
+```
+
+To adopt an existing secret by its scoped name, set `metadata.adopt: true` and supply the complete deployment binding. Adoption replaces desired configuration, so include aliases, credentials and receiver assignments that must be retained. Future revisions can omit the adoption directive. Resources are never matched implicitly by display title or slug.
+
+Removing a resource document does not delete or unlock its resource. A directory containing only the revision manifest leaves existing resources intact. There is no automatic pruning or deletion.

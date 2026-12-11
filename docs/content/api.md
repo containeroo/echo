@@ -37,7 +37,7 @@ YAML-managed resources return `managed: true` in metadata. Configuration updates
 
 ## Routes
 
-The paths below are relative to `/api/v1`. Include any deployment route prefix before `/api/v1`. Every `{group}` path parameter accepts either the unique group slug or its immutable UUID, including group metadata, signals, receivers, secrets, history and administrative group mutations. Group list and detail responses return both `id` (UUID) and `slug`. Both identifiers use the same authorization rules and resolve directly without redirects. A display-name change does not change the slug; use the UUID for integrations that must continue working if a slug changes. Signal and receiver `{id}` parameters still use their immutable UUIDs, and secret endpoints use the immutable secret name. Declarative configuration `adopt-id` remains UUID-only.
+The paths below are relative to `/api/v1`. Include any deployment route prefix before `/api/v1`. Every `{group}` path parameter accepts either the unique group slug or its immutable UUID, including group metadata, signals, receivers, secrets, history and administrative group mutations. Group list and detail responses return both `id` (UUID) and `slug`. Both identifiers use the same authorization rules and resolve directly without redirects. A display-name change does not change the slug; use the UUID for integrations that must continue working if a slug changes. Signal and receiver `{id}` parameters still use their immutable UUIDs, and secret endpoints use the immutable secret name. Declarative configuration `metadata.adopt-id` remains UUID-only.
 
 For example, both URLs identify the same group when `hq` has the UUID shown below:
 

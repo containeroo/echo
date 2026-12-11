@@ -59,3 +59,7 @@ Receivers saved using temporary development-only provider-specific template func
 ### Successful execution summaries
 
 Migration `011_execution_summaries.sql` adds independently opt-in success summary storage. Existing signals default to disabled, and retained failure messages are unaffected. Explicit `/0` POST reports accept up to 2048 bytes of plain text; ordinary ping bodies remain ignored. Upgrade all replicas together.
+
+## Declarative resource schema
+
+Deployments using `ECHO__CONFIG_DIRECTORY` must update their resource documents to the [declarative resource schema](resource-configuration.md) before starting the new version. Use the `metadata` envelope, `spec.title`, `spec.type` for receivers and the separate preset, settings, templates and vars fields. The manifest stays the same; increment its revision for the new effective configuration, including inherited preset defaults and template contents. No database migration or adoption of already managed resources is required; keep the existing configuration keys and ownership. Apply the same new snapshot to every replica.

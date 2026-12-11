@@ -1,8 +1,9 @@
 ---
 version: 1
 kind: Signal
-name: postgres-backup
-group: infrastructure
+metadata:
+  name: postgres-backup
+  group: infrastructure
 spec:
   title: PostgreSQL backup
   description: Daily database backup
@@ -20,15 +21,16 @@ spec:
     success-summaries: true
   receivers:
     - backup
-    - global.operations
+    - global.slack
   labels:
     environment: production
     service: postgres
 ---
 version: 1
 kind: Signal
-name: restic-backup
-group: infrastructure
+metadata:
+  name: restic-backup
+  group: infrastructure
 spec:
   title: Restic backup
   ping-alias: restic-backup

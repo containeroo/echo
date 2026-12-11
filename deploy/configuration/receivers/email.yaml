@@ -1,0 +1,17 @@
+---
+version: 1
+kind: Receiver
+metadata:
+  name: mail
+  scope: global
+spec:
+  title: Operations email
+  type: email
+  preset: default
+  settings:
+    host: smtp.example.com
+    port: 587
+    tls: starttls
+    from: echo@example.com
+    to:
+      - ops@example.com
