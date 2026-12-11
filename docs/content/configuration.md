@@ -97,7 +97,7 @@ These settings are mode-specific. An external group allowlist requires the corre
 
 ## Resource configuration
 
-Set `--config-directory` (`ECHO__CONFIG_DIRECTORY`) to a dedicated directory of declarative group, secret, receiver and signal YAML resources. See [Declarative resource configuration](resource-configuration.md) for file layout, revisions, startup loading, SIGHUP reload and managed resource semantics.
+Set `--config-directory` (`ECHO__CONFIG_DIRECTORY`) to a dedicated directory of declarative group, secret, receiver and signal YAML resources. See [Declarative resource configuration](resource-configuration.md) for file layout, optional resource revisions, startup loading, SIGHUP reload and managed resource semantics.
 
 ## Notifications and appearance
 

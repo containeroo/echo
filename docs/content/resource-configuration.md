@@ -2,13 +2,12 @@
 
 Set `--config-directory` (`ECHO__CONFIG_DIRECTORY`) to a dedicated read-only directory of desired groups, secrets, receivers and signals. Echo validates and resolves the complete configuration before reconciling it into PostgreSQL at startup. An empty flag disables provisioning without deleting or unlocking previously managed resources.
 
-## Files and revision
+## Files
 
 See [deploy/configuration](https://github.com/containeroo/echo/tree/main/deploy/configuration) for a working resource layout. File locations do not determine resource identity or ownership. Echo discovers visible `.yaml` and `.yml` files recursively, except the reserved root `templates/` directory. Multiple documents separated by `---` are supported. Hidden entries and directory symlinks are not traversed; YAML aliases and anchors, unknown fields, duplicate keys and duplicate resource identities are rejected. Resource files are limited to 2 MiB each, templates to 256 KiB each, and the snapshot to 16 MiB of resource and referenced template reads and 4096 resource documents.
 
 ```text
 resources/
-├── configuration.yaml
 ├── groups/
 │   └── hq.yaml
 ├── receivers/
@@ -22,21 +21,42 @@ resources/
     └── slack-body.tmpl
 ```
 
-Every directory must contain exactly one manifest with a positive revision:
-
-```yaml
-version: 1
-kind: Configuration
-revision: 1
-```
-
-Increment `revision` whenever the effective configuration changes, including resolved preset defaults, preset metadata, referenced template contents and resolved signal ping credentials. An identical revision and identical effective configuration is a no-op. Lower revisions and changed configurations with the same revision are rejected. Moving resource files or changing YAML formatting without changing the effective configuration does not require a new revision. To roll back, publish the desired previous settings with a higher revision.
-
 ## Resource metadata
 
 All resource documents use `version: 1`, `kind`, `metadata` and `spec`. `metadata.name` is a stable configuration key, not the display title, browser slug or immutable database UUID. Keys contain 1–64 lowercase ASCII letters, digits, underscores or hyphens; `global` is reserved. Signals require `metadata.group`. Receivers and secrets require either `metadata.group` or `metadata.scope: global`, never both. The group value references a group declared in this directory. Groups themselves have neither group nor scope.
 
 Groups, receivers and signals use `spec.title`; omitting it defaults to `metadata.name`. An explicit empty or otherwise invalid title is rejected. The group's entire `spec` may be omitted. Signal ping aliases remain independent of resource names.
+
+## Optional resource revisions
+
+No manifest or revision is required. Echo reconciles changed resources and skips identical effective definitions. To protect an individual group, secret, receiver or signal against stale replicas, set `metadata.revision` to a positive integer:
+
+```yaml
+version: 1
+kind: Receiver
+metadata:
+  name: slack
+  scope: global
+  revision: 2
+spec:
+  type: webhook
+  preset: slack-bot
+  settings:
+    headers:
+      Authorization: Bearer ${slack-token}
+  vars:
+    channel: C0123456789
+```
+
+| Stored revision | Supplied revision | Result |
+| --- | --- | --- |
+| None | None | Apply changed settings; otherwise no-op. |
+| None | Positive | Enable revision protection. |
+| Positive | Higher | Apply changes and advance revision, even if settings are unchanged. |
+| Positive | Same | No-op if effective settings are identical; otherwise reject. |
+| Positive | Lower or omitted | Reject. |
+
+Revisions are independent of one another. Once enabled for a resource, omitting its revision (including `null`) cannot disable protection. Any conflict rejects the complete reconciliation. Fingerprints include effective preset settings and metadata, referenced template contents and resolved signal ping-token digests; file moves and formatting alone do not change them. Increment only the affected versioned resources when their effective settings change. Roll back an unversioned resource by restoring its previous definition; roll back a versioned resource by publishing the previous definition with a higher revision.
 
 ## Groups
 
@@ -103,18 +123,18 @@ spec:
 
 Echo uses the same built-in and custom preset catalog as the browser. A preset ID is resolved within the specified receiver type. Later `--template-directories` replace complete earlier presets with the same type and ID. An unknown or incompatible preset rejects the configuration. The selected preset's connection settings, response validation, templates, variable defaults and editor metadata are copied before applying resource overrides.
 
-| Field                               | Override behaviour                                                                                                                                                                                                                  |
-| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `icon`, connection strings, port    | Omitted or `null` inherits; explicit empty strings and zero replace the inherited value and undergo normal validation. An empty icon selects the default receiver icon.                                                             |
-| `settings.headers`                  | Merge by case-insensitive header name. `{}` clears all inherited headers; a key with `null` removes that header. An empty string is an explicit header value. Case-only duplicate keys in one mapping are rejected.                 |
-| `vars`                              | Merge by exact key; `{}` clears inherited variables, `null` as a key's value removes it. Quote string values such as `'false'` and `'0'`. Values can contain scoped `${name}` references; preset types are checked after expansion. |
-| `settings.to`                       | Replaces the complete recipient list, including an explicit `[]`.                                                                                                                                                                   |
-| `settings.response`                 | Replaces the complete response rule; `{}` clears the inherited rule and restores default HTTP success validation.                                                                                                                   |
-| `templates.title`, `templates.body` | Override each source independently; omission inherits. `inline: ''` resets that template to Echo's generic built-in default.                                                                                                        |
+| Field | Override behaviour |
+| --- | --- |
+| `icon`, connection strings, port | Omitted or `null` inherits; explicit empty strings and zero replace the inherited value and undergo normal validation. An empty icon selects the default receiver icon. |
+| `settings.headers` | Merge by case-insensitive header name. `{}` clears all inherited headers; a key with `null` removes that header. An empty string is an explicit header value. Case-only duplicate keys in one mapping are rejected. |
+| `vars` | Merge by exact key; `{}` clears inherited variables, `null` as a key's value removes it. Quote string values such as `'false'` and `'0'`. Values can contain scoped `${name}` references; preset types are checked after expansion. |
+| `settings.to` | Replaces the complete recipient list, including an explicit `[]`. |
+| `settings.response` | Replaces the complete response rule; `{}` clears the inherited rule and restores default HTTP success validation. |
+| `templates.title`, `templates.body` | Override each source independently; omission inherits. `inline: ''` resets that template to Echo's generic built-in default. |
 
 For mappings, a `null` mapping itself is treated as omitted; use `{}` to clear it where supported. Explicit values are not a way to bypass required connection fields or preset variable validation. The existing receiver validator checks the complete resolved configuration without sending notifications or reading plaintext notification credentials.
 
-Presets are loaded at process startup, just as for browser-managed receivers. SIGHUP reloads resources and referenced template files using that startup catalog. Restart Echo to load changed custom presets. When upgrading Echo or changing custom presets, increment the resource revision if inherited settings, templates or metadata change. The resolved templates, variables, connection settings and generated preset metadata are stored with encrypted receiver settings. Delivery never reloads templates or presets from the configuration directory. Browser and REST receiver management continue to use their existing behaviour.
+Presets are loaded at process startup, just as for browser-managed receivers. SIGHUP reloads resources and referenced template files using that startup catalog. Restart Echo to load changed custom presets. When upgrading Echo or changing custom presets, increment the receiver revision if it has one and inherited settings, templates or metadata change; unversioned receivers reconcile automatically. The resolved templates, variables, connection settings and generated preset metadata are stored with encrypted receiver settings. Delivery never reloads templates or presets from the configuration directory. Browser and REST receiver management continue to use their existing behaviour.
 
 ### Receiver without a preset
 
@@ -163,7 +183,7 @@ spec:
     to:
       - ops@example.com
   vars:
-    title_prefix: "[Echo]"
+    title_prefix: '[Echo]'
 ```
 
 When authentication is required, set `settings.user` and `settings.password` using named secrets in the receiver's scope.
@@ -249,13 +269,13 @@ ping-token:
   binding: ECHO__SECRET_POSTGRES_PING_TOKEN
 ```
 
-The token must resolve during provisioning to a valid 32–256-character URL-safe credential. Echo stores its existing SHA-256 digest, not the raw token. Coordinate rotation with the monitored workload and increment the configuration revision. Omitting the binding makes the signal unsecured; explicitly retain credentials when adopting a secured signal.
+The token must resolve during provisioning to a valid 32–256-character URL-safe credential. Echo stores its existing SHA-256 digest, not the raw token. Coordinate rotation with the monitored workload and increment the signal revision if it has one. Omitting the binding makes the signal unsecured; explicitly retain credentials when adopting a secured signal.
 
 ## Applying and reloading
 
 Reconciliation runs in one PostgreSQL transaction in dependency order: groups, secrets, receivers, signals. Invalid resources, conflicting revisions and missing required dependencies reject the complete snapshot. Startup fails on invalid configuration; failed reloads retain the last committed state. Unchanged resources are not rewritten. Updates preserve UUIDs, browser slugs, history, pause state, active executions, last successful ping and existing muted assignments. Schedule changes recalculate scheduling as usual. New receiver assignments start enabled.
 
-There is no automatic filesystem watcher. Publish complete directory snapshots rather than modifying files during a reload. Reload explicitly with SIGHUP; SIGINT and SIGTERM retain their normal shutdown behaviour. All replicas must use the same configuration revision and preset catalog. The database serializes reconciliation with ordinary mutations.
+There is no automatic filesystem watcher. Publish complete directory snapshots rather than modifying files during a reload. Reload explicitly with SIGHUP; SIGINT and SIGTERM retain their normal shutdown behaviour. All replicas sharing PostgreSQL must use consistent desired resources and preset catalogs. For unversioned resources, the last successful reconciliation wins; an old replica restarting during a rolling update can overwrite a newer definition. Enable resource revisions for definitions that need stale-write protection. The database serializes reconciliation with ordinary mutations.
 
 ### Docker
 
@@ -286,7 +306,6 @@ Use a hash-named ConfigMap from Kustomize's `configMapGenerator`. ConfigMap keys
 configMapGenerator:
   - name: echo-resources
     files:
-      - configuration.yaml=resources/configuration.yaml
       - group-hq.yaml=resources/groups/hq.yaml
       - receiver-slack.yaml=resources/receivers/slack.yaml
       - secret-slack-token.yaml=resources/secrets/slack-token.yaml
@@ -318,8 +337,6 @@ spec:
       configMap:
         name: echo-resources
         items:
-          - key: configuration.yaml
-            path: configuration.yaml
           - key: group-hq.yaml
             path: groups/hq.yaml
           - key: receiver-slack.yaml
@@ -334,7 +351,7 @@ spec:
             path: templates/slack-body.tmpl
 ```
 
-Reference the ConfigMap by name in the same Kustomize build; its content hash triggers a rollout when resources change. For a preset-only configuration, omit the template keys and paths. Do not use `subPath` for projected files when reloading in place. The loader pins the `..data` projection before reading files, so a projection switch cannot silently mix two revisions. Keep credentials in Kubernetes Secrets, not ConfigMaps.
+Reference the ConfigMap by name in the same Kustomize build; its content hash triggers a rollout when resources change. For a preset-only configuration, omit the template keys and paths. Do not use `subPath` for projected files when reloading in place. The loader pins the `..data` projection before reading files, so a projection switch cannot silently mix two snapshots. Keep credentials in Kubernetes Secrets, not ConfigMaps.
 
 ## Ownership and adoption
 
@@ -352,6 +369,6 @@ spec:
   title: Headquarters
 ```
 
-To adopt an existing secret by its scoped name, set `metadata.adopt: true` and supply the complete deployment binding. Adoption replaces desired configuration, so include aliases, credentials and receiver assignments that must be retained. Future revisions can omit the adoption directive. Resources are never matched implicitly by display title or slug.
+To adopt an existing secret by its scoped name, set `metadata.adopt: true` and supply the complete deployment binding. Adoption replaces desired configuration, so include aliases, credentials and receiver assignments that must be retained. Subsequent definitions can omit the adoption directive. Resources are never matched implicitly by display title or slug.
 
-Removing a resource document does not delete or unlock its resource. A directory containing only the revision manifest leaves existing resources intact. There is no automatic pruning or deletion.
+Removing a resource document does not delete or unlock its resource. An empty directory leaves existing resources intact. There is no automatic pruning or deletion.
