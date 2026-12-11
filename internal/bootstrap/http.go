@@ -31,11 +31,6 @@ func NewHTTPConfig(
 		return server.Config{}, fmt.Errorf("load themes: %w", err)
 	}
 
-	notificationPresets, err := loadNotificationPresets(cfg.TemplateDirectories)
-	if err != nil {
-		return server.Config{}, err
-	}
-
 	pages, err := endpoint.NewPages(endpoint.PagesConfig{
 		Assets:    assets,
 		Prefix:    cfg.Server.RoutePrefix,
@@ -46,7 +41,7 @@ func NewHTTPConfig(
 		Groups:    infrastructure.store,
 		Secrets:   infrastructure.store,
 		Themes:    palettes,
-		Presets:   notificationPresets,
+		Presets:   infrastructure.presets,
 		Icons:     infrastructure.icons,
 		Version:   version,
 	})

@@ -7,6 +7,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/containeroo/echo/internal/icon"
+	"github.com/containeroo/echo/internal/notification"
+	"github.com/containeroo/echo/internal/signal"
+	presets "github.com/containeroo/echo/templates"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -15,35 +19,39 @@ import (
 const manifestYAML = "version: 1\nkind: Configuration\nrevision: 1\n"
 
 // groupYAML defines the group document used by the loader tests.
-const groupYAML = "version: 1\nkind: Group\nname: infra\nspec:\n  name: Infrastructure\n"
+const groupYAML = "version: 1\nkind: Group\nmetadata:\n  name: infra\nspec:\n  title: Infrastructure\n"
 
 // receiverYAML defines the receiver document used by the loader tests.
 const receiverYAML = `version: 1
 kind: Receiver
-name: operations
-scope: global
+metadata:
+  name: operations
+  scope: global
 spec:
-  name: Operations
-  kind: webhook
+  title: Operations
+  type: webhook
   settings:
     url: https://example.org/notify
     method: POST
     signing-key: ${signing-key}
     headers:
       Authorization: Bearer ${token}
-    body: |
-      {"text": {{ .Title | json }}}
     response:
       json:
         pointer: /ok
         equals: true
+  templates:
+    body:
+      inline: |
+        {"text": {{ .Title | json }}}
 `
 
 // signalYAML defines the signal document used by the loader tests.
 const signalYAML = `version: 1
 kind: Signal
-name: backup
-group: infra
+metadata:
+  name: backup
+  group: infra
 spec:
   title: Backup
   ping-alias: backup
@@ -69,6 +77,15 @@ func writeResource(t *testing.T, directory, name, body string) {
 	require.NoError(t, os.WriteFile(file, []byte(body), 0o600))
 }
 
+// loadTestConfiguration uses the production receiver validator and the supplied preset catalog.
+func loadTestConfiguration(t *testing.T, directory string, catalog presets.Catalog) (Configuration, error) {
+	t.Helper()
+	icons, err := icon.Load("")
+	require.NoError(t, err)
+	validator := signal.New(nil, notification.Validate, nil, icons)
+	return Load(directory, catalog, validator.ValidateReceiverInput)
+}
+
 func TestLoad(t *testing.T) {
 	t.Parallel()
 	t.Run("loads recursive files and multiple documents independently of order", func(t *testing.T) {
@@ -79,12 +96,15 @@ func TestLoad(t *testing.T) {
 		writeResource(t, dir, "z/groups.yaml", manifestYAML+"---\n"+groupYAML)
 		writeResource(t, dir, "README.txt", "not YAML")
 		writeResource(t, dir, ".ignored/broken.yaml", "broken")
-		cfg, err := Load(dir)
+		cfg, err := loadTestConfiguration(t, dir, nil)
 		require.NoError(t, err)
 		require.Len(t, cfg.Groups, 1)
 		require.Len(t, cfg.Receivers, 1)
 		require.Len(t, cfg.Signals, 1)
 		assert.Equal(t, int64(1), cfg.Revision)
+		assert.Equal(t, "Infrastructure", cfg.Groups[0].Spec.Name)
+		assert.Equal(t, "Operations", cfg.Receivers[0].Spec.Name)
+		assert.Equal(t, "Backup", cfg.Signals[0].Spec.Title)
 		assert.Equal(t, "${signing-key}", cfg.Receivers[0].Spec.Settings.SigningKey)
 		require.NotNil(t, cfg.Receivers[0].Spec.Settings.Response.JSON)
 		assert.JSONEq(t, "true", string(cfg.Receivers[0].Spec.Settings.Response.JSON.Equals))
@@ -102,7 +122,7 @@ func TestLoad(t *testing.T) {
 		writeResource(t, dir, "..new/resources.yaml", strings.Replace(manifestYAML, "revision: 1", "revision: 2", 1)+"---\n"+groupYAML)
 		require.NoError(t, os.Symlink("..new", filepath.Join(dir, "..data")))
 		require.NoError(t, os.Symlink("..data/resources.yaml", filepath.Join(dir, "resources.yaml")))
-		cfg, err := Load(dir)
+		cfg, err := loadTestConfiguration(t, dir, nil)
 		require.NoError(t, err)
 		assert.Equal(t, int64(2), cfg.Revision)
 		require.Len(t, cfg.Groups, 1)
@@ -112,12 +132,12 @@ func TestLoad(t *testing.T) {
 		dir, outside := t.TempDir(), t.TempDir()
 		writeResource(t, outside, "outside.yaml", manifestYAML)
 		require.NoError(t, os.Symlink(filepath.Join(outside, "outside.yaml"), filepath.Join(dir, "outside.yaml")))
-		_, err := Load(dir)
+		_, err := loadTestConfiguration(t, dir, nil)
 		require.ErrorContains(t, err, "outside.yaml")
 	})
 	t.Run("requires a manifest", func(t *testing.T) {
 		t.Parallel()
-		_, err := Load(t.TempDir())
+		_, err := loadTestConfiguration(t, t.TempDir(), nil)
 		require.ErrorContains(t, err, "manifest")
 	})
 	t.Run("rejects duplicate resource identities across files", func(t *testing.T) {
@@ -125,36 +145,36 @@ func TestLoad(t *testing.T) {
 		dir := t.TempDir()
 		writeResource(t, dir, "a.yaml", manifestYAML+"---\n"+groupYAML)
 		writeResource(t, dir, "b.yaml", groupYAML)
-		_, err := Load(dir)
+		_, err := loadTestConfiguration(t, dir, nil)
 		require.ErrorContains(t, err, "duplicate group")
 	})
 	t.Run("rejects unknown nested fields without logging values", func(t *testing.T) {
 		t.Parallel()
 		dir := t.TempDir()
 		writeResource(t, dir, "resources.yaml", manifestYAML+"---\n"+groupYAML+"  typo: very-private-value\n")
-		_, err := Load(dir)
+		_, err := loadTestConfiguration(t, dir, nil)
 		require.ErrorContains(t, err, "document 2")
 		assert.NotContains(t, err.Error(), "very-private-value")
 	})
 	t.Run("rejects duplicate keys", func(t *testing.T) {
 		t.Parallel()
 		dir := t.TempDir()
-		writeResource(t, dir, "resources.yaml", manifestYAML+"---\n"+groupYAML+"  name: Other\n")
-		_, err := Load(dir)
+		writeResource(t, dir, "resources.yaml", manifestYAML+"---\n"+groupYAML+"  title: Other\n")
+		_, err := loadTestConfiguration(t, dir, nil)
 		require.ErrorContains(t, err, "document 2")
 	})
 	t.Run("rejects unknown receiver references", func(t *testing.T) {
 		t.Parallel()
 		dir := t.TempDir()
 		writeResource(t, dir, "resources.yaml", manifestYAML+"---\n"+groupYAML+"---\n"+signalYAML)
-		_, err := Load(dir)
+		_, err := loadTestConfiguration(t, dir, nil)
 		require.ErrorContains(t, err, "unknown or duplicate receiver reference")
 	})
 	t.Run("rejects invalid execution limits", func(t *testing.T) {
 		t.Parallel()
 		dir := t.TempDir()
 		writeResource(t, dir, "resources.yaml", manifestYAML+"---\n"+groupYAML+"---\n"+receiverYAML+"---\n"+strings.Replace(signalYAML, "runtime-warning: 30m", "runtime-warning: 3h", 1))
-		_, err := Load(dir)
+		_, err := loadTestConfiguration(t, dir, nil)
 		require.ErrorContains(t, err, "Runtime warning")
 	})
 	t.Run("accepts an ordinary environment binding", func(t *testing.T) {
@@ -164,14 +184,15 @@ func TestLoad(t *testing.T) {
 		writeResource(t, dir, "resources.yaml", manifestYAML+`---
 version: 1
 kind: Secret
-name: token
-scope: global
+metadata:
+  name: token
+  scope: global
 spec:
   source: env
   binding: WEBHOOK_TOKEN
 `)
 
-		cfg, err := Load(dir)
+		cfg, err := loadTestConfiguration(t, dir, nil)
 		require.NoError(t, err)
 		require.Len(t, cfg.Secrets, 1)
 		assert.Equal(t, "WEBHOOK_TOKEN", cfg.Secrets[0].Spec.Binding)
@@ -184,14 +205,15 @@ spec:
 		writeResource(t, dir, "resources.yaml", manifestYAML+`---
 version: 1
 kind: Secret
-name: token
-scope: global
+metadata:
+  name: token
+  scope: global
 spec:
   source: env
   binding: ECHO__DATABASE_URL
 `)
 
-		_, err := Load(dir)
+		_, err := loadTestConfiguration(t, dir, nil)
 		require.ErrorContains(t, err, "invalid secret binding")
 	})
 
@@ -201,13 +223,14 @@ spec:
 		writeResource(t, dir, "resources.yaml", manifestYAML+`---
 version: 1
 kind: Secret
-name: token
-scope: global
+metadata:
+  name: token
+  scope: global
 spec:
   source: encrypted
   binding: private
 `)
-		_, err := Load(dir)
+		_, err := loadTestConfiguration(t, dir, nil)
 		require.ErrorContains(t, err, "invalid secret binding")
 	})
 }
@@ -219,7 +242,7 @@ func TestPingTokenBinding(t *testing.T) {
     source: env
     binding: BACKUP_PING_TOKEN
 `)
-	cfg, err := Load(dir)
+	cfg, err := loadTestConfiguration(t, dir, nil)
 	require.NoError(t, err)
 
 	// A rotation after loading takes effect on the next reload.
@@ -231,6 +254,97 @@ func TestPingTokenBinding(t *testing.T) {
 	assert.Len(t, record.PingTokenHash, 32)
 	assert.NotEqual(t, []byte(strings.Repeat("a", 32)), record.PingTokenHash)
 
-	_, err = Load(dir)
+	_, err = loadTestConfiguration(t, dir, nil)
 	require.ErrorContains(t, err, "ping token must resolve")
+}
+
+func TestResourceMetadata(t *testing.T) {
+	t.Parallel()
+	t.Run("defaults titles without creating a ping alias", func(t *testing.T) {
+		t.Parallel()
+		dir := t.TempDir()
+		writeResource(t, dir, "resources.yaml", manifestYAML+`---
+version: 1
+kind: Group
+metadata:
+  name: infra
+---
+version: 1
+kind: Secret
+metadata:
+  name: token
+  group: infra
+  adopt: true
+spec:
+  source: env
+  binding: WEBHOOK_TOKEN
+---
+version: 1
+kind: Receiver
+metadata:
+  name: operations
+  group: infra
+  adopt-id: 550e8400-e29b-41d4-a716-446655440000
+spec:
+  type: webhook
+  settings:
+    url: https://example.org/notify
+---
+version: 1
+kind: Signal
+metadata:
+  name: backup
+  group: infra
+  adopt-id: 550e8400-e29b-41d4-a716-446655440001
+spec:
+  schedule:
+    every: 1h
+  receivers: [operations]
+`)
+		cfg, err := loadTestConfiguration(t, dir, nil)
+		require.NoError(t, err)
+		assert.Equal(t, "infra", cfg.Groups[0].Spec.Name)
+		assert.Equal(t, "infra", cfg.Secrets[0].Group)
+		assert.True(t, cfg.Secrets[0].Adopt)
+		assert.Equal(t, "operations", cfg.Receivers[0].Spec.Name)
+		assert.Equal(t, "550e8400-e29b-41d4-a716-446655440000", cfg.Receivers[0].AdoptID)
+		assert.Equal(t, "backup", cfg.Signals[0].Spec.Title)
+		assert.Empty(t, cfg.Signals[0].Spec.PingAlias)
+		assert.Equal(t, "550e8400-e29b-41d4-a716-446655440001", cfg.Signals[0].AdoptID)
+	})
+
+	t.Run("rejects explicit invalid titles", func(t *testing.T) {
+		t.Parallel()
+		for _, resource := range []string{
+			strings.Replace(groupYAML, "title: Infrastructure", "title: ''", 1) + "---\n" + receiverYAML + "---\n" + signalYAML,
+			groupYAML + "---\n" + strings.Replace(receiverYAML, "title: Operations", "title: ''", 1) + "---\n" + signalYAML,
+			groupYAML + "---\n" + receiverYAML + "---\n" + strings.Replace(signalYAML, "title: Backup", "title: ''", 1),
+		} {
+			dir := t.TempDir()
+			writeResource(t, dir, "resources.yaml", manifestYAML+"---\n"+resource)
+			_, err := loadTestConfiguration(t, dir, nil)
+			require.Error(t, err)
+		}
+	})
+
+	t.Run("rejects ambiguous scope and inappropriate adoption", func(t *testing.T) {
+		t.Parallel()
+		for _, resource := range []string{
+			strings.Replace(groupYAML, "  name: infra", "  name: infra\n  scope: global", 1),
+			strings.Replace(groupYAML, "  name: infra", "  name: infra\n  adopt-id: infrastructure", 1),
+			strings.Replace(groupYAML, "  name: infra", "  name: infra\n  adopt: true", 1),
+			strings.Replace(receiverYAML, "  scope: global", "  scope: global\n  group: infra", 1),
+			strings.Replace(signalYAML, "  group: infra", "  scope: global", 1),
+			"version: 1\nkind: Secret\nmetadata:\n  name: token\n  scope: global\n  adopt-id: 550e8400-e29b-41d4-a716-446655440000\nspec:\n  source: env\n  binding: TOKEN\n",
+			"version: 1\nkind: Secret\nmetadata:\n  name: token\n  group: infra\n  scope: global\nspec:\n  source: env\n  binding: TOKEN\n",
+			strings.Replace(groupYAML, "  name: infra", "  name: infra\n  typo: unknown", 1),
+			strings.Replace(groupYAML, "  name: infra", "  name: infra\n  name: other", 1),
+			"version: 1\nkind: Group\nname: legacy\nspec:\n  title: Legacy\n",
+		} {
+			dir := t.TempDir()
+			writeResource(t, dir, "resources.yaml", manifestYAML+"---\n"+resource)
+			_, err := loadTestConfiguration(t, dir, nil)
+			require.Error(t, err)
+		}
+	})
 }

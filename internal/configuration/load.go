@@ -10,6 +10,9 @@ import (
 	"path"
 	"strings"
 
+	"github.com/containeroo/echo/internal/ascii"
+	"github.com/containeroo/echo/internal/signal"
+	presets "github.com/containeroo/echo/templates"
 	"go.yaml.in/yaml/v4"
 )
 
@@ -32,24 +35,46 @@ type document struct {
 	Version int `yaml:"version"`
 	// Kind selects the typed spec.
 	Kind string `yaml:"kind"`
-	// Name identifies the resource within its scope.
-	Name string `yaml:"name"`
-	// Group identifies a group-owned resource.
-	Group string `yaml:"group"`
-	// Scope explicitly selects global ownership.
-	Scope string `yaml:"scope"`
+	// Metadata contains the resource identity and adoption fields.
+	Metadata yaml.Node `yaml:"metadata"`
 	// Revision is used only by the Configuration manifest.
 	Revision int64 `yaml:"revision"`
-	// AdoptID optionally adopts a resource with this existing UUID.
-	AdoptID string `yaml:"adopt-id"`
-	// Adopt explicitly adopts a scoped secret by name.
-	Adopt bool `yaml:"adopt"`
 	// Spec is decoded strictly into the selected concrete model.
 	Spec yaml.Node `yaml:"spec"`
 }
 
-// Load reads the directory snapshot, validates every resource and resolves ping credentials.
-func Load(directory string) (Configuration, error) {
+// groupDocument contains the YAML group display title.
+type groupDocument struct {
+	// Title overrides the default display title.
+	Title string `yaml:"title"`
+}
+
+// metadata describes identity, scope and explicit adoption in the YAML envelope.
+type metadata struct {
+	// Name is the stable resource key.
+	Name string `yaml:"name"`
+	// Group identifies the owning group.
+	Group string `yaml:"group"`
+	// Scope selects global ownership.
+	Scope string `yaml:"scope"`
+	// AdoptID selects an existing resource by its immutable ID.
+	AdoptID string `yaml:"adopt-id"`
+	// Adopt permits adoption of a secret by name.
+	Adopt bool `yaml:"adopt"`
+}
+
+// snapshotReader bounds resource and template reads from one pinned directory.
+type snapshotReader struct {
+	// root is the pinned configuration filesystem.
+	root *os.Root
+	// total counts bytes read from the snapshot.
+	total int
+	// catalog contains the existing notification presets.
+	catalog presets.Catalog
+}
+
+// Load resolves and validates a complete resource snapshot using the supplied receiver validator.
+func Load(directory string, catalog presets.Catalog, validate func(signal.Receiver) error) (Configuration, error) {
 	root, err := os.OpenRoot(directory)
 	if err != nil {
 		return Configuration{}, fmt.Errorf("open configuration directory: %w", err)
@@ -66,7 +91,8 @@ func Load(directory string) (Configuration, error) {
 		root = snapshot
 	}
 
-	cfg, err := readDirectory(root)
+	reader := snapshotReader{root: root, catalog: catalog}
+	cfg, err := reader.readDirectory()
 	if err != nil {
 		return Configuration{}, err
 	}
@@ -83,40 +109,40 @@ func Load(directory string) (Configuration, error) {
 		return Configuration{}, err
 	}
 
+	if err := cfg.validateReceiverInputs(validate); err != nil {
+		return Configuration{}, err
+	}
+
 	return cfg, nil
 }
 
 // readDirectory discovers and decodes all visible resource files within the snapshot.
-func readDirectory(root *os.Root) (Configuration, error) {
+func (r *snapshotReader) readDirectory() (Configuration, error) {
 	var cfg Configuration
-	var total, documents int
-	err := fs.WalkDir(root.FS(), ".", func(name string, entry fs.DirEntry, err error) error {
+	var documents int
+	err := fs.WalkDir(r.root.FS(), ".", func(name string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
 
-		if hiddenEntry(name) {
+		// The template directory is not a resource discovery root.
+		if hiddenEntry(name) || name == "templates" {
 			if entry.IsDir() {
 				return fs.SkipDir
 			}
-			return nil // Kubernetes' ..data and timestamp directories are implementation details.
+			return nil
 		}
 
 		if entry.IsDir() || !isYAML(name) {
 			return nil
 		}
 
-		body, err := readResourceFile(root, name)
+		body, err := r.readFile(name, maxFileBytes)
 		if err != nil {
 			return fmt.Errorf("%s: %w", name, err)
 		}
 
-		total += len(body)
-		if total > maxDirectoryBytes {
-			return errors.New("configuration directory exceeds size limit")
-		}
-
-		return cfg.decodeFile(name, body, &documents)
+		return r.decodeFile(&cfg, name, body, &documents)
 	})
 	if err != nil {
 		return Configuration{}, err
@@ -155,39 +181,43 @@ func hiddenEntry(name string) bool {
 // isYAML selects only supported resource file extensions.
 func isYAML(name string) bool { return path.Ext(name) == ".yaml" || path.Ext(name) == ".yml" }
 
-// readResourceFile follows only in-root file symlinks and bounds reads.
-func readResourceFile(root *os.Root, name string) ([]byte, error) {
-	info, err := root.Stat(name)
-	if err != nil || !validResourceFile(info) {
-		return nil, errors.New("expected a regular YAML file within the configuration directory and size limit")
+// readFile follows only in-root file symlinks and bounds per-file and aggregate reads.
+func (r *snapshotReader) readFile(name string, limit int) ([]byte, error) {
+	info, err := r.root.Stat(name)
+	if err != nil || !validResourceFile(info, limit) {
+		return nil, errors.New("expected a regular file within the configuration directory and size limit")
 	}
 
-	file, err := root.Open(name)
+	file, err := r.root.Open(name)
 	if err != nil {
-		return nil, errors.New("open YAML file")
+		return nil, errors.New("open configuration file")
 	}
 	defer file.Close() //nolint:errcheck
 
 	info, err = file.Stat()
-	if err != nil || !validResourceFile(info) {
-		return nil, errors.New("expected regular YAML file")
+	if err != nil || !validResourceFile(info, limit) {
+		return nil, errors.New("expected regular configuration file")
 	}
 
-	body, err := io.ReadAll(io.LimitReader(file, maxFileBytes+1))
-	if err != nil || len(body) > maxFileBytes {
-		return nil, errors.New("read YAML file within size limit")
+	body, err := io.ReadAll(io.LimitReader(file, int64(limit)+1))
+	if err != nil || len(body) > limit {
+		return nil, errors.New("read configuration file within size limit")
+	}
+	r.total += len(body)
+	if r.total > maxDirectoryBytes {
+		return nil, errors.New("configuration directory exceeds size limit")
 	}
 
 	return body, nil
 }
 
 // validResourceFile accepts regular files within the configured per-file limit.
-func validResourceFile(info fs.FileInfo) bool {
-	return info.Mode().IsRegular() && info.Size() <= maxFileBytes
+func validResourceFile(info fs.FileInfo, limit int) bool {
+	return info.Mode().IsRegular() && info.Size() <= int64(limit)
 }
 
 // decodeFile loads all documents with strict field and key validation.
-func (c *Configuration) decodeFile(name string, body []byte, count *int) error {
+func (r *snapshotReader) decodeFile(c *Configuration, name string, body []byte, count *int) error {
 	loader, err := yaml.NewLoader(bytes.NewReader(body), yaml.WithKnownFields(), yaml.WithUniqueKeys())
 	if err != nil {
 		return fmt.Errorf("%s: initialize YAML loader", name)
@@ -210,7 +240,7 @@ func (c *Configuration) decodeFile(name string, body []byte, count *int) error {
 			return errors.New("too many configuration documents")
 		}
 
-		if err := c.add(d, origin); err != nil {
+		if err := r.add(c, d, origin); err != nil {
 			return fmt.Errorf("%s: %w", origin, err)
 		}
 	}
@@ -268,7 +298,7 @@ func uniqueMappingKeys(node *yaml.Node) bool {
 
 	for i := 0; i < len(node.Content); i += 2 {
 		key := node.Content[i]
-		if !stringMappingKey(key) || seen[key.Value] {
+		if !stringScalar(key) || seen[key.Value] {
 			return false
 		}
 		seen[key.Value] = true
@@ -277,13 +307,13 @@ func uniqueMappingKeys(node *yaml.Node) bool {
 	return true
 }
 
-// stringMappingKey accepts only scalar keys explicitly resolved as strings.
-func stringMappingKey(node *yaml.Node) bool {
+// stringScalar accepts only YAML scalars explicitly resolved as strings.
+func stringScalar(node *yaml.Node) bool {
 	return node.Kind == yaml.ScalarNode && (node.Tag == "!!str" || node.Tag == "tag:yaml.org,2002:str")
 }
 
 // add dispatches a validated envelope to its typed definition.
-func (c *Configuration) add(d document, origin string) error {
+func (r *snapshotReader) add(c *Configuration, d document, origin string) error {
 	if d.Version != schemaVersion {
 		return fmt.Errorf("unsupported configuration version; expected %d", schemaVersion)
 	}
@@ -292,25 +322,29 @@ func (c *Configuration) add(d document, origin string) error {
 		return c.addManifest(d)
 	}
 
-	if d.Revision != 0 || !validKey(d.Name) {
-		return errors.New("resource requires a valid name and no revision")
+	var m metadata
+	if err := decodeSpec(d.Metadata, &m); err != nil {
+		return errors.New("invalid metadata, unknown field or duplicate key")
+	}
+	if d.Revision != 0 || !validKey(m.Name) {
+		return errors.New("resource requires a valid metadata.name and no revision")
 	}
 
-	if err := validateEnvelope(d); err != nil {
+	if err := validateEnvelope(d.Kind, m); err != nil {
 		return err
 	}
 
 	id := Identity{
-		Name:    d.Name,
-		Group:   d.Group,
-		AdoptID: d.AdoptID,
+		Name:    m.Name,
+		Group:   m.Group,
+		AdoptID: m.AdoptID,
 		Origin:  origin,
 	}
 
 	switch d.Kind {
 	case "Group":
-		var spec GroupSpec
-		if err := decodeSpec(d.Spec, &spec); err != nil {
+		spec, err := decodeGroupSpec(d.Spec, m.Name)
+		if err != nil {
 			return err
 		}
 		c.Groups = append(c.Groups, Group{Identity: id, Spec: spec})
@@ -319,10 +353,10 @@ func (c *Configuration) add(d document, origin string) error {
 		if err := decodeSpec(d.Spec, &spec); err != nil {
 			return err
 		}
-		c.Secrets = append(c.Secrets, Secret{Identity: id, Adopt: d.Adopt, Spec: spec})
+		c.Secrets = append(c.Secrets, Secret{Identity: id, Adopt: m.Adopt, Spec: spec})
 	case "Receiver":
-		var spec ReceiverSpec
-		if err := decodeSpec(d.Spec, &spec); err != nil {
+		spec, err := r.resolveReceiver(d.Spec, m.Name)
+		if err != nil {
 			return err
 		}
 		c.Receivers = append(c.Receivers, Receiver{Identity: id, Spec: spec})
@@ -331,12 +365,25 @@ func (c *Configuration) add(d document, origin string) error {
 		if err := decodeSpec(d.Spec, &spec); err != nil {
 			return err
 		}
+		spec.Title = displayTitle(d.Spec, spec.Title, m.Name)
 		c.Signals = append(c.Signals, Signal{Identity: id, Spec: spec})
 	default:
 		return errors.New("unknown resource kind")
 	}
 
 	return nil
+}
+
+// decodeGroupSpec defaults the title even when the entire group spec is omitted.
+func decodeGroupSpec(node yaml.Node, name string) (GroupSpec, error) {
+	if node.Kind == 0 {
+		return GroupSpec{Name: name}, nil
+	}
+	var input groupDocument
+	if err := decodeSpec(node, &input); err != nil {
+		return GroupSpec{}, err
+	}
+	return GroupSpec{Name: displayTitle(node, input.Title, name)}, nil
 }
 
 // addManifest accepts exactly one positive revision for the whole directory.
@@ -352,30 +399,29 @@ func (c *Configuration) addManifest(d document) error {
 
 // validManifest accepts a positive revision without resource-specific fields.
 func validManifest(d document) bool {
-	return d.Revision > 0 && d.Name == "" && d.Group == "" && d.Scope == "" &&
-		d.AdoptID == "" && !d.Adopt && d.Spec.Kind == 0
+	return d.Revision > 0 && d.Metadata.Kind == 0 && d.Spec.Kind == 0
 }
 
 // validateEnvelope prevents ambiguous or inappropriate resource scope and adoption fields.
-func validateEnvelope(d document) error {
-	if !validAdoptionFields(d) {
+func validateEnvelope(kind string, m metadata) error {
+	if !validAdoptionFields(kind, m) {
 		return errors.New("invalid resource adoption fields")
 	}
 
-	switch d.Kind {
+	switch kind {
 	case "Group":
-		if d.Group != "" || d.Scope != "" {
+		if m.Group != "" || m.Scope != "" {
 			return errors.New("Group cannot specify group or scope")
 		}
 	case "Signal":
-		if !validKey(d.Group) || d.Scope != "" {
+		if !validKey(m.Group) || m.Scope != "" {
 			return errors.New("Signal requires group and cannot specify scope")
 		}
 	case "Secret", "Receiver":
-		if d.Group == "" && d.Scope == "global" {
+		if m.Group == "" && m.Scope == "global" {
 			return nil
 		}
-		if !validKey(d.Group) || d.Scope != "" {
+		if !validKey(m.Group) || m.Scope != "" {
 			return errors.New("resource requires group or scope: global")
 		}
 	}
@@ -384,10 +430,34 @@ func validateEnvelope(d document) error {
 }
 
 // validAdoptionFields requires name-based adoption for secrets and ID-based adoption for other resources.
-func validAdoptionFields(d document) bool {
-	if d.Kind == "Secret" {
-		return d.AdoptID == ""
+func validAdoptionFields(kind string, m metadata) bool {
+	if kind == "Secret" {
+		return m.AdoptID == ""
 	}
 
-	return !d.Adopt
+	return !m.Adopt && (m.AdoptID == "" || validAdoptionID(m.AdoptID))
+}
+
+// validAdoptionID accepts the canonical hyphenated UUID shape, never a browser slug.
+func validAdoptionID(id string) bool {
+	parts := strings.Split(id, "-")
+	if len(parts) != 5 {
+		return false
+	}
+	for i, length := range [...]int{8, 4, 4, 4, 12} {
+		if len(parts[i]) != length || !ascii.All(parts[i], ascii.IsHexDigit[byte], "") {
+			return false
+		}
+	}
+	return true
+}
+
+// displayTitle defaults an omitted title, preserving explicit empty values for validation.
+func displayTitle(spec yaml.Node, title, name string) string {
+	for i := 0; i < len(spec.Content); i += 2 {
+		if spec.Content[i].Value == "title" {
+			return title
+		}
+	}
+	return name
 }

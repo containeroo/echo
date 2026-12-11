@@ -17,22 +17,22 @@ func resourceConfiguration(revision int64) configuration.Configuration {
 	return configuration.Configuration{
 		Revision: revision,
 		Groups: []configuration.Group{{
-			Name: "infra",
-			Spec: configuration.GroupSpec{Name: "Infrastructure"},
+			Identity: configuration.Identity{Name: "infra"},
+			Spec:     configuration.GroupSpec{Name: "Infrastructure"},
 		}},
 		Secrets: []configuration.Secret{{
-			Name: "hook", Group: "infra",
-			Spec: configuration.Binding{Source: secret.Environment, Binding: "ECHO__SECRET__HOOK"},
+			Identity: configuration.Identity{Name: "hook", Group: "infra"},
+			Spec:     configuration.Binding{Source: secret.Environment, Binding: "ECHO__SECRET__HOOK"},
 		}},
 		Receivers: []configuration.Receiver{{
-			Name: "operations", Group: "infra",
+			Identity: configuration.Identity{Name: "operations", Group: "infra"},
 			Spec: configuration.ReceiverSpec{
 				Name: "Operations", Kind: signal.ReceiverWebhook,
 				Settings: signal.ReceiverSettings{URL: "${hook}", Method: "POST", Body: `{"text": {{ .Title | json }}}`},
 			},
 		}},
 		Signals: []configuration.Signal{{
-			Name: "backup", Group: "infra",
+			Identity: configuration.Identity{Name: "backup", Group: "infra"},
 			Spec: configuration.SignalSpec{
 				Title: "Backup", PingAlias: "backup", StartImmediately: true,
 				Schedule:  configuration.Schedule{Every: "1h", GracePeriod: "5m"},

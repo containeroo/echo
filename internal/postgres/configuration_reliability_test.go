@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/containeroo/echo/internal/configuration"
+	"github.com/containeroo/echo/internal/notification"
 	"github.com/containeroo/echo/internal/signal"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -121,25 +122,28 @@ revision: %d
 ---
 version: 1
 kind: Group
-name: infra
+metadata:
+  name: infra
 spec:
-  name: Infrastructure
+  title: Infrastructure
 ---
 version: 1
 kind: Receiver
-name: operations
-group: infra
+metadata:
+  name: operations
+  group: infra
 spec:
-  name: Operations
-  kind: webhook
+  title: Operations
+  type: webhook
   settings:
     url: http://example.invalid/webhook
     method: POST
 ---
 version: 1
 kind: Signal
-name: backup
-group: infra
+metadata:
+  name: backup
+  group: infra
 spec:
   title: %q
   ping-alias: backup
@@ -157,7 +161,7 @@ spec:
     - operations
 `, revision, title, runtime, warning, heartbeat, progress)
 	require.NoError(t, os.WriteFile(filepath.Join(directory, "resources.yaml"), []byte(body), 0600))
-	cfg, err := configuration.Load(directory)
+	cfg, err := configuration.Load(directory, nil, signal.New(nil, notification.Validate, nil, testIconCatalog(t)).ValidateReceiverInput)
 	require.NoError(t, err)
 	return cfg
 }

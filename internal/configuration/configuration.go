@@ -49,7 +49,7 @@ type Group struct {
 // GroupSpec describes a group's display properties.
 type GroupSpec struct {
 	// Name is the group's display label.
-	Name string `yaml:"name"`
+	Name string
 }
 
 // Secret defines a named deployment credential binding.
@@ -96,19 +96,19 @@ type Receiver struct {
 // ReceiverSpec holds the complete desired notification configuration.
 type ReceiverSpec struct {
 	// Name is the receiver display label.
-	Name string `yaml:"name"`
+	Name string
 	// Description documents the destination.
-	Description string `yaml:"description"`
+	Description string
 	// Kind selects webhook or email.
-	Kind signal.ReceiverKind `yaml:"kind"`
+	Kind signal.ReceiverKind
 	// Icon selects a catalog icon.
-	Icon string `yaml:"icon"`
+	Icon string
 	// SkipMissing disables missing and runtime warning notifications.
-	SkipMissing bool `yaml:"skip-missing"`
+	SkipMissing bool
 	// SkipRestored disables restored notifications.
-	SkipRestored bool `yaml:"skip-restored"`
+	SkipRestored bool
 	// Settings contains the complete delivery configuration.
-	Settings signal.ReceiverSettings `yaml:"settings"`
+	Settings signal.ReceiverSettings
 }
 
 // Record converts the desired receiver to the existing domain model.
@@ -299,7 +299,6 @@ func (s *Signal) resolveToken() error {
 	if err != nil || !security.ValidSecret(value) {
 		return errors.New("ping token must resolve to 32–256 URL-safe ASCII characters")
 	}
-
 	s.TokenDigest = security.Digest(value)
 
 	return nil

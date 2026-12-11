@@ -51,13 +51,9 @@ func (i *Infrastructure) StartConfiguration(ctx context.Context, directory strin
 
 // applyConfiguration loads and reconciles a new complete snapshot without logging resource values.
 func (i *Infrastructure) applyConfiguration(ctx context.Context, directory string, logger *slog.Logger) error {
-	cfg, err := configuration.Load(directory)
-	if err != nil {
-		return err
-	}
-
 	validator := signalmodel.New(i.store, notification.Validate, nil, i.icons)
-	if err := cfg.ValidateReceivers(validator.ValidateReceiverInput); err != nil {
+	cfg, err := configuration.Load(directory, i.presets, validator.ValidateReceiverInput)
+	if err != nil {
 		return err
 	}
 

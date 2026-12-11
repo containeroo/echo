@@ -11,6 +11,7 @@ import (
 	"github.com/containeroo/echo/internal/notification"
 	"github.com/containeroo/echo/internal/postgres"
 	"github.com/containeroo/echo/internal/signal"
+	presets "github.com/containeroo/echo/templates"
 )
 
 // Infrastructure owns the PostgreSQL connection and worker dependencies.
@@ -19,6 +20,8 @@ type Infrastructure struct {
 	store *postgres.Store
 	// icons holds the immutable startup-loaded receiver artwork.
 	icons *icon.Catalog
+	// presets holds the startup-loaded notification catalog shared by provisioning and the UI.
+	presets presets.Catalog
 	// metrics owns optional application and worker instrumentation.
 	metrics *metrics.Registry
 	// deliveryWorkers bounds concurrent queued sends.
@@ -32,6 +35,11 @@ func NewInfrastructure(ctx context.Context, cfg cli.Flags, logger *slog.Logger, 
 	catalog, err := icon.Load(cfg.IconDirectory)
 	if err != nil {
 		return nil, fmt.Errorf("load receiver icons: %w", err)
+	}
+
+	notificationPresets, err := loadNotificationPresets(cfg.TemplateDirectories)
+	if err != nil {
+		return nil, err
 	}
 
 	store, err := postgres.Open(
@@ -57,6 +65,7 @@ func NewInfrastructure(ctx context.Context, cfg cli.Flags, logger *slog.Logger, 
 		deliveryWorkers: cfg.DeliveryWorkers,
 		store:           store,
 		icons:           catalog,
+		presets:         notificationPresets,
 		metrics:         metrics.NewRegistry(cfg.Metrics, version, store.OperationalSnapshot),
 		notifications:   sender,
 	}, nil

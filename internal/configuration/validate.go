@@ -178,8 +178,8 @@ func validateReferences(v Signal, receivers map[string]bool) error {
 	return nil
 }
 
-// ValidateReceivers applies the existing application-level delivery validator to every definition before persistence.
-func (c Configuration) ValidateReceivers(validate func(signal.Receiver) error) error {
+// validateReceiverInputs applies the existing application-level delivery validator to every definition before persistence.
+func (c Configuration) validateReceiverInputs(validate func(signal.Receiver) error) error {
 	for _, v := range c.Receivers {
 		if err := validate(v.Spec.Record()); err != nil {
 			return fmt.Errorf("%s: invalid receiver configuration", v.Origin)
