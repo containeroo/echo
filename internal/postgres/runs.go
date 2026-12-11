@@ -127,17 +127,17 @@ func duplicateRunReport(run signal.Run, report signal.RunReport) bool {
 	return run.ID != 0 && (run.Outcome != signal.RunRunning || report.Action == signal.RunStart)
 }
 
-// findRun finds an explicit run ID or the latest implicit execution.
-func findRun(ctx context.Context, tx pgx.Tx, id string, report signal.RunReport) (signal.Run, error) {
-	var r signal.Run
-	err := tx.QueryRow(ctx, `
+// runLookupSQL selects the fields needed to correlate an incoming execution report.
+const runLookupSQL = `
 SELECT id, coalesce(run_id::text, ''), started_at, finished_at, deadline, exit_code, outcome
 FROM signal_runs
 WHERE signal_id = $1
-AND (($2 <> '' AND run_id = nullif($2, '')::uuid)
-  OR ($2 = '' AND run_id IS NULL))
-ORDER BY id DESC LIMIT 1
-`, id, report.ID).Scan(&r.ID, &r.RunID, &r.StartedAt, &r.FinishedAt, &r.Deadline, &r.ExitCode, &r.Outcome)
+`
+
+// findRun finds an explicit run ID or the latest implicit execution using its dedicated index.
+func findRun(ctx context.Context, tx pgx.Tx, id string, report signal.RunReport) (signal.Run, error) {
+	var r signal.Run
+	err := lookupRun(ctx, tx, id, report.ID).Scan(&r.ID, &r.RunID, &r.StartedAt, &r.FinishedAt, &r.Deadline, &r.ExitCode, &r.Outcome)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return signal.Run{}, nil
 	}
@@ -150,6 +150,14 @@ ORDER BY id DESC LIMIT 1
 		return signal.Run{}, nil
 	}
 	return r, nil
+}
+
+// lookupRun separates implicit and explicit reports so both partial indexes are usable.
+func lookupRun(ctx context.Context, tx pgx.Tx, id, runID string) pgx.Row {
+	if runID == "" {
+		return tx.QueryRow(ctx, runLookupSQL+`AND run_id IS NULL ORDER BY id DESC LIMIT 1`, id)
+	}
+	return tx.QueryRow(ctx, runLookupSQL+`AND run_id = $2::uuid`, id, runID)
 }
 
 // startRun records a start, snapshots its runtime limit and advances the schedule without restoring health.
