@@ -23,8 +23,18 @@ func TestIndexedScheduleDeadline(t *testing.T) {
 		})
 		waiting := createSignal(t, s, ctx, signal.Record{Title: "Waiting", ExpectedEvery: time.Hour})
 		_, err := s.db.Exec(ctx, `
+DROP TRIGGER signal_schedule_changed ON signals;
+DROP TRIGGER run_schedule_changed ON signal_runs;
+DROP FUNCTION wake_echo_signal_schedule();
+DROP FUNCTION wake_echo_run_schedule();
+CREATE TRIGGER signal_schedule_changed
+AFTER INSERT OR UPDATE OR DELETE ON signals
+FOR EACH ROW EXECUTE FUNCTION wake_echo_worker('echo_schedule');
+CREATE TRIGGER run_schedule_changed
+AFTER INSERT OR UPDATE OR DELETE ON signal_runs
+FOR EACH ROW EXECUTE FUNCTION wake_echo_worker('echo_schedule');
 ALTER TABLE signals DROP COLUMN schedule_deadline;
-DELETE FROM echo_schema_migrations WHERE version = 15;
+DELETE FROM echo_schema_migrations WHERE version >= 15;
 `)
 		require.NoError(t, err)
 		anchor := time.Now().Truncate(time.Microsecond)

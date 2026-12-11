@@ -12,6 +12,10 @@ Back up PostgreSQL and the original encryption key separately. Store deployment 
 
 Databases created with the earlier development migrations (`001_initial.sql` through `009_notification_context.sql`) are not automatically upgraded to this baseline. Echo rejects the old migration history at startup. Use a fresh database for disposable development data, or plan and validate a manual migration if existing data must be retained. Never delete a populated production database or edit its migration records simply to bypass this check. Back up and review migration changes before deploying a new release.
 
+### Selective scheduler wakeups
+
+Migration `016_selective_scheduler_wakeups.sql` replaces the schedule notification triggers. It does not rewrite tables or change persisted schedules, runs or delivery state. Ordinary postponed deadlines no longer wake the scheduler; existing timers safely reread the database when they fire. All replicas should use the same version.
+
 ### Indexed scheduler deadlines
 
 Migration `015_schedule_deadlines.sql` adds a stored generated deadline and a partial index to `signals`. Existing schedules and history are preserved; PostgreSQL calculates the new value from existing timestamps, cadence and grace period. The migration rewrites the signals table and builds the index under the existing migration transaction, so schedule a maintenance window and allow sufficient free disk space for large databases. Back up PostgreSQL before upgrading.

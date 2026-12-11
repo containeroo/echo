@@ -99,10 +99,12 @@ func testWorkerLeadership(t *testing.T, s *Store) {
 		ctx,
 		signal.Record{Title: "Election", ExpectedEvery: time.Hour},
 	)
+	// Creating a waiting signal is silent; its first ping introduces a deadline.
+	require.NoError(t, s.Ping(ctx, m.ID, ""))
 	select {
 	case <-sig.schedule:
 	case <-ctx.Done():
-		require.FailNow(t, "no wake-up for committed signal")
+		require.FailNow(t, "no wake-up for newly armed signal")
 	}
 	// A separate pooled connection enqueues a recovery and wakes the leader.
 	r := createReceiver(t, s, ctx, signal.Receiver{Name: "Election ops", Kind: "webhook"})
