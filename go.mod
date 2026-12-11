@@ -8,7 +8,7 @@ require (
 	github.com/containeroo/notifykit v0.14.1
 	github.com/containeroo/resolver v0.6.1
 	github.com/containeroo/themekit v0.2.0
-	github.com/containeroo/tinyflags v0.15.0
+	github.com/containeroo/tinyflags v0.16.0
 	github.com/containeroo/tmplfuncs v0.0.2
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/prometheus/client_golang v1.25.0
