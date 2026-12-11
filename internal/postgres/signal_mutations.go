@@ -53,7 +53,7 @@ func prepareSignalTransfer(ctx context.Context, tx pgx.Tx, actor, source, destin
 
 // removeGroupReceiverAssignments cancels old group deliveries and detaches group-owned receivers.
 func removeGroupReceiverAssignments(ctx context.Context, tx pgx.Tx, id, destination string) error {
-	// Wait for already leased deliveries before dropping old group destinations.
+	// Invalidate outstanding claims before dropping old group destinations.
 	if _, err := tx.Exec(ctx, `
 DELETE FROM deliveries d
 USING signal_events e, receivers r

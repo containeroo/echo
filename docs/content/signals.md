@@ -16,6 +16,8 @@ The cron editor automatically previews the next three scheduled pings and their 
 
 New signals remain Waiting until the first ping unless **Save and start now** is selected. The browser editor shows `1m0s` as an example placeholder for new interval and cron signals. Leaving the field empty means no grace period, equivalent to `0s`; existing configured values are preserved. The REST API retains its existing defaults. Cron schedules show the configured timezone beside the expression and a plain-language description for common patterns.
 
+Editing a signal without changing its schedule preserves the stored cron deadline. Changing the schedule recalculates it from the existing scheduling baseline; explicitly arming a waiting signal initializes its deadline. Declarative updates and adoption do not arm existing signals.
+
 ### Interval schedules
 
 An interval is relative to the last accepted schedule check-in. For a success-only job, that is the successful ping. For an execution with a start report, it is the start. An armed signal without a report uses its arming time.

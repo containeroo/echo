@@ -78,7 +78,7 @@ WHERE id = $1
 	if _, err := tx.Exec(ctx, `INSERT INTO signal_pauses (signal_id, started_at) VALUES ($1, $2)`, state.id, now); err != nil {
 		return err
 	}
-	// Deleting queue rows waits for leased sends and preserves their terminal history.
+	// Deleting queue rows invalidates outstanding claims and preserves their terminal history.
 	if _, err := tx.Exec(ctx, `DELETE FROM deliveries d USING signal_events e WHERE d.event_id = e.id AND e.signal_id = $1`, state.id); err != nil {
 		return err
 	}

@@ -258,15 +258,8 @@ func (s *Store) CreateGroup(ctx context.Context, actor, name string) (string, er
 		if err := requireAdministrator(ctx, tx, actor); err != nil {
 			return err
 		}
-		slug, err := availableGroupSlug(ctx, tx, name)
-		if err != nil {
-			return err
-		}
-		err = tx.QueryRow(ctx, `
-INSERT INTO groups (name, slug)
-VALUES ($1, $2)
-RETURNING id
-`, name, slug).Scan(&id)
+		var err error
+		id, err = persistGroup(ctx, tx, "", name)
 		return groupNameError(err)
 	})
 	if err != nil {
@@ -274,6 +267,30 @@ RETURNING id
 	}
 
 	return id, nil
+}
+
+// persistGroup creates or renames a group under the caller's organization lock.
+func persistGroup(ctx context.Context, tx pgx.Tx, id, name string) (string, error) {
+	if id != "" {
+		err := tx.QueryRow(ctx, `
+UPDATE groups
+SET name = $2
+WHERE id = $1
+RETURNING id
+`, id, name).Scan(&id)
+		return id, err
+	}
+
+	slug, err := availableGroupSlug(ctx, tx, name)
+	if err != nil {
+		return "", err
+	}
+	err = tx.QueryRow(ctx, `
+INSERT INTO groups (name, slug)
+VALUES ($1, $2)
+RETURNING id
+`, name, slug).Scan(&id)
+	return id, err
 }
 
 // availableGroupSlug chooses a unique suggestion under the organization write lock.
@@ -305,11 +322,7 @@ func (s *Store) RenameGroup(ctx context.Context, actor, id, name string) error {
 		if err := unmanagedGroup(ctx, tx, id); err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx, `
-UPDATE groups
-SET name = $2
-WHERE id = $1
-`, id, name)
+		_, err := persistGroup(ctx, tx, id, name)
 		return groupNameError(err)
 	})
 }

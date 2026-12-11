@@ -30,29 +30,38 @@ func (s *Store) SaveReceiver(ctx context.Context, r signal.Receiver) (string, er
 		r.IconData, contentType = data, kind
 	}
 
+	var saved string
 	scope := group.FromContext(ctx)
 	err := s.organizationWrite(ctx, scope.Actor, func(tx pgx.Tx) error {
 		if err := authorizeReceiverWrite(ctx, tx, scope); err != nil {
 			return err
 		}
-		if r.ID == "" {
-			if err := tx.QueryRow(ctx, `
-SELECT gen_random_uuid()::text
-`).Scan(&r.ID); err != nil {
+		if r.ID != "" {
+			if err := unmanagedReceiver(ctx, tx, scope.GroupID, r.ID); err != nil {
 				return err
 			}
-			return s.createReceiver(ctx, tx, scope.GroupID, r, contentType)
 		}
-		if err := unmanagedReceiver(ctx, tx, scope.GroupID, r.ID); err != nil {
-			return err
-		}
-		return s.updateReceiver(ctx, tx, scope.GroupID, r, contentType)
+		var err error
+		saved, err = s.persistReceiver(ctx, tx, scope.GroupID, r, contentType)
+		return err
 	})
 	if err != nil {
 		return "", err
 	}
 
-	return r.ID, nil
+	return saved, nil
+}
+
+// persistReceiver selects the shared encrypted write path after caller-specific authorization.
+func (s *Store) persistReceiver(ctx context.Context, tx pgx.Tx, groupID string, r signal.Receiver, contentType string) (string, error) {
+	if r.ID != "" {
+		return r.ID, s.updateReceiver(ctx, tx, groupID, r, contentType)
+	}
+
+	if err := tx.QueryRow(ctx, `SELECT gen_random_uuid()::text`).Scan(&r.ID); err != nil {
+		return "", err
+	}
+	return r.ID, s.createReceiver(ctx, tx, groupID, r, contentType)
 }
 
 // createReceiver encrypts settings with the previously generated receiver identity.

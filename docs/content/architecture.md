@@ -66,6 +66,12 @@ Ping routes use their own signal credential rather than a browser or API princip
 | `web`                                                      | Embedded application assets                                      |
 | `templates`                                                | Notification template presets                                    |
 
+## Resource mutations
+
+Browser and REST mutations authorize the current principal and reject edits to YAML-managed resources. Declarative reconciliation instead resolves explicit ownership or adoption inside the same organization lock. Both paths then call the same transaction-scoped PostgreSQL persistence functions for groups, secrets, receivers and signals. These functions own immutable identifiers and slugs, credential encryption, receiver secret dependencies, signal schedule updates, assignment replacement and cancellation of inactive deliveries. Reconciliation also records ownership and the configuration revision in its transaction.
+
+Signal updates lock the existing scoped row before comparing schedule settings with persisted state. A new signal, changed schedule or explicit first arming recalculates the cron deadline; metadata-only edits retain it. Ordinary replacements apply the submitted mute choices and can explicitly arm a waiting signal. YAML updates and adoption preserve existing mutes for retained assignments and never arm existing signals. Ordinary secret rotation retains its source, while a declarative replacement may change the binding source and encrypts it against the same immutable identity.
+
 ## Lifecycle and delivery
 
 Signals start Waiting or are armed immediately. The scheduler records a Missing transition when a schedule deadline plus grace period expires or an execution exceeds its runtime limit. Explicit failures also mark a signal Missing. Standalone successful pings restore an alerting signal; successful correlated executions must satisfy the recovery rules described in [Signals](signals.md#recovery-after-a-failed-execution). PostgreSQL stores execution outcomes and events and queues notifications for eligible Missing and Restored transitions. Repeated failures while Missing do not create duplicate Missing transitions.

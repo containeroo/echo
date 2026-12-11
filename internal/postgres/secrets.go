@@ -125,29 +125,44 @@ func (s *Store) CreateSecret(ctx context.Context, input secret.Input) error {
 		if err := authorizeSecretWrite(ctx, tx, scope, input.Source); err != nil {
 			return err
 		}
-		var id string
-		if err := tx.QueryRow(ctx, `
-SELECT gen_random_uuid()::text
-`).Scan(&id); err != nil {
-			return err
-		}
-		sealed := s.cipher.Seal(nil, nil, []byte(input.Value), secretContext(id, scope.GroupID, input.Name, input.Source))
-		_, err := tx.Exec(ctx, `
-INSERT INTO secrets (id, group_id, name, source, encrypted_value)
-VALUES ($1, nullif($2, ''), $3, $4, $5)
-`,
-			id,
-			scope.GroupID,
-			input.Name,
-			input.Source,
-			sealed,
-		)
+		_, err := s.persistSecret(ctx, tx, scope.GroupID, "", input)
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == uniqueViolationSQLState {
 			return secret.ErrExists
 		}
 		return err
 	})
+}
+
+// persistSecret encrypts a new or replacement credential using its scoped immutable identity.
+// Callers authorize the operation and decide whether the source may change.
+func (s *Store) persistSecret(ctx context.Context, tx pgx.Tx, groupID, id string, input secret.Input) (string, error) {
+	created := id == ""
+	if created {
+		if err := tx.QueryRow(ctx, `SELECT gen_random_uuid()::text`).Scan(&id); err != nil {
+			return "", err
+		}
+	}
+
+	sealed := s.cipher.Seal(nil, nil, []byte(input.Value), secretContext(id, groupID, input.Name, input.Source))
+	if created {
+		_, err := tx.Exec(ctx, `
+INSERT INTO secrets (id, group_id, name, source, encrypted_value)
+VALUES ($1, nullif($2, ''), $3, $4, $5)
+`, id, groupID, input.Name, input.Source, sealed)
+		return id, err
+	}
+
+	err := tx.QueryRow(ctx, `
+UPDATE secrets
+SET source = $4, encrypted_value = $5, updated_at = now()
+WHERE id = $1 AND group_id IS NOT DISTINCT FROM nullif($2, '') AND name = $3
+RETURNING id
+`, id, groupID, input.Name, input.Source, sealed).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", secret.ErrUnavailable
+	}
+	return id, err
 }
 
 // authorizeSecretWrite protects deployment bindings and confines ordinary edits to their own scope.
@@ -178,20 +193,15 @@ func (s *Store) RotateSecret(ctx context.Context, name, value string) error {
 		if err := unmanagedSecret(ctx, tx, id); err != nil {
 			return err
 		}
-		if err := secret.Validate(secret.Input{
+		input := secret.Input{
 			Name:   name,
 			Source: source,
 			Value:  value,
-		}); err != nil {
+		}
+		if err := secret.Validate(input); err != nil {
 			return err
 		}
-		sealed := s.cipher.Seal(nil, nil, []byte(value), secretContext(id, scope.GroupID, name, source))
-		_, err = tx.Exec(ctx, `
-UPDATE secrets
-SET encrypted_value = $2,
-    updated_at = now()
-WHERE id = $1
-`, id, sealed)
+		_, err = s.persistSecret(ctx, tx, scope.GroupID, id, input)
 		return err
 	})
 }

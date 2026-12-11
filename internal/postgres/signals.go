@@ -37,7 +37,7 @@ func (s *Store) SaveSignal(ctx context.Context, m signal.Record) (string, error)
 	return saved, nil
 }
 
-// saveSignal checks group access and persists the signal and its receiver assignments in one transaction.
+// saveSignal authorizes an ordinary signal replacement before shared persistence.
 func saveSignal(ctx context.Context, tx pgx.Tx, scope group.Scope, m signal.Record) (string, error) {
 	if err := requireGroup(ctx, tx, scope.Actor, scope.GroupID, group.Member); err != nil {
 		return "", err
@@ -47,11 +47,36 @@ func saveSignal(ctx context.Context, tx pgx.Tx, scope group.Scope, m signal.Reco
 			return "", err
 		}
 	}
-	if err := validateReceiverScope(ctx, tx, scope.GroupID, m.Receivers); err != nil {
+	return persistSignal(ctx, tx, scope.GroupID, m, signalReplace)
+}
+
+// signalSaveMode distinguishes full user replacements from declarative reconciliation.
+type signalSaveMode uint8
+
+const (
+	// signalReplace applies explicit arming and receiver mute choices from browser or API callers.
+	signalReplace signalSaveMode = iota
+	// signalReconcile preserves existing operational choices during a YAML reload or adoption.
+	signalReconcile
+)
+
+// persistSignal writes signal configuration, schedule changes and assignments atomically.
+// The caller must hold the organization lock and authorize the mutation or adoption.
+func persistSignal(ctx context.Context, tx pgx.Tx, groupID string, m signal.Record, mode signalSaveMode) (string, error) {
+	if err := validateReceiverScope(ctx, tx, groupID, m.Receivers); err != nil {
 		return "", err
 	}
 
-	id, baseline, secured, err := writeSignal(ctx, tx, scope.GroupID, m)
+	recalculate := m.ID == ""
+	if m.ID != "" {
+		changed, err := prepareSignalUpdate(ctx, tx, groupID, &m, mode)
+		if err != nil {
+			return "", err
+		}
+		recalculate = changed
+	}
+
+	id, baseline, secured, err := writeSignal(ctx, tx, groupID, m)
 	if err != nil {
 		return "", signalSaveError(err)
 	}
@@ -59,13 +84,59 @@ func saveSignal(ctx context.Context, tx pgx.Tx, scope group.Scope, m signal.Reco
 		return "", signal.InvalidField("ping_token", "Generate or enter a token to secure this signal.")
 	}
 
-	if err := updateCronDue(ctx, tx, id, m.Schedule, baseline); err != nil {
-		return "", err
+	if recalculate {
+		if err := updateCronDue(ctx, tx, id, m.Schedule, baseline); err != nil {
+			return "", err
+		}
 	}
 	if err := replaceReceiverAssignments(ctx, tx, id, m); err != nil {
 		return "", err
 	}
 	return id, nil
+}
+
+// prepareSignalUpdate locks the scoped signal and decides whether its persisted cron deadline must change.
+func prepareSignalUpdate(ctx context.Context, tx pgx.Tx, groupID string, m *signal.Record, mode signalSaveMode) (bool, error) {
+	var scheduleChanged, waiting bool
+	err := tx.QueryRow(ctx, `
+SELECT (expected_every_ns, grace_period_ns, cron, timezone) IS DISTINCT FROM ($3::bigint, $4::bigint, $5::text, $6::text),
+       coalesce(schedule_anchor, last_ping, armed_at) IS NULL
+FROM signals
+WHERE id = $1 AND group_id = $2
+FOR UPDATE
+`, m.ID, groupID, m.ExpectedEvery.Nanoseconds(), m.GracePeriod.Nanoseconds(), m.Cron, m.Timezone).Scan(&scheduleChanged, &waiting)
+	if err != nil {
+		return false, signalSaveError(err)
+	}
+
+	if mode == signalReconcile {
+		// YAML arming applies only to creation; a reload must not change operational choices.
+		m.StartImmediately = false
+		if err := preserveMutedReceivers(ctx, tx, m); err != nil {
+			return false, err
+		}
+	}
+
+	return scheduleChanged || (waiting && m.StartImmediately), nil
+}
+
+// preserveMutedReceivers retains mutes only for assignments that remain in the desired configuration.
+func preserveMutedReceivers(ctx context.Context, tx pgx.Tx, m *signal.Record) error {
+	var disabled []string
+	err := tx.QueryRow(ctx, `
+SELECT ARRAY(SELECT receiver_id FROM signal_receivers WHERE signal_id = $1 AND NOT enabled)
+`, m.ID).Scan(&disabled)
+	if err != nil {
+		return err
+	}
+
+	m.DisabledReceivers = nil
+	for _, id := range disabled {
+		if slices.Contains(m.Receivers, id) {
+			m.DisabledReceivers = append(m.DisabledReceivers, id)
+		}
+	}
+	return nil
 }
 
 // validateReceiverScope rejects receiver IDs outside the owning group or global scope.
