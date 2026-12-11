@@ -57,7 +57,7 @@ func NewInfrastructure(ctx context.Context, cfg cli.Flags, logger *slog.Logger, 
 		deliveryWorkers: cfg.DeliveryWorkers,
 		store:           store,
 		icons:           catalog,
-		metrics:         metrics.NewRegistry(cfg.Metrics, version, store.Counts),
+		metrics:         metrics.NewRegistry(cfg.Metrics, version, store.OperationalSnapshot),
 		notifications:   sender,
 	}, nil
 }

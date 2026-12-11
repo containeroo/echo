@@ -28,12 +28,16 @@ type Registry struct {
 	notificationAttempts *prometheus.CounterVec
 	// notificationDuration measures notification send duration.
 	notificationDuration *prometheus.HistogramVec
+	// deliveryOutcomes counts committed queued attempt outcomes.
+	deliveryOutcomes *prometheus.CounterVec
+	// leaseRecoveries counts committed claims that replaced expired leases.
+	leaseRecoveries prometheus.Counter
 	// workerLeader indicates whether this replica owns the worker leadership session.
 	workerLeader prometheus.Gauge
 }
 
 // NewRegistry constructs the private Prometheus registry when enabled.
-func NewRegistry(enabled bool, version string, counts func(context.Context) (signals, alerting, pending int64, err error)) *Registry {
+func NewRegistry(enabled bool, version string, snapshot func(context.Context) (signal.OperationalSnapshot, error)) *Registry {
 	if !enabled {
 		return &Registry{}
 	}
@@ -63,6 +67,14 @@ func NewRegistry(enabled bool, version string, counts func(context.Context) (sig
 			Help:    "Notification sender duration by receiver kind and source.",
 			Buckets: prometheus.DefBuckets,
 		}, []string{"kind", "source"}),
+		deliveryOutcomes: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "echo_delivery_outcomes_total",
+			Help: "Committed queued delivery attempts by resulting status.",
+		}, []string{"status"}),
+		leaseRecoveries: prometheus.NewCounter(prometheus.CounterOpts{
+			Name: "echo_delivery_lease_recoveries_total",
+			Help: "Committed claims that replaced an expired delivery lease.",
+		}),
 		workerLeader: prometheus.NewGauge(prometheus.GaugeOpts{
 			Name: "echo_worker_leader",
 			Help: "Whether this replica owns the active worker leadership session.",
@@ -81,14 +93,18 @@ func NewRegistry(enabled bool, version string, counts func(context.Context) (sig
 	r.reports.WithLabelValues(string(signal.ReportPing))
 	r.reports.WithLabelValues(string(signal.ReportFailure))
 
+	r.deliveryOutcomes.WithLabelValues(string(signal.DeliveryDelivered))
+	r.deliveryOutcomes.WithLabelValues(string(signal.DeliveryRetrying))
+	r.deliveryOutcomes.WithLabelValues(string(signal.DeliveryExhausted))
+
 	r.registry.MustRegister(
 		collectors.NewGoCollector(),
 		collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}),
 		r.httpRequests, r.httpDuration, r.reports,
-		r.notificationAttempts, r.notificationDuration, r.workerLeader, buildInfo,
+		r.notificationAttempts, r.notificationDuration, r.deliveryOutcomes, r.leaseRecoveries, r.workerLeader, buildInfo,
 	)
-	if counts != nil {
-		r.registry.MustRegister(newCountsCollector(counts))
+	if snapshot != nil {
+		r.registry.MustRegister(newCountsCollector(snapshot))
 	}
 
 	return r

@@ -246,11 +246,15 @@ const signalDeadline = signalExpected + `
 
 // NextSignalDeadline returns the earliest pending schedule or execution deadline.
 func (s *Store) NextSignalDeadline(ctx context.Context) (time.Time, error) {
-	return s.nextDeadline(ctx, `
+	return s.nextDeadline(ctx, nextSignalDeadlineSQL)
+}
+
+// nextSignalDeadlineSQL is shared by the scheduler and its lag metric.
+const nextSignalDeadlineSQL = `
 SELECT min(deadline) FROM (
-    SELECT (`+signalDeadline+`) AS deadline FROM signals WHERE NOT alerting AND pause_mode = ''
+    SELECT (` + signalDeadline + `) AS deadline FROM signals WHERE NOT alerting AND pause_mode = ''
     UNION ALL
-    SELECT `+runFailureDeadline+` FROM signal_runs r JOIN signals s ON s.id = r.signal_id
+    SELECT ` + runFailureDeadline + ` FROM signal_runs r JOIN signals s ON s.id = r.signal_id
     WHERE r.outcome = 'running' AND s.pause_mode = ''
     UNION ALL
     SELECT r.warning_deadline FROM signal_runs r JOIN signals s ON s.id = r.signal_id
@@ -258,8 +262,7 @@ SELECT min(deadline) FROM (
     UNION ALL
     SELECT pause_until FROM signals WHERE pause_mode = 'timed'
 ) deadlines
-`)
-}
+`
 
 // nextDeadline reads the earliest pending signal or delivery deadline.
 func (s *Store) nextDeadline(ctx context.Context, query string) (time.Time, error) {

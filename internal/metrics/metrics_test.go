@@ -22,6 +22,8 @@ func TestNewRegistry(t *testing.T) {
 
 		assert.Nil(t, r.registry)
 		assert.Nil(t, r.httpRequests)
+		assert.Nil(t, r.deliveryOutcomes)
+		assert.Nil(t, r.leaseRecoveries)
 
 		r.RecordReport(signal.ReportPing)
 		w := httptest.NewRecorder()

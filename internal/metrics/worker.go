@@ -6,7 +6,7 @@ import (
 	"github.com/containeroo/echo/internal/signal"
 )
 
-// InstrumentQueue tracks the lifetime of the elected worker leadership session.
+// InstrumentQueue observes committed delivery operations and elected worker leadership.
 func (r *Registry) InstrumentQueue(queue signal.Queue) signal.Queue {
 	if !r.isEnabled() {
 		return queue
@@ -14,11 +14,11 @@ func (r *Registry) InstrumentQueue(queue signal.Queue) signal.Queue {
 	return &instrumentedQueue{Queue: queue, registry: r}
 }
 
-// instrumentedQueue forwards storage operations and observes leadership only.
+// instrumentedQueue forwards storage operations and observes committed worker operations.
 type instrumentedQueue struct {
 	// Queue supplies durable scheduling and notification operations.
 	signal.Queue
-	// registry owns the worker leadership gauge.
+	// registry owns worker and delivery metrics.
 	registry *Registry
 }
 
@@ -29,4 +29,27 @@ func (q *instrumentedQueue) WithWorkerLeadership(ctx context.Context, run func(c
 		defer q.registry.workerLeader.Set(0)
 		run(leader, schedule, delivery)
 	})
+}
+
+// ClaimDelivery counts recovery only after a replacement lease has committed.
+func (q *instrumentedQueue) ClaimDelivery(ctx context.Context) (*signal.DeliveryClaim, error) {
+	claim, err := q.Queue.ClaimDelivery(ctx)
+	if err == nil && claim != nil && claim.Recovered {
+		q.registry.leaseRecoveries.Inc()
+	}
+	return claim, err
+}
+
+// CompleteDelivery counts committed attempt outcomes, excluding stale acknowledgements and storage failures.
+func (q *instrumentedQueue) CompleteDelivery(ctx context.Context, claim *signal.DeliveryClaim, failure error) (signal.DeliveryResult, error) {
+	result, err := q.Queue.CompleteDelivery(ctx, claim, failure)
+	if err != nil || !result.Attempted {
+		return result, err
+	}
+
+	switch result.Status {
+	case signal.DeliveryDelivered, signal.DeliveryRetrying, signal.DeliveryExhausted:
+		q.registry.deliveryOutcomes.WithLabelValues(string(result.Status)).Inc()
+	}
+	return result, nil
 }

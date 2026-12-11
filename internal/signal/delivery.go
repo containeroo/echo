@@ -14,6 +14,8 @@ type DeliveryClaim struct {
 	EventID int64
 	// Token uniquely identifies this claim, not the delivery itself.
 	Token string
+	// Recovered indicates that this claim replaced an expired lease.
+	Recovered bool
 	// Receiver contains the resolved settings for this attempt.
 	Receiver Receiver
 	// Event contains the notification context and stable delivery ID.

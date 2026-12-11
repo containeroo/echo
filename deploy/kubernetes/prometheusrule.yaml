@@ -8,11 +8,33 @@ spec:
     - name: echo.rules
       rules:
         - alert: EchoNotificationBacklog
-          expr: echo_pending_deliveries > 0
-          for: 5m
+          expr: max by (namespace, job) (echo_delivery_queue_age_seconds) > 300
+          for: 1m
           labels:
             severity: warning
           annotations:
-            summary: "Echo has pending notifications"
-            description: >
-              The delivery queue has remained nonempty for five minutes.
+            summary: "Echo has delayed notifications"
+            description: "A pending notification has been queued for more than five minutes."
+        - alert: EchoNotificationDeliveryExhausted
+          expr: sum by (namespace, job) (increase(echo_delivery_outcomes_total{status="exhausted"}[10m])) > 0
+          labels:
+            severity: warning
+          annotations:
+            summary: "Echo exhausted a notification retry budget"
+            description: "At least one notification exhausted its retry budget in the last ten minutes. Inspect delivery history."
+        - alert: EchoSchedulerLag
+          expr: max by (namespace, job) (echo_scheduler_lag_seconds) > 30
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Echo is behind on monitoring deadlines"
+            description: "An unprocessed monitoring deadline has been overdue by more than 30 seconds for two minutes."
+        - alert: EchoExpiredDeliveryLeases
+          expr: max by (namespace, job) (echo_expired_delivery_leases) > 0
+          for: 2m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Echo has unrecovered delivery leases"
+            description: "Expired delivery leases have remained in the queue for two minutes."

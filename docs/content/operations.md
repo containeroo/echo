@@ -25,7 +25,7 @@ The worker logs leadership acquisition/release, operation names, safe database e
 
 ## Management listener
 
-See [Monitoring and metrics](monitoring.md#management-listener) for health checks and Prometheus instrumentation.
+See [Monitoring and metrics](monitoring.md#management-listener) for health checks and Prometheus instrumentation. Queue age distinguishes persistent backlog from routine notification traffic. Scheduler lag detects unprocessed monitoring deadlines even during leader outages. Committed delivery outcomes and lease recoveries distinguish application-level retry results from sender calls.
 
 ## Access logging
 

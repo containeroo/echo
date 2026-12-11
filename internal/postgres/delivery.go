@@ -67,6 +67,7 @@ func loadDueDelivery(ctx context.Context, tx pgx.Tx) (*signal.DeliveryClaim, []b
 	err := tx.QueryRow(ctx, `
 SELECT
     d.event_id,
+    d.lease_token IS NOT NULL,
     r.id,
     r.kind,
     r.encrypted_settings,
@@ -111,6 +112,7 @@ FOR UPDATE OF d SKIP LOCKED
 FOR SHARE OF r, m SKIP LOCKED
 `).Scan(
 		&claim.EventID,
+		&claim.Recovered,
 		&claim.Receiver.ID,
 		&claim.Receiver.Kind,
 		&sealed,
