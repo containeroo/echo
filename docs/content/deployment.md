@@ -2,6 +2,29 @@
 
 Echo requires PostgreSQL. The application and management listeners are independent; only the application listener is mounted below the optional route prefix.
 
+## PostgreSQL tuning
+
+Echo works with PostgreSQL's default settings and does not modify the database server configuration. For high-throughput deployments, consider the following starting point in `postgresql.conf` or the equivalent settings provided by your database operator or managed service:
+
+```ini
+wal_compression = lz4
+max_wal_size = 4GB
+```
+
+WAL compression reduces the size of full-page images and requires a PostgreSQL build with LZ4 support. Increasing `max_wal_size` reduces WAL-triggered checkpoint frequency, which can reduce repeated full-page writes. It is a soft limit, not a disk usage quota; allow sufficient disk space and consider the potential impact on crash recovery time. Keep `fsync`, `full_page_writes` and `synchronous_commit` enabled.
+
+For Docker Compose, add the following `command` to the existing `echo-db` service if tuning is needed:
+
+```yaml
+services:
+  echo-db:
+    command: ["postgres", "-c", "wal_compression=lz4", "-c", "max_wal_size=4GB"]
+```
+
+In a local PostgreSQL 19 benchmark with one million healthy interval signals, 32 concurrent requests and a three-minute measurement window, combining these settings reduced measured WAL generation from approximately 28.8 KB to 2.75 KB per successful ping (90.5%), while throughput increased from approximately 7,916 to 8,300 pings per second. These results are workload-specific and are not a production capacity guarantee.
+
+Small deployments generally do not need this tuning. For larger deployments, monitor WAL generation, checkpoint frequency, disk usage and request latency before adjusting settings. See [Development](development.md) for the benchmark tooling and PostgreSQL tuning options.
+
 ## Docker
 
 Use the published `ghcr.io/containeroo/echo` image with an existing PostgreSQL database. See [Getting started](getting-started.md) for the `docker run` command. Images are published for Linux amd64 and arm64; a release must exist before its image can be pulled. Pin a published release tag for production.
