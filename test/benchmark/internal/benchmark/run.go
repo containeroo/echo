@@ -22,14 +22,7 @@ func Run(ctx context.Context, config Config, output io.Writer) error {
 	client := newClient(config.Concurrency)
 	defer client.CloseIdleConnections()
 
-	_, _ = fmt.Fprintf(
-		output,
-		"Signals: %d | concurrency: %d | duration: %s | warmup: %s\n",
-		len(urls),
-		config.Concurrency,
-		config.Duration,
-		config.Warmup,
-	)
+	fmt.Fprintf(output, "Signals: %d | concurrency: %d | duration: %s | warmup: %s\n", len(urls), config.Concurrency, config.Duration, config.Warmup)
 	if err := warmup(ctx, client, urls, config, output); err != nil {
 		return err
 	}
@@ -43,7 +36,7 @@ func Run(ctx context.Context, config Config, output io.Writer) error {
 		if err := writeReport(config.OutputFile, report); err != nil {
 			return err
 		}
-		_, _ = fmt.Fprintf(output, "JSON result: %s\n", config.OutputFile)
+		fmt.Fprintf(output, "JSON result: %s\n", config.OutputFile)
 	}
 	return nil
 }
@@ -78,63 +71,62 @@ func runMeasurement(ctx context.Context, client *http.Client, urls []string, con
 	if err != nil {
 		return Report{}, err
 	}
-
+	outage := startOutage(ctx, config, output)
 	measured, resources, err := measureWithResources(ctx, client, urls, config)
+	observation := <-outage
+	if observation.err != nil {
+		return Report{}, observation.err
+	}
 	measured.print(output)
 	if err != nil {
 		return Report{}, err
 	}
-
 	if err := ctx.Err(); err != nil {
 		return Report{}, err
 	}
-
 	after, err := takeSnapshot(ctx, client, config)
 	if err != nil {
 		return Report{}, err
 	}
-
 	report, err := verifiedReport(config, len(urls), &measured, before, after, output)
 	if err != nil {
 		return Report{}, err
 	}
+	if observation.result != nil {
+		if err := verifyOutage(ctx, config, report.Counters); err != nil {
+			return Report{}, err
+		}
+	}
+	report.Outage = observation.result
 	report.Resources = resources
-
 	return report, nil
 }
 
 // verifiedReport rejects failed requests, counter resets and mismatched acknowledgements before publishing a result.
 func verifiedReport(config Config, signals int, measured *result, before, after measurementSnapshot, output io.Writer) (Report, error) {
 	committed := int64(after.metrics[reportMetric]) - int64(before.metrics[reportMetric])
-	_, _ = fmt.Fprintf(output, "Committed reports (metrics): %d\n", committed)
-
+	fmt.Fprintf(output, "Committed reports (metrics): %d\n", committed)
 	if committed != measured.success {
 		return Report{}, errors.New("committed report count differs from HTTP acknowledgements")
 	}
-
 	if measured.failed() > 0 || measured.success == 0 {
 		return Report{}, errors.New("benchmark completed with failed requests or no successful pings")
 	}
-
 	counters, err := counterDeltas(before.metrics, after.metrics)
 	if err != nil {
 		return Report{}, err
 	}
-
 	report := newReport(config, signals, measured, committed, counters)
 	if config.PostgresContainer != "" {
 		if err := requireDiagnostics(counters); err != nil {
 			return Report{}, err
 		}
-
 		storage, err := storageDifference(before.storage, after.storage)
 		if err != nil {
 			return Report{}, err
 		}
-
 		report.Storage = &storage
 	}
-
 	return report, nil
 }
 
@@ -150,17 +142,14 @@ type resourceResult struct {
 func measureWithResources(ctx context.Context, client *http.Client, urls []string, config Config) (result, map[string]ResourceUsage, error) {
 	sampleCtx, stop := context.WithCancel(ctx)
 	defer stop()
-
 	done := make(chan resourceResult, 1)
 	go func() {
 		samples, err := sampleResources(sampleCtx, config)
 		done <- resourceResult{samples: samples, err: err}
 	}()
-
 	measured := measure(ctx, client, urls, config.Concurrency, config.Duration, 2)
 	stop()
 	resources := <-done
-
 	return measured, resources.samples, resources.err
 }
 
@@ -170,12 +159,10 @@ func warmup(ctx context.Context, client *http.Client, urls []string, config Conf
 		return nil
 	}
 	warm := measure(ctx, client, urls, config.Concurrency, config.Warmup, 1)
-	_, _ = fmt.Fprintf(output, "Warmup: %d successful, %d failed\n", warm.success, warm.failed())
-
+	fmt.Fprintf(output, "Warmup: %d successful, %d failed\n", warm.success, warm.failed())
 	if warm.failed() > 0 || warm.success == 0 {
 		warm.printFailures(output)
 		return errors.New("warmup failed")
 	}
-
 	return nil
 }

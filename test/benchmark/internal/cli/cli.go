@@ -54,6 +54,8 @@ func registerWorkloadFlags(tf *tinyflags.FlagSet, config *benchmark.Config) {
 	tf.IntVar(&config.Concurrency, "concurrency", benchmark.DefaultConcurrency, "Concurrent HTTP requests").
 		Section(sectionWorkload)
 
+	tf.IntVar(&config.OutageSignals, "outage-signals", 0, "Additional signals made overdue during measurement").Section(sectionWorkload)
+
 	tf.DurationVar(&config.Duration, "duration", benchmark.DefaultDuration, "Measurement duration").
 		Section(sectionWorkload)
 
@@ -63,6 +65,7 @@ func registerWorkloadFlags(tf *tinyflags.FlagSet, config *benchmark.Config) {
 
 // registerDiagnosticsFlags binds optional Docker diagnostics and the JSON output destination.
 func registerDiagnosticsFlags(tf *tinyflags.FlagSet, config *benchmark.Config) {
+	tf.IntVar(&config.ExpectedBatchSize, "expected-batch-size", 0, "Verify minimum scheduler processing calls for this batch size (zero disables)").Section(sectionDiagnostics)
 	tf.StringVar(&config.OutputFile, "output", "", "Write verified JSON results to this file").Section(sectionDiagnostics)
 	tf.StringVar(&config.EchoContainer, "echo-container", "", "Disposable Echo container name").Section(sectionDiagnostics)
 	tf.StringVar(&config.PostgresContainer, "postgres-container", "", "Disposable PostgreSQL container name").Section(sectionDiagnostics)

@@ -17,6 +17,8 @@ const reportSchemaVersion = 1
 type Workload struct {
 	// Signals is the number of seeded signal targets.
 	Signals int `json:"signals"`
+	// OutageSignals counts additional non-pinging signals made overdue.
+	OutageSignals int `json:"outage_signals,omitempty"`
 	// Concurrency is the number of closed-loop workers.
 	Concurrency int `json:"concurrency"`
 	// Duration is the configured admission window.
@@ -55,6 +57,8 @@ type Report struct {
 	Counters map[string]float64 `json:"counter_deltas"`
 	// Storage measures physical database allocation and WAL insertion growth.
 	Storage *StorageGrowth `json:"storage,omitempty"`
+	// Outage records verified mass-outage processing when requested.
+	Outage *OutageResult `json:"outage,omitempty"`
 	// Resources holds sampled Docker resource usage by container role.
 	Resources map[string]ResourceUsage `json:"resources,omitempty"`
 }
@@ -65,7 +69,7 @@ func newReport(config Config, signals int, measured *result, committed int64, co
 		SchemaVersion: reportSchemaVersion,
 		Revision:      config.Revision,
 		Workload: Workload{
-			Signals: signals, Concurrency: config.Concurrency, Duration: config.Duration, Warmup: config.Warmup,
+			Signals: signals, OutageSignals: config.OutageSignals, Concurrency: config.Concurrency, Duration: config.Duration, Warmup: config.Warmup,
 			DatabaseConnections: config.DatabaseConnections, PostgresImage: config.PostgresImage, Platform: runtime.GOOS + "/" + runtime.GOARCH,
 		},
 		ElapsedSeconds: measured.elapsed.Seconds(), Successful: measured.success, Failed: measured.failed(), Committed: committed,
@@ -77,10 +81,13 @@ func newReport(config Config, signals int, measured *result, committed int64, co
 
 // printDiagnostics summarizes optional metrics and resource observations without treating missing data as zero.
 func (r Report) printDiagnostics(output io.Writer) {
-	_, _ = fmt.Fprintln(output, "\nMeasured-window diagnostics (scrape and drain boundaries included):")
+	if r.Outage != nil {
+		fmt.Fprintf(output, "Outage: %d signals committed missing | admission %.3fs | completion observed %.3fs after admission started | max sampled outstanding lag %.3fs\n", r.Outage.Signals, r.Outage.AdmissionSeconds, r.Outage.CompletionSeconds, r.Outage.PeakLagSeconds)
+	}
+	fmt.Fprintln(output, "\nMeasured-window diagnostics (scrape and drain boundaries included):")
 	for _, key := range diagnosticCounters {
 		if value, ok := r.Counters[key]; ok {
-			_, _ = fmt.Fprintf(output, "  %s: %.6g\n", key, value)
+			fmt.Fprintf(output, "  %s: %.6g\n", key, value)
 		}
 	}
 	printAverage(output, r.Counters, "Mean pool acquisition (ms)", "echo_db_pool_acquire_duration_seconds_total", "echo_db_pool_acquires_total", 1000)
@@ -88,24 +95,16 @@ func (r Report) printDiagnostics(output io.Writer) {
 	printAverage(output, r.Counters, "Mean scheduler cycle (ms)", "echo_scheduler_cycle_duration_seconds_sum", "echo_scheduler_cycle_duration_seconds_count", 1000)
 	printAverage(output, r.Counters, "Mean scheduler deadline lookup (ms)", "echo_scheduler_deadline_query_duration_seconds_sum", "echo_scheduler_deadline_query_duration_seconds_count", 1000)
 	if r.Storage != nil {
-		_, _ = fmt.Fprintf(output, "Database growth: %d bytes (%.1f B/ping)\n", r.Storage.DatabaseBytes, float64(r.Storage.DatabaseBytes)/float64(r.Successful))
-		_, _ = fmt.Fprintf(output, "WAL generated:   %d bytes (%.1f B/ping)\n", r.Storage.WALBytes, float64(r.Storage.WALBytes)/float64(r.Successful))
+		fmt.Fprintf(output, "Database growth: %d bytes (%.1f B/ping)\n", r.Storage.DatabaseBytes, float64(r.Storage.DatabaseBytes)/float64(r.Successful))
+		fmt.Fprintf(output, "WAL generated:   %d bytes (%.1f B/ping)\n", r.Storage.WALBytes, float64(r.Storage.WALBytes)/float64(r.Successful))
 	}
 	for _, role := range []string{"echo", "postgres"} {
 		if sample, ok := r.Resources[role]; ok {
-			_, _ = fmt.Fprintf(
-				output,
-				"%s: mean sampled CPU %.1f%%, peak sampled CPU %.1f%%, peak sampled memory %.1f MiB (%d samples)\n",
-				role,
-				sample.MeanCPUPercent,
-				sample.PeakCPUPercent,
-				float64(sample.PeakMemoryBytes)/(1024*1024),
-				sample.Samples,
-			)
+			fmt.Fprintf(output, "%s: mean sampled CPU %.1f%%, peak sampled CPU %.1f%%, peak sampled memory %.1f MiB (%d samples)\n", role, sample.MeanCPUPercent, sample.PeakCPUPercent, float64(sample.PeakMemoryBytes)/(1024*1024), sample.Samples)
 			continue
 		}
 		if r.Storage != nil {
-			_, _ = fmt.Fprintf(output, "%s: no completed resource samples\n", role)
+			fmt.Fprintf(output, "%s: no completed resource samples\n", role)
 		}
 	}
 }
@@ -113,7 +112,7 @@ func (r Report) printDiagnostics(output io.Writer) {
 // printAverage formats a ratio only when both counters are available.
 func printAverage(output io.Writer, counters map[string]float64, label, numerator, denominator string, scale float64) {
 	if ratio, ok := counterRatio(counters, numerator, denominator); ok {
-		_, _ = fmt.Fprintf(output, "%s: %.3f\n", label, ratio*scale)
+		fmt.Fprintf(output, "%s: %.3f\n", label, ratio*scale)
 	}
 }
 
@@ -123,19 +122,15 @@ func writeReport(path string, report Report) error {
 	if err != nil {
 		return err
 	}
-	defer os.Remove(file.Name()) // nolint:errcheck
-
+	defer os.Remove(file.Name())
 	encoder := json.NewEncoder(file)
 	encoder.SetIndent("", "  ")
-
 	if err := encoder.Encode(report); err != nil {
 		_ = file.Close()
 		return err
 	}
-
 	if err := file.Close(); err != nil {
 		return err
 	}
-
 	return os.Rename(file.Name(), path)
 }

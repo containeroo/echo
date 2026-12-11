@@ -85,15 +85,15 @@ make benchmark-ping BENCH_SIGNALS=100000 BENCH_CONCURRENCY=64 BENCH_DURATION=60s
 make benchmark-ping BENCH_SIGNALS=1000000 BENCH_CONCURRENCY=128 BENCH_DURATION=60s
 ```
 
-| Variable               | Default       | Purpose                                                              |
-| ---------------------- | ------------- | -------------------------------------------------------------------- |
-| `BENCH_SIGNALS`        | `10000`       | Number of healthy signals, 1–1000000                                 |
-| `BENCH_CONCURRENCY`    | `64`          | Concurrent HTTP clients, 1–4096                                      |
-| `BENCH_DURATION`       | `30s`         | Measured admission window, Go duration                               |
-| `BENCH_WARMUP`         | `5s`          | Unmeasured warmup, Go duration (0s disables)                         |
-| `BENCH_DB_CONNECTIONS` | `32`          | Echo database pool limit, 4–90                                       |
-| `BENCH_POSTGRES_IMAGE` | `postgres:19` | PostgreSQL image used for the disposable database                    |
-| `BENCH_OUTPUT`         | Empty         | Optional JSON result file (written only after verification succeeds) |
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `BENCH_SIGNALS` | `10000` | Number of healthy signals, 1–1000000 |
+| `BENCH_CONCURRENCY` | `64` | Concurrent HTTP clients, 1–4096 |
+| `BENCH_DURATION` | `30s` | Measured admission window, Go duration |
+| `BENCH_WARMUP` | `5s` | Unmeasured warmup, Go duration (0s disables) |
+| `BENCH_DB_CONNECTIONS` | `32` | Echo database pool limit, 4–90 |
+| `BENCH_POSTGRES_IMAGE` | `postgres:19` | PostgreSQL image used for the disposable database |
+| `BENCH_OUTPUT` | Empty | Optional JSON result file (written only after verification succeeds) |
 
 The Go load generator uses the same Tinyflags and AppKit flag setup as Echo. Run `go run ./test/benchmark --help` to inspect its standalone options. The Makefile and script supply the required URLs and seeded IDs automatically.
 
@@ -111,6 +111,21 @@ make benchmark-compare BASELINE=baseline.json CANDIDATE=optimized.json
 ```
 
 The JSON report includes the source revision (with a dirty marker), workload, committed counts, measured throughput, millisecond latency buckets, storage/WAL growth, sampled Docker usage and available counter deltas. The comparison rejects different workload settings, unverified reports and unsupported schema versions. It does not establish identical hardware, Docker resource limits or PostgreSQL image digests; keep these constant yourself. Compare repeated runs instead of relying on one noisy measurement. A failed benchmark does not overwrite an existing output file; use a new filename or remove the old result before rerunning. Do not compare the new measured-only storage figures directly with older warmup-inclusive figures.
+
+## Scheduler outage benchmark
+
+Run `make benchmark-scheduler` to use the same disposable stack and ping workload with an additional population of waiting signals (`BENCH_OUTAGE_SIGNALS`, default 10000, range 1–1000000; zero disables the outage). One second after measured ping traffic begins, the load generator arms all additional signals in one committed SQL transaction with the same immediately due schedule deadline. No outage signal receives pings or has assigned receivers. Echo's real elected scheduler must record every missing transition. The fixture update is included in the outage measurement; no missing events are inserted directly.
+
+```sh
+make benchmark-scheduler BENCH_SIGNALS=100000 BENCH_OUTAGE_SIGNALS=10000 BENCH_CONCURRENCY=32 BENCH_DURATION=60s BENCH_OUTPUT=outage-baseline.json
+# Repeat after the scheduler change with identical settings.
+make benchmark-scheduler BENCH_SIGNALS=100000 BENCH_OUTAGE_SIGNALS=10000 BENCH_CONCURRENCY=32 BENCH_DURATION=60s BENCH_OUTPUT=outage-bounded.json
+make benchmark-compare BASELINE=outage-baseline.json CANDIDATE=outage-bounded.json
+```
+
+Set `BENCH_EXPECTED_BATCH_SIZE=100` when verifying the bounded scheduler. The benchmark rejects a completed outage if the number of scheduler processing calls is below the theoretical minimum for that batch size. Leave the setting at zero for an unbounded baseline; it is a verification setting, not a workload difference. Progress is printed during admission and approximately every five seconds while the outage drains. A timeout reports the phase and the last observed committed count.
+
+The report includes bulk admission time, observed completion time from admission start, and maximum sampled outstanding deadline lag. The load generator samples committed progress approximately every 500 ms using a separate PostgreSQL session, so completion includes observation delay and the sampled lag is not an exact maximum. HTTP throughput and latency cover the entire measured window, including the period after the outage drains, not just the outage itself. The benchmark fails if the outage does not drain during the window, if the committed scheduler count differs from the fixture count, if any expected missing event is absent or duplicated, or if any healthy signal is missing at the final check. The diagnostic SQL and fixture writes contribute to measured CPU and WAL growth. Outage reports cannot be compared with ping-only reports; the additional signal count is part of the workload identity. Increase `BENCH_DURATION` equally for both candidates if the outage cannot drain within the admission window. Large outages generate substantial temporary history. The benchmark excludes notification delivery and does not model all signals recovering simultaneously.
 
 ## Coverage
 
@@ -177,7 +192,7 @@ The generated files are:
 | File                         | Content                                                                  |
 | ---------------------------- | ------------------------------------------------------------------------ |
 | `dashboard.png`              | Active, running, missing, waiting and paused example signals             |
-| `signal-overview.png`        | Health, availability, ping URLs and configuration link                   |
+| `signal-overview.png`        | Health, availability, ping URLs and configuration link                    |
 | `signal-configuration.png`   | Signal editor with runtime monitoring and failure messages enabled       |
 | `signal-executions.png`      | Runtime chart, statistics and an expanded failure message (7-day window) |
 | `signal-activity.png`        | Operational events and a stored failure diagnostic                       |

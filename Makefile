@@ -223,11 +223,20 @@ BENCH_WARMUP ?= 5s
 BENCH_DB_CONNECTIONS ?= 32
 BENCH_POSTGRES_IMAGE ?= postgres:19
 BENCH_OUTPUT ?=
+BENCH_OUTAGE_SIGNALS ?= 10000
+BENCH_EXPECTED_BATCH_SIZE ?= 0
 BASELINE ?= baseline.json
 CANDIDATE ?= optimized.json
 
 .PHONY: benchmark-ping
+benchmark-ping: BENCH_OUTAGE := 0
 benchmark-ping: ## Measure committed HTTP ping throughput against an isolated Echo stack.
+
+.PHONY: benchmark-scheduler
+benchmark-scheduler: BENCH_OUTAGE := $(BENCH_OUTAGE_SIGNALS)
+benchmark-scheduler: ## Measure overdue processing while healthy signals receive pings.
+
+benchmark-ping benchmark-scheduler:
 	@BENCH_SIGNALS="$(BENCH_SIGNALS)" \
 		BENCH_CONCURRENCY="$(BENCH_CONCURRENCY)" \
 		BENCH_DURATION="$(BENCH_DURATION)" \
@@ -235,6 +244,8 @@ benchmark-ping: ## Measure committed HTTP ping throughput against an isolated Ec
 		BENCH_DB_CONNECTIONS="$(BENCH_DB_CONNECTIONS)" \
 		BENCH_POSTGRES_IMAGE="$(BENCH_POSTGRES_IMAGE)" \
 		BENCH_OUTPUT="$(BENCH_OUTPUT)" \
+		BENCH_OUTAGE_SIGNALS="$(BENCH_OUTAGE)" \
+		BENCH_EXPECTED_BATCH_SIZE="$(BENCH_EXPECTED_BATCH_SIZE)" \
 		sh test/benchmark.sh
 
 .PHONY: benchmark-compare

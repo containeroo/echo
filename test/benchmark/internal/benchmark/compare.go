@@ -16,23 +16,18 @@ func ReadReport(path string) (Report, error) {
 	if err != nil {
 		return Report{}, err
 	}
-	defer file.Close() // nolint:errcheck
-
+	defer file.Close()
 	var report Report
 	decoder := json.NewDecoder(file)
-
 	if err := decoder.Decode(&report); err != nil {
 		return Report{}, err
 	}
-
 	if err := decoder.Decode(new(any)); err != io.EOF {
 		return Report{}, errors.New("unexpected trailing benchmark report data")
 	}
-
 	if !report.verified() {
 		return Report{}, errors.New("unsupported or unverified benchmark report")
 	}
-
 	return report, nil
 }
 
@@ -44,36 +39,34 @@ func (r Report) verified() bool {
 	if r.ElapsedSeconds <= 0 || r.PingsPerSecond <= 0 {
 		return false
 	}
+	if r.Workload.OutageSignals > 0 && !r.verifiedOutage() {
+		return false
+	}
+	if r.Workload.OutageSignals == 0 && r.Outage != nil {
+		return false
+	}
 	return math.Abs(r.PingsPerSecond-float64(r.Successful)/r.ElapsedSeconds) <= 0.001
 }
 
 // Compare prints measured values and relative changes for comparable successful runs.
 func Compare(output io.Writer, baseline, candidate Report) error {
 	if baseline.Workload != candidate.Workload {
-		return errors.New("benchmark workloads differ (signal count, concurrency, duration, warmup, pool, PostgreSQL image or platform)")
+		return errors.New("benchmark workloads differ (signal count, outage count, concurrency, duration, warmup, pool, PostgreSQL image or platform)")
 	}
-
-	_, _ = fmt.Fprintf(output, "Baseline: %s | Candidate: %s\n", baseline.Revision, candidate.Revision)
-	_, _ = fmt.Fprintf(output, "%-58s %14s %14s %12s\n", "Metric", "Baseline", "Candidate", "Change")
-
+	fmt.Fprintf(output, "Baseline: %s | Candidate: %s\n", baseline.Revision, candidate.Revision)
+	fmt.Fprintf(output, "%-58s %14s %14s %12s\n", "Metric", "Baseline", "Candidate", "Change")
 	compareValue(output, "Pings/sec", baseline.PingsPerSecond, candidate.PingsPerSecond)
-
 	for _, key := range []string{"p50", "p95", "p99"} {
 		compareOptional(output, "Latency "+key+" (ms)", key, baseline.LatencyMillis, candidate.LatencyMillis)
 	}
 	if baseline.Storage != nil && candidate.Storage != nil {
-		compareValue(
-			output,
-			"Database bytes/ping",
-			float64(baseline.Storage.DatabaseBytes)/float64(baseline.Successful),
-			float64(candidate.Storage.DatabaseBytes)/float64(candidate.Successful),
-		)
-		compareValue(
-			output,
-			"WAL bytes/ping",
-			float64(baseline.Storage.WALBytes)/float64(baseline.Successful),
-			float64(candidate.Storage.WALBytes)/float64(candidate.Successful),
-		)
+		compareValue(output, "Database bytes/ping", float64(baseline.Storage.DatabaseBytes)/float64(baseline.Successful), float64(candidate.Storage.DatabaseBytes)/float64(candidate.Successful))
+		compareValue(output, "WAL bytes/ping", float64(baseline.Storage.WALBytes)/float64(baseline.Successful), float64(candidate.Storage.WALBytes)/float64(candidate.Successful))
+	}
+	if baseline.Outage != nil && candidate.Outage != nil {
+		compareValue(output, "Outage admission (s)", baseline.Outage.AdmissionSeconds, candidate.Outage.AdmissionSeconds)
+		compareValue(output, "Outage completion observed (s)", baseline.Outage.CompletionSeconds, candidate.Outage.CompletionSeconds)
+		compareValue(output, "Peak sampled outstanding outage lag (s)", baseline.Outage.PeakLagSeconds, candidate.Outage.PeakLagSeconds)
 	}
 	compareDerived(output, baseline, candidate)
 	compareResources(output, baseline, candidate)
@@ -148,5 +141,5 @@ func compareValue(output io.Writer, label string, baseline, candidate float64) {
 	if baseline != 0 {
 		change = fmt.Sprintf("%+.1f%%", (candidate/baseline-1)*100)
 	}
-	_, _ = fmt.Fprintf(output, "%-58s %14.3f %14.3f %12s\n", label, baseline, candidate, change)
+	fmt.Fprintf(output, "%-58s %14.3f %14.3f %12s\n", label, baseline, candidate, change)
 }

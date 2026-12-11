@@ -32,6 +32,10 @@ type Config struct {
 	Duration time.Duration
 	// Warmup is the unmeasured request admission window.
 	Warmup time.Duration
+	// OutageSignals is the number of additional waiting signals made overdue during measurement.
+	OutageSignals int
+	// ExpectedBatchSize optionally verifies the minimum number of scheduler processing calls.
+	ExpectedBatchSize int
 	// OutputFile optionally stores a verified benchmark as JSON.
 	OutputFile string
 	// EchoContainer identifies the disposable application container for Docker stats.
@@ -59,6 +63,15 @@ func (c *Config) Validate() error {
 	}
 	if c.DatabaseConnections < 0 {
 		return errors.New("database connections cannot be negative")
+	}
+	if c.OutageSignals < 0 || c.OutageSignals > 1000000 {
+		return errors.New("outage signals must be between 0 and 1000000")
+	}
+	if c.OutageSignals > 0 && (c.PostgresContainer == "" || c.Duration <= outageStartDelay) {
+		return errors.New("outage workload requires Docker and a duration longer than the outage start delay")
+	}
+	if c.ExpectedBatchSize < 0 || (c.ExpectedBatchSize > 0 && c.OutageSignals == 0) {
+		return errors.New("expected batch size must be nonnegative and requires an outage workload when enabled")
 	}
 	if c.Duration <= 0 || c.Warmup < 0 {
 		return errors.New("duration must be positive and warmup must be nonnegative")

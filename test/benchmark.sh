@@ -8,6 +8,8 @@ duration=${BENCH_DURATION:-30s}
 warmup=${BENCH_WARMUP:-5s}
 db_connections=${BENCH_DB_CONNECTIONS:-32}
 postgres_image=${BENCH_POSTGRES_IMAGE:-postgres:19}
+outage_signals=${BENCH_OUTAGE_SIGNALS:-0}
+expected_batch_size=${BENCH_EXPECTED_BATCH_SIZE:-0}
 
 # Bound fixture size and concurrency before allocating Docker resources.
 positive_integer() {
@@ -19,6 +21,8 @@ positive_integer() {
     exit 2
   fi
 }
+positive_integer BENCH_EXPECTED_BATCH_SIZE "$expected_batch_size" 0 1000000
+positive_integer BENCH_OUTAGE_SIGNALS "$outage_signals" 0 1000000
 positive_integer BENCH_SIGNALS "$signals" 1 1000000
 positive_integer BENCH_CONCURRENCY "$concurrency" 1 4096
 positive_integer BENCH_DB_CONNECTIONS "$db_connections" 4 90
@@ -111,6 +115,20 @@ if [ "$(wc -l < "$workdir/ids" | tr -d '[:space:]')" -ne "$signals" ]; then
   exit 1
 fi
 
+# Outage signals remain waiting until the measured load generator arms them together.
+if [ "$outage_signals" -gt 0 ]; then
+  printf 'Seeding %s additional waiting outage signals\n' "$outage_signals"
+  docker exec -i "$postgres" psql -X -qAt -v ON_ERROR_STOP=1 -v signals="$outage_signals" -U postgres -d postgres <<'SQL'
+WITH owner AS (
+    INSERT INTO groups (name, slug) VALUES ('Benchmark outage', 'benchmark-outage') RETURNING id
+)
+INSERT INTO signals (group_id, title, slug, expected_every_ns, grace_period_ns)
+SELECT owner.id, 'Outage ' || n, 'outage-' || n, 86400000000000, 3600000000000
+FROM owner CROSS JOIN generate_series(1, :signals::integer) AS n;
+ANALYZE signals;
+SQL
+fi
+
 # Wait for the normal scheduler to acquire leadership before collecting measurements.
 attempts=0
 until curl --fail --silent --max-time 5 "$management/metrics" | grep -q '^echo_worker_leader 1$'; do
@@ -135,4 +153,4 @@ fi
 "$workdir/load" --url "$base" --metrics-url "$management/metrics" --ids "$workdir/ids" \
   --concurrency "$concurrency" --duration "$duration" --warmup "$warmup" \
   --echo-container "$app" --postgres-container "$postgres" --postgres-image "$postgres_image" \
-  --database-connections "$db_connections" --revision "$revision" "$@"
+  --database-connections "$db_connections" --outage-signals "$outage_signals" --expected-batch-size "$expected_batch_size" --revision "$revision" "$@"
