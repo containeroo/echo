@@ -203,10 +203,11 @@
     </template>
     <dialog
       id="receiver-editor"
+      class="editor-dialog editor-dialog-wide"
       data-editor-navigates-on-close
       aria-labelledby="receiver-heading"
-      data-receiver-list="{{.Prefix}}{{.ScopePath}}/receivers"
-      {{if or .ReceiverEdit .ReceiverCreate}}data-editing{{end}}
+      data-dialog-return="{{.Prefix}}{{.ScopePath}}/receivers"
+      {{if or .ReceiverEdit .ReceiverCreate}}data-open-on-load{{end}}
     >
       <header class="dialog-heading">
         <div>
@@ -215,7 +216,7 @@
         </div>
         <button
           type="button"
-          data-close-receiver
+          data-close-dialog
           aria-label="Close receiver editor"
           title="Close receiver editor"
         >{{template "ui-close"}}</button>
@@ -579,7 +580,7 @@
             <button
               type="button"
               class="secondary-action"
-              data-close-receiver
+              data-close-dialog
             >Cancel</button>
             <button
               class="primary-action"
@@ -762,7 +763,7 @@
             <button
               type="button"
               class="secondary-action"
-              data-close-receiver
+              data-close-dialog
             >Cancel</button>
             <button
               class="primary-action"

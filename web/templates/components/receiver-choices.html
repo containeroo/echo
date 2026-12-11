@@ -22,7 +22,7 @@
             {{if and $.SignalEdit (contains $.SignalEdit.Receivers .ID)}}checked{{end}}
           />
         </label>
-        {{if eq $.Page "signal-form"}}
+        {{if not $.ForMove}}
           <label class="receiver-mute-choice">
             <input
               type="checkbox"

@@ -17,48 +17,24 @@ import (
 // Dashboard renders configured signals and their current states.
 func Dashboard(repo signal.SignalQueries, p *Pages) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		data := dashboardData{
-			Title: "Signals",
-			Page:  "dashboard",
-			User:  currentUser(r).Name,
-		}
-
-		var err error
-		if data.Signals, err = repo.Signals(r.Context()); err != nil {
-			p.failure(r, w, err, "Unable to load signals.")
-			return
-		}
-
-		p.render(r, w, http.StatusOK, &data)
+		renderSignalDashboard(w, r, repo, p, nil)
 	}
 }
 
-// saveForm bounds form data and validates the user-supplied resource ID.
-func saveForm(p *Pages, destination string, maxBodySize int64, save func(*http.Request, string) (string, error)) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		if err := parseFormLimit(w, r, maxBodySize); err != nil {
-			p.formProblem(r, w, http.StatusBadRequest, "Unable to read the submitted form.", nil)
-			return
-		}
-
-		id := strings.TrimSpace(r.PostForm.Get("id"))
-
-		token, err := save(r, id)
-		if !finishSaveError(p, w, r, err) {
-			return
-		}
-		if token != "" {
-			p.showPingToken(w, r, token)
-			return
-		}
-
-		if destination == "/" {
-			p.redirect(w, r, signalListPath(r))
-			return
-		}
-
-		p.redirect(w, r, scopePath(r)+destination)
+// renderSignalDashboard renders the list with an optional configuration modal.
+func renderSignalDashboard(w http.ResponseWriter, r *http.Request, repo signal.SignalQueries, p *Pages, editor *signalFormData) {
+	data := dashboardData{
+		Title:        "Signals",
+		Page:         "dashboard",
+		User:         currentUser(r).Name,
+		SignalEditor: editor,
 	}
+	var err error
+	if data.Signals, err = repo.Signals(r.Context()); err != nil {
+		p.failure(r, w, err, "Unable to load signals.")
+		return
+	}
+	p.render(r, w, http.StatusOK, &data)
 }
 
 // finishSaveError writes a form error and reports whether saving succeeded.
@@ -97,16 +73,27 @@ const maxSignalFormBodySize = 256 * 1024
 
 // SaveSignal parses and persists an interval-based or cron-based signal.
 func SaveSignal(repo signal.SignalMutations, p *Pages) http.HandlerFunc {
-	return saveForm(p, "/", maxSignalFormBodySize, func(r *http.Request, id string) (string, error) {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if err := parseFormLimit(w, r, maxSignalFormBodySize); err != nil {
+			p.formProblem(r, w, http.StatusBadRequest, "Unable to read the submitted form.", nil)
+			return
+		}
+		id := strings.TrimSpace(r.PostForm.Get("id"))
 		record, token, err := signalFromForm(id, r.PostForm)
-		if err != nil {
-			return "", err
+		if !finishSaveError(p, w, r, err) {
+			return
 		}
-		if _, err := repo.SaveSignal(r.Context(), record); err != nil {
-			return "", err
+		saved, err := repo.SaveSignal(r.Context(), record)
+		if !finishSaveError(p, w, r, err) {
+			return
 		}
-		return token, nil
-	})
+		destination := signalEditorDestination(r, saved)
+		if token != "" {
+			p.showPingToken(w, r, token, destination)
+			return
+		}
+		p.redirect(w, r, destination)
+	}
 }
 
 // signalFromForm parses the schedule, credentials and metadata without persisting the signal.

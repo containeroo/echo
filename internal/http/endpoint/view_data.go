@@ -1,6 +1,8 @@
 package endpoint
 
 import (
+	"net/http"
+
 	appkitauth "github.com/containeroo/appkit/auth"
 	themes "github.com/containeroo/themekit"
 
@@ -90,6 +92,8 @@ type dashboardData struct {
 	layoutData
 	// Signals lists the signal records displayed by a page.
 	Signals []signal.Record
+	// SignalEditor opens the signal configuration dialog over the list.
+	SignalEditor *signalFormData
 }
 
 // receiversData contains data for the receiver list and editor.
@@ -114,6 +118,8 @@ type receiversData struct {
 
 // signalFormData contains data for the signal editor.
 type signalFormData struct {
+	// scope retains the authorized editor scope when the background is the aggregate dashboard.
+	scope group.Scope
 	// Inspect presents the signal settings without mutation controls.
 	Inspect bool
 	// layoutData provides the shared page shell and scope.
@@ -122,6 +128,12 @@ type signalFormData struct {
 	Receivers []signal.ReceiverMetadata
 	// SignalEdit holds the signal selected for editing, if any.
 	SignalEdit *signal.Record
+	// ReturnPath identifies the originating, prefix-free list or monitoring page.
+	ReturnPath string
+	// ReturnQuery carries the selected monitoring tab and its filters on save.
+	ReturnQuery string
+	// ForMove selects receiver choices for a transfer without mute controls.
+	ForMove bool
 	// MoveGroups lists groups eligible for signal transfer.
 	MoveGroups []group.Group
 }
@@ -142,6 +154,10 @@ type historyData struct {
 	HistoryNewest string
 	// HistoryOlder links to the next page of matching entries.
 	HistoryOlder string
+	// SignalEditor opens signal configuration over the selected monitoring tab.
+	SignalEditor *signalFormData
+	// EditorQuery preserves the selected monitoring tab and filters in editor links.
+	EditorQuery string
 	// DetailTab selects the visible signal detail section.
 	DetailTab string
 	// Availability contains observed monitoring coverage for the signal overview.
@@ -220,6 +236,8 @@ type pingTokenData struct {
 	layoutData
 	// PingToken is displayed only in the response to a successful token creation or rotation.
 	PingToken string
+	// ReturnPath identifies the prefix-free destination after acknowledgement.
+	ReturnPath string
 }
 
 // preferencesData contains data for the account preferences.
@@ -232,8 +250,27 @@ type preferencesData struct {
 
 // prepareMoveGroups populates transfer destinations after the shared scope is resolved.
 func (d *signalFormData) prepareMoveGroups() {
-	if d.SignalEdit == nil || !d.CanManage {
+	if d.SignalEdit == nil || d.Inspect || !d.CanManage {
 		return
 	}
 	d.MoveGroups = moveDestinations(d.Groups, d.GroupID)
+}
+
+// prepareSignalEditor shares the authorized page shell with its optional modal.
+func (p *Pages) prepareSignalEditor(r *http.Request, view pageView) {
+	var editor *signalFormData
+	switch data := view.(type) {
+	case *dashboardData:
+		editor = data.SignalEditor
+	case *historyData:
+		editor = data.SignalEditor
+	}
+	if editor == nil {
+		return
+	}
+	editor.layoutData = *view.layout()
+	if editor.scope.GroupID != "" && editor.scope.GroupID != editor.GroupID {
+		p.navigation(r.WithContext(group.WithScope(r.Context(), editor.scope)), &editor.layoutData)
+	}
+	editor.prepareMoveGroups()
 }

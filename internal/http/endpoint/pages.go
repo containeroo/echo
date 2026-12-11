@@ -181,9 +181,7 @@ func (p *Pages) render(r *http.Request, w http.ResponseWriter, status int, view 
 	data.Profile = user.Profile
 	p.navigation(r, data)
 
-	if editor, ok := view.(*signalFormData); ok {
-		editor.prepareMoveGroups()
-	}
+	p.prepareSignalEditor(r, view)
 
 	data.ActiveNav, data.WorkspaceContext = pageNavigation(view)
 

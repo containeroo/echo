@@ -24,17 +24,6 @@ export function initReceivers(): void {
       const path = opener.getAttribute("data-open-receiver");
       if (path) location.assign(path);
     });
-    if (editor.hasAttribute("data-editing")) {
-      editor.addEventListener("close", () => {
-        const list = editor.dataset.receiverList;
-        if (list) location.replace(list);
-      });
-      editor.showModal();
-    }
-    for (const button of editor?.querySelectorAll("[data-close-receiver]") ??
-      []) {
-      button.addEventListener("click", () => editor.close());
-    }
     for (const kind of kindSelectors)
       kind.addEventListener("change", () => {
         const source = kind.form;

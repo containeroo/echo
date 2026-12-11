@@ -25,12 +25,6 @@ type receiverEditorQueries interface {
 	ReceiverByPath(context.Context, string) (signal.Receiver, error)
 }
 
-// signalEditorQueries supplies signal definitions and receiver choices.
-type signalEditorQueries interface {
-	signal.SignalQueries
-	signal.ReceiverQueries
-}
-
 // Receivers renders the configured notification receivers.
 func Receivers(repo receiverEditorQueries, p *Pages) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -109,110 +103,61 @@ func loadReceiverEdit(repo receiverEditorQueries, p *Pages, w http.ResponseWrite
 	return false
 }
 
-// SignalForm renders the signal editor with receiver choices.
-func SignalForm(repo signalEditorQueries, p *Pages) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		receivers, err := repo.Receivers(r.Context())
-		if err != nil {
-			p.failure(r, w, err, "Unable to load receivers.")
-			return
-		}
-
-		data := signalFormData{
-			Page:      "signal-form",
-			Title:     "Create signal",
-			User:      currentUser(r).Name,
-			Receivers: receivers,
-		}
-
-		if !loadSignalEdit(repo, p, w, r, &data) {
-			return
-		}
-
-		p.render(r, w, http.StatusOK, &data)
-	}
-}
-
-// loadSignalEdit loads the selected signal and switches the editor to edit mode.
-func loadSignalEdit(repo signal.SignalQueries, p *Pages, w http.ResponseWriter, r *http.Request, data *signalFormData) bool {
-	id := editorResourceID(r)
-	if id == "" {
-		if strings.HasSuffix(r.URL.Path, "/signals/configure") {
-			canonicalResourceRedirect(p, w, r, scopePath(r)+"/signals/new")
-			return false
-		}
-		return true
-	}
-
-	record, err := repo.SignalByPath(r.Context(), id)
-	if errors.Is(err, signal.ErrUnknown) {
-		p.Problem(r, w, http.StatusNotFound, "Signal not found.")
-		return false
-	}
-	if err != nil {
-		p.failure(r, w, err, "Unable to load signal.")
-		return false
-	}
-
-	data.Inspect = record.Managed || strings.HasSuffix(r.URL.Path, "/view")
-	suffix := "/edit"
-	if data.Inspect {
-		suffix = "/view"
-	}
-	if canonicalResourceRedirect(p, w, r, scopePath(r)+"/signals/"+record.PathIdentifier()+suffix) {
-		return false
-	}
-
-	data.SignalEdit = &record
-	data.Title = "Edit signal"
-	if data.Inspect {
-		data.Title = record.Title
-	}
-
-	return true
-}
-
 // maxReceiverFormBodySize accommodates encoded image uploads and receiver configuration.
 const maxReceiverFormBodySize = 5 * 1024 * 1024
 
 // SaveReceiver validates submitted receiver settings and saves the receiver.
 func SaveReceiver(repo signal.ReceiverMutations, p *Pages) http.HandlerFunc {
-	return saveForm(p, "/receivers", maxReceiverFormBodySize, func(r *http.Request, id string) (string, error) {
-		form := r.PostForm
-		kind := signal.ReceiverKind(form.Get("kind"))
-
-		cfg, err := receiverSettings(kind, form)
-		if err != nil {
-			return "", err
+	return func(w http.ResponseWriter, r *http.Request) {
+		if err := parseFormLimit(w, r, maxReceiverFormBodySize); err != nil {
+			p.formProblem(r, w, http.StatusBadRequest, "Unable to read the submitted form.", nil)
+			return
 		}
-
-		events := form.Get("notify_on")
-
-		receiver := signal.Receiver{
-			ID:             id,
-			Name:           strings.TrimSpace(form.Get("name")),
-			Description:    strings.TrimSpace(form.Get("description")),
-			Kind:           kind,
-			Settings:       cfg,
-			KeepSigningKey: kind == signal.ReceiverWebhook && form.Get("key_action") == "keep",
-			Icon:           form.Get("icon"),
-			SkipMissing:    events != "both" && events != "missing",
-			SkipRestored:   events != "both" && events != "restored",
+		id := strings.TrimSpace(r.PostForm.Get("id"))
+		err := saveReceiverForm(repo, p, r, id)
+		if !finishSaveError(p, w, r, err) {
+			return
 		}
+		p.redirect(w, r, scopePath(r)+"/receivers")
+	}
+}
 
-		receiver.IconData, err = decodeIconForm(form.Get("icon_data"))
-		if err != nil {
-			return "", err
-		}
+// saveReceiverForm parses and saves the submitted receiver settings.
+func saveReceiverForm(repo signal.ReceiverMutations, p *Pages, r *http.Request, id string) error {
+	form := r.PostForm
+	kind := signal.ReceiverKind(form.Get("kind"))
 
-		if err := signal.ValidateReceiverPreferences(receiver, p.icons); err != nil {
-			return "", err
-		}
+	cfg, err := receiverSettings(kind, form)
+	if err != nil {
+		return err
+	}
 
-		_, err = repo.SaveReceiver(r.Context(), receiver)
+	events := form.Get("notify_on")
 
-		return "", err
-	})
+	receiver := signal.Receiver{
+		ID:             id,
+		Name:           strings.TrimSpace(form.Get("name")),
+		Description:    strings.TrimSpace(form.Get("description")),
+		Kind:           kind,
+		Settings:       cfg,
+		KeepSigningKey: kind == signal.ReceiverWebhook && form.Get("key_action") == "keep",
+		Icon:           form.Get("icon"),
+		SkipMissing:    events != "both" && events != "missing",
+		SkipRestored:   events != "both" && events != "restored",
+	}
+
+	receiver.IconData, err = decodeIconForm(form.Get("icon_data"))
+	if err != nil {
+		return err
+	}
+
+	if err := signal.ValidateReceiverPreferences(receiver, p.icons); err != nil {
+		return err
+	}
+
+	_, err = repo.SaveReceiver(r.Context(), receiver)
+
+	return err
 }
 
 // receiverSettings converts the submitted form into typed delivery settings.

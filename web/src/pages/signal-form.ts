@@ -7,12 +7,10 @@ const MAX_LABELS_PER_SIGNAL = 32;
 
 // Initialize receiver selection, signal authentication and alias controls.
 export function initSignalForm(): void {
-  const receivers = optional(
-    document,
-    ".receiver-choices",
-    HTMLFieldSetElement,
-  );
-  const count = optional(document, "[data-receiver-count]", HTMLOutputElement);
+  const form = optional(document, ".signal-editor-form", HTMLFormElement);
+  if (!form || form.querySelector(".inspection-fields")) return;
+  const receivers = optional(form, ".receiver-choices", HTMLFieldSetElement);
+  const count = optional(form, "[data-receiver-count]", HTMLOutputElement);
   if (receivers && count) {
     const choices = [
       ...receivers.querySelectorAll<HTMLInputElement>('input[name="receiver"]'),
@@ -36,7 +34,7 @@ export function initSignalForm(): void {
     count.hidden = false;
   }
 
-  for (const editor of document.querySelectorAll<HTMLElement>(
+  for (const editor of form.querySelectorAll<HTMLElement>(
     "[data-label-editor]",
   )) {
     pairEditor(editor, {
@@ -50,7 +48,7 @@ export function initSignalForm(): void {
     });
   }
   // Show custom inputs only when an administrator chooses to replace a credential.
-  for (const group of document.querySelectorAll("[data-signal-security]")) {
+  for (const group of form.querySelectorAll("[data-signal-security]")) {
     const secure = optional(group, '[name="secure"]', HTMLInputElement);
     const options = optional(group, "[data-token-options]", HTMLElement);
     const action = required(group, "[data-secret-action]", HTMLSelectElement);
@@ -87,7 +85,7 @@ export function initSignalForm(): void {
   }
 
   // Keep the optional readable ping address synchronized with the submitted mode.
-  for (const group of document.querySelectorAll("[data-ping-address]")) {
+  for (const group of form.querySelectorAll("[data-ping-address]")) {
     const toggle = required(group, '[name="custom_ping"]', HTMLInputElement);
     const options = required(group, "[data-ping-alias]", HTMLElement);
     const field = required(options, '[name="ping_alias"]', HTMLInputElement);

@@ -14,6 +14,8 @@ async function openBackupDetail(page: Page): Promise<void> {
       .getByRole("navigation", { name: "Signal details" })
       .getByRole("link", { name: "Overview" }),
   ).toHaveAttribute("aria-current", "page");
+  // The visible server-rendered controls need the deferred frontend bundle.
+  await page.waitForLoadState("domcontentloaded");
 }
 
 // Select the Activity tab and wait until incremental filtering is installed.
@@ -48,7 +50,7 @@ test("signal overview and activity", async ({
   await expect(page.locator("[data-history]")).toHaveCount(0);
   await expect(
     config.getByRole("link", { name: "View configuration" }),
-  ).toHaveAttribute("href", /\/view$/);
+  ).toHaveAttribute("href", /\/view\?tab=overview$/);
 
   const copy = page.getByRole("button", { name: "Copy ping URL", exact: true });
   const preferred = `${stack.origin}/ping/database-backup`;

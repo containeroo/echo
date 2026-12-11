@@ -1,26 +1,16 @@
-{{define "content"}}
-  <div class="page-heading">
-    <div>
-      <a
-        class="signal-group"
-        href="{{.Prefix}}{{.ScopePath}}/signals"
-      >← Back to signals</a>
-      <h1>{{if .Inspect}}{{.SignalEdit.Title}}{{else if .SignalEdit}}Edit signal{{else}}New signal{{end}}</h1>
-      {{if .Inspect}}<p class="muted">{{if .SignalEdit.Managed}}Managed by configuration{{else}}Read only{{end}} · <a href="{{.Prefix}}{{.ScopePath}}/signals/{{.SignalEdit.PathIdentifier}}">Monitoring overview</a></p>{{else if .SignalEdit}}
-        <p class="muted">The permanent ping URL stays unchanged.</p>
-      {{end}}
-    </div>
-  </div>
-  <section
-    class="
-      panel
-      editor
-    "
-  >
+{{define "signal-editor"}}
+  <dialog id="signal-editor" class="editor-dialog editor-dialog-standard" aria-labelledby="signal-editor-heading" data-editor-navigates-on-close data-dialog-return="{{.Prefix}}{{.ReturnPath}}" data-open-on-load open>
+    <header class="dialog-heading">
+      <div>
+        <h2 id="signal-editor-heading">{{if .Inspect}}Signal configuration{{else if .SignalEdit}}Edit signal{{else}}New signal{{end}}</h2>
+        {{if .Inspect}}<p class="editor-inspection-status">{{.SignalEdit.Title}} · {{if .SignalEdit.Managed}}Managed by configuration{{else}}Read only{{end}}</p>{{else if .SignalEdit}}<p class="muted">The permanent ping URL stays unchanged.</p>{{end}}
+      </div>
+      <button type="button" data-close-dialog aria-label="Close signal editor" title="Close signal editor">{{template "ui-close"}}</button>
+    </header>
     <form
       class="signal-editor-form" {{if not .Inspect}}data-editor-family="signal" data-unsaved-form
       data-signal-schedule="{{.Prefix}}{{.ScopePath}}/signals/preview"{{end}}
-      action="{{.Prefix}}{{.ScopePath}}/signals"
+      action="{{.Prefix}}{{.ScopePath}}/signals{{.ReturnQuery}}"
       method="post"
     >
       {{if .Inspect}}<fieldset disabled class="inspection-fields">{{end}}
@@ -459,7 +449,9 @@
       {{if not .SignalEdit}}
         <p class="muted">A new signal waits for its first ping unless you start it now.</p>
       {{end}}
-      {{if .Inspect}}</fieldset>{{else}}
+      {{if .Inspect}}</fieldset>
+      <div class="editor-actions form-footer"><span class="footer-spacer"></span><button type="button" class="secondary-action" data-close-dialog>Close</button></div>
+      {{else}}
       <div
         class="
           editor-actions
@@ -504,10 +496,7 @@
           {{end}}
         {{end}}
         <span class="footer-spacer"></span>
-        <a
-          class="secondary-action"
-          href="{{.Prefix}}{{.ScopePath}}/signals"
-        >Cancel</a>
+        <button type="button" class="secondary-action" data-close-dialog>Cancel</button>
         {{if or (not .SignalEdit) (eq .SignalEdit.Status "waiting")}}
           <button
             type="submit"
@@ -526,7 +515,8 @@
         </button>
       </div>
     {{end}}</form>
-  </section>
+  </dialog>
+  <noscript><p class="muted"><a href="{{.Prefix}}{{.ReturnPath}}">Return to signals</a></p></noscript>
   {{if and .SignalEdit (not .Inspect)}}
     <dialog
       class="compact-dialog"

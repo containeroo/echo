@@ -6,7 +6,7 @@ import { object } from "../lib/api";
 export function initForms(): void {
   // Reveal collapsed fields before native validation tries to focus them.
   for (const form of document.querySelectorAll<HTMLFormElement>(
-    "main:is(.page-groups, .page-group-settings, .page-users, .page-receivers, .page-secrets, .page-signal-form) form",
+    "main:is(.page-groups, .page-group-settings, .page-users, .page-receivers, .page-secrets) form, #signal-editor form, #delete-signal form, #move-signal form",
   )) {
     form.addEventListener(
       "invalid",
@@ -27,7 +27,7 @@ export function initForms(): void {
 
   // Keep entered settings in place when the server rejects a configuration form.
   for (const form of document.querySelectorAll<HTMLFormElement>(
-    "main:is(.page-groups, .page-group-settings, .page-users, .page-receivers, .page-secrets, .page-signal-form) form[method=post]:not([data-inline-secret]), main.page-password form[data-enhanced-preference]",
+    "main:is(.page-groups, .page-group-settings, .page-users, .page-receivers, .page-secrets) form[method=post]:not([data-inline-secret]), main.page-password form[data-enhanced-preference], #signal-editor form[method=post]:not(:has(.inspection-fields)), #delete-signal form[method=post], #move-signal form[method=post]",
   )) {
     form.setAttribute("data-enhanced-save", "");
     form.addEventListener("submit", async (event) => {

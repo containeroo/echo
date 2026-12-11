@@ -142,6 +142,7 @@ export function initHistory(): void {
           nextRefresh.getAttribute("href") || url.href,
         );
         window.history.replaceState(window.history.state, "", url);
+        document.dispatchEvent(new Event("echo:history-filtered"));
       }
       feedback.textContent = "";
       submit.hidden = true;

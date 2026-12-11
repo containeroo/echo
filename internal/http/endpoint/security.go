@@ -68,19 +68,20 @@ type pingTokenResponse struct {
 }
 
 // showPingToken returns a newly saved token only once, without caching or URL parameters.
-func (p *Pages) showPingToken(w http.ResponseWriter, r *http.Request, token string) {
+func (p *Pages) showPingToken(w http.ResponseWriter, r *http.Request, token, destination string) {
 	w.Header().Set("Cache-Control", "private, no-store")
 
 	if strings.Contains(r.Header.Get("Accept"), "application/json") {
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(pingTokenResponse{PingToken: token, Redirect: p.prefix + signalListPath(r)})
+		_ = json.NewEncoder(w).Encode(pingTokenResponse{PingToken: token, Redirect: p.prefix + destination})
 		return
 	}
 
 	p.render(r, w, http.StatusOK, &pingTokenData{
-		Title:     "Signal token",
-		Page:      "ping-token",
-		User:      currentUser(r).Name,
-		PingToken: token,
+		Title:      "Signal token",
+		Page:       "ping-token",
+		User:       currentUser(r).Name,
+		PingToken:  token,
+		ReturnPath: destination,
 	})
 }

@@ -25,8 +25,9 @@ async function configureSignal(
   await page.locator('input[name="max_runtime"]').fill(runtime);
   await page.getByRole("switch", { name: "Store failure messages" }).check();
   await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.locator("#signal-editor")).toHaveCount(0);
   await expect(
-    page.getByRole("heading", { name: "Signals", exact: true }),
+    page.getByRole("heading", { name: title, exact: true }),
   ).toBeVisible();
 }
 

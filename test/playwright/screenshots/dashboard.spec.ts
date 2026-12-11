@@ -72,7 +72,7 @@ async function capture(page: Page, name: string): Promise<void> {
   try {
     await page.screenshot({
       path: temporary,
-      fullPage: true,
+      fullPage: !(await page.locator("dialog:modal").count()),
       animations: "disabled",
       timeout: 20_000,
     });
@@ -101,9 +101,11 @@ test("documentation screenshots", async ({ page, stack }) => {
   ).toContainText("/ping/database-backup");
   await capture(page, "signal-overview");
 
-  // The overview links to the separate read-only configuration page.
+  // Inspect the read-only configuration modal over the overview.
   await viewConfiguration.click();
-  await expect(page).toHaveURL(/\/view$/);
+  await expect(page).toHaveURL(/\/view\?tab=overview$/);
+  const inspection = page.getByRole("dialog", { name: "Signal configuration" });
+  await expect(inspection).toBeVisible();
   await page.getByText("Execution monitoring", { exact: true }).click();
   const runtime = page.locator('input[name="max_runtime"]');
   await expect(runtime).toBeVisible();
@@ -112,7 +114,8 @@ test("documentation screenshots", async ({ page, stack }) => {
   await expect(
     page.getByRole("switch", { name: "Store failure messages" }),
   ).toBeChecked();
-  await page.getByRole("link", { name: "Monitoring overview" }).click();
+  await inspection.getByRole("button", { name: "Close signal editor" }).click();
+  await expect(page).toHaveURL(/\/database-backup\?tab=overview$/);
 
   await page
     .getByRole("navigation", { name: "Signal details" })
@@ -133,15 +136,18 @@ test("documentation screenshots", async ({ page, stack }) => {
   await capture(page, "signal-executions");
 
   await page.getByRole("link", { name: "Edit signal", exact: true }).click();
-  await expect(
-    page.getByRole("heading", { name: "Edit signal", exact: true }),
-  ).toBeVisible();
+  const signalEditor = page.getByRole("dialog", { name: "Edit signal" });
+  await expect(signalEditor).toBeVisible();
   await page.getByText("Execution monitoring", { exact: true }).click();
   await expect(page.locator('input[name="max_runtime"]')).toHaveValue("2h0m0s");
   await expect(
     page.getByRole("switch", { name: "Store failure messages" }),
   ).toBeChecked();
   await capture(page, "signal-configuration");
+  await signalEditor
+    .getByRole("button", { name: "Close signal editor" })
+    .click();
+  await expect(page).toHaveURL(/\/database-backup\?runs=7d&tab=executions$/);
 
   await openSignal(page, "Nightly snapshots");
   await page

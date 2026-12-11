@@ -44,12 +44,6 @@ func TestPages(t *testing.T) {
 		renderTestPage(t, "maintenance")
 	})
 
-	t.Run("signal-form", func(t *testing.T) {
-		t.Parallel()
-
-		renderTestPage(t, "signal-form")
-	})
-
 	t.Run("receivers", func(t *testing.T) {
 		t.Parallel()
 
@@ -154,8 +148,6 @@ func renderTestPage(t *testing.T, name string) {
 		data = &dashboardData{layoutData: layout}
 	case "maintenance":
 		data = &maintenanceData{layoutData: layout}
-	case "signal-form":
-		data = &signalFormData{layoutData: layout}
 	case "receivers":
 		data = &receiversData{layoutData: layout, Presets: p.presets}
 	case "signal-detail":
@@ -351,7 +343,7 @@ func TestGroupBrowserLinks(t *testing.T) {
 	require.NoError(t, p.templates["dashboard"].ExecuteTemplate(&body, "base", &data))
 	root := parseRenderedHTML(t, body.String())
 	requireElement(t, root, "a", map[string]string{"href": "/echo/groups/hq/signals/backup"})
-	requireElement(t, root, "a", map[string]string{"href": "/echo/groups/hq/signals/backup/edit"})
+	requireElement(t, root, "a", map[string]string{"href": "/echo/groups/hq/signals/backup/edit?from=all"})
 	requireElement(t, root, "button", map[string]string{"data-receiver-url": "/echo/api/v1/groups/" + id + "/signals/signal/receivers/receiver"})
 }
 

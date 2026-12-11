@@ -43,7 +43,7 @@ test("show cron timezone inline and suggest grace without setting it", async ({
   await expect(page.locator("[data-run-deadline]").first()).toHaveText(
     "02:00 UTC",
   );
-  await page.getByRole("link", { name: "Cancel", exact: true }).click();
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await page
     .getByRole("dialog", { name: "Unsaved changes" })
     .getByRole("button", { name: "Discard changes" })
@@ -235,4 +235,68 @@ test("create and insert a secret in a receiver and refresh from another tab", as
   await expect(row.locator('[name="header_value"]')).toHaveValue(
     "Bearer ${inline-token}",
   );
+});
+
+// Signal dialogs share receiver dismissal and preserve the monitoring context.
+test("open and dismiss signal configuration dialogs", async ({
+  page,
+  dashboard: _dashboard,
+}) => {
+  const overview = "/groups/infrastructure/signals/database-backup";
+  await page.goto("/groups/infrastructure/signals/new");
+  // Wait for the native modal, not just the visible server-rendered fallback.
+  const creation = page
+    .getByRole("dialog", { name: "New signal" })
+    .and(page.locator("dialog:modal"));
+  await expect(creation).toBeVisible();
+  await creation.getByLabel("Name", { exact: true }).fill("Discarded signal");
+  await page.mouse.click(1, 1);
+  const warning = page.getByRole("dialog", { name: "Unsaved changes" });
+  await expect(warning).toBeVisible();
+  await warning.getByRole("button", { name: "Keep editing" }).click();
+  await expect(creation.getByLabel("Name", { exact: true })).toHaveValue(
+    "Discarded signal",
+  );
+  await page.keyboard.press("Escape");
+  await warning.getByRole("button", { name: "Discard changes" }).click();
+  await expect(page).toHaveURL("/groups/infrastructure/signals");
+  await expect(page.getByText("Discarded signal", { exact: true })).toHaveCount(
+    0,
+  );
+
+  await page.goto(overview + "?tab=executions&runs=7d");
+  await page.getByRole("link", { name: "Edit signal", exact: true }).click();
+  const editor = page
+    .getByRole("dialog", { name: "Edit signal" })
+    .and(page.locator("dialog:modal"));
+  await expect(editor).toBeVisible();
+  await expect(page.locator(".execution-table, .execution-empty")).toHaveCount(
+    1,
+  );
+  await page.mouse.click(1, 1);
+  await expect(page).toHaveURL(overview + "?runs=7d&tab=executions");
+  await expect(warning).toHaveCount(0);
+
+  await page.getByRole("link", { name: "Edit signal", exact: true }).click();
+  await editor.locator('[name="description"]').fill("Updated from executions");
+  await page.mouse.click(1, 1);
+  await expect(warning).toBeVisible();
+  await warning.getByRole("button", { name: "Save and leave" }).click();
+  await expect(page).toHaveURL(overview + "?runs=7d&tab=executions");
+  await expect(
+    page.getByText("Updated from executions", { exact: true }),
+  ).toBeVisible();
+
+  await page.goto(overview);
+  await page.getByRole("link", { name: "View configuration" }).click();
+  const inspection = page
+    .getByRole("dialog", { name: "Signal configuration" })
+    .and(page.locator("dialog:modal"));
+  await expect(inspection).toBeVisible();
+  await expect(inspection.getByLabel("Name", { exact: true })).toBeDisabled();
+  await expect(
+    inspection.getByRole("button", { name: "Save changes" }),
+  ).toHaveCount(0);
+  await page.mouse.click(1, 1);
+  await expect(page).toHaveURL(overview + "?tab=overview");
 });

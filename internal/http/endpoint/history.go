@@ -69,7 +69,7 @@ type historyQueries interface {
 // History renders the authorized, paginated operational timeline.
 func History(repo historyQueries, p *Pages) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		renderHistory(w, r, repo, p, "")
+		renderHistory(w, r, repo, p, "", nil)
 	}
 }
 
@@ -88,12 +88,12 @@ func SignalDetail(repo historyQueries, p *Pages) http.HandlerFunc {
 		if canonicalResourceRedirect(p, w, r, scopePath(r)+"/signals/"+record.PathIdentifier()) {
 			return
 		}
-		renderHistory(w, r, repo, p, record.ID)
+		renderHistory(w, r, repo, p, record.ID, nil)
 	}
 }
 
 // renderHistory loads the selected timeline and optional signal overview.
-func renderHistory(w http.ResponseWriter, r *http.Request, repo historyQueries, p *Pages, id string) {
+func renderHistory(w http.ResponseWriter, r *http.Request, repo historyQueries, p *Pages, id string, editor *signalFormData) {
 	q, err := historyQuery(r.URL.Query(), id)
 	if err != nil {
 		p.Problem(r, w, http.StatusBadRequest, "Invalid history filter or cursor.")
@@ -105,6 +105,7 @@ func renderHistory(w http.ResponseWriter, r *http.Request, repo historyQueries, 
 		Title:        "History",
 		User:         currentUser(r).Name,
 		HistoryQuery: q,
+		SignalEditor: editor,
 	}
 	if id == "" {
 		data.Signals, err = repo.Signals(r.Context())
@@ -114,7 +115,10 @@ func renderHistory(w http.ResponseWriter, r *http.Request, repo historyQueries, 
 		}
 	}
 
-	if !loadHistorySignal(p, w, r, repo, &data, q.SignalID) {
+	if editor != nil {
+		data.HistorySignal = editor.SignalEdit
+	}
+	if data.HistorySignal == nil && !loadHistorySignal(p, w, r, repo, &data, q.SignalID) {
 		return
 	}
 
@@ -168,6 +172,9 @@ func loadSignalOverview(
 	}
 	data.Page, data.Title = "signal-detail", data.HistorySignal.Title
 	data.DetailTab = signalDetailTab(r.URL.Query())
+	values := r.URL.Query()
+	values.Set("tab", data.DetailTab)
+	data.EditorQuery = signalEditorQuery(values)
 	switch data.DetailTab {
 	case "activity":
 		return true

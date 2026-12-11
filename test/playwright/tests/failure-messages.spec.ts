@@ -13,7 +13,7 @@ test("opt into failure diagnostics and display them as plain text", async ({
   await page.getByRole("link", { name: "Edit signal" }).click();
   await page.getByRole("switch", { name: "Store failure messages" }).check();
   await page.getByRole("button", { name: "Save changes" }).click();
-  await backup.click();
+  await expect(page).toHaveURL(/\/signals\/database-backup\?tab=overview$/);
   const ping = await page
     .getByRole("button", { name: "Copy ping URL", exact: true })
     .getAttribute("data-copy");

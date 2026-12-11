@@ -53,9 +53,10 @@ func MoveSignalReceivers(groups group.Repository, signals signal.ReceiverQueries
 		data := signalFormData{
 			Prefix:    p.prefix,
 			Receivers: receivers,
+			ForMove:   true,
 		}
 
-		if err := p.templates["signal-form"].ExecuteTemplate(&body, "move-receiver-choices", data); err != nil {
+		if err := p.templates["dashboard"].ExecuteTemplate(&body, "move-receiver-choices", data); err != nil {
 			p.failure(r, w, err, "Unable to load destination receivers.")
 			return
 		}

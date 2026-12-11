@@ -58,7 +58,7 @@ func TestSignalEditForm(t *testing.T) {
 				},
 			},
 		}
-		renderErr := p.templates["signal-form"].ExecuteTemplate(&body, "content", data)
+		renderErr := p.templates["dashboard"].ExecuteTemplate(&body, "signal-editor", data)
 		require.NoError(t, renderErr)
 
 		root := parseRenderedHTML(t, body.String())
@@ -588,7 +588,7 @@ func TestExecutionMonitoringForm(t *testing.T) {
 				SuccessSummaries: true,
 			},
 		}
-		require.NoError(t, p.templates["signal-form"].ExecuteTemplate(&body, "content", data))
+		require.NoError(t, p.templates["dashboard"].ExecuteTemplate(&body, "signal-editor", data))
 		root := parseRenderedHTML(t, body.String())
 		checkbox := requireElement(t, root, "input", map[string]string{"name": "success_summaries"})
 		assert.True(t, hasAttribute(checkbox, "checked"))

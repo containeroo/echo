@@ -52,7 +52,7 @@ func parseTemplates(assets fs.FS, funcs template.FuncMap) (map[string]*template.
 func pageNavigation(view pageView) (activeNav, workspaceContext string) {
 	data := view.layout()
 	switch data.Page {
-	case "dashboard", "signal-detail", "signal-form", "ping-token":
+	case "dashboard", "signal-detail", "ping-token":
 		return "signals", ""
 	case "receivers":
 		return scopedPageNavigation(data.Global, "receivers", "Instance / Global receivers")

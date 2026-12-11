@@ -63,7 +63,15 @@ test("navigate signal rows without intercepting controls or text selection", asy
   await expect(page).toHaveURL(overview);
   await page.goto(dashboardURL);
   await row.getByRole("link", { name: "Edit signal Database backup" }).click();
-  await expect(page).toHaveURL(`${overview}/edit`);
+  await expect(page).toHaveURL(`${overview}/edit?from=all`);
+  // The server-rendered editor is visible before JavaScript opens its modal.
+  await expect(
+    page
+      .getByRole("dialog", { name: "Edit signal" })
+      .and(page.locator("dialog:modal")),
+  ).toBeVisible();
+  await page.mouse.click(1, 1);
+  await expect(page).toHaveURL(dashboardURL);
 });
 
 // Management rows follow their primary links, not their secondary actions.

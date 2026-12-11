@@ -143,7 +143,7 @@
                     <a
                       class="signal-name"
                       data-row-link
-                      href="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/{{.PathIdentifier}}{{if .Managed}}/view{{end}}"
+                      href="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/{{.PathIdentifier}}"
                       title="{{.Description}}{{if .Managed}} · Managed by configuration{{end}}"
                     >{{.Title}}</a>
                     {{if .Secure}}
@@ -289,7 +289,7 @@
                     {{if and .CanEdit (not .Managed)}}
                       <a
                         class="row-link"
-                        href="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/{{.PathIdentifier}}/edit"
+                        href="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/{{.PathIdentifier}}/edit{{if not $.GroupID}}?from=all{{end}}"
                         aria-label="Edit signal {{.Title}}"
                         title="Edit signal"
                       >{{template "ui-edit"}}
@@ -348,4 +348,5 @@
       {{template "pagination" "signals"}}
     </section>
   </div>
+  {{with .SignalEditor}}{{template "signal-editor" .}}{{end}}
 {{end}}

@@ -7,13 +7,39 @@ export function initSignalDetail(): void {
   const feedback = document.querySelector<HTMLElement>(
     "[data-execution-refresh]",
   );
+  // The activity filter can change the current URL without a full navigation.
+  function syncEditorLinks(): void {
+    const query = new URLSearchParams(location.search);
+    const selected = document.querySelector<HTMLAnchorElement>(
+      '[data-signal-detail] a[aria-current="page"]',
+    );
+    if (!selected) return;
+    const tab = new URL(selected.href).searchParams.get("tab");
+    if (tab) query.set("tab", tab);
+    for (const link of document.querySelectorAll<HTMLAnchorElement>(
+      "[data-signal-editor-link]",
+    )) {
+      const url = new URL(link.href);
+      url.search = query.toString();
+      link.href = url.href;
+    }
+  }
+
+  document.addEventListener("echo:history-filtered", syncEditorLinks);
+  syncEditorLinks();
   let pending = false;
   let stopped = false;
   let controller: AbortController | undefined;
 
   // Refresh only marked sections from the authorized server-rendered page.
   async function refresh(): Promise<void> {
-    if (pending || stopped || document.hidden) return;
+    if (
+      pending ||
+      stopped ||
+      document.hidden ||
+      document.querySelector("#signal-editor[open]")
+    )
+      return;
     pending = true;
     controller = new AbortController();
     const url = new URL(window.location.href);
@@ -47,6 +73,7 @@ export function initSignalDetail(): void {
         );
         if (next) replaceLiveSection(current, next);
       }
+      syncEditorLinks();
       if (feedback) feedback.textContent = "Live · 10s";
     } catch {
       if (!stopped && feedback)

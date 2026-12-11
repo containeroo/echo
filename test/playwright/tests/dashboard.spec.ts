@@ -57,7 +57,11 @@ test("filter and edit signal metadata", async ({
   await page.locator('[name="label_key"]').last().fill("team");
   await page.locator('[name="label_value"]').last().fill("platform");
   await page.getByRole("button", { name: "Save changes" }).click();
-  await expect(page).toHaveURL(/\/groups\/[^/]+\/signals$/);
+  await expect(page).toHaveURL(/\/signals\/database-backup\?tab=overview$/);
+  await expect(
+    page.getByText("Updated backup description", { exact: true }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Infrastructure / Signals" }).click();
   const backup = rows.filter({
     has: page.getByRole("link", { name: "Database backup", exact: true }),
   });
@@ -68,8 +72,11 @@ test("filter and edit signal metadata", async ({
     backup.getByRole("button", { name: "environment=production", exact: true }),
   ).toBeVisible();
   await expect(
-    backup.getByText("Updated backup description", { exact: true }),
-  ).toBeVisible();
+    backup.getByRole("link", { name: "Database backup", exact: true }),
+  ).toHaveAttribute("title", "Updated backup description");
+  await page.locator("#signal-search").fill("Updated backup description");
+  await expect(rows.filter({ visible: true })).toHaveCount(1);
+  await expect(backup).toBeVisible();
 });
 
 // Check group ownership, compact actions, and pagination across the complete result set.

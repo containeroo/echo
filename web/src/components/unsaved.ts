@@ -277,9 +277,7 @@ export function initUnsavedChanges(): void {
         confirm(reset.form, () => reset.click(), undefined, undefined, true);
         return;
       }
-      const closer = event.target.closest(
-        "[data-close-dialog], [data-close-receiver]",
-      );
+      const closer = event.target.closest("[data-close-dialog]");
       const dialog = closer?.closest("dialog");
       if (dialog && (dirty(dialog).length || busy(dialog))) {
         event.preventDefault();

@@ -722,6 +722,7 @@ textarea {
   margin-top: 1rem;
 }
 .editor form label,
+.signal-editor-form label,
 .receiver-kind {
   display: grid;
   gap: 0.35rem;
@@ -753,10 +754,6 @@ dialog form p {
 }
 .group-form label {
   min-width: min(10rem, 100%);
-}
-.page-signal-form .editor {
-  max-width: 50rem;
-  padding: 0;
 }
 .signal-editor-form {
   display: grid;
@@ -1298,6 +1295,7 @@ textarea:focus {
   border-color: var(--echo-accent);
 }
 .editor form label,
+.signal-editor-form label,
 .page-receivers dialog form label {
   font-size: 0.83rem;
   font-weight: 570;
@@ -1305,9 +1303,6 @@ textarea:focus {
 .editor form label input,
 .editor form label select {
   font-size: 0.875rem;
-}
-.page-signal-form .editor {
-  max-width: 46rem;
 }
 .signal-editor-form {
   padding: 1.4rem;
@@ -1383,7 +1378,7 @@ dialog {
 .page-receivers dialog form {
   gap: 0.9rem;
 }
-.page-receivers dialog form .editor-actions.form-footer {
+.editor-dialog .editor-actions.form-footer {
   position: sticky;
   bottom: 0;
   z-index: 1;
@@ -1517,12 +1512,6 @@ dialog {
 /* Keep icon clearance and editor alignment independent of generic control rules. */
 .list-toolbar .search-field > input[type="search"] {
   padding-inline-start: 2.25rem;
-}
-.page-signal-form .editor > form {
-  margin-top: 0;
-}
-.page-signal-form .danger-zone {
-  max-width: 46rem;
 }
 .editor form label small {
   font-size: 0.78rem;
@@ -2294,9 +2283,13 @@ input[type="checkbox"]:disabled {
   font-size: 0.875rem;
   font-weight: 650;
 }
-#receiver-editor {
+.editor-dialog-standard {
+  width: min(46rem, calc(100% - 2rem));
+}
+.editor-dialog-wide {
   width: min(50rem, calc(100% - 2rem));
 }
+.editor-inspection-status,
 .receiver-inspection-status {
   margin: 0.2rem 0 0;
   color: var(--echo-muted);
@@ -2412,13 +2405,6 @@ input[type="checkbox"]:disabled {
 .form-footer .footer-leading {
   margin-right: 0;
 }
-.page-signal-form .form-footer {
-  position: sticky;
-  bottom: 0;
-  background: var(--echo-panel);
-  z-index: 1;
-  padding-bottom: 0.4rem;
-}
 .receiver-selection {
   gap: 0.5rem;
 }
@@ -2498,7 +2484,7 @@ input[type="checkbox"]:disabled {
   display: block;
 }
 @media (max-width: 480px) {
-  #receiver-editor {
+  .editor-dialog {
     width: calc(100% - 1rem);
   }
   .receiver-identity {
@@ -4382,5 +4368,18 @@ input[type="checkbox"]:disabled {
 .inspection-fields [data-token-options],
 .inspection-fields [data-preview],
 .inspection-fields [data-apply-preset] {
+  display: none;
+}
+
+/* Keep modal actions visible while configuration fields scroll. */
+.editor-dialog .form-footer {
+  border-top: 1px solid var(--echo-border);
+}
+#signal-editor[open]:not(:modal) {
+  position: relative;
+  margin: 1rem auto;
+  max-height: none;
+}
+#signal-editor[open]:not(:modal) [data-close-dialog] {
   display: none;
 }

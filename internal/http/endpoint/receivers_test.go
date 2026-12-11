@@ -58,7 +58,7 @@ func TestReceiverEditForm(t *testing.T) {
 			map[string]string{"id": "receiver-editor"},
 		)
 
-		assert.True(t, hasAttribute(editor, "data-editing"))
+		assert.True(t, hasAttribute(editor, "data-open-on-load"))
 
 		form := requireElement(
 			t,

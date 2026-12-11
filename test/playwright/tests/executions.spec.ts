@@ -20,7 +20,7 @@ test("track concurrent runs and display execution statistics", async ({
   await page.getByText("Execution monitoring", { exact: true }).click();
   await page.locator('input[name="max_runtime"]').fill("2h");
   await page.getByRole("button", { name: "Save changes" }).click();
-  await backup.click();
+  await expect(page).toHaveURL(/\/signals\/database-backup\?tab=overview$/);
   const ping = await page
     .getByRole("button", { name: "Copy ping URL", exact: true })
     .getAttribute("data-copy");

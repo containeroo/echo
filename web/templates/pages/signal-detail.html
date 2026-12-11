@@ -63,7 +63,7 @@
               <button type="submit" class="secondary-action">Pause</button>
             </form>
           {{end}}
-          {{if not .Managed}}<a class="secondary-action" href="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/{{.PathIdentifier}}/edit">{{template "ui-edit"}} Edit signal</a>{{end}}
+          {{if not .Managed}}<a class="secondary-action" data-signal-editor-link href="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/{{.PathIdentifier}}/edit{{$.EditorQuery}}">{{template "ui-edit"}} Edit signal</a>{{end}}
         </div>
       {{end}}
     </div>
@@ -125,7 +125,7 @@
       </section>
     </div>
     <section class="panel overview-card signal-configuration" aria-label="Signal configuration">
-      <a class="row-link" href="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/{{.PathIdentifier}}/view">View configuration</a>
+      <a class="row-link" data-signal-editor-link href="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/{{.PathIdentifier}}/view{{$.EditorQuery}}">View configuration</a>
       <div class="signal-section-heading signal-configuration-ping">
         <h2>Ping URL</h2>
         <small class="ping-auth">{{if .Secure}}{{template "ui-lock"}} Bearer token required{{else}}Public · no token required{{end}}</small>
@@ -248,6 +248,7 @@
   {{else if eq $tab "activity"}}
     {{template "operational-history" .}}
   {{end}}
+  {{with .SignalEditor}}{{template "signal-editor" .}}{{end}}
 {{end}}
 
 {{define "overview-time"}}

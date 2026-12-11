@@ -78,6 +78,18 @@ export function initUI(): void {
 
   initBackdropDismissal();
 
+  for (const dialog of document.querySelectorAll<HTMLDialogElement>(
+    "dialog[data-open-on-load]",
+  )) {
+    dialog.addEventListener("close", () => {
+      const destination = dialog.dataset.dialogReturn;
+      if (destination) location.replace(destination);
+    });
+    // A server-rendered non-modal form remains usable without JavaScript.
+    dialog.removeAttribute("open");
+    dialog.showModal();
+  }
+
   // Open explicit confirmation and creation dialogs without submitting their forms.
   document.addEventListener("click", (event) => {
     const opener = target(event)?.closest("[data-open-dialog]");
@@ -97,9 +109,7 @@ function initBackdropDismissal(): void {
 
   document.addEventListener("pointerdown", (event) => {
     pressed =
-      event.isPrimary && event.button === 0
-        ? backdropDialog(event)
-        : undefined;
+      event.isPrimary && event.button === 0 ? backdropDialog(event) : undefined;
   });
   document.addEventListener("pointercancel", () => {
     pressed = undefined;

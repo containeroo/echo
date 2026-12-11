@@ -210,14 +210,15 @@ func TestSignalInspectionUsesEditor(t *testing.T) {
 	r := httptest.NewRequest(http.MethodGet, "/groups/hq/signals/backup/view", nil)
 	r.SetPathValue("id", "backup")
 	r = r.WithContext(group.WithScope(r.Context(), group.Scope{GroupID: "id", GroupSlug: "hq"}))
-	data := signalFormData{Page: "signal-form"}
+	data := signalFormData{}
 	require.True(t, loadSignalEdit(pathFixture{}, p, httptest.NewRecorder(), r, &data))
 	require.True(t, data.Inspect)
 	var html strings.Builder
-	require.NoError(t, p.templates["signal-form"].ExecuteTemplate(&html, "content", data))
+	require.NoError(t, p.templates["dashboard"].ExecuteTemplate(&html, "signal-editor", data))
 	assert.Contains(t, html.String(), "signal-editor-form")
 	assert.Contains(t, html.String(), "<fieldset disabled")
-	assert.Contains(t, html.String(), "Monitoring overview")
+	assert.Contains(t, html.String(), "Signal configuration")
+	assert.Contains(t, html.String(), `data-open-on-load`)
 	assert.NotContains(t, html.String(), "Save changes")
 	assert.NotContains(t, html.String(), "delete-signal")
 }

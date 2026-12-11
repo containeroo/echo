@@ -169,7 +169,7 @@ func TestSignalMoveDialog(t *testing.T) {
 	t.Run("no eligible destination", func(t *testing.T) {
 		t.Parallel()
 		var body bytes.Buffer
-		require.NoError(t, p.templates["signal-form"].ExecuteTemplate(&body, "content", data))
+		require.NoError(t, p.templates["dashboard"].ExecuteTemplate(&body, "signal-editor", data))
 		assert.Contains(t, body.String(), "No other eligible groups available.")
 		assert.NotContains(t, body.String(), `id="move-signal"`)
 	})
@@ -183,7 +183,7 @@ func TestSignalMoveDialog(t *testing.T) {
 			Role: group.Manager,
 		}}
 		var body bytes.Buffer
-		require.NoError(t, p.templates["signal-form"].ExecuteTemplate(&body, "content", data))
+		require.NoError(t, p.templates["dashboard"].ExecuteTemplate(&body, "signal-editor", data))
 		root := parseRenderedHTML(t, body.String())
 		requireElement(t, root, "dialog", map[string]string{"id": "move-signal"})
 		requireElement(t, root, "form", map[string]string{"action": "/hb/groups/source/signals/move", "method": "post"})
