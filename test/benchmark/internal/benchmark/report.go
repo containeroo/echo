@@ -57,6 +57,8 @@ type Report struct {
 	Counters map[string]float64 `json:"counter_deltas"`
 	// Storage measures physical database allocation and WAL insertion growth.
 	Storage *StorageGrowth `json:"storage,omitempty"`
+	// Postgres contains measured PostgreSQL WAL, checkpoint and relation diagnostics.
+	Postgres *PostgresDiagnostics `json:"postgres,omitempty"`
 	// Outage records verified mass-outage processing when requested.
 	Outage *OutageResult `json:"outage,omitempty"`
 	// Resources holds sampled Docker resource usage by container role.
@@ -97,6 +99,9 @@ func (r Report) printDiagnostics(output io.Writer) {
 	if r.Storage != nil {
 		fmt.Fprintf(output, "Database growth: %d bytes (%.1f B/ping)\n", r.Storage.DatabaseBytes, float64(r.Storage.DatabaseBytes)/float64(r.Successful))
 		fmt.Fprintf(output, "WAL generated:   %d bytes (%.1f B/ping)\n", r.Storage.WALBytes, float64(r.Storage.WALBytes)/float64(r.Successful))
+	}
+	if r.Postgres != nil {
+		r.Postgres.print(output)
 	}
 	for _, role := range []string{"echo", "postgres"} {
 		if sample, ok := r.Resources[role]; ok {

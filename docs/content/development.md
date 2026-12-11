@@ -93,6 +93,9 @@ make benchmark-ping BENCH_SIGNALS=1000000 BENCH_CONCURRENCY=128 BENCH_DURATION=6
 | `BENCH_WARMUP` | `5s` | Unmeasured warmup, Go duration (0s disables) |
 | `BENCH_DB_CONNECTIONS` | `32` | Echo database pool limit, 4–90 |
 | `BENCH_POSTGRES_IMAGE` | `postgres:19` | PostgreSQL image used for the disposable database |
+| `BENCH_WAL_COMPRESSION` | Empty (server default) | `off`, `on`, `pglz`, `lz4` or `zstd` (if supported by the image) |
+| `BENCH_MAX_WAL_SIZE` | Empty (server default) | PostgreSQL `max_wal_size`, e.g. `4GB` |
+| `BENCH_CHECKPOINT_TIMEOUT` | Empty (server default) | PostgreSQL `checkpoint_timeout`, e.g. `15min` |
 | `BENCH_OUTPUT` | Empty | Optional JSON result file (written only after verification succeeds) |
 
 The Go load generator uses the same Tinyflags and AppKit flag setup as Echo. Run `go run ./test/benchmark --help` to inspect its standalone options. The Makefile and script supply the required URLs and seeded IDs automatically.
@@ -111,6 +114,22 @@ make benchmark-compare BASELINE=baseline.json CANDIDATE=optimized.json
 ```
 
 The JSON report includes the source revision (with a dirty marker), workload, committed counts, measured throughput, millisecond latency buckets, storage/WAL growth, sampled Docker usage and available counter deltas. The comparison rejects different workload settings, unverified reports and unsupported schema versions. It does not establish identical hardware, Docker resource limits or PostgreSQL image digests; keep these constant yourself. Compare repeated runs instead of relying on one noisy measurement. A failed benchmark does not overwrite an existing output file; use a new filename or remove the old result before rerunning. Do not compare the new measured-only storage figures directly with older warmup-inclusive figures.
+
+### PostgreSQL WAL and table diagnostics
+
+The Docker-backed benchmark requires PostgreSQL 17 or newer for `pg_stat_checkpointer`. It captures effective database settings, cumulative WAL and checkpoint counter differences, per-table insert/update/delete counts, HOT updates, updates moving to a new page, vacuum/analyze counts, estimated live and dead tuples, and table/index allocation at the measurement boundaries. PostgreSQL 19 also exposes `wal_fpi_bytes`, allowing the report to distinguish full-page image bytes from total WAL bytes. Statistics unavailable on earlier supported versions are omitted. The WAL insertion-position difference remains the primary physical WAL-volume measurement. PostgreSQL publishes cumulative statistics asynchronously, so these diagnostic deltas are approximate and may differ from the exact acknowledged ping count. The benchmark does not reset statistics, force checkpoints, run vacuum or alter production durability. The report records effective settings and rejects observed changes or detectable counter resets during a run; individual table/index sizes are included in JSON. Dead tuple counts are estimates, not a measurement of wasted bytes.
+
+To investigate write amplification, first collect a new baseline using the default settings. Keep the workload, image, Echo revision and Docker resource limits fixed. Compare one setting at a time, then test combinations if warranted:
+
+```sh
+make benchmark-ping BENCH_SIGNALS=1000000 BENCH_CONCURRENCY=32 BENCH_DURATION=3m BENCH_WARMUP=30s BENCH_OUTPUT=wal-baseline.json
+make benchmark-ping BENCH_SIGNALS=1000000 BENCH_CONCURRENCY=32 BENCH_DURATION=3m BENCH_WARMUP=30s BENCH_WAL_COMPRESSION=lz4 BENCH_OUTPUT=wal-lz4.json
+make benchmark-ping BENCH_SIGNALS=1000000 BENCH_CONCURRENCY=32 BENCH_DURATION=3m BENCH_WARMUP=30s BENCH_MAX_WAL_SIZE=4GB BENCH_OUTPUT=wal-4gb.json
+make benchmark-compare BASELINE=wal-baseline.json CANDIDATE=wal-lz4.json
+make benchmark-compare BASELINE=wal-baseline.json CANDIDATE=wal-4gb.json
+```
+
+The three optional tuning variables are passed only to the disposable PostgreSQL server. The compare command prints effective setting differences instead of rejecting intentional tuning experiments; existing workload compatibility checks remain in place. Old JSON reports remain readable, but PostgreSQL diagnostics can only be compared when both reports contain them. Compression trades CPU for lower full-page image volume, and increasing `max_wal_size` or `checkpoint_timeout` may increase required WAL disk space and crash recovery time. Allow ample free space, repeat measurements, and do not disable `fsync`, `full_page_writes` or synchronous commits. Use longer runs spanning several checkpoints before drawing conclusions about checkpoint configuration.
 
 ## Scheduler outage benchmark
 

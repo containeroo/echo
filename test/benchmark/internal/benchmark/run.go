@@ -47,6 +47,8 @@ type measurementSnapshot struct {
 	metrics map[string]float64
 	// storage holds the absolute database allocation and WAL position when Docker is enabled.
 	storage StorageGrowth
+	// postgres holds cumulative PostgreSQL statistics and relation sizes.
+	postgres *postgresSnapshot
 }
 
 // takeSnapshot reads counters and optional database allocation outside the admission window.
@@ -58,6 +60,10 @@ func takeSnapshot(ctx context.Context, client *http.Client, config Config) (meas
 	snapshot := measurementSnapshot{metrics: metrics}
 	if config.PostgresContainer != "" {
 		snapshot.storage, err = storageSnapshot(ctx, config.PostgresContainer)
+		if err != nil {
+			return measurementSnapshot{}, err
+		}
+		snapshot.postgres, err = takePostgresSnapshot(ctx, config.PostgresContainer)
 		if err != nil {
 			return measurementSnapshot{}, err
 		}
@@ -126,6 +132,10 @@ func verifiedReport(config Config, signals int, measured *result, before, after 
 			return Report{}, err
 		}
 		report.Storage = &storage
+		report.Postgres, err = postgresDifference(before.postgres, after.postgres)
+		if err != nil {
+			return Report{}, err
+		}
 	}
 	return report, nil
 }

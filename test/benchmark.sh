@@ -56,8 +56,22 @@ printf 'Building benchmark client and current Echo source\n'
 go build -o "$workdir/load" ./test/benchmark
 docker build --tag "$image" .
 docker network create "$name" >/dev/null
+# Only permit explicit, durability-preserving tuning settings in the disposable database.
+set --
+if [ -n "${BENCH_WAL_COMPRESSION:-}" ]; then
+  case "$BENCH_WAL_COMPRESSION" in
+    off|on|pglz|lz4|zstd) set -- "$@" -c "wal_compression=$BENCH_WAL_COMPRESSION" ;;
+    *) printf 'Invalid BENCH_WAL_COMPRESSION\n' >&2; exit 2 ;;
+  esac
+fi
+if [ -n "${BENCH_MAX_WAL_SIZE:-}" ]; then
+  set -- "$@" -c "max_wal_size=$BENCH_MAX_WAL_SIZE"
+fi
+if [ -n "${BENCH_CHECKPOINT_TIMEOUT:-}" ]; then
+  set -- "$@" -c "checkpoint_timeout=$BENCH_CHECKPOINT_TIMEOUT"
+fi
 docker run --detach --name "$postgres" --network "$name" --network-alias postgres \
-  --env POSTGRES_PASSWORD=test "$postgres_image" >/dev/null
+  --env POSTGRES_PASSWORD=test "$postgres_image" postgres "$@" >/dev/null
 
 attempts=0
 until docker exec "$postgres" pg_isready -q -h 127.0.0.1 -U postgres -d postgres; do

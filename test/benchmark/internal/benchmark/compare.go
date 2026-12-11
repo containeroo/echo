@@ -71,6 +71,7 @@ func Compare(output io.Writer, baseline, candidate Report) error {
 	compareDerived(output, baseline, candidate)
 	compareResources(output, baseline, candidate)
 	compareCounters(output, baseline, candidate)
+	comparePostgres(output, baseline, candidate)
 	return nil
 }
 

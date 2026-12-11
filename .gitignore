@@ -47,3 +47,5 @@ baseline-*.json
 indexed-*.json
 selective-*.json
 *00.json
+*baseline.json
+*.json
