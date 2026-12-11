@@ -205,8 +205,11 @@ func (r configurationReconciler) signal(ctx context.Context, v configuration.Sig
 
 	// The desired fingerprint includes the resolved assignment IDs and the ping token digest.
 	digest, err := configurationDigest(struct {
-		Spec      configuration.SignalSpec
-		Token     []byte
+		// Spec contains the declared signal settings.
+		Spec configuration.SignalSpec
+		// Token captures rotations of the credential behind the binding.
+		Token []byte
+		// Receivers captures replacements of receivers under the same configuration keys.
 		Receivers []string
 	}{
 		Spec:      v.Spec,

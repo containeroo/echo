@@ -40,6 +40,7 @@ type Identity struct {
 
 // Group defines an organizational scope.
 type Group struct {
+	// Identity carries the stable configuration key, scope and source location.
 	Identity
 	// Spec contains editable group configuration.
 	Spec GroupSpec
@@ -53,6 +54,7 @@ type GroupSpec struct {
 
 // Secret defines a named deployment credential binding.
 type Secret struct {
+	// Identity carries the stable configuration key, scope and source location.
 	Identity
 	// Adopt permits taking ownership of an existing secret with this scoped name.
 	Adopt bool
@@ -85,6 +87,7 @@ func (b Binding) Input(name string) (secret.Input, error) {
 
 // Receiver defines a scoped notification destination.
 type Receiver struct {
+	// Identity carries the stable configuration key, scope and source location.
 	Identity
 	// Spec contains the desired receiver settings.
 	Spec ReceiverSpec
@@ -123,6 +126,7 @@ func (r ReceiverSpec) Record() signal.Receiver {
 
 // Signal defines a monitoring resource in one configured group.
 type Signal struct {
+	// Identity carries the stable configuration key, scope and source location.
 	Identity
 	// Spec contains the desired monitoring configuration.
 	Spec SignalSpec

@@ -11,8 +11,13 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// manifestYAML defines the manifest document used by the loader tests.
 const manifestYAML = "version: 1\nkind: Configuration\nrevision: 1\n"
+
+// groupYAML defines the group document used by the loader tests.
 const groupYAML = "version: 1\nkind: Group\nname: infra\nspec:\n  name: Infrastructure\n"
+
+// receiverYAML defines the receiver document used by the loader tests.
 const receiverYAML = `version: 1
 kind: Receiver
 name: operations
@@ -33,6 +38,8 @@ spec:
         pointer: /ok
         equals: true
 `
+
+// signalYAML defines the signal document used by the loader tests.
 const signalYAML = `version: 1
 kind: Signal
 name: backup
@@ -54,6 +61,7 @@ spec:
     - global.operations
 `
 
+// writeResource writes a resource document beneath the test configuration directory.
 func writeResource(t *testing.T, directory, name, body string) {
 	t.Helper()
 	file := filepath.Join(directory, name)
@@ -213,9 +221,16 @@ func TestPingTokenBinding(t *testing.T) {
 `)
 	cfg, err := Load(dir)
 	require.NoError(t, err)
+
+	// A rotation after loading takes effect on the next reload.
+	t.Setenv("BACKUP_PING_TOKEN", "")
+	require.NoError(t, cfg.Validate())
 	record, err := cfg.Signals[0].Record()
 	require.NoError(t, err)
 	assert.True(t, record.Secure)
 	assert.Len(t, record.PingTokenHash, 32)
 	assert.NotEqual(t, []byte(strings.Repeat("a", 32)), record.PingTokenHash)
+
+	_, err = Load(dir)
+	require.ErrorContains(t, err, "ping token must resolve")
 }

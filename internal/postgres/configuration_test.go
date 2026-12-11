@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// resourceConfiguration builds a revision containing one resource of each kind.
 func resourceConfiguration(revision int64) configuration.Configuration {
 	return configuration.Configuration{
 		Revision: revision,

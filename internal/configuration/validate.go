@@ -2,12 +2,14 @@ package configuration
 
 import (
 	"cmp"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"slices"
 	"strings"
 
 	"github.com/containeroo/echo/internal/group"
+	"github.com/containeroo/echo/internal/icon"
 	"github.com/containeroo/echo/internal/secret"
 	"github.com/containeroo/echo/internal/signal"
 )
@@ -115,11 +117,11 @@ func validateReceivers(values []Receiver, groups map[string]bool) (map[string]bo
 			return nil, fmt.Errorf("%s: %w", v.Origin, err)
 		}
 
-		if v.Spec.Kind != signal.ReceiverWebhook && v.Spec.Kind != signal.ReceiverEmail {
+		if !v.Spec.Kind.Valid() {
 			return nil, fmt.Errorf("%s: invalid receiver kind", v.Origin)
 		}
 
-		if v.Spec.Icon == "custom" {
+		if v.Spec.Icon == icon.Custom {
 			return nil, fmt.Errorf("%s: custom uploaded icons are not supported in YAML", v.Origin)
 		}
 	}
@@ -127,7 +129,7 @@ func validateReceivers(values []Receiver, groups map[string]bool) (map[string]bo
 	return seen, nil
 }
 
-// validateSignals resolves credential bindings and validates all declared receiver references.
+// validateSignals verifies resolved credential bindings and validates all declared receiver references.
 func validateSignals(values []Signal, groups, receivers map[string]bool) error {
 	seen := map[string]bool{}
 
@@ -141,8 +143,8 @@ func validateSignals(values []Signal, groups, receivers map[string]bool) error {
 			return fmt.Errorf("%s: %w", v.Origin, err)
 		}
 
-		if err := v.resolveToken(); err != nil {
-			return fmt.Errorf("%s: %w", v.Origin, err)
+		if v.Spec.PingToken != nil && len(v.TokenDigest) != sha256.Size {
+			return fmt.Errorf("%s: missing resolved ping token digest", v.Origin)
 		}
 
 		if _, err := v.Record(); err != nil {

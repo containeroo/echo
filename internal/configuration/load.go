@@ -71,6 +71,14 @@ func Load(directory string) (Configuration, error) {
 		return Configuration{}, err
 	}
 
+	// Resolve each binding once so reconciliation uses the credential from this snapshot.
+	for i := range cfg.Signals {
+		resource := &cfg.Signals[i]
+		if err := resource.resolveToken(); err != nil {
+			return Configuration{}, fmt.Errorf("%s: %w", resource.Origin, err)
+		}
+	}
+
 	if err := cfg.Validate(); err != nil {
 		return Configuration{}, err
 	}
