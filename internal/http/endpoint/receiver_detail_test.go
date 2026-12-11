@@ -18,6 +18,10 @@ type detailReceiverFixture struct {
 	reads  int
 }
 
+func (f *detailReceiverFixture) Receivers(context.Context) ([]signal.ReceiverMetadata, error) {
+	return nil, nil
+}
+
 func (f *detailReceiverFixture) ReceiverMetadata(context.Context, string) (signal.ReceiverMetadata, error) {
 	return signal.ReceiverMetadata{ID: "ops", Name: "Operations", Kind: signal.ReceiverWebhook, Managed: true, CanEdit: f.editor}, nil
 }
@@ -52,6 +56,8 @@ func TestReceiverDetail(t *testing.T) {
 		html := render(t, f)
 		assert.Contains(t, html, "Managed by configuration")
 		assert.Contains(t, html, "Operations")
+		assert.Contains(t, html, "inspection-fields")
+		assert.NotContains(t, html, ">Save changes</button>")
 		assert.NotContains(t, html, "HTTP method")
 		assert.Zero(t, f.reads)
 	})

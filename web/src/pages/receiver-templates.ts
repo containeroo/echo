@@ -34,7 +34,7 @@ function setField(form: HTMLFormElement, name: string, value: string): void {
 // Initialize editable template presets, variable rows and response validation.
 export function initReceiverTemplates(): void {
   for (const form of document.querySelectorAll<HTMLFormElement>(
-    "#receiver-editor form[data-kind]",
+    "#receiver-editor form[data-kind]:not([data-inspect])",
   )) {
     initTemplateFields(form);
     if (form.dataset.kind === "webhook") initResponseFields(form);

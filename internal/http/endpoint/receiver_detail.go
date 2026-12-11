@@ -3,44 +3,15 @@ package endpoint
 import (
 	"context"
 	"errors"
-	"maps"
 	"net/http"
-	"slices"
 
 	"github.com/containeroo/echo/internal/group"
 	"github.com/containeroo/echo/internal/signal"
 )
 
-// receiverDetailData separates visible receiver metadata from settings available to its editors.
-type receiverDetailData struct {
-	// layoutData supplies the current workspace and navigation.
-	layoutData
-	// Receiver is visible within the current group or global scope.
-	Receiver signal.ReceiverMetadata
-	// Settings supplies template and delivery options only after an authorized settings lookup.
-	Settings *receiverDisplaySettings
-}
-
-// receiverDisplaySettings lists the fields an authorized reader can inspect in the browser.
-type receiverDisplaySettings struct {
-	// Method is the configured webhook method.
-	Method string
-	// Signed indicates whether signing is configured.
-	Signed bool
-	// HeaderNames identifies custom headers without their values.
-	HeaderNames []string
-	// StatusCodes lists accepted HTTP responses.
-	StatusCodes []int
-	// TLS selects the SMTP transport security mode.
-	TLS string
-	// Title is the configured notification title template.
-	Title string
-	// Body is the configured notification body template.
-	Body string
-}
-
 // receiverDetailQueries keeps metadata reads independent of access to decrypted settings.
 type receiverDetailQueries interface {
+	Receivers(context.Context) ([]signal.ReceiverMetadata, error)
 	ReceiverMetadata(context.Context, string) (signal.ReceiverMetadata, error)
 	Receiver(context.Context, string) (signal.Receiver, error)
 }
@@ -58,9 +29,24 @@ func ReceiverDetail(repo receiverDetailQueries, p *Pages) http.HandlerFunc {
 			return
 		}
 
-		data := receiverDetailData{
-			Page: "receiver-detail", Title: receiver.Name, User: currentUser(r).Name,
-			Receiver: receiver,
+		receivers, err := repo.Receivers(r.Context())
+		if err != nil {
+			p.failure(r, w, err, "Unable to load receivers.")
+			return
+		}
+
+		record := signal.Receiver{
+			ID: receiver.ID, GroupID: receiver.GroupID, Kind: receiver.Kind, Name: receiver.Name,
+			Description: receiver.Description, Icon: receiver.Icon, Managed: receiver.Managed,
+			SkipMissing: receiver.SkipMissing, SkipRestored: receiver.SkipRestored,
+		}
+		data := receiversData{
+			Page:         "receivers",
+			Title:        receiver.Name,
+			User:         currentUser(r).Name,
+			Receivers:    receivers,
+			Inspect:      true,
+			ReceiverEdit: &record,
 		}
 		if receiver.CanEdit {
 			saved, err := repo.Receiver(r.Context(), receiver.ID)
@@ -69,18 +55,44 @@ func ReceiverDetail(repo receiverDetailQueries, p *Pages) http.HandlerFunc {
 				return
 			}
 			if err == nil {
-				settings := saved.Settings
-				data.Settings = &receiverDisplaySettings{
-					Method:      settings.Method,
-					Signed:      settings.SigningKey != "",
-					HeaderNames: slices.Sorted(maps.Keys(settings.Headers)),
-					StatusCodes: settings.Response.StatusCodes,
-					TLS:         settings.TLS,
-					Title:       settings.Title,
-					Body:        settings.Body,
-				}
+				data.ShowSettings = true
+				record.Settings = inspectionSettings(saved.Settings)
 			}
 		}
 		p.render(r, w, http.StatusOK, &data)
 	}
+}
+
+// inspectionSettings projects displayable configuration and masks credentials before rendering.
+func inspectionSettings(saved signal.ReceiverSettings) signal.ReceiverSettings {
+	settings := signal.ReceiverSettings{
+		Method:   saved.Method,
+		TLS:      saved.TLS,
+		Port:     saved.Port,
+		Title:    saved.Title,
+		Body:     saved.Body,
+		Response: saved.Response,
+		Headers:  make(map[string]string, len(saved.Headers)),
+	}
+	for name := range saved.Headers {
+		settings.Headers[name] = "••••"
+	}
+	settings.URL = maskedSetting(saved.URL)
+	settings.Host = maskedSetting(saved.Host)
+	settings.User = maskedSetting(saved.User)
+	settings.Password = maskedSetting(saved.Password)
+	settings.SigningKey = maskedSetting(saved.SigningKey)
+	settings.From = maskedSetting(saved.From)
+	if len(saved.To) > 0 {
+		settings.To = []string{"••••"}
+	}
+	return settings
+}
+
+// maskedSetting distinguishes configured credentials and destinations from empty fields.
+func maskedSetting(value string) string {
+	if value == "" {
+		return ""
+	}
+	return "••••"
 }

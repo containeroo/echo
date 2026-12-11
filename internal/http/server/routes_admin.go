@@ -102,6 +102,7 @@ func registerGroupRoutes(mux routeRegistrar, config Config, access browserAccess
 	mux.Handle("GET /groups/{group}/receivers/{id}", access.scoped(group.Viewer, endpoint.ReceiverDetail(config.Signals, config.Pages)))
 	mux.Handle("GET /groups/{group}/receivers/{id}/edit", receiverEditor)
 
+	mux.Handle("GET /groups/{group}/signals/{id}/view", access.scoped(group.Viewer, endpoint.SignalForm(config.Signals, config.Pages)))
 	signalEditor := access.scoped(group.Member, endpoint.SignalForm(config.Signals, config.Pages))
 	mux.Handle("GET /groups/{group}/signals/new", signalEditor)
 	mux.Handle("GET /groups/{group}/signals/{id}/edit", signalEditor)

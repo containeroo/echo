@@ -154,16 +154,20 @@ func loadSignalEdit(repo signal.SignalQueries, p *Pages, w http.ResponseWriter, 
 		return false
 	}
 
-	if record.Managed {
-		p.Problem(r, w, http.StatusForbidden, "Signal is managed by configuration.")
-		return false
+	data.Inspect = record.Managed || strings.HasSuffix(r.URL.Path, "/view")
+	suffix := "/edit"
+	if data.Inspect {
+		suffix = "/view"
 	}
-	if canonicalResourceRedirect(p, w, r, scopePath(r)+"/signals/"+record.PathIdentifier()+"/edit") {
+	if canonicalResourceRedirect(p, w, r, scopePath(r)+"/signals/"+record.PathIdentifier()+suffix) {
 		return false
 	}
 
 	data.SignalEdit = &record
 	data.Title = "Edit signal"
+	if data.Inspect {
+		data.Title = record.Title
+	}
 
 	return true
 }

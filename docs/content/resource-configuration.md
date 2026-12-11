@@ -357,7 +357,7 @@ Reference the ConfigMap by name in the same Kustomize build; its content hash tr
 
 File-managed resources display a managed indicator in the Web UI and return `managed: true` in REST metadata. Browser and API callers, including administrators, cannot edit or delete managed configuration. Group membership management, independently created resources, receiver tests, signal reports, pauses, resumes and temporary receiver muting remain available.
 
-Open a managed receiver by name in the receiver list, or follow its link from a signal overview. Group viewers can inspect its scope, type and notification events. Users with settings access in the owning scope can also inspect message templates and delivery options. The read-only view shows webhook header names and signing status while keeping header values, signing keys and destination URLs hidden.
+Open a managed signal by name to inspect it in the signal editor. Follow Monitoring overview for its health, executions and activity. Open a managed receiver by name in the receiver list, or follow its link from a signal overview. Group viewers can inspect its scope, type and notification events. Users with settings access in the owning scope can also inspect message templates and delivery options. The read-only view shows webhook header names and signing status while keeping header values, signing keys and destination URLs hidden.
 
 To adopt an existing group, receiver or signal, provide its immutable UUID as `metadata.adopt-id`. A slug is not accepted. The existing resource must be unmanaged and belong to the declared scope. For example:
 

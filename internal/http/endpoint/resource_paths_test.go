@@ -202,3 +202,22 @@ func TestResourcePaths(t *testing.T) {
 		assert.False(t, automaticPingAlias("", form))
 	})
 }
+
+func TestSignalInspectionUsesEditor(t *testing.T) {
+	t.Parallel()
+	p, err := NewPages(testPagesConfig(t, "", slog.Default(), ""))
+	require.NoError(t, err)
+	r := httptest.NewRequest(http.MethodGet, "/groups/hq/signals/backup/view", nil)
+	r.SetPathValue("id", "backup")
+	r = r.WithContext(group.WithScope(r.Context(), group.Scope{GroupID: "id", GroupSlug: "hq"}))
+	data := signalFormData{Page: "signal-form"}
+	require.True(t, loadSignalEdit(pathFixture{}, p, httptest.NewRecorder(), r, &data))
+	require.True(t, data.Inspect)
+	var html strings.Builder
+	require.NoError(t, p.templates["signal-form"].ExecuteTemplate(&html, "content", data))
+	assert.Contains(t, html.String(), "signal-editor-form")
+	assert.Contains(t, html.String(), "<fieldset disabled")
+	assert.Contains(t, html.String(), "Monitoring overview")
+	assert.NotContains(t, html.String(), "Save changes")
+	assert.NotContains(t, html.String(), "delete-signal")
+}

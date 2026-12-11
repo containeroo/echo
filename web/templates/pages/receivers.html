@@ -142,7 +142,7 @@
       {{template "pagination" "receivers"}}
     </div>
   </section>
-  {{if .CanWrite}}
+  {{if or .CanWrite .Inspect}}
     <dialog
       id="receiver-test-dialog"
       class="compact-dialog"
@@ -209,7 +209,10 @@
       {{if or .ReceiverEdit .ReceiverCreate}}data-editing{{end}}
     >
       <header class="dialog-heading">
-        <h2 id="receiver-heading">{{if .ReceiverEdit}}Edit receiver{{else}}Create receiver{{end}}</h2>
+        <div>
+          <h2 id="receiver-heading">{{if .Inspect}}{{.ReceiverEdit.Name}}{{else if .ReceiverEdit}}Edit receiver{{else}}Create receiver{{end}}</h2>
+          {{if .Inspect}}<p class="receiver-inspection-status">{{if .ReceiverEdit.Managed}}Managed by configuration{{else}}Read only{{end}}</p>{{end}}
+        </div>
         <button
           type="button"
           data-close-receiver
@@ -219,10 +222,11 @@
       </header>
       {{if or (not .ReceiverEdit) (eq .ReceiverEdit.Kind "webhook")}}
         <form
-          data-kind="webhook" data-editor-family="receiver" data-unsaved-form
+          data-kind="webhook" {{if .Inspect}}data-inspect{{else}}data-editor-family="receiver" data-unsaved-form{{end}}
           method="post"
           action="{{.Prefix}}{{.ScopePath}}/receivers"
         >
+          {{if .Inspect}}<fieldset disabled class="inspection-fields">{{end}}
           <input
             type="hidden"
             name="kind"
@@ -249,6 +253,7 @@
             </select>
           </label>
           {{template "notify-on" .}}
+          {{if or (not .Inspect) .ShowSettings}}
           <section
             class="
               notification-config
@@ -257,7 +262,7 @@
             aria-label="Notification configuration"
           >
             <h3 class="form-section-heading">Notification configuration</h3>
-            {{template "webhook-notification-preset" .}}
+            {{if not .Inspect}}{{template "webhook-notification-preset" .}}{{end}}
             <details
               class="notification-section"
               data-connection-section
@@ -404,7 +409,7 @@
                 </fieldset>
               </div>
             </details>
-            {{template "notification-variables" .}}
+            {{if not .Inspect}}{{template "notification-variables" .}}{{end}}
             {{template "notification-templates" .}}
             {{template "response-validation" .}}
             <details
@@ -538,8 +543,9 @@
                 </fieldset>
               </div>
             </details>
-            {{template "notification-preview" .}}
+            {{if not .Inspect}}{{template "notification-preview" .}}{{end}}
           </section>
+          {{end}}{{if .Inspect}}</fieldset>{{else}}
           <div
             class="
               editor-actions
@@ -579,16 +585,17 @@
               class="primary-action"
               type="submit"
             >{{if .ReceiverEdit}}Save changes{{else}}Save webhook{{end}}</button>
-          </div>
+          </div>{{end}}
         </form>
       {{end}}
       {{if or (not .ReceiverEdit) (eq .ReceiverEdit.Kind "email")}}
         <form
-          data-kind="email" data-editor-family="receiver" data-unsaved-form
+          data-kind="email" {{if .Inspect}}data-inspect{{else}}data-editor-family="receiver" data-unsaved-form{{end}}
           {{if not .ReceiverEdit}}hidden{{end}}
           method="post"
           action="{{.Prefix}}{{.ScopePath}}/receivers"
         >
+          {{if .Inspect}}<fieldset disabled class="inspection-fields">{{end}}
           <input
             type="hidden"
             name="kind"
@@ -615,6 +622,7 @@
             </select>
           </label>
           {{template "notify-on" .}}
+          {{if or (not .Inspect) .ShowSettings}}
           <section
             class="
               notification-config
@@ -623,7 +631,7 @@
             aria-label="Notification configuration"
           >
             <h3 class="form-section-heading">Notification configuration</h3>
-            {{template "email-notification-preset" .}}
+            {{if not .Inspect}}{{template "email-notification-preset" .}}{{end}}
             <details
               class="notification-section"
               data-connection-section
@@ -716,10 +724,11 @@
                 </label>
               </div>
             </details>
-            {{template "notification-variables" .}}
+            {{if not .Inspect}}{{template "notification-variables" .}}{{end}}
             {{template "notification-templates" .}}
-            {{template "notification-preview" .}}
+            {{if not .Inspect}}{{template "notification-preview" .}}{{end}}
           </section>
+          {{end}}{{if .Inspect}}</fieldset>{{else}}
           <div
             class="
               editor-actions
@@ -759,11 +768,11 @@
               class="primary-action"
               type="submit"
             >{{if .ReceiverEdit}}Save changes{{else}}Save email receiver{{end}}</button>
-          </div>
+          </div>{{end}}
         </form>
       {{end}}
     </dialog>
-    {{if .ReceiverEdit}}
+    {{if and .ReceiverEdit (not .Inspect)}}
       <dialog
         class="compact-dialog"
         id="delete-receiver"

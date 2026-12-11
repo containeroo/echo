@@ -46,10 +46,9 @@ test("signal overview and activity", async ({
     page.getByRole("region", { name: "Execution history" }),
   ).toHaveCount(0);
   await expect(page.locator("[data-history]")).toHaveCount(0);
-  await expect(config.getByText("Grace period", { exact: true })).toBeVisible();
   await expect(
-    config.getByRole("link", { name: "Slack", exact: true }),
-  ).toHaveAttribute("href", /\/receivers\/[\da-f-]+$/);
+    config.getByRole("link", { name: "View configuration" }),
+  ).toHaveAttribute("href", /\/view$/);
 
   const copy = page.getByRole("button", { name: "Copy ping URL", exact: true });
   const preferred = `${stack.origin}/ping/database-backup`;

@@ -5,8 +5,8 @@
         class="signal-group"
         href="{{.Prefix}}{{.ScopePath}}/signals"
       >← Back to signals</a>
-      <h1>{{if .SignalEdit}}Edit signal{{else}}New signal{{end}}</h1>
-      {{if .SignalEdit}}
+      <h1>{{if .Inspect}}{{.SignalEdit.Title}}{{else if .SignalEdit}}Edit signal{{else}}New signal{{end}}</h1>
+      {{if .Inspect}}<p class="muted">{{if .SignalEdit.Managed}}Managed by configuration{{else}}Read only{{end}} · <a href="{{.Prefix}}{{.ScopePath}}/signals/{{.SignalEdit.PathIdentifier}}">Monitoring overview</a></p>{{else if .SignalEdit}}
         <p class="muted">The permanent ping URL stays unchanged.</p>
       {{end}}
     </div>
@@ -18,11 +18,12 @@
     "
   >
     <form
-      class="signal-editor-form" data-editor-family="signal" data-unsaved-form
-      data-signal-schedule="{{.Prefix}}{{.ScopePath}}/signals/preview"
+      class="signal-editor-form" {{if not .Inspect}}data-editor-family="signal" data-unsaved-form
+      data-signal-schedule="{{.Prefix}}{{.ScopePath}}/signals/preview"{{end}}
       action="{{.Prefix}}{{.ScopePath}}/signals"
       method="post"
     >
+      {{if .Inspect}}<fieldset disabled class="inspection-fields">{{end}}
       <div class="form-section">
         <label>
           Name
@@ -223,7 +224,7 @@
           <div
             class="cron-preview"
             data-cron-preview
-            {{if not (and .SignalEdit .SignalEdit.Cron)}}hidden{{end}}
+            {{if or .Inspect (not (and .SignalEdit .SignalEdit.Cron))}}hidden{{end}}
           >
             <div class="cron-preview-heading">
               <h3>
@@ -458,6 +459,7 @@
       {{if not .SignalEdit}}
         <p class="muted">A new signal waits for its first ping unless you start it now.</p>
       {{end}}
+      {{if .Inspect}}</fieldset>{{else}}
       <div
         class="
           editor-actions
@@ -523,9 +525,9 @@
           {{if .SignalEdit}}Save changes{{else}}Save signal{{end}}
         </button>
       </div>
-    </form>
+    {{end}}</form>
   </section>
-  {{if .SignalEdit}}
+  {{if and .SignalEdit (not .Inspect)}}
     <dialog
       class="compact-dialog"
       id="delete-signal"

@@ -125,33 +125,7 @@
       </section>
     </div>
     <section class="panel overview-card signal-configuration" aria-label="Signal configuration">
-      <div class="signal-section-heading"><h2>Configuration</h2></div>
-      <dl class="signal-configuration-list">
-        <div><dt>Schedule</dt><dd>{{if .Cron}}<span data-cron-description="{{.Cron}}"><span class="cron-expression">{{.Cron}}</span> <small class="muted cron-timezone">{{.Timezone}}</small></span><small class="muted cron-description" data-cron-label hidden></small>{{else}}Every {{compactDuration .ExpectedEvery}}{{end}}</dd></div>
-        <div><dt>Grace period</dt><dd>{{compactDuration .GracePeriod}}</dd></div>
-        <div><dt>Maximum runtime</dt><dd>{{if .MaxRuntime}}{{compactDuration .MaxRuntime}}{{else}}Disabled{{end}}</dd></div>
-        {{if .RuntimeWarning}}<div><dt>Runtime warning</dt><dd>{{compactDuration .RuntimeWarning}}</dd></div>{{end}}
-        {{if .HeartbeatTimeout}}<div><dt>Heartbeat timeout</dt><dd>{{compactDuration .HeartbeatTimeout}}</dd></div>{{end}}
-        {{if .ProgressTimeout}}<div><dt>Progress timeout</dt><dd>{{compactDuration .ProgressTimeout}}</dd></div>{{end}}
-        {{if .FailureMessages}}<div><dt>Failure messages</dt><dd>Enabled</dd></div>{{end}}
-        {{if .SuccessSummaries}}<div><dt>Execution summaries</dt><dd>Enabled</dd></div>{{end}}
-        <div><dt>Receivers</dt><dd>{{if .ReceiverBadges}}
-          <div class="overview-receivers">
-            {{range $.HistorySignal.ReceiverBadges}}
-              <a
-                class="receiver-name"
-                href="{{$.Prefix}}{{$.GroupPath $.HistorySignal.GroupID}}/receivers/{{.ID}}"
-              >
-                <span
-                  class="receiver-display-icon"
-                  aria-hidden="true"
-                >{{template "receiver-image" (receiverImageURL .Icon .ID $.Prefix (receiverFallback .Kind))}}</span><span class="receiver-label">{{.Name}}</span>
-                {{if .Disabled}}<small class="muted">Muted</small>{{end}}
-              </a>
-            {{end}}
-          </div>
-        {{else}}None{{end}}</dd></div>
-      </dl>
+      <a class="row-link" href="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/{{.PathIdentifier}}/view">View configuration</a>
       <div class="signal-section-heading signal-configuration-ping">
         <h2>Ping URL</h2>
         <small class="ping-auth">{{if .Secure}}{{template "ui-lock"}} Bearer token required{{else}}Public · no token required{{end}}</small>

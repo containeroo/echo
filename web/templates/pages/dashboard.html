@@ -143,8 +143,9 @@
                     <a
                       class="signal-name"
                       data-row-link
-                      href="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/{{.PathIdentifier}}"
-                    >{{.Title}}</a>{{if .Managed}} <small class="muted">{{template "ui-lock"}} Managed</small>{{end}}
+                      href="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/{{.PathIdentifier}}{{if .Managed}}/view{{end}}"
+                      title="{{.Description}}{{if .Managed}} · Managed by configuration{{end}}"
+                    >{{.Title}}</a>
                     {{if .Secure}}
                       <span
                         class="secure-indicator"
@@ -154,12 +155,6 @@
                       </span>
                     {{end}}
                   </div>
-                  {{if .Description}}
-                    <p
-                      class="signal-description"
-                      title="{{.Description}}"
-                    >{{.Description}}</p>
-                  {{end}}
                   {{if .Labels}}
                     <div
                       class="signal-labels"
@@ -226,8 +221,7 @@
                     <span>Every <span data-compact-duration>{{.ExpectedEvery}}</span>
                     </span>
                   {{end}}
-                  <small>Grace: <span data-compact-duration>{{.GracePeriod}}</span>
-                  </small>
+
                 </td>
                 <td data-label="Receivers">
                   <div class="receiver-list">

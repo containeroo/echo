@@ -2297,6 +2297,15 @@ input[type="checkbox"]:disabled {
 #receiver-editor {
   width: min(50rem, calc(100% - 2rem));
 }
+.receiver-inspection-status {
+  margin: 0.2rem 0 0;
+  color: var(--echo-muted);
+  font-size: 0.85rem;
+}
+#receiver-editor label:has(> select[name="notify_on"]),
+#receiver-editor label:has(> [data-receiver-kind]) {
+  align-self: start;
+}
 #receiver-editor > form {
   padding-top: 1.25rem;
   gap: var(--form-gap);
@@ -4360,5 +4369,18 @@ input[type="checkbox"]:disabled {
   font-size: 0.8rem;
 }
 #receiver-secret-create [data-secret-create-error]:empty {
+  display: none;
+}
+
+/* Preserve the editor grid while disabling the inspected controls as a group. */
+.inspection-fields {
+  display: contents;
+}
+
+.inspection-fields button:not(.receiver-icon-trigger),
+.inspection-fields .logo-change,
+.inspection-fields [data-token-options],
+.inspection-fields [data-preview],
+.inspection-fields [data-apply-preset] {
   display: none;
 }

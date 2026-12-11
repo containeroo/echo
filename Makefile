@@ -62,7 +62,7 @@ COMMAND ?= ./cmd/echo
 GO_PACKAGES := ./cmd/... ./internal/... ./docs/... ./icons/... ./templates/... ./web/...
 BUILD_VERSION ?= dev
 LDFLAGS ?= -s -w -X main.Version=$(BUILD_VERSION)
-RUN_ARGS ?=
+RUN_ARGS ?= "--config-directory=./deploy/configuration/"
 E2E_ARGS ?=
 
 ## Development

@@ -94,6 +94,10 @@ type dashboardData struct {
 
 // receiversData contains data for the receiver list and editor.
 type receiversData struct {
+	// Inspect opens the existing receiver editor in read-only mode.
+	Inspect bool
+	// ShowSettings permits rendering the filtered delivery settings.
+	ShowSettings bool
 	// layoutData provides the shared page shell and scope.
 	layoutData
 	// Receivers lists the receiver definitions displayed by a page.
@@ -110,6 +114,8 @@ type receiversData struct {
 
 // signalFormData contains data for the signal editor.
 type signalFormData struct {
+	// Inspect presents the signal settings without mutation controls.
+	Inspect bool
 	// layoutData provides the shared page shell and scope.
 	layoutData
 	// Receivers lists the receiver definitions displayed by a page.
