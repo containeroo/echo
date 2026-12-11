@@ -110,13 +110,16 @@
                   spellcheck="false"
                 />
               </label>
-              <label>
-                <span class="pair-field-label">Variable value</span>
-                <input
-                  name="var_value"
-                  autocomplete="off"
-                />
-              </label>
+              <div class="secret-field">
+                <label>
+                  <span class="pair-field-label">Variable value</span>
+                  <input
+                    data-secret-input
+                    name="var_value"
+                    autocomplete="off"
+                  />
+                </label>
+              </div>
               <button
                 type="button"
                 class="
@@ -154,14 +157,17 @@
                         spellcheck="false"
                       />
                     </label>
-                    <label>
-                      <span class="pair-field-label">Variable value</span>
-                      <input
-                        name="var_value"
-                        value="{{$value}}"
-                        autocomplete="off"
-                      />
-                    </label>
+                    <div class="secret-field">
+                      <label>
+                        <span class="pair-field-label">Variable value</span>
+                        <input
+                          data-secret-input
+                          name="var_value"
+                          value="{{$value}}"
+                          autocomplete="off"
+                        />
+                      </label>
+                    </div>
                     <button
                       type="button"
                       class="

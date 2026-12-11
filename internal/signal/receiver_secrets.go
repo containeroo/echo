@@ -13,9 +13,9 @@ const sampleSigningKeyLength = 32
 // ResolveReceiverSecrets expands supported settings in a copy, never modifying the stored receiver.
 func ResolveReceiverSecrets(r Receiver, expand func(field, value string) (string, error)) (Receiver, error) {
 	s := &r.Settings
+	var err error
 	switch r.Kind {
 	case ReceiverWebhook:
-		var err error
 		s.URL, err = expand("url", s.URL)
 		if err != nil {
 			return Receiver{}, err
@@ -24,15 +24,11 @@ func ResolveReceiverSecrets(r Receiver, expand func(field, value string) (string
 		if err != nil {
 			return Receiver{}, err
 		}
-		s.Headers = maps.Clone(s.Headers) // copying the receiver struct alone would still share its header map
-		for name, value := range s.Headers {
-			s.Headers[name], err = expand("header_value", value)
-			if err != nil {
-				return Receiver{}, err
-			}
+		s.Headers, err = expandReceiverMap("header_value", s.Headers, expand)
+		if err != nil {
+			return Receiver{}, err
 		}
 	case ReceiverEmail:
-		var err error
 		s.User, err = expand("user", s.User)
 		if err != nil {
 			return Receiver{}, err
@@ -42,31 +38,63 @@ func ResolveReceiverSecrets(r Receiver, expand func(field, value string) (string
 			return Receiver{}, err
 		}
 	}
+	s.Vars, err = expandReceiverMap("var_value", s.Vars, expand)
+	if err != nil {
+		return Receiver{}, err
+	}
 	return r, nil
+}
+
+// expandReceiverMap resolves map values in a copy so stored secret references remain unchanged.
+func expandReceiverMap(field string, values map[string]string, expand func(field, value string) (string, error)) (map[string]string, error) {
+	resolved := maps.Clone(values)
+	for name, value := range values {
+		expanded, err := expand(field, value)
+		if err != nil {
+			return nil, err
+		}
+		resolved[name] = expanded
+	}
+	return resolved, nil
 }
 
 // SampleReceiverSecrets validates syntax and substitutes harmless values for configuration validation.
 func SampleReceiverSecrets(r Receiver) (Receiver, error) {
-	return ResolveReceiverSecrets(r, func(field, value string) (string, error) {
-		if !strings.Contains(value, "${") {
-			return value, nil
+	sampled, err := ResolveReceiverSecrets(r, sampleReceiverSecret)
+	if err != nil {
+		return Receiver{}, err
+	}
+	if r.Settings.PresetMetadata == nil {
+		return sampled, nil
+	}
+	for name, definition := range r.Settings.PresetMetadata.Vars {
+		if strings.Contains(r.Settings.Vars[name], "${") && !definition.validValue(sampled.Settings.Vars[name]) {
+			sampled.Settings.Vars[name] = definition.sampleValue()
 		}
-		sample, err := secret.Expand(value, func(string) (string, error) {
-			switch field {
-			case "url":
-				if isSingleSecretReference(value) {
-					return "https://example.org/webhook", nil
-				}
-			case "signing_key":
-				return strings.Repeat("a", sampleSigningKeyLength), nil
+	}
+	return sampled, nil
+}
+
+// sampleReceiverSecret substitutes harmless credential values while validating reference syntax.
+func sampleReceiverSecret(field, value string) (string, error) {
+	if !strings.Contains(value, "${") {
+		return value, nil
+	}
+	sample, err := secret.Expand(value, func(string) (string, error) {
+		switch field {
+		case "url":
+			if isSingleSecretReference(value) {
+				return "https://example.org/webhook", nil
 			}
-			return "secret-value", nil
-		})
-		if err != nil {
-			return "", InvalidField(field, "Use valid ${name} references.")
+		case "signing_key":
+			return strings.Repeat("a", sampleSigningKeyLength), nil
 		}
-		return sample, nil
+		return "secret-value", nil
 	})
+	if err != nil {
+		return "", InvalidField(field, "Use valid ${name} references.")
+	}
+	return sample, nil
 }
 
 // ReceiverSecretNames extracts unique dependency names without reading credential values.

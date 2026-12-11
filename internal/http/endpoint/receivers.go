@@ -499,8 +499,10 @@ type receiverPreviewInput struct {
 	Title string `json:"title"`
 	// Body is the editable body template.
 	Body string `json:"body"`
-	// Vars contains only presentation variables.
+	// Vars contains literal values and unresolved secret references.
 	Vars map[string]string `json:"vars"`
+	// PresetMetadata supplies representative values for typed secret-backed variables.
+	PresetMetadata *signal.PresetMetadata `json:"preset_metadata"`
 	// Event identifies the simulated lifecycle transition.
 	Event signal.EventKind `json:"event"`
 }
@@ -521,9 +523,10 @@ func ReceiverPreview(w http.ResponseWriter, r *http.Request) {
 	}
 
 	title, body, err := notification.Preview(input.Kind, signal.ReceiverSettings{
-		Title: input.Title,
-		Body:  input.Body,
-		Vars:  input.Vars,
+		Title:          input.Title,
+		Body:           input.Body,
+		Vars:           input.Vars,
+		PresetMetadata: input.PresetMetadata,
 	}, input.Event, false)
 	if err != nil {
 		// Do not expose arbitrary template output or configuration in errors.

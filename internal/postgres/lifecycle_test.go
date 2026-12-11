@@ -4,9 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 
+	"github.com/containeroo/echo/internal/notification"
 	"github.com/containeroo/echo/internal/secret"
 	"github.com/containeroo/echo/internal/security"
 	"github.com/containeroo/echo/internal/signal"
@@ -471,6 +475,91 @@ func TestSecretDelivery(t *testing.T) {
 		require.NoError(t, err)
 		assert.True(t, result.Attempted)
 		require.NoError(t, result.Failure)
+	})
+
+	t.Run("variable secrets track scoped dependencies and rotate before delivery", func(t *testing.T) {
+		t.Parallel()
+		s := testStore(t)
+		ctx := scoped(t, "admin", createGroup(t, s, "Infra"))
+		other := scoped(t, "admin", createGroup(t, s, "Other"))
+		require.NoError(t, s.CreateSecret(other, secret.Input{Name: "channel", Source: secret.Encrypted, Value: "other"}))
+		bodies := make(chan string, 1)
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			body, err := io.ReadAll(r.Body)
+			if err != nil {
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			bodies <- string(body)
+			w.WriteHeader(http.StatusNoContent)
+		}))
+		defer server.Close()
+		input := signal.Receiver{
+			Name: "Ops",
+			Kind: signal.ReceiverWebhook,
+			Settings: signal.ReceiverSettings{
+				URL:  server.URL,
+				Body: `{"channel": {{ .Vars.channel | json }}}`,
+				Vars: map[string]string{"channel": "${channel}"},
+			},
+		}
+		_, err := s.SaveReceiver(ctx, input)
+		require.ErrorIs(t, err, signal.ErrInvalid)
+		require.NoError(t, s.CreateSecret(ctx, secret.Input{Name: "channel", Source: secret.Encrypted, Value: "old"}))
+		r := createReceiver(t, s, ctx, input)
+		entry, err := s.SecretMetadata(ctx, "channel")
+		require.NoError(t, err)
+		assert.EqualValues(t, 1, entry.UsedBy)
+		require.ErrorIs(t, s.DeleteSecret(ctx, "channel"), secret.ErrInUse)
+		queueSecretDelivery(t, s, ctx, r.ID)
+		require.NoError(t, s.RotateSecret(ctx, "channel", "new"))
+		resolved, err := s.ReceiverForTest(ctx, r.ID)
+		require.NoError(t, err)
+		assert.Equal(t, "new", resolved.Settings.Vars["channel"])
+		result, err := signal.DeliverNext(t.Context(), s, notification.NewSender("test").Send)
+		require.NoError(t, err)
+		require.True(t, result.Attempted)
+		require.NoError(t, result.Failure)
+		select {
+		case body := <-bodies:
+			assert.JSONEq(t, `{"channel":"new"}`, body)
+		default:
+			t.Fatal("notification was not received")
+		}
+		saved, err := s.Receiver(ctx, r.ID)
+		require.NoError(t, err)
+		assert.Equal(t, "${channel}", saved.Settings.Vars["channel"])
+		saved.Settings.Vars = nil
+		_, err = s.SaveReceiver(ctx, saved)
+		require.NoError(t, err)
+		require.NoError(t, s.DeleteSecret(ctx, "channel"))
+	})
+
+	t.Run("invalid resolved typed variable prevents sends", func(t *testing.T) {
+		t.Parallel()
+		s := testStore(t)
+		ctx := scoped(t, "admin", createGroup(t, s, "Infra"))
+		require.NoError(t, s.CreateSecret(ctx, secret.Input{Name: "count", Source: secret.Encrypted, Value: "not-a-number"}))
+		r := createReceiver(t, s, ctx, signal.Receiver{
+			Name: "Ops",
+			Kind: signal.ReceiverWebhook,
+			Settings: signal.ReceiverSettings{
+				URL:  "https://example.org",
+				Vars: map[string]string{"count": "${count}"},
+				PresetMetadata: &signal.PresetMetadata{
+					Vars: map[string]signal.VariableDefinition{"count": {Type: signal.VariableNumber, Required: true}},
+				},
+			},
+		})
+		queueSecretDelivery(t, s, ctx, r.ID)
+		result, err := signal.DeliverNext(t.Context(), s, func(_ context.Context, _ signal.Receiver, _ signal.Event) error {
+			t.Fatal("invalid resolved variable must not be sent")
+			return nil
+		})
+		require.NoError(t, err)
+		assert.True(t, result.Attempted)
+		require.Error(t, result.Failure)
+		assert.NotContains(t, result.Failure.Error(), "not-a-number")
 	})
 
 	t.Run("failed delivery does not reveal resolved credentials", func(t *testing.T) {

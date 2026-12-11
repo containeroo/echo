@@ -132,9 +132,10 @@ test("configure Slack Bot and preview a restored notification", async ({
   const channel = editor.locator(
     '[data-variable="channel"] [name="var_value"]',
   );
-  await expect(channel).toBeVisible();
+  const channelEditor = editor.locator('[data-variable="channel"] .secret-input-surface');
+  await expect(channelEditor).toBeVisible();
   await expect(channel).toHaveAttribute("required", "");
-  await channel.fill("C0123456789");
+  await channelEditor.fill("C0123456789");
   await expect(
     editor.locator('[data-variable="channel"] [name="var_name"]'),
   ).toHaveAttribute("type", "hidden");
@@ -154,7 +155,7 @@ test("configure Slack Bot and preview a restored notification", async ({
   await editor.locator("[data-custom-variables] > summary").click();
   await editor.getByRole("button", { name: "Add variable" }).click();
   await editor.locator('[data-var-rows] [name="var_name"]').fill("environment");
-  await editor.locator('[data-var-rows] [name="var_value"]').fill("production");
+  await editor.locator('[data-var-rows] .secret-input-surface').fill("production");
   await editor.getByText("Preview", { exact: true }).click();
   await expect(editor.locator("[data-preview-test]")).toHaveCount(0);
   await editor.locator("[data-preview-event]").selectOption("restored");
@@ -265,6 +266,64 @@ test("edit receiver with a removed preset", async ({
   await expect(
     editor.locator('[data-var-rows] [name="var_value"]'),
   ).toHaveValue("prod");
+});
+
+test("use secret references in preset and custom variables", async ({
+  page,
+  dashboard: _dashboard,
+}) => {
+  const origin = new URL(page.url()).origin;
+  const api = "/api/v1/groups/infrastructure";
+  const headers = { Origin: origin };
+  const secret = await page.request.post(`${api}/secrets`, {
+    headers,
+    data: { name: "channel-secret", source: "encrypted", value: "private-channel" },
+  });
+  expect(secret.status()).toBe(201);
+  const created = await page.request.post(`${api}/receivers`, {
+    headers,
+    data: {
+      name: "Secret variables",
+      kind: "webhook",
+      settings: {
+        url: "http://127.0.0.1:8081/healthz",
+        method: "GET",
+        title: "{{ .Vars.channel }}",
+        body: "{{ .Vars.custom }}",
+        preset_metadata: {
+          name: "Example",
+          vars: {
+            channel: { label: "Channel", required: true },
+            count: { label: "Count", type: "number" },
+          },
+        },
+        vars: { channel: "${channel-secret}", count: "2", custom: "${channel-secret}" },
+      },
+    },
+  });
+  expect(created.status()).toBe(201);
+  const { id } = (await created.json()) as { id: string };
+  const path = "/groups/infrastructure/receivers";
+  await page.goto(`${path}?edit=${id}`);
+  const editor = page.locator("#receiver-editor form[data-kind=webhook]");
+  await expect(editor.locator('[data-variable="channel"] .secret-chip')).toHaveText("channel-secret");
+  await expect(editor.locator('[data-var-rows] .secret-chip')).toHaveText("channel-secret");
+  const count = editor.locator('[data-variable="count"]');
+  await count.getByRole("button", { name: "Use secret reference" }).click();
+  await count.locator(".secret-input-surface").fill("${channel-secret}");
+  await expect(count.locator('[name="var_value"]')).toHaveValue("${channel-secret}");
+  await count.getByRole("button", { name: "Use literal value" }).click();
+  await expect(count.locator('[name="var_value"]')).toHaveValue("2");
+  await editor.getByText("Preview", { exact: true }).click();
+  await editor.getByRole("button", { name: "Render preview" }).click();
+  await expect(editor.locator("[data-preview-title]")).toHaveValue("secret-value");
+  await expect(editor.locator("[data-preview-body]")).toHaveValue("secret-value");
+  expect(await page.content()).not.toContain("private-channel");
+  await editor.locator('[name="name"]').fill("Updated secret variables");
+  await editor.getByRole("button", { name: "Save changes" }).click();
+  await expect(page).toHaveURL(`${origin}${path}`);
+  await page.goto(`${path}?edit=${id}`);
+  await expect(editor.locator('[data-variable="channel"] [name="var_value"]')).toHaveValue("${channel-secret}");
 });
 
 // The icon picker dismisses on outside clicks without closing the receiver editor.

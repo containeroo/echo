@@ -14,7 +14,9 @@ For Slack Bot, set `channel` to the destination channel ID, and add `Authorizati
 
 ## Variables and rendering
 
-Variables are strings, stored with the encrypted receiver settings. They are available in both templates as `.Vars.channel` or `index .Vars "channel"`. Missing map keys evaluate to the empty string. Signal labels are separate from receiver variables: use `.Labels.environment` or `index .Labels "service.name"`. Preview and receiver tests use representative sample signal metadata. Use `default` to supply a fallback. Variables are not secret references; never put credentials in them. Only supported connection fields resolve `${name}` references.
+Variables are strings, stored with the encrypted receiver settings. They are available in both templates as `.Vars.channel` or `index .Vars "channel"`. Missing map keys evaluate to the empty string. Signal labels are separate from receiver variables: use `.Labels.environment` or `index .Labels "service.name"`. Preview and receiver tests use representative sample signal metadata. Use `default` to supply a fallback. Variable values support the same `${name}` references as connection settings, including multiple references and literal prefixes. Store credentials as scoped secrets instead of literal variables. Echo resolves references once per delivery or receiver test, including retries; previews use harmless sample values. Secret-backed preset variables must satisfy their required and typed constraints after expansion.
+
+For example, set `channel` to `${slack-channel}` and use `{{ .Vars.channel | json }}` in a JSON webhook template. The resolved value is passed to the destination only through the rendered notification; check your templates before using confidential variables, because some presets display custom variables. Template source itself does not interpolate `${name}`. Text and custom variable editors support the secret picker; other preset controls offer **Use secret reference**.
 
 | Field                                              | Meaning                                                                                                                         |
 | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
@@ -57,7 +59,7 @@ The body receives the result:
 {"text": {{ .Title | json }}, "test": {{ .Test | json }}}
 ```
 
-Echo prefixes the rendered title with `[TEST]` for simulated events unless it already has that prefix. Use the **Preview** controls to render unsaved title, body and variables against representative Missing, Restored or Slow execution data, optionally with `.Test` enabled. Preview never resolves credentials or contacts the receiver. The Test action sends using saved settings; see [Receivers](receivers.md).
+Echo prefixes the rendered title with `[TEST]` for simulated events unless it already has that prefix. Use the **Preview** controls to render unsaved title, body and variables against representative Missing, Restored or Slow execution data, optionally with `.Test` enabled. Preview substitutes sample values for secret references and never reads credentials or contacts the receiver. The Test action sends using saved settings; see [Receivers](receivers.md).
 
 To include a diagnostic in a JSON webhook body, explicitly escape it with the JSON helper:
 

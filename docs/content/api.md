@@ -99,7 +99,7 @@ Receiver settings accept `title`, `body`, `vars` (string-to-string map), `preset
 }
 ```
 
-The optional `preset_metadata` object in receiver settings stores the copied editor schema (`name`, `description`, and `vars` definitions). It is write-only, like the other receiver settings. API clients can supply it when creating or replacing a receiver; the `preset` ID alone does not apply preset defaults. All `vars` values remain strings. See [Notification templates](notification-templates.md) for supported metadata fields. The old `subject` field is no longer accepted. Preview and test remain browser-only actions. See [Notification templates](notification-templates.md) and [Receivers](receivers.md).
+The optional `preset_metadata` object in receiver settings stores the copied editor schema (`name`, `description`, and `vars` definitions). It is write-only, like the other receiver settings. API clients can supply it when creating or replacing a receiver; the `preset` ID alone does not apply preset defaults. All `vars` values remain strings and can contain scoped `${name}` references, for example `"vars": {"channel":"${slack-channel}"}`. References resolve at delivery time; preset constraints are checked against the expanded value. See [Notification templates](notification-templates.md) for supported metadata fields. The old `subject` field is no longer accepted. Preview and test remain browser-only actions. See [Notification templates](notification-templates.md) and [Receivers](receivers.md).
 
 ## Responses
 

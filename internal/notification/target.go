@@ -367,7 +367,7 @@ func responseErrorCode(settings signal.ReceiverSettings, message, prefix string)
 	return code
 }
 
-// safeTestErrorCode allows bounded identifier-like diagnostics, excluding known connection values.
+// safeTestErrorCode allows bounded identifier-like diagnostics, excluding known receiver values.
 func safeTestErrorCode(settings signal.ReceiverSettings, code string) bool {
 	if code == "" || len(code) > maxTestErrorCodeLength {
 		return false
@@ -386,6 +386,10 @@ func safeTestErrorCode(settings signal.ReceiverSettings, code string) bool {
 	}
 
 	for _, value := range settings.Headers {
+		values = append(values, value)
+	}
+
+	for _, value := range settings.Vars {
 		values = append(values, value)
 	}
 
@@ -580,7 +584,16 @@ func Preview(kind signal.ReceiverKind, settings signal.ReceiverSettings, event s
 		return "", "", signal.InvalidField("title", err.Error())
 	}
 
-	data := payload(signal.Receiver{Settings: settings}, sampleEvent(event, test))
+	sample, err := signal.SampleReceiverSecrets(signal.Receiver{
+		Settings: signal.ReceiverSettings{
+			Vars:           settings.Vars,
+			PresetMetadata: settings.PresetMetadata,
+		},
+	})
+	if err != nil {
+		return "", "", err
+	}
+	data := payload(sample, sampleEvent(event, test))
 	renderedTitle, err = title.Render(data.Data(""))
 	if err != nil {
 		return "", "", signal.InvalidField("title", err.Error())

@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/containeroo/echo/internal/ascii"
+	"github.com/containeroo/echo/internal/secret"
 )
 
 const (
@@ -108,7 +109,7 @@ func (d VariableDefinition) validate() error {
 		return err
 	}
 
-	if d.Default != "" && !d.validValue(d.Default) {
+	if d.Default != "" && !validUnresolvedVariable(d, d.Default) {
 		return fmt.Errorf("default does not match input type")
 	}
 	return nil
@@ -185,6 +186,16 @@ func validPresetNumber(value string) bool {
 
 // ValidatePresetVariables checks a copied schema and the values submitted with it.
 func ValidatePresetVariables(settings ReceiverSettings) error {
+	return validatePresetVariables(settings, true)
+}
+
+// ValidateResolvedPresetVariables checks actual values after one-pass credential resolution.
+func ValidateResolvedPresetVariables(settings ReceiverSettings) error {
+	return validatePresetVariables(settings, false)
+}
+
+// validatePresetVariables checks literal values immediately and defers reference values until delivery.
+func validatePresetVariables(settings ReceiverSettings, allowReferences bool) error {
 	if settings.PresetMetadata == nil {
 		return nil
 	}
@@ -199,12 +210,55 @@ func ValidatePresetVariables(settings ReceiverSettings) error {
 			continue
 		}
 
+		if allowReferences && strings.Contains(value, "${") {
+			if !validVariableReference(value) {
+				return InvalidField("var_value", "Use valid ${name} references.")
+			}
+			continue
+		}
 		if !definition.validSubmittedValue(value) {
 			return InvalidField("var_value", fmt.Sprintf("Enter a valid value for %s.", name))
 		}
 	}
 
 	return nil
+}
+
+// validVariableReference checks reference syntax without reading credentials.
+func validVariableReference(value string) bool {
+	if !strings.Contains(value, "${") {
+		return false
+	}
+	_, err := secret.Expand(value, func(string) (string, error) { return "sample", nil })
+	return err == nil
+}
+
+// validUnresolvedVariable accepts a literal or a syntactically valid reference in preset defaults.
+func validUnresolvedVariable(d VariableDefinition, value string) bool {
+	if strings.Contains(value, "${") {
+		return validVariableReference(value)
+	}
+	return d.validValue(value)
+}
+
+// sampleValue supplies a representative typed value without consulting a credential source.
+func (d VariableDefinition) sampleValue() string {
+	if d.Default != "" && !strings.Contains(d.Default, "${") && d.validValue(d.Default) {
+		return d.Default
+	}
+	switch d.Type {
+	case VariableColor:
+		return "#000000"
+	case VariableBoolean:
+		return "true"
+	case VariableNumber:
+		return "1"
+	case VariableSelect:
+		if len(d.Options) > 0 {
+			return d.Options[0].Value
+		}
+	}
+	return "secret-value"
 }
 
 // VariableType selects a preset editor control and its value validation.

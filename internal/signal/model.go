@@ -230,7 +230,7 @@ type ReceiverSettings struct {
 	TLS string `yaml:"tls"`
 	// Title is the optional notification title or email subject template.
 	Title string `yaml:"title"`
-	// Vars holds receiver-specific presentation variables.
+	// Vars holds receiver-specific template variables, including unresolved secret references.
 	Vars map[string]string `yaml:"vars"`
 	// Preset identifies the copied preset for editor metadata only.
 	Preset string `yaml:"preset"`

@@ -163,6 +163,7 @@ export function presetVariables(
       required(form, "[data-var-rows]", HTMLElement).children.length > 0;
     snapshot.value = metadata ? JSON.stringify(metadata) : "";
     updateSummary();
+    grid.dispatchEvent(new Event("secret-input-added", { bubbles: true }));
   }
 
   render(saved);
@@ -210,29 +211,38 @@ function variableField(
     marker.setAttribute("aria-hidden", "true");
     caption.append(marker);
   }
-  wrapper.append(name, label);
+  const literal = document.createElement("div");
+  wrapper.append(name, literal);
+  literal.append(label);
   label.append(caption);
+  const reference = value.includes("${");
+  const textOnly = definition.type === "text";
+  const literalValue = reference && !textOnly ? "" : value;
   if (definition.type === "boolean") {
     const control = document.createElement("input");
     control.type = "checkbox";
-    control.checked = value === "true";
+    control.checked = literalValue === "true";
     control.id = controlID;
     const stored = document.createElement("input");
     stored.type = "hidden";
     stored.name = "var_value";
-    stored.value = value || "false";
+    stored.value = literalValue || "false";
     control.addEventListener("change", () => {
       stored.value = String(control.checked);
     });
     label.prepend(control);
-    wrapper.append(stored);
+    literal.append(stored);
   } else if (definition.type === "color") {
-    label.append(colorField(definition, value, controlID));
+    label.append(colorField(definition, literalValue, controlID));
   } else {
-    const control = stringField(definition, value);
+    const control = stringField(definition, literalValue);
     control.id = controlID;
+    if (textOnly && control instanceof HTMLInputElement)
+      control.setAttribute("data-secret-input", "");
     label.append(control);
   }
+  if (!textOnly)
+    addReferenceMode(wrapper, literal, definition, value, reference);
   if (definition.description) {
     const help = document.createElement("small");
     help.className = "muted";
@@ -243,6 +253,61 @@ function variableField(
     wrapper.append(help);
   }
   return wrapper;
+}
+
+// Switch typed controls to an ordinary secret-reference input without submitting both values.
+function addReferenceMode(
+  wrapper: HTMLElement,
+  literal: HTMLElement,
+  definition: VariableDefinition,
+  value: string,
+  reference: boolean,
+): void {
+  const section = document.createElement("div");
+  const label = document.createElement("label");
+  label.textContent = `${definition.label || "Variable"} (secret reference)`;
+  const input = document.createElement("input");
+  input.type = "text";
+  input.autocomplete = "off";
+  input.spellcheck = false;
+  input.placeholder = "${secret-name}";
+  input.required = definition.required;
+  input.value = reference ? value : "";
+  input.setAttribute("data-secret-input", "");
+  label.append(input);
+  section.append(label);
+
+  const toggle = document.createElement("button");
+  toggle.type = "button";
+  toggle.className = "secondary-action";
+  wrapper.append(section, toggle);
+  const controls = literal.querySelectorAll<
+    HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
+  >("input, select, textarea");
+  const stored = required(literal, '[name="var_value"]', HTMLElement);
+
+  // Only the active control participates in native validation and form submission.
+  function update(): void {
+    literal.hidden = reference;
+    section.hidden = !reference;
+    for (const control of controls) control.disabled = reference;
+    input.disabled = !reference;
+    if (reference) {
+      stored.removeAttribute("name");
+      input.name = "var_value";
+    } else {
+      input.removeAttribute("name");
+      stored.setAttribute("name", "var_value");
+    }
+    toggle.textContent = reference ? "Use literal value" : "Use secret reference";
+    input.dispatchEvent(new Event("secret-input-refresh"));
+  }
+  toggle.addEventListener("click", () => {
+    reference = !reference;
+    update();
+    wrapper.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  update();
 }
 
 // Create a named string control for text, multiline, number and enumerated values.

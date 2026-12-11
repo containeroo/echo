@@ -305,6 +305,9 @@ func (s *Store) resolveReceiverSecrets(ctx context.Context, tx pgx.Tx, r signal.
 			return result, nil
 		})
 	})
+	if err == nil {
+		err = signal.ValidateResolvedPresetVariables(resolved.Settings)
+	}
 	return resolved, len(values) > 0, err
 }
 

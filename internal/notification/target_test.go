@@ -742,6 +742,15 @@ func TestTestDeliveryError(t *testing.T) {
 		assert.Empty(t, testDeliveryError(settings, http.StatusOK, err).ErrorCode)
 	})
 
+	t.Run("suppresses echoed template variable credentials", func(t *testing.T) {
+		t.Parallel()
+		cfg := settings
+		cfg.Vars = map[string]string{"token": "Bearer private_variable_token"}
+		err := cfg.Response.Rule().Evaluate(http.StatusOK, []byte(`{"ok":false,"error":"private_variable_token"}`))
+		require.Error(t, err)
+		assert.Empty(t, testDeliveryError(cfg, http.StatusOK, err).ErrorCode)
+	})
+
 	t.Run("suppresses encoded URL credentials", func(t *testing.T) {
 		t.Parallel()
 

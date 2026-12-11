@@ -851,6 +851,16 @@ func TestReceiverPreview(t *testing.T) {
 		assert.JSONEq(t, `{"title":"Demo","body":"Demo"}`, w.Body.String())
 	})
 
+	t.Run("renders synthetic variable secrets without a repository", func(t *testing.T) {
+		t.Parallel()
+		req := httptest.NewRequest(http.MethodPost, "/receivers/preview", strings.NewReader(`{"kind":"webhook","title":"{{ .Vars.token }}","body":"{{ .Vars.count }}","vars":{"token":"Bearer ${token}","count":"${number}"},"preset_metadata":{"vars":{"count":{"type":"number"}}},"event":"restored"}`))
+		req.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		ReceiverPreview(w, req)
+		require.Equal(t, http.StatusOK, w.Code)
+		assert.JSONEq(t, `{"title":"Bearer secret-value","body":"1"}`, w.Body.String())
+	})
+
 	t.Run("rejects unknown input fields", func(t *testing.T) {
 		t.Parallel()
 

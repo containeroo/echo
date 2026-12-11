@@ -38,6 +38,8 @@ export function pairEditor(
     required(row, options.key, HTMLInputElement).value = key;
     required(row, options.value, HTMLInputElement).value = value;
     rows.append(row);
+    if (row.querySelector("[data-secret-input]"))
+      row.dispatchEvent(new Event("secret-input-added", { bubbles: true }));
     update();
     return row;
   }

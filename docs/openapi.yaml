@@ -1517,6 +1517,7 @@ components:
           type: string
         vars:
           type: object
+          description: Template variable values. Strings may contain scoped ${name} secret references resolved at delivery time.
           additionalProperties:
             type: string
         preset:

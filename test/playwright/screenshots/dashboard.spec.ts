@@ -166,7 +166,7 @@ test("documentation screenshots", async ({ page, stack }) => {
   page.once("dialog", (dialog) => dialog.accept());
   await editor.getByRole("button", { name: "Apply preset" }).click();
   await editor
-    .locator('[data-variable="channel"] [name="var_value"]')
+    .locator('[data-variable="channel"] .secret-input-surface')
     .fill("C0123456789");
   await editor.getByText("Preview", { exact: true }).click();
   await editor.locator("[data-preview-event]").selectOption("restored");

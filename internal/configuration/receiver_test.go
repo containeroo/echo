@@ -65,6 +65,20 @@ func TestPresetReceiver(t *testing.T) {
 		}
 	})
 
+	t.Run("required preset variables accept secret references without resolution", func(t *testing.T) {
+		t.Parallel()
+		dir := t.TempDir()
+		body := strings.Replace(slackYAML, "channel: C0123456789", "channel: '${slack-channel}'", 1)
+		writeResource(t, dir, "resources.yaml", manifestYAML+"---\n"+body)
+		cfg, err := loadTestConfiguration(t, dir, catalog)
+		require.NoError(t, err)
+		r := cfg.Receivers[0].Spec.Record()
+		assert.Equal(t, "${slack-channel}", r.Settings.Vars["channel"])
+		names, err := signal.ReceiverSecretNames(r)
+		require.NoError(t, err)
+		assert.Contains(t, names, "slack-channel")
+	})
+
 	t.Run("explicit empty maps clear headers and response", func(t *testing.T) {
 		t.Parallel()
 		dir := t.TempDir()
@@ -274,5 +288,5 @@ func TestDeploymentConfigurationExample(t *testing.T) {
 	assert.Len(t, cfg.Groups, 1)
 	assert.Len(t, cfg.Secrets, 2)
 	assert.Len(t, cfg.Receivers, 3)
-	assert.Len(t, cfg.Signals, 2)
+	assert.Len(t, cfg.Signals, 3)
 }

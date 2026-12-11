@@ -39,3 +39,17 @@ spec:
     grace-period: 30m
   receivers:
     - backup
+---
+version: 1
+kind: Signal
+metadata:
+  name: prometheus-watchdog
+  group: infrastructure
+spec:
+  title: prometheus-watchdog
+  ping-alias: prometheus-watchdog
+  schedule:
+    every: 15m
+    grace-period: 1m
+  receivers:
+    - global.slack

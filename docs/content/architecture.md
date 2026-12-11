@@ -124,6 +124,6 @@ The shared layout lives in `web/templates/layouts/`, reusable partials in `web/t
 
 ## Access boundaries
 
-Personal tokens inherit current account permissions. Group and instance tokens are independent principals. The repository checks resource scope in addition to HTTP authorization. Secrets are resolved only in supported receiver connection fields at delivery time, using the receiver's own scope.
+Personal tokens inherit current account permissions. Group and instance tokens are independent principals. The repository checks resource scope in addition to HTTP authorization. Secrets are resolved in supported receiver connection fields and template variables at delivery time, using the receiver's own scope.
 
 Receiver muting is stored on the signal-to-receiver assignment. The repository serializes changes with signal reports and deadline processing, cancels queued deliveries for inactive assignments, and prevents manual retries while muted. Receiver definitions and assignments on other signals are unaffected.

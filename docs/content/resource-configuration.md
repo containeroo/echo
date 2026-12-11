@@ -75,7 +75,7 @@ spec:
   binding: backup-webhook
 ```
 
-`source: file` refers to a filename under `/run/echo-secrets`, not a configuration template. Provision the environment variables and mounted secrets on every replica. Global receivers can reference only global secrets; group receivers can reference only secrets in their own group. Use `${slack-token}` in supported receiver connection fields.
+`source: file` refers to a filename under `/run/echo-secrets`, not a configuration template. Provision the environment variables and mounted secrets on every replica. Global receivers can reference only global secrets; group receivers can reference only secrets in their own group. Use `${slack-token}` in supported receiver connection fields and template variable values.
 
 ## Receivers
 
@@ -103,14 +103,14 @@ spec:
 
 Echo uses the same built-in and custom preset catalog as the browser. A preset ID is resolved within the specified receiver type. Later `--template-directories` replace complete earlier presets with the same type and ID. An unknown or incompatible preset rejects the configuration. The selected preset's connection settings, response validation, templates, variable defaults and editor metadata are copied before applying resource overrides.
 
-| Field                               | Override behaviour                                                                                                                                                                                                  |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `icon`, connection strings, port    | Omitted or `null` inherits; explicit empty strings and zero replace the inherited value and undergo normal validation. An empty icon selects the default receiver icon.                                             |
-| `settings.headers`                  | Merge by case-insensitive header name. `{}` clears all inherited headers; a key with `null` removes that header. An empty string is an explicit header value. Case-only duplicate keys in one mapping are rejected. |
-| `vars`                              | Merge by exact key; `{}` clears inherited variables, `null` as a key's value removes it. Quote string values such as `'false'` and `'0'`. Preset-required variables must remain valid.                              |
-| `settings.to`                       | Replaces the complete recipient list, including an explicit `[]`.                                                                                                                                                   |
-| `settings.response`                 | Replaces the complete response rule; `{}` clears the inherited rule and restores default HTTP success validation.                                                                                                   |
-| `templates.title`, `templates.body` | Override each source independently; omission inherits. `inline: ''` resets that template to Echo's generic built-in default.                                                                                        |
+| Field                               | Override behaviour                                                                                                                                                                                                                  |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `icon`, connection strings, port    | Omitted or `null` inherits; explicit empty strings and zero replace the inherited value and undergo normal validation. An empty icon selects the default receiver icon.                                                             |
+| `settings.headers`                  | Merge by case-insensitive header name. `{}` clears all inherited headers; a key with `null` removes that header. An empty string is an explicit header value. Case-only duplicate keys in one mapping are rejected.                 |
+| `vars`                              | Merge by exact key; `{}` clears inherited variables, `null` as a key's value removes it. Quote string values such as `'false'` and `'0'`. Values can contain scoped `${name}` references; preset types are checked after expansion. |
+| `settings.to`                       | Replaces the complete recipient list, including an explicit `[]`.                                                                                                                                                                   |
+| `settings.response`                 | Replaces the complete response rule; `{}` clears the inherited rule and restores default HTTP success validation.                                                                                                                   |
+| `templates.title`, `templates.body` | Override each source independently; omission inherits. `inline: ''` resets that template to Echo's generic built-in default.                                                                                                        |
 
 For mappings, a `null` mapping itself is treated as omitted; use `{}` to clear it where supported. Explicit values are not a way to bypass required connection fields or preset variable validation. The existing receiver validator checks the complete resolved configuration without sending notifications or reading plaintext notification credentials.
 
@@ -181,6 +181,15 @@ templates:
 ```
 
 Paths are relative to the configuration directory, not the declaring YAML file or process working directory. Absolute paths, traversal components, URLs and escaping symlinks are rejected. Use `templates/` for template files; `.yaml` and `.yml` template files must be inside this reserved directory so resource discovery cannot interpret them as documents. Files must be readable, regular, nonempty UTF-8 files within the template size limit. Templates use the existing Go template syntax and helper functions. An invalid template rejects the complete snapshot. The loader reads templates from the same pinned Kubernetes projection as resource documents.
+
+For a Slack Bot receiver, the channel can also be supplied through a secret in the receiver's scope:
+
+```yaml
+vars:
+  channel: ${slack-channel}
+```
+
+Provision a corresponding `Secret` resource named `slack-channel`. The reference, not its value, participates in the configuration fingerprint. Rotating the value behind an unchanged secret binding does not require changing the receiver or its configuration revision. Delivery and manual receiver tests resolve the current value; preview uses a sample. Use `.Vars.channel` in templates rather than embedding `${slack-channel}` directly in template source.
 
 ## Signals
 
