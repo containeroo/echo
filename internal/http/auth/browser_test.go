@@ -213,17 +213,12 @@ func TestNew(t *testing.T) {
 
 // setupRepoFixture isolates startup policy from PostgreSQL.
 type setupRepoFixture struct {
-	// Repository supplies the operations outside this fixture.
 	Repository
-	// required selects whether the setup flow is needed.
 	required bool
-	// err carries the operation's error for assertions.
-	err error
-	// calls tracks calls made by the code under test.
-	calls int
+	err      error
+	calls    int
 }
 
-// SetupRequired supplies the installation state used by authentication.
 func (f *setupRepoFixture) SetupRequired(context.Context) (bool, error) {
 	f.calls++
 	return f.required, f.err

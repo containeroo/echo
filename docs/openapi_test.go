@@ -18,10 +18,8 @@ func TestSpecification(t *testing.T) {
 		require.NoError(t, err)
 
 		var doc struct {
-			// Servers lists the API base URLs declared in the specification.
-			Servers []apiServer `yaml:"servers"`
-			// Paths maps documented paths to their operations.
-			Paths map[string]yaml.Node `yaml:"paths"`
+			Servers []apiServer          `yaml:"servers"`
+			Paths   map[string]yaml.Node `yaml:"paths"`
 		}
 		require.NoError(t, yaml.Load(data, &doc))
 		require.Len(t, doc.Servers, 1)
@@ -39,7 +37,6 @@ func TestSpecification(t *testing.T) {
 		require.NoError(t, err)
 
 		var doc struct {
-			// Servers lists the API base URLs declared in the specification.
 			Servers []apiServer `yaml:"servers"`
 		}
 		require.NoError(t, yaml.Load(data, &doc))

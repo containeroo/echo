@@ -59,35 +59,25 @@ func TestValidUsername(t *testing.T) {
 
 // localAccountFixture simulates credential lookups and records password changes.
 type localAccountFixture struct {
-	// accountRepoFixture provides the common account repository behavior.
 	accountRepoFixture
-	// hash holds the password hash used by the credential stub.
-	hash string
-	// lookupErr simulates a credential lookup failure.
+	hash      string
 	lookupErr error
-	// changeErr simulates a password update failure.
 	changeErr error
-	// username records the account name passed to the repository.
-	username string
-	// oldHash captures the hash supplied for the current password.
-	oldHash string
-	// newHash captures the replacement password hash.
-	newHash string
+	username  string
+	oldHash   string
+	newHash   string
 }
 
-// LookupCredential returns the stored hash or the configured lookup error.
 func (f *localAccountFixture) LookupCredential(_ context.Context, name string) (string, error) {
 	f.username = name
 	return f.hash, f.lookupErr
 }
 
-// ChangePassword captures both hashes for the password change assertion.
 func (f *localAccountFixture) ChangePassword(_ context.Context, name, oldHash, newHash string) error {
 	f.username, f.oldHash, f.newHash = name, oldHash, newHash
 	return f.changeErr
 }
 
-// CreateLocalUser captures the account name and initial password hash.
 func (f *localAccountFixture) CreateLocalUser(_ context.Context, name, hash string) error {
 	f.username, f.newHash = name, hash
 	return f.changeErr
@@ -206,13 +196,10 @@ func TestSetLocalAccess(t *testing.T) {
 
 // accountMutationFixture injects local access update failures.
 type accountMutationFixture struct {
-	// accountRepoFixture provides the common account repository behavior.
 	accountRepoFixture
-	// mutationErr simulates a failed access change.
 	mutationErr error
 }
 
-// SetLocalAccess simulates the requested local-login access change.
 func (f *accountMutationFixture) SetLocalAccess(context.Context, string, string, bool) error {
 	return f.mutationErr
 }

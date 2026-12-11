@@ -11,9 +11,7 @@ import (
 
 // identityAccountFixture records account resolution and external identity changes.
 type identityAccountFixture struct {
-	// accountRepoFixture provides the common account repository behavior.
 	accountRepoFixture
-	// link captures the external identity being linked or resolved.
 	link IdentityLink
 	// fallback records the fallback external account name.
 	fallback string
@@ -21,19 +19,16 @@ type identityAccountFixture struct {
 	registration bool
 }
 
-// ApproveIdentity captures the identity link submitted for approval.
 func (f *identityAccountFixture) ApproveIdentity(_ context.Context, link IdentityLink) error {
 	f.link = link
 	return nil
 }
 
-// UnlinkIdentity captures the identity link selected for removal.
 func (f *identityAccountFixture) UnlinkIdentity(_ context.Context, link IdentityLink) error {
 	f.link = link
 	return nil
 }
 
-// ResolveExternalAccount captures the identity and registration policy used for resolution.
 func (f *identityAccountFixture) ResolveExternalAccount(_ context.Context, link IdentityLink, fallback string, registration bool) (string, error) {
 	f.link, f.fallback, f.registration = link, fallback, registration
 	return "resolved", nil

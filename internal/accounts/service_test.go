@@ -12,36 +12,26 @@ import (
 
 // accountRepoFixture embeds the unused methods so unexpected persistence calls fail the test.
 type accountRepoFixture struct {
-	// Repository supplies the operations outside this fixture.
 	Repository
-	// admin controls the administrator lookup result.
-	admin bool
-	// err carries the operation's error for assertions.
-	err error
-	// actor records the account performing the operation.
-	actor string
-	// target records the account affected by the access change.
-	target string
-	// enabled records the requested access setting.
-	enabled bool
-	// mutations counts requested account changes.
+	admin     bool
+	err       error
+	actor     string
+	target    string
+	enabled   bool
 	mutations int
 }
 
-// IsAdministrator supplies the administrator decision used by the caller.
 func (f *accountRepoFixture) IsAdministrator(_ context.Context, actor string) (bool, error) {
 	f.actor = actor
 	return f.admin, f.err
 }
 
-// SetAdministrator records the requested administrator privilege change.
 func (f *accountRepoFixture) SetAdministrator(_ context.Context, actor, target string, enabled bool) error {
 	f.actor, f.target, f.enabled = actor, target, enabled
 	f.mutations++
 	return f.err
 }
 
-// SetLocalAccess simulates the requested local-login access change.
 func (f *accountRepoFixture) SetLocalAccess(_ context.Context, actor, target string, enabled bool) error {
 	f.actor, f.target, f.enabled = actor, target, enabled
 	f.mutations++

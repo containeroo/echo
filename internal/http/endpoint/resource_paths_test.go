@@ -17,7 +17,6 @@ import (
 
 // pathFixture provides authorized browser lookups for redirect regression tests.
 type pathFixture struct {
-	// Operations supplies the operations outside this fixture.
 	signal.Operations
 }
 

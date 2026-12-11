@@ -14,7 +14,6 @@ import (
 
 type iconReaderFunc func(context.Context, string) ([]byte, string, error)
 
-// ReceiverIcon delegates the icon lookup to the test callback.
 func (f iconReaderFunc) ReceiverIcon(ctx context.Context, id string) ([]byte, string, error) {
 	return f(ctx, id)
 }

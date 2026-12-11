@@ -68,17 +68,12 @@ func TestValidatePingAlias(t *testing.T) {
 
 // receiverTestFixture records scoped loads and returns resolved settings or an error.
 type receiverTestFixture struct {
-	// Repository supplies the operations outside this fixture.
 	Repository
-	// receiver supplies the resolved destination for test delivery.
 	receiver Receiver
-	// err carries the operation's error for assertions.
-	err error
-	// loadedID records which receiver the service requested.
+	err      error
 	loadedID string
 }
 
-// ReceiverForTest records the destination lookup and returns its resolved settings.
 func (f *receiverTestFixture) ReceiverForTest(_ context.Context, id string) (Receiver, error) {
 	f.loadedID = id
 	return f.receiver, f.err
@@ -252,26 +247,19 @@ func TestValidateReceiverAssignments(t *testing.T) {
 
 // mutationFixture records validated signal and receiver writes.
 type mutationFixture struct {
-	// Repository supplies the operations outside this fixture.
 	Repository
-	// savedSignal captures the signal submitted for persistence.
-	savedSignal Record
-	// savedReceiver captures the receiver submitted for persistence.
+	savedSignal   Record
 	savedReceiver Receiver
-	// err carries the operation's error for assertions.
-	err error
-	// calls tracks calls made by the code under test.
-	calls int
+	err           error
+	calls         int
 }
 
-// SaveSignal handles signal persistence for the request under test.
 func (f *mutationFixture) SaveSignal(_ context.Context, m Record) (string, error) {
 	f.savedSignal = m
 	f.calls++
 	return "signal-id", f.err
 }
 
-// SaveReceiver handles receiver persistence for the request under test.
 func (f *mutationFixture) SaveReceiver(_ context.Context, r Receiver) (string, error) {
 	f.savedReceiver = r
 	f.calls++

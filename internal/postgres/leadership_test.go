@@ -59,9 +59,7 @@ func testWorkerLeadership(t *testing.T, s *Store) {
 
 	// signals captures the wakeup channels supplied to the elected worker.
 	type signals struct {
-		// schedule receives schedule wakeups.
 		schedule <-chan struct{}
-		// delivery receives delivery wakeups.
 		delivery <-chan struct{}
 	}
 	elected := make(chan signals, 1)

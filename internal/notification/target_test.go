@@ -344,11 +344,8 @@ func TestSendTest(t *testing.T) {
 
 		// received captures a webhook request for signature and payload assertions.
 		type received struct {
-			// method captures the HTTP method received by the destination.
-			method string
-			// body captures the request payload received by the destination.
-			body string
-			// headers captures the headers received by the destination.
+			method  string
+			body    string
 			headers http.Header
 			// validSignature reports whether the received signature matched the payload.
 			validSignature bool

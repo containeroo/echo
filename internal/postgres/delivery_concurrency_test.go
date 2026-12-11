@@ -76,10 +76,8 @@ func TestConcurrentDeliveries(t *testing.T) {
 	sender := notification.NewSender("test")
 	// attempt returns the result of the background delivery transaction.
 	type attempt struct {
-		// result carries the completed delivery attempt.
 		result signal.DeliveryResult
-		// err carries the operation's error for assertions.
-		err error
+		err    error
 	}
 	start := func() <-chan attempt {
 		done := make(chan attempt, 1)

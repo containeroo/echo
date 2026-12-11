@@ -15,27 +15,19 @@ import (
 
 // apiSecretFixture captures scoped metadata and mutations without exposing secret reads.
 type apiSecretFixture struct {
-	// rows supplies the records returned by the repository.
-	rows []secret.Entry
-	// input captures the requested credential definition.
+	rows  []secret.Entry
 	input secret.Input
-	// scope captures the request's authorization scope.
 	scope group.Scope
-	// name captures the name passed to the repository.
-	name string
-	// value captures the value submitted to the repository.
+	name  string
 	value string
-	// err carries the operation's error for assertions.
-	err error
+	err   error
 }
 
-// Secrets supplies credential metadata for the request under test.
 func (f *apiSecretFixture) Secrets(ctx context.Context) ([]secret.Entry, error) {
 	f.scope = group.FromContext(ctx)
 	return f.rows, f.err
 }
 
-// SecretMetadata supplies the requested credential's public metadata.
 func (f *apiSecretFixture) SecretMetadata(ctx context.Context, name string) (secret.Entry, error) {
 	f.scope = group.FromContext(ctx)
 	f.name = name
@@ -45,21 +37,18 @@ func (f *apiSecretFixture) SecretMetadata(ctx context.Context, name string) (sec
 	return f.rows[0], f.err
 }
 
-// CreateSecret records the definition and scope submitted by the handler.
 func (f *apiSecretFixture) CreateSecret(ctx context.Context, input secret.Input) error {
 	f.scope = group.FromContext(ctx)
 	f.input = input
 	return f.err
 }
 
-// RotateSecret captures the name, scope and replacement credential.
 func (f *apiSecretFixture) RotateSecret(ctx context.Context, name, value string) error {
 	f.scope = group.FromContext(ctx)
 	f.name, f.value = name, value
 	return f.err
 }
 
-// DeleteSecret captures the name and scope of the credential deletion.
 func (f *apiSecretFixture) DeleteSecret(ctx context.Context, name string) error {
 	f.scope = group.FromContext(ctx)
 	f.name = name

@@ -15,17 +15,12 @@ import (
 
 // principalTokenFixture records the digest used to authenticate an API principal.
 type principalTokenFixture struct {
-	// Repository supplies the operations outside this fixture.
 	apitoken.Repository
-	// digest captures the token digest sent for authentication.
-	digest []byte
-	// principal determines the identity returned by token authentication.
+	digest    []byte
 	principal apitoken.Principal
-	// err carries the operation's error for assertions.
-	err error
+	err       error
 }
 
-// AuthenticateToken supplies the authentication result for the presented digest.
 func (f *principalTokenFixture) AuthenticateToken(_ context.Context, digest []byte) (apitoken.Principal, error) {
 	f.digest = digest
 	return f.principal, f.err

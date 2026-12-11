@@ -10,21 +10,14 @@ import (
 
 // executionReportFixture records reports forwarded to the signal repository.
 type executionReportFixture struct {
-	// Repository supplies the operations outside this fixture.
 	Repository
-	// report captures the execution report sent by the service.
-	report RunReport
-	// address records the signal address used for the report.
+	report  RunReport
 	address string
-	// token captures the credential supplied with the execution report.
-	token string
-	// err carries the operation's error for assertions.
-	err error
-	// calls tracks calls made by the code under test.
-	calls int
+	token   string
+	err     error
+	calls   int
 }
 
-// ReportExecution captures the address, credential and execution report.
 func (f *executionReportFixture) ReportExecution(_ context.Context, address, token string, report RunReport) error {
 	f.report, f.address, f.token = report, address, token
 	f.calls++

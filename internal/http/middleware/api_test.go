@@ -18,7 +18,6 @@ import (
 // principalFunc adapts authentication fixtures to the principal contract.
 type principalFunc func(*http.Request) (apitoken.Principal, error)
 
-// Authenticate delegates the request to the configured principal lookup.
 func (f principalFunc) Authenticate(r *http.Request) (apitoken.Principal, error) {
 	return f(r)
 }

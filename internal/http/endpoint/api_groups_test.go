@@ -15,27 +15,19 @@ import (
 
 // apiGroupFixture supplies group operations and records the authenticated actor.
 type apiGroupFixture struct {
-	// Repository supplies the operations outside this fixture.
 	group.Repository
-	// rows supplies the records returned by the repository.
-	rows []group.Group
-	// actor records the account performing the operation.
+	rows  []group.Group
 	actor string
-	// id records the resource identifier passed to the repository.
-	id string
-	// name captures the name passed to the repository.
-	name string
-	// err carries the operation's error for assertions.
-	err error
+	id    string
+	name  string
+	err   error
 }
 
-// Groups supplies the group list for the request under test.
 func (f *apiGroupFixture) Groups(_ context.Context, actor string) ([]group.Group, error) {
 	f.actor = actor
 	return f.rows, f.err
 }
 
-// Group returns the requested group from the fixture.
 func (f *apiGroupFixture) Group(_ context.Context, actor, id string) (group.Group, error) {
 	f.actor, f.id = actor, id
 	if len(f.rows) == 0 {
@@ -44,19 +36,16 @@ func (f *apiGroupFixture) Group(_ context.Context, actor, id string) (group.Grou
 	return f.rows[0], f.err
 }
 
-// CreateGroup handles creation requests issued by the endpoint under test.
 func (f *apiGroupFixture) CreateGroup(_ context.Context, actor, name string) (string, error) {
 	f.actor, f.name = actor, name
 	return "group-id", f.err
 }
 
-// RenameGroup captures the identifier and proposed group name.
 func (f *apiGroupFixture) RenameGroup(_ context.Context, actor, id, name string) error {
 	f.actor, f.id, f.name = actor, id, name
 	return f.err
 }
 
-// DeleteGroup records which group the caller requested to delete.
 func (f *apiGroupFixture) DeleteGroup(_ context.Context, actor, id string) error {
 	f.actor, f.id = actor, id
 	return f.err
@@ -162,23 +151,17 @@ func TestGroupAPI(t *testing.T) {
 
 // apiDirectoryFixture exposes only the persisted role and directory rows.
 type apiDirectoryFixture struct {
-	// Repository supplies the operations outside this fixture.
 	accounts.Repository
-	// admin controls the administrator lookup result.
 	admin bool
-	// actor records the account performing the operation.
 	actor string
-	// rows supplies the records returned by the repository.
-	rows []accounts.LocalUser
+	rows  []accounts.LocalUser
 }
 
-// IsAdministrator supplies the administrator decision used by the caller.
 func (f *apiDirectoryFixture) IsAdministrator(_ context.Context, actor string) (bool, error) {
 	f.actor = actor
 	return f.admin, nil
 }
 
-// LocalUsers returns the accounts configured for the directory response.
 func (f *apiDirectoryFixture) LocalUsers(context.Context) ([]accounts.LocalUser, error) {
 	return f.rows, nil
 }
