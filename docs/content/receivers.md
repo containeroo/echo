@@ -54,7 +54,7 @@ Echo uses NotifyKit's response validator. A manual test displays a dismissible n
 
 Full receiver settings are encrypted in PostgreSQL with AES-256-GCM. Authorized editors can view literal header values. Keep receiver editors trusted: they can configure arbitrary network destinations and use secrets in their scope. Restrict network egress as appropriate.
 
-Failed notifications use capped exponential backoff (three total attempts by default). History retains the delivery result and completed attempts; exhausted deliveries can be explicitly retried by a manager or administrator. Delivery may be repeated; use the `Idempotency-Key` header to deduplicate webhook retries. See [History and availability](history.md) for delivery attempts and [Operations](operations.md) for retry configuration.
+Failed notifications use capped exponential backoff (three total attempts by default). History retains the delivery result and completed attempts; exhausted deliveries can be explicitly retried by a manager or administrator. Delivery may be repeated after an interruption or failed acknowledgement; use the `Idempotency-Key` header to deduplicate webhook retries. Receiver edits apply to future claims; a send already claimed may use the previous settings. See [History and availability](history.md) for delivery attempts and [Operations](operations.md) for retry configuration.
 
 ## Webhook signing
 

@@ -189,29 +189,6 @@ func TestDatabasePoolConfig(t *testing.T) {
 		assert.NotContains(t, err.Error(), "private-password")
 	})
 }
-func TestDeliveryWorkerLimit(t *testing.T) {
-	t.Parallel()
-	t.Run("reserves two connections", func(t *testing.T) {
-		t.Parallel()
-		cfg, err := databasePoolConfig("postgres://echo:password@localhost/echo", 6, 0)
-		require.NoError(t, err)
-		pool, err := pgxpool.NewWithConfig(t.Context(), cfg)
-		require.NoError(t, err)
-		t.Cleanup(pool.Close)
-		store := &Store{db: pool}
-		assert.Equal(t, 4, store.DeliveryWorkerLimit(8))
-		assert.Equal(t, 2, store.DeliveryWorkerLimit(2))
-	})
-	t.Run("small pools retain one worker", func(t *testing.T) {
-		t.Parallel()
-		cfg, err := databasePoolConfig("postgres://echo:password@localhost/echo", 1, 0)
-		require.NoError(t, err)
-		pool, err := pgxpool.NewWithConfig(t.Context(), cfg)
-		require.NoError(t, err)
-		t.Cleanup(pool.Close)
-		assert.Equal(t, 1, (&Store{db: pool}).DeliveryWorkerLimit(4))
-	})
-}
 func TestStoreInitialize(t *testing.T) {
 	t.Parallel()
 	t.Run("existing migrated schema initializes without losing data", func(t *testing.T) {

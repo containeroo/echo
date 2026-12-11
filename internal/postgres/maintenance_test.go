@@ -104,7 +104,7 @@ WHERE receiver_id = $1
 		)
 		require.NoError(t, s.Fail(ctx, m.ID, ""))
 
-		result, err := s.DeliverNext(ctx, func(context.Context, signal.Receiver, signal.Event) error {
+		result, err := signal.DeliverNext(ctx, s, func(context.Context, signal.Receiver, signal.Event) error {
 			return nil
 		})
 		require.NoError(t, err)

@@ -15,7 +15,7 @@ import (
 const (
 	// DefaultDeliveryWorkers is the default number of concurrent notification attempts.
 	DefaultDeliveryWorkers = 4
-	// MaxDeliveryWorkers bounds database connections and network sends.
+	// MaxDeliveryWorkers bounds concurrent network sends.
 	MaxDeliveryWorkers = 32
 	// leaderRetryDelay sets the minimum delay between leadership attempts.
 	leaderRetryDelay = 3 * time.Second
@@ -58,8 +58,7 @@ type Queue interface {
 	NextSignalDeadline(context.Context) (time.Time, error)
 	// NextDeliveryDeadline returns the next queued notification deadline.
 	NextDeliveryDeadline(context.Context) (time.Time, error)
-	// DeliverNext processes one due delivery and commits its outcome.
-	DeliverNext(context.Context, func(context.Context, Receiver, Event) error) (DeliveryResult, error)
+	DeliveryQueue
 }
 
 // RunWorkers competes for leadership until shutdown and resumes durable work after each election.
@@ -165,9 +164,9 @@ func deliveryCycle(
 	logger *slog.Logger,
 ) (time.Time, error) {
 	for ctx.Err() == nil {
-		result, err := q.DeliverNext(ctx, send)
+		result, err := DeliverNext(ctx, q, send)
 		if err != nil {
-			return time.Time{}, operationError("deliver next", err)
+			return time.Time{}, err
 		}
 
 		if !result.Attempted {
@@ -176,7 +175,7 @@ func deliveryCycle(
 		}
 
 		if result.Failure != nil {
-			// The retry or terminal failure was committed; continue processing other receivers.
+			// The retry or terminal failure was committed; continue processing other eligible assignments.
 			logger.WarnContext(ctx, "notification delivery failed",
 				"event", "notification_delivery_failed",
 				"delivery_id", result.DeliveryID,

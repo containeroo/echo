@@ -38,7 +38,7 @@ func TestSignalPause(t *testing.T) {
 		next, err := s.NextSignalDeadline(ctx)
 		require.NoError(t, err)
 		assert.True(t, next.IsZero())
-		result, err := s.DeliverNext(ctx, func(_ context.Context, _ signal.Receiver, _ signal.Event) error {
+		result, err := signal.DeliverNext(ctx, s, func(_ context.Context, _ signal.Receiver, _ signal.Event) error {
 			t.Fatal("paused signal has queued notifications")
 			return nil
 		})

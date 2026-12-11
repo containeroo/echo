@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -74,14 +75,14 @@ func TestConcurrentDeliveries(t *testing.T) {
 	require.NoError(t, s.Fail(ctx, second.ID, ""))
 
 	sender := notification.NewSender("test")
-	// attempt returns the result of the background delivery transaction.
+	// attempt returns the result of the background delivery attempt.
 	type attempt struct {
 		result signal.DeliveryResult
 		err    error
 	}
 	start := func() <-chan attempt {
 		done := make(chan attempt, 1)
-		go func() { result, err := s.DeliverNext(ctx, sender.Send); done <- attempt{result, err} }()
+		go func() { result, err := signal.DeliverNext(ctx, s, sender.Send); done <- attempt{result, err} }()
 		return done
 	}
 	firstDone := start()
@@ -92,8 +93,9 @@ func TestConcurrentDeliveries(t *testing.T) {
 		t.Fatal("slow receiver did not start")
 	}
 	require.NotEmpty(t, firstKey)
+	assert.Zero(t, s.db.Stat().AcquiredConns(), "a network send must not hold a pooled connection")
 
-	// An unrelated destination must complete while the first receiver remains locked.
+	// An unrelated destination must complete while the first send is in flight.
 	fastDone := start()
 	select {
 	case key := <-fastReceived:
@@ -110,8 +112,8 @@ func TestConcurrentDeliveries(t *testing.T) {
 		t.Fatal("unrelated delivery did not commit")
 	}
 
-	// The recovery for the same receiver is not eligible until its missing event commits.
-	result, err := s.DeliverNext(ctx, sender.Send)
+	// The recovery for the same assignment is not eligible until its missing event commits.
+	result, err := signal.DeliverNext(ctx, s, sender.Send)
 	require.NoError(t, err)
 	require.False(t, result.Attempted)
 	unblock()
@@ -123,7 +125,7 @@ func TestConcurrentDeliveries(t *testing.T) {
 	case <-ctx.Done():
 		t.Fatal("slow delivery did not commit")
 	}
-	result, err = s.DeliverNext(ctx, sender.Send)
+	result, err = signal.DeliverNext(ctx, s, sender.Send)
 	require.NoError(t, err)
 	require.NoError(t, result.Failure)
 	require.True(t, result.Attempted)
@@ -146,7 +148,7 @@ func TestDeliveryReplayAfterCancellation(t *testing.T) {
 	interrupted, cancel := context.WithCancel(ctx)
 	defer cancel()
 	var firstKey string
-	_, err := s.DeliverNext(interrupted, func(_ context.Context, _ signal.Receiver, event signal.Event) error {
+	_, err := signal.DeliverNext(interrupted, s, func(_ context.Context, _ signal.Receiver, event signal.Event) error {
 		firstKey = event.DeliveryID
 		// Simulate loss of the worker after remote acceptance but before the database commit.
 		cancel()
@@ -155,15 +157,25 @@ func TestDeliveryReplayAfterCancellation(t *testing.T) {
 	require.Error(t, err)
 	require.NotEmpty(t, firstKey)
 
-	var result signal.DeliveryResult
-	require.Eventually(t, func() bool {
-		var retryErr error
-		result, retryErr = s.DeliverNext(ctx, func(_ context.Context, _ signal.Receiver, event signal.Event) error {
-			assert.Equal(t, firstKey, event.DeliveryID)
-			return nil
-		})
-		return retryErr == nil && result.Attempted
-	}, 5*time.Second, 20*time.Millisecond)
+	deadline, err := s.NextDeliveryDeadline(ctx)
+	require.NoError(t, err)
+	assert.WithinDuration(t, time.Now().Add(deliveryLeaseDuration), deadline, 2*time.Second)
+	result, err := signal.DeliverNext(ctx, s, func(context.Context, signal.Receiver, signal.Event) error {
+		t.Error("unexpired lease was reclaimed")
+		return nil
+	})
+	require.NoError(t, err)
+	require.False(t, result.Attempted)
+
+	// Advance the persisted lease deadline rather than sleeping through its full duration.
+	_, err = s.db.Exec(ctx, `UPDATE deliveries SET lease_expires_at = now() - interval '1 second'`)
+	require.NoError(t, err)
+	result, err = signal.DeliverNext(ctx, s, func(_ context.Context, _ signal.Receiver, event signal.Event) error {
+		assert.Equal(t, firstKey, event.DeliveryID)
+		return nil
+	})
+	require.NoError(t, err)
+	require.True(t, result.Attempted)
 	require.NoError(t, result.Failure)
 	assert.Equal(t, 1, result.Attempt)
 }
@@ -215,13 +227,13 @@ func TestHookglassDelivery(t *testing.T) {
 
 	sender := notification.NewSender("integration")
 	for range 2 {
-		result, err := s.DeliverNext(ctx, sender.Send)
+		result, err := signal.DeliverNext(ctx, s, sender.Send)
 		require.NoError(t, err)
 		require.True(t, result.Attempted)
 		require.Equal(t, receiver.ID, result.ReceiverID)
 		require.NoError(t, result.Failure)
 	}
-	result, err := s.DeliverNext(ctx, sender.Send)
+	result, err := signal.DeliverNext(ctx, s, sender.Send)
 	require.NoError(t, err)
 	assert.False(t, result.Attempted)
 }
@@ -310,7 +322,7 @@ func testReceiverMutationDuringDelivery(t *testing.T, deleting bool) {
 	unblock := func() { releaseOnce.Do(func() { close(release) }) }
 	defer unblock()
 	go func() {
-		_, err := s.DeliverNext(ctx, func(ctx context.Context, _ signal.Receiver, _ signal.Event) error {
+		_, err := signal.DeliverNext(ctx, s, func(ctx context.Context, _ signal.Receiver, _ signal.Event) error {
 			close(started)
 			select {
 			case <-release:
@@ -335,21 +347,13 @@ func testReceiverMutationDuringDelivery(t *testing.T, deleting bool) {
 		}
 		mutated <- s.SetSignalReceiverEnabled(ctx, record.ID, receiver.ID, false)
 	}()
-	// Muting or deleting must wait for the in-flight queue or receiver lock.
-	// Observe the database lock rather than assuming a goroutine has reached its query.
-	require.Eventually(t, func() bool {
-		var blocked bool
-		err := s.db.QueryRow(ctx, `
-SELECT EXISTS (
-    SELECT 1 FROM pg_stat_activity a
-    JOIN pg_locks l ON l.pid = a.pid
-    WHERE a.wait_event_type = 'Lock'
-      AND l.relation IN ('deliveries'::regclass, 'receivers'::regclass)
-      AND cardinality(pg_blocking_pids(a.pid)) > 0
-)
-`).Scan(&blocked)
-		return err == nil && blocked
-	}, 5*time.Second, 20*time.Millisecond)
+	// Muting and deletion must commit while the network send is still blocked.
+	select {
+	case err := <-mutated:
+		require.NoError(t, err)
+	case <-ctx.Done():
+		t.Fatal("receiver mutation blocked behind external delivery")
+	}
 	unblock()
 	select {
 	case err := <-delivered:
@@ -357,13 +361,14 @@ SELECT EXISTS (
 	case <-ctx.Done():
 		t.Fatal("delivery did not finish")
 	}
-	select {
-	case err := <-mutated:
-		require.NoError(t, err)
-	case <-ctx.Done():
-		t.Fatal("receiver mutation did not finish")
-	}
-	result, err := s.DeliverNext(ctx, func(context.Context, signal.Receiver, signal.Event) error { return nil })
+	var cancelled, attempts int
+	require.NoError(t, s.db.QueryRow(ctx, `
+SELECT count(*) FILTER (WHERE status = 'cancelled'), coalesce(sum(attempts), 0)
+FROM notification_deliveries WHERE receiver_id = $1
+`, receiver.ID).Scan(&cancelled, &attempts))
+	assert.Equal(t, 2, cancelled)
+	assert.Zero(t, attempts, "a stale completion must not replace cancellation history")
+	result, err := signal.DeliverNext(ctx, s, func(context.Context, signal.Receiver, signal.Event) error { return nil })
 	require.NoError(t, err)
 	require.False(t, result.Attempted)
 	saved, err := s.Signal(ctx, record.ID)
@@ -373,4 +378,165 @@ SELECT EXISTS (
 		return
 	}
 	assert.Equal(t, []string{receiver.ID}, saved.DisabledReceivers)
+}
+
+func TestSharedReceiverDeliveryOrdering(t *testing.T) {
+	t.Parallel()
+	s := testStore(t)
+	ctx := scoped(t, "admin", createGroup(t, s, "Shared receiver"))
+	receiver := createReceiver(t, s, ctx, signal.Receiver{Name: "Shared", Kind: signal.ReceiverWebhook})
+	first := createSignal(t, s, ctx, signal.Record{
+		Title:         "First",
+		ExpectedEvery: time.Hour,
+		Receivers:     []string{receiver.ID},
+	})
+	second := createSignal(t, s, ctx, signal.Record{
+		Title:         "Second",
+		ExpectedEvery: time.Hour,
+		Receivers:     []string{receiver.ID},
+	})
+	require.NoError(t, s.Fail(ctx, first.ID, ""))
+	require.NoError(t, s.Ping(ctx, first.ID, ""))
+	require.NoError(t, s.Fail(ctx, second.ID, ""))
+
+	claim, err := s.ClaimDelivery(ctx)
+	require.NoError(t, err)
+	require.NotNil(t, claim)
+	require.Equal(t, first.ID, claim.Event.SignalID)
+	require.Equal(t, signal.EventMissing, claim.Event.Kind)
+
+	other, err := s.ClaimDelivery(ctx)
+	require.NoError(t, err)
+	require.NotNil(t, other)
+	assert.Equal(t, second.ID, other.Event.SignalID)
+	assert.Equal(t, receiver.ID, other.Receiver.ID)
+	result, err := s.CompleteDelivery(ctx, other, nil)
+	require.NoError(t, err)
+	require.True(t, result.Attempted)
+
+	blocked, err := s.ClaimDelivery(ctx)
+	require.NoError(t, err)
+	require.Nil(t, blocked)
+	result, err = s.CompleteDelivery(ctx, claim, errors.New("temporary failure"))
+	require.NoError(t, err)
+	require.Equal(t, signal.DeliveryRetrying, result.Status)
+	blocked, err = s.ClaimDelivery(ctx)
+	require.NoError(t, err)
+	require.Nil(t, blocked, "a delayed retry must block the same signal's restoration")
+
+	// Another signal can still use this receiver while the first waits for its retry.
+	require.NoError(t, s.Ping(ctx, second.ID, ""))
+	other, err = s.ClaimDelivery(ctx)
+	require.NoError(t, err)
+	require.NotNil(t, other)
+	assert.Equal(t, second.ID, other.Event.SignalID)
+	result, err = s.CompleteDelivery(ctx, other, nil)
+	require.NoError(t, err)
+	require.True(t, result.Attempted)
+
+	_, err = s.db.Exec(ctx, `UPDATE deliveries SET next_attempt = now() - interval '1 second' WHERE event_id = $1`, claim.EventID)
+	require.NoError(t, err)
+	retry, err := s.ClaimDelivery(ctx)
+	require.NoError(t, err)
+	require.NotNil(t, retry)
+	assert.Equal(t, claim.Event.DeliveryID, retry.Event.DeliveryID)
+	assert.NotEqual(t, claim.Token, retry.Token)
+	result, err = s.CompleteDelivery(ctx, retry, nil)
+	require.NoError(t, err)
+	require.True(t, result.Attempted)
+	assert.Equal(t, 2, result.Attempt)
+	recovery, err := s.ClaimDelivery(ctx)
+	require.NoError(t, err)
+	require.NotNil(t, recovery)
+	assert.Equal(t, first.ID, recovery.Event.SignalID)
+	assert.Equal(t, signal.EventRestored, recovery.Event.Kind)
+	result, err = s.CompleteDelivery(ctx, recovery, nil)
+	require.NoError(t, err)
+	require.True(t, result.Attempted)
+}
+
+func TestStaleDeliveryCompletion(t *testing.T) {
+	t.Parallel()
+	s := testStore(t)
+	ctx := scoped(t, "admin", createGroup(t, s, "Lease fencing"))
+	receiver := createReceiver(t, s, ctx, signal.Receiver{Name: "Receiver", Kind: signal.ReceiverWebhook})
+	record := createSignal(t, s, ctx, signal.Record{
+		Title:         "Backup",
+		ExpectedEvery: time.Hour,
+		Receivers:     []string{receiver.ID},
+	})
+	require.NoError(t, s.Fail(ctx, record.ID, ""))
+	first, err := s.ClaimDelivery(ctx)
+	require.NoError(t, err)
+	require.NotNil(t, first)
+
+	_, err = s.db.Exec(ctx, `UPDATE deliveries SET lease_expires_at = now() - interval '1 second'`)
+	require.NoError(t, err)
+	result, err := s.CompleteDelivery(ctx, first, nil)
+	require.NoError(t, err)
+	assert.False(t, result.Attempted, "an expired lease cannot acknowledge a delivery")
+
+	second, err := s.ClaimDelivery(ctx)
+	require.NoError(t, err)
+	require.NotNil(t, second)
+	assert.Equal(t, first.Event.DeliveryID, second.Event.DeliveryID)
+	assert.NotEqual(t, first.Token, second.Token)
+	result, err = s.CompleteDelivery(ctx, first, errors.New("stale failure"))
+	require.NoError(t, err)
+	assert.False(t, result.Attempted)
+	result, err = s.CompleteDelivery(ctx, second, nil)
+	require.NoError(t, err)
+	require.True(t, result.Attempted)
+	assert.Equal(t, signal.DeliveryDelivered, result.Status)
+	assert.Equal(t, 1, result.Attempt)
+	result, err = s.CompleteDelivery(ctx, second, nil)
+	require.NoError(t, err)
+	assert.False(t, result.Attempted, "repeated acknowledgement must be harmless")
+}
+
+func TestManualRetryWaitsForActiveAssignmentLease(t *testing.T) {
+	t.Parallel()
+	s := testStore(t)
+	s.retryPolicy.MaxAttempts = 1
+	ctx := scoped(t, "admin", createGroup(t, s, "Manual retry"))
+	receiver := createReceiver(t, s, ctx, signal.Receiver{Name: "Receiver", Kind: signal.ReceiverWebhook})
+	record := createSignal(t, s, ctx, signal.Record{
+		Title:         "Backup",
+		ExpectedEvery: time.Hour,
+		Receivers:     []string{receiver.ID},
+	})
+	require.NoError(t, s.Fail(ctx, record.ID, ""))
+	old, err := s.ClaimDelivery(ctx)
+	require.NoError(t, err)
+	require.NotNil(t, old)
+	result, err := s.CompleteDelivery(ctx, old, errors.New("failed"))
+	require.NoError(t, err)
+	require.Equal(t, signal.DeliveryExhausted, result.Status)
+	page, err := s.History(ctx, signal.HistoryQuery{Kind: "notification"})
+	require.NoError(t, err)
+	require.Len(t, page.Entries, 1)
+
+	require.NoError(t, s.Ping(ctx, record.ID, ""))
+	active, err := s.ClaimDelivery(ctx)
+	require.NoError(t, err)
+	require.NotNil(t, active)
+	require.Equal(t, signal.EventRestored, active.Event.Kind)
+	require.NoError(t, s.RetryDelivery(ctx, page.Entries[0].ID))
+	blocked, err := s.ClaimDelivery(ctx)
+	require.NoError(t, err)
+	require.Nil(t, blocked)
+	deadline, err := s.NextDeliveryDeadline(ctx)
+	require.NoError(t, err)
+	assert.WithinDuration(t, time.Now().Add(deliveryLeaseDuration), deadline, 2*time.Second)
+
+	result, err = s.CompleteDelivery(ctx, active, nil)
+	require.NoError(t, err)
+	require.True(t, result.Attempted)
+	retry, err := s.ClaimDelivery(ctx)
+	require.NoError(t, err)
+	require.NotNil(t, retry)
+	assert.Equal(t, old.Event.DeliveryID, retry.Event.DeliveryID)
+	result, err = s.CompleteDelivery(ctx, retry, nil)
+	require.NoError(t, err)
+	assert.Equal(t, 2, result.Attempt)
 }

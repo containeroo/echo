@@ -35,7 +35,7 @@ func TestCounts(t *testing.T) {
 		assert.Equal(t, int64(1), signals)
 		assert.Equal(t, int64(1), alerting)
 		assert.Equal(t, int64(1), pending)
-		result, err := store.DeliverNext(ctx, func(context.Context, signal.Receiver, signal.Event) error { return nil })
+		result, err := signal.DeliverNext(ctx, store, func(context.Context, signal.Receiver, signal.Event) error { return nil })
 		require.NoError(t, err)
 		require.True(t, result.Attempted)
 		require.NoError(t, result.Failure)

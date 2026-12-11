@@ -210,7 +210,7 @@ func TestFailureMessagePersistence(t *testing.T) {
 		require.Len(t, page.Entries, 1)
 		assert.Equal(t, signal.EventFailure, page.Entries[0].Kind)
 		assert.Equal(t, "Still full", page.Entries[0].FailureMessage)
-		result, err := s.DeliverNext(ctx, func(_ context.Context, _ signal.Receiver, event signal.Event) error {
+		result, err := signal.DeliverNext(ctx, s, func(_ context.Context, _ signal.Receiver, event signal.Event) error {
 			assert.Equal(t, "Disk full", event.FailureMessage)
 			assert.Equal(t, "Explicit failure report", event.Reason)
 			return nil
@@ -315,7 +315,7 @@ func TestExecutionSummaryPersistence(t *testing.T) {
 		assert.Equal(t, "Backed up 428 files", page.Entries[0].ExecutionSummary)
 		var events []signal.Event
 		for range 2 {
-			result, err := s.DeliverNext(ctx, func(_ context.Context, _ signal.Receiver, event signal.Event) error {
+			result, err := signal.DeliverNext(ctx, s, func(_ context.Context, _ signal.Receiver, event signal.Event) error {
 				events = append(events, event)
 				return nil
 			})

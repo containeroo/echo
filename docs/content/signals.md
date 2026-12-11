@@ -137,14 +137,13 @@ curl -fsS -X POST --data-binary "Backed up 428 files; checksums verified" "$PING
 
 The same 2048-byte limit, text validation and bearer authentication as for failure reports apply. Valid text is discarded if storage is disabled; ordinary ping bodies and GET bodies remain ignored. The summary does not affect execution health. Duplicate correlated reports cannot overwrite the first completion. Summaries appear in Executions and in Activity under the All or Ping filters, or with the restored event if the completion restores the signal. They are searchable, follow existing history retention, and are available as `.ExecutionSummary` in restored-notification templates. No additional notification is emitted for routine successes. Avoid sending credentials or sensitive logs. The REST setting is `success_summaries`; include it in full replacement requests to keep it enabled.
 
-
 Start pings are optional. Existing success-only jobs do not need to change. Each start opens an execution and each completion closes it. Runtime is measured on the server, between receipt of the start and receipt of the completion.
 
 | Path                                    | Meaning                                           |
 | --------------------------------------- | ------------------------------------------------- |
 | `/ping/{id}/start`                      | Start a run                                       |
-| `/ping/{id}/heartbeat?rid=<uuid>`       | Refresh an active run’s liveness deadline          |
-| `/ping/{id}/progress?rid=<uuid>`        | Refresh progress and liveness deadlines            |
+| `/ping/{id}/heartbeat?rid=<uuid>`       | Refresh an active run’s liveness deadline         |
+| `/ping/{id}/progress?rid=<uuid>`        | Refresh progress and liveness deadlines           |
 | `/ping/{id}`                            | Successful completion without a numeric exit code |
 | `/ping/{id}/fail`                       | Failed completion without a numeric exit code     |
 | `/ping/{id}/0`                          | Successful completion with exit code 0            |
@@ -197,12 +196,12 @@ A duplicate start leaves an open execution unchanged. A retained explicit run ID
 
 Configure these optional durations independently in the signal editor or REST API. Empty values and `0s` disable the corresponding limit. Limits are snapshotted on start; configuration changes apply to new runs, not currently running executions.
 
-| Setting | REST field | Effect |
-| --- | --- | --- |
-| Runtime warning | `runtime_warning` | Once per running execution, record a warning and notify enabled assigned receivers that accept Missing notifications. Signal health does not change. |
-| Maximum runtime | `max_runtime` | Mark the run Timed out and the signal Missing at its hard deadline. |
-| Heartbeat timeout | `heartbeat_timeout` | Mark the run Stalled and signal Missing if no liveness or progress report arrives in time. |
-| Progress timeout | `progress_timeout` | Mark the run Stalled and signal Missing if no explicit progress report arrives in time. Automatic heartbeats cannot renew this deadline. |
+| Setting           | REST field          | Effect                                                                                                                                               |
+| ----------------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Runtime warning   | `runtime_warning`   | Once per running execution, record a warning and notify enabled assigned receivers that accept Missing notifications. Signal health does not change. |
+| Maximum runtime   | `max_runtime`       | Mark the run Timed out and the signal Missing at its hard deadline.                                                                                  |
+| Heartbeat timeout | `heartbeat_timeout` | Mark the run Stalled and signal Missing if no liveness or progress report arrives in time.                                                           |
+| Progress timeout  | `progress_timeout`  | Mark the run Stalled and signal Missing if no explicit progress report arrives in time. Automatic heartbeats cannot renew this deadline.             |
 
 Runtime warning must be below maximum runtime when both are enabled. Warnings are distinct `runtime_warning` events in Activity and are visible in Executions; they never count as downtime. A hard deadline already exceeded suppresses a stale warning. Missing and Restored notifications continue to use the normal lifecycle. Review custom receiver templates using the Slow execution preview before enabling warnings. Existing templates are not rewritten. No separate warning receiver selector is introduced.
 
@@ -337,7 +336,7 @@ Resumption does not fabricate a successful ping or send a restoration notificati
 
 Select a receiver icon on the dashboard to open its notification switch. Enabled receivers display their normal icon; muted receivers appear gray with a slash. Hover or focus to read the receiver name and state. Viewers can inspect the state but cannot change it. Members, managers and instance administrators can mute an assigned receiver for the signal. In the editor, select the receiver and use its Mute checkbox to save the same state. Removing the assignment is different from muting it.
 
-Muting does not stop monitoring, change the signal's status, or mute the receiver for any other signal (including global receivers). It cancels pending deliveries and retries for that assignment, retaining history. A delivery already in flight may finish before muting commits. Unmuting resumes future transitions without replaying missed events. A transfer preserves the mute state of retained global receivers; newly assigned destination receivers are enabled.
+Muting does not stop monitoring, change the signal's status, or mute the receiver for any other signal (including global receivers). It cancels pending deliveries and retries for that assignment, retaining history. A claimed delivery may still reach its destination after muting commits, but its acknowledgement cannot overwrite the cancelled history. Unmuting resumes future transitions without replaying missed events. A transfer preserves the mute state of retained global receivers; newly assigned destination receivers are enabled.
 
 The dashboard shows elapsed ping time using up to two units (for example `15s ago` or `1m 12s ago`), with the exact timestamp available on hover. Click a signal row or its name to open the overview. Group links open the group dashboard; labels, receiver controls and action buttons keep their own behavior.
 

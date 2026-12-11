@@ -67,7 +67,7 @@ func TestFailureLifecycle(t *testing.T) {
 
 		var kinds []string
 		for {
-			result, err := s.DeliverNext(ctx, func(_ context.Context, _ signal.Receiver, e signal.Event) error {
+			result, err := signal.DeliverNext(ctx, s, func(_ context.Context, _ signal.Receiver, e signal.Event) error {
 				assert.Equal(t, m.Description, e.Description)
 				assert.Equal(t, m.Labels, e.Labels)
 
@@ -148,7 +148,7 @@ func TestFailureLifecycle(t *testing.T) {
 
 		got := map[string][]string{}
 		for {
-			result, err := s.DeliverNext(ctx, func(_ context.Context, r signal.Receiver, e signal.Event) error {
+			result, err := signal.DeliverNext(ctx, s, func(_ context.Context, r signal.Receiver, e signal.Event) error {
 				got[r.ID] = append(got[r.ID], string(e.Kind))
 				return nil
 			})
@@ -464,7 +464,7 @@ func TestSecretDelivery(t *testing.T) {
 		queueSecretDelivery(t, s, ctx, r.ID)
 		require.NoError(t, s.RotateSecret(global, "token", "global-new"))
 
-		result, err := s.DeliverNext(t.Context(), func(_ context.Context, r signal.Receiver, _ signal.Event) error {
+		result, err := signal.DeliverNext(t.Context(), s, func(_ context.Context, r signal.Receiver, _ signal.Event) error {
 			assert.Equal(t, "Bearer global-new", r.Settings.Headers["Authorization"])
 			return nil
 		})
@@ -501,7 +501,7 @@ func TestSecretDelivery(t *testing.T) {
 			},
 		)
 		queueSecretDelivery(t, s, ctx, r.ID)
-		result, err := s.DeliverNext(t.Context(), func(_ context.Context, r signal.Receiver, _ signal.Event) error {
+		result, err := signal.DeliverNext(t.Context(), s, func(_ context.Context, r signal.Receiver, _ signal.Event) error {
 			return errors.New(r.Settings.URL)
 		})
 		require.NoError(t, err)
@@ -545,7 +545,7 @@ func TestSecretDelivery(t *testing.T) {
 		)
 		queueSecretDelivery(t, s, ctx, r.ID)
 		called := false
-		result, err := s.DeliverNext(t.Context(), func(context.Context, signal.Receiver, signal.Event) error {
+		result, err := signal.DeliverNext(t.Context(), s, func(context.Context, signal.Receiver, signal.Event) error {
 			called = true
 			return nil
 		})
@@ -659,7 +659,7 @@ WHERE id = $1
 
 		var kinds []string
 		for {
-			result, err := s.DeliverNext(ctx, func(_ context.Context, r signal.Receiver, e signal.Event) error {
+			result, err := signal.DeliverNext(ctx, s, func(_ context.Context, r signal.Receiver, e signal.Event) error {
 				assert.Equal(t, "https://example.org", r.Settings.URL)
 				assert.Equal(t, "Infrastructure", e.GroupName)
 
@@ -836,7 +836,7 @@ func TestNotificationContext(t *testing.T) {
 
 		var events []signal.Event
 		for {
-			result, err := s.DeliverNext(ctx, func(_ context.Context, _ signal.Receiver, event signal.Event) error {
+			result, err := signal.DeliverNext(ctx, s, func(_ context.Context, _ signal.Receiver, event signal.Event) error {
 				events = append(events, event)
 				return nil
 			})

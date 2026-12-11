@@ -57,7 +57,7 @@ func TestWarnSlowRuns(t *testing.T) {
 		assert.Nil(t, state.LastPing)
 		var kinds []signal.EventKind
 		for {
-			result, err := s.DeliverNext(ctx, func(_ context.Context, _ signal.Receiver, event signal.Event) error {
+			result, err := signal.DeliverNext(ctx, s, func(_ context.Context, _ signal.Receiver, event signal.Event) error {
 				kinds = append(kinds, event.Kind)
 				return nil
 			})

@@ -46,7 +46,7 @@ ECHO_TEST_DATABASE_URL='postgres://postgres:test@127.0.0.1:5432/postgres?sslmode
   make test-reliability
 ```
 
-With a nonempty `ECHO_TEST_DATABASE_URL`, the target does not invoke Docker or manage the supplied database. The tests create and drop isolated schemas. CI uses this override with its PostgreSQL service. Never point the tests at a production database. Coverage includes delivery contention, ordering, retry recovery, cancellation, muting, concurrent reports and leader election. Deterministic HTTP fixtures simulate slow and fast destinations without relying on an external network service.
+With a nonempty `ECHO_TEST_DATABASE_URL`, the target does not invoke Docker or manage the supplied database. The tests create and drop isolated schemas. CI uses this override with its PostgreSQL service. Never point the tests at a production database. Coverage includes delivery contention, ordering across shared receivers, lease expiry and fencing, interrupted sends, cancellation during network I/O, concurrent reports and leader election. Deterministic HTTP fixtures simulate slow and fast destinations without relying on an external network service.
 
 For an optional signed webhook interoperability test, use [Hookglass](https://github.com/gi8lino/hookglass) with support for the `{method}` and `{request-target}` HMAC placeholders. Echo provides the matching configuration in `test/hookglass.yaml`.
 

@@ -88,7 +88,7 @@ flowchart TB
 
 Schedule deadlines are considered for signals not already alerting; runtime deadlines are considered for every unfinished run with a limit. When there is no pending deadline the timer case is disabled. A committed change wakes the worker so it recalculates its next timer. A worker callback that returns also wakes the leadership listener, allowing it to release the advisory lock without waiting for another notification. A storage error triggers a short backoff before another cycle. Pings and deadline processing use the same signal row lock, so an overdue completion cannot overwrite an already expired execution.
 
-The elected worker wakes on PostgreSQL notifications or deadlines. The configurable delivery pool fans out notifications to independent loops; PostgreSQL leases serialize each receiver while allowing unrelated receivers to progress concurrently. Each lease remains transactional through the external send. Failed notifications are recorded and retried according to the configured budget. A committed failure does not pause unrelated deliveries; only storage or worker errors trigger the worker error backoff. A crash between delivery and its database commit can repeat a notification. The same event/receiver delivery retains its idempotency key.
+The elected worker wakes on PostgreSQL notifications or deadlines. The configurable delivery pool fans out notifications to independent loops; persistent leases serialize unfinished events per signal/receiver pair. The signal worker orchestrates claim, send and acknowledgement. PostgreSQL owns the claim transaction, credential resolution and token-fenced completion. Network sends run outside database transactions. Failed notifications are recorded and retried according to the configured budget; storage errors trigger worker error backoff. Expired leases are recoverable without polling.
 
 ### Notification delivery and retries
 
@@ -98,18 +98,19 @@ flowchart TB
     B -->|No| C["Keep event history without delivery"]
     B -->|Yes| D["Commit event and queue entry together"]
     D --> E["Wake delivery workers"]
-    E --> F["Lease earliest eligible event for a receiver"]
+    E --> F["Claim earliest eligible event for signal/receiver pair"]
     F --> G["Decrypt settings and resolve scoped secrets"]
-    G --> H["Render and send webhook or email"]
-    G -->|"Resolution failed"| I{"Retry budget remaining?"}
-    H -->|"Accepted"| J["Persist delivered outcome"]
-    H -->|"Failed"| I
-    I -->|Yes| K["Persist attempt and next retry deadline"]
-    I -->|No| L["Persist exhausted outcome"]
-    K -->|"Retry due"| F
+    G --> H["Commit lease"]
+    H --> I["Render and send outside transaction, or retain preparation error"]
+    I --> J{"Lease still current at acknowledgement?"}
+    J -->|No| K["Discard stale result"]
+    J -->|Yes| L["Commit outcome and remove or reschedule queue entry"]
+    H -->|Worker interrupted| M["Wait for lease expiry"]
+    M --> F
+    L -->|Retry due| F
 ```
 
-The event and its queued notifications are committed together. Workers process notifications in event order for each receiver, while unrelated receivers can proceed concurrently. Storage failures roll back the attempt transaction; if the external request already succeeded, a retry may repeat it. The stable delivery ID lets webhook consumers deduplicate attempts. See [Operations](operations.md#delivery-policy) for retry settings and [History and availability](history.md) for attempt history.
+The event and its queued notifications are committed together. The claim and acknowledgement use separate short transactions. Workers process events in order for each signal/receiver pair while unrelated pairs can proceed concurrently. An interrupted send or failed acknowledgement can repeat a notification after its lease expires. The stable delivery ID lets webhook consumers deduplicate attempts. See [Operations](operations.md#delivery-policy) for the retry policy and [History and availability](history.md) for attempt history.
 
 ## Web UI
 

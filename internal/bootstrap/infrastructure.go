@@ -53,16 +53,8 @@ func NewInfrastructure(ctx context.Context, cfg cli.Flags, logger *slog.Logger, 
 	sender.SetLogger(logger.With("component", "notification"))
 	sender.SetPublicURL(cfg.Server.PublicURL, cfg.Server.RoutePrefix)
 
-	workers := store.DeliveryWorkerLimit(cfg.DeliveryWorkers)
-	if workers != cfg.DeliveryWorkers {
-		logger.Warn("delivery worker count limited by database pool",
-			"requested", cfg.DeliveryWorkers,
-			"effective", workers,
-		)
-	}
-
 	return &Infrastructure{
-		deliveryWorkers: workers,
+		deliveryWorkers: cfg.DeliveryWorkers,
 		store:           store,
 		icons:           catalog,
 		metrics:         metrics.NewRegistry(cfg.Metrics, version, store.Counts),

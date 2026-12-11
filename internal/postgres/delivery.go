@@ -12,29 +12,16 @@ import (
 	"github.com/containeroo/echo/internal/signal"
 )
 
-// leasedDelivery holds the locked queue row and the immutable data for one attempt.
-type leasedDelivery struct {
-	// eventID identifies the queued event.
-	eventID int64
-	// historyID identifies the retained delivery history.
-	historyID int64
-	// attemptCount counts completed lifetime attempts.
-	attemptCount int
-	// budgetUsed counts completed attempts in the current retry budget.
-	budgetUsed int
-	// receiver contains the destination identity and kind.
-	receiver signal.Receiver
-	// sealed contains the encrypted receiver settings.
-	sealed []byte
-	// event contains the event and its notification context.
-	event signal.Event
-}
+// deliveryLeaseDuration leaves time to acknowledge a bounded send before another worker may reclaim it.
+const deliveryLeaseDuration = 30 * time.Second
 
-// DeliverNext leases and processes one due notification, separating committed failures from storage errors.
-func (s *Store) DeliverNext(ctx context.Context, send func(context.Context, signal.Receiver, signal.Event) error) (signal.DeliveryResult, error) {
-	var result signal.DeliveryResult
+// ClaimDelivery prepares one due delivery and commits its lease before any external send.
+func (s *Store) ClaimDelivery(ctx context.Context) (*signal.DeliveryClaim, error) {
+	var claim *signal.DeliveryClaim
 	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
-		leased, err := leaseDueDelivery(ctx, tx)
+		var sealed []byte
+		var err error
+		claim, sealed, err = loadDueDelivery(ctx, tx)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
@@ -42,35 +29,44 @@ func (s *Store) DeliverNext(ctx context.Context, send func(context.Context, sign
 			return err
 		}
 
-		started := time.Now()
-		result.Attempted = true
-		result.Failure = s.deliverReceiver(ctx, tx, leased.receiver, leased.sealed, leased.event, send)
-		result.Diagnostic = deliveryDiagnostic(result.Failure)
-		result.DeliveryID = leased.event.DeliveryID
-		result.ReceiverID = leased.receiver.ID
-		result.SignalID = leased.event.SignalID
-		result.Attempt = leased.attemptCount + 1
+		claim.StartedAt = time.Now()
+		s.prepareDelivery(ctx, tx, claim, sealed)
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 
-		// Persist failed sends too, so retry admission and history commit together.
-		result.Status, err = s.finishDelivery(ctx, tx, leased, started, result.Failure, result.Diagnostic)
+		// Measure the send budget before acquiring the lease so a slow commit cannot extend it.
+		claim.SendDeadline = time.Now().Add(signal.DeliveryAttemptTimeout)
+		err = tx.QueryRow(ctx, `
+UPDATE deliveries d
+SET lease_token = gen_random_uuid(),
+    lease_expires_at = clock_timestamp() + make_interval(secs => $3)
+FROM signal_events e
+WHERE d.event_id = $1 AND d.receiver_id = $2 AND e.id = d.event_id
+  AND `+firstForAssignment+`
+  AND `+assignmentDeadline+` <= clock_timestamp()
+RETURNING d.lease_token::text
+`, claim.EventID, claim.Receiver.ID, deliveryLeaseDuration.Seconds()).Scan(&claim.Token)
+		// A manual retry may have inserted an older event before the signal lock was acquired.
+		if errors.Is(err, pgx.ErrNoRows) {
+			claim = nil
+			return nil
+		}
 		return err
 	})
 	if err != nil {
-		return signal.DeliveryResult{}, err
+		return nil, err
 	}
-
-	return result, nil
+	return claim, nil
 }
 
-// leaseDueDelivery locks one eligible queue row and its receiver until the attempt transaction ends.
-func leaseDueDelivery(ctx context.Context, tx pgx.Tx) (leasedDelivery, error) {
-	var leased leasedDelivery
+// loadDueDelivery locks the queue row and protects its signal and receiver during preparation.
+func loadDueDelivery(ctx context.Context, tx pgx.Tx) (*signal.DeliveryClaim, []byte, error) {
+	var claim signal.DeliveryClaim
+	var sealed []byte
 	err := tx.QueryRow(ctx, `
 SELECT
     d.event_id,
-    h.id,
-    h.attempts,
-    h.budget_used,
     r.id,
     r.kind,
     r.encrypted_settings,
@@ -103,103 +99,160 @@ SELECT
         )
     END
 FROM deliveries d
-JOIN notification_deliveries h ON h.event_id = d.event_id AND h.receiver_id = d.receiver_id
 JOIN receivers r ON r.id = d.receiver_id
 JOIN signal_events e ON e.id = d.event_id
 JOIN signals m ON m.id = e.signal_id
 JOIN groups g ON g.id = m.group_id
-WHERE d.next_attempt <= now()
-  AND
-`+firstForReceiver+`
+WHERE `+assignmentDeadline+` <= now()
+  AND `+firstForAssignment+`
 ORDER BY d.event_id
 LIMIT 1
 FOR UPDATE OF d SKIP LOCKED
-FOR SHARE OF r SKIP LOCKED
+FOR SHARE OF r, m SKIP LOCKED
 `).Scan(
-		&leased.eventID,
-		&leased.historyID,
-		&leased.attemptCount,
-		&leased.budgetUsed,
-		&leased.receiver.ID,
-		&leased.receiver.Kind,
-		&leased.sealed,
-		&leased.receiver.GroupID,
-		&leased.event.SignalID,
-		&leased.event.Kind,
-		&leased.event.At,
-		&leased.event.Title,
-		&leased.event.Description,
-		&leased.event.Labels,
-		(*int64)(&leased.event.LateAfter),
-		(*int64)(&leased.event.GracePeriod),
-		&leased.event.Cron,
-		&leased.event.Timezone,
-		&leased.event.GroupName,
-		&leased.event.GroupID,
-		&leased.event.Reason,
-		&leased.event.FailureMessage,
-		&leased.event.ExecutionSummary,
-		&leased.event.OutageStart,
-		&leased.event.NextExpected,
-		&leased.event.LastPing,
+		&claim.EventID,
+		&claim.Receiver.ID,
+		&claim.Receiver.Kind,
+		&sealed,
+		&claim.Receiver.GroupID,
+		&claim.Event.SignalID,
+		&claim.Event.Kind,
+		&claim.Event.At,
+		&claim.Event.Title,
+		&claim.Event.Description,
+		&claim.Event.Labels,
+		(*int64)(&claim.Event.LateAfter),
+		(*int64)(&claim.Event.GracePeriod),
+		&claim.Event.Cron,
+		&claim.Event.Timezone,
+		&claim.Event.GroupName,
+		&claim.Event.GroupID,
+		&claim.Event.Reason,
+		&claim.Event.FailureMessage,
+		&claim.Event.ExecutionSummary,
+		&claim.Event.OutageStart,
+		&claim.Event.NextExpected,
+		&claim.Event.LastPing,
 	)
 	if err != nil {
-		return leasedDelivery{}, err
+		return nil, nil, err
 	}
 
-	leased.event.DeliveryID = strconv.FormatInt(leased.eventID, 10) + "-" + leased.receiver.ID
-	if leased.event.LastPing != nil {
-		leased.event.Since = max(0, leased.event.At.Sub(*leased.event.LastPing))
+	claim.Event.DeliveryID = strconv.FormatInt(claim.EventID, 10) + "-" + claim.Receiver.ID
+	if claim.Event.LastPing != nil {
+		claim.Event.Since = max(0, claim.Event.At.Sub(*claim.Event.LastPing))
 	}
-	if leased.event.OutageStart != nil {
-		leased.event.Downtime = max(0, leased.event.At.Sub(*leased.event.OutageStart))
+	if claim.Event.OutageStart != nil {
+		claim.Event.Downtime = max(0, claim.Event.At.Sub(*claim.Event.OutageStart))
 	}
 
-	return leased, nil
+	return &claim, sealed, nil
 }
 
-// deliverReceiver opens the receiver, resolves credentials and sends with safe error handling.
-func (s *Store) deliverReceiver(
-	ctx context.Context,
-	tx pgx.Tx,
-	r signal.Receiver,
-	sealed []byte,
-	e signal.Event,
-	send func(context.Context, signal.Receiver, signal.Event) error,
-) error {
-	if err := s.openReceiver(&r, sealed); err != nil {
-		return err
+// prepareDelivery decrypts and resolves receiver settings while their scope is protected by the claim transaction.
+func (s *Store) prepareDelivery(ctx context.Context, tx pgx.Tx, claim *signal.DeliveryClaim, sealed []byte) {
+	if err := s.openReceiver(&claim.Receiver, sealed); err != nil {
+		claim.PreparationError = err
+		return
 	}
 
-	r, usedSecrets, err := s.resolveReceiverSecrets(ctx, tx, r)
-	if err != nil {
-		return err
+	resolved, usedSecrets, err := s.resolveReceiverSecrets(ctx, tx, claim.Receiver)
+	claim.PreparationError = err
+	claim.UsedSecrets = usedSecrets
+	if err == nil {
+		claim.Receiver = resolved
 	}
-
-	err = send(ctx, r, e)
-	if mustRedactDeliveryError(err, usedSecrets) {
-		return errors.New("receiver delivery failed")
-	}
-	return err
 }
 
-// firstForReceiver serializes deliveries in event order for each receiver.
-const firstForReceiver = `
+// firstForAssignment prevents a later event from overtaking an unfinished event for the same signal and receiver.
+const firstForAssignment = `
 NOT EXISTS (
     SELECT 1
     FROM deliveries older
+    JOIN signal_events previous ON previous.id = older.event_id
     WHERE older.receiver_id = d.receiver_id
+      AND previous.signal_id = e.signal_id
       AND older.event_id < d.event_id
 )
 `
 
-// NextDeliveryDeadline considers only the first pending event for each receiver.
+// assignmentDeadline includes active leases for the pair, even when an older event was manually requeued.
+const assignmentDeadline = `greatest(d.next_attempt, (
+    SELECT max(active.lease_expires_at)
+    FROM deliveries active
+    JOIN signal_events leased ON leased.id = active.event_id
+    WHERE active.receiver_id = d.receiver_id AND leased.signal_id = e.signal_id
+))`
+
+// NextDeliveryDeadline includes lease expiration so abandoned work becomes eligible without polling.
 func (s *Store) NextDeliveryDeadline(ctx context.Context) (time.Time, error) {
 	return s.nextDeadline(ctx, `
-SELECT min(next_attempt)
+SELECT min(`+assignmentDeadline+`)
 FROM deliveries d
+JOIN signal_events e ON e.id = d.event_id
 WHERE
-`+firstForReceiver)
+`+firstForAssignment)
+}
+
+// deliveryCompletion contains the persisted counters protected by the queue row lock.
+type deliveryCompletion struct {
+	// historyID identifies the retained delivery history.
+	historyID int64
+	// attemptCount counts completed lifetime attempts.
+	attemptCount int
+	// budgetUsed counts completed attempts in the current retry budget.
+	budgetUsed int
+}
+
+// CompleteDelivery acknowledges only a current lease; cancellation or reclamation makes stale results harmless.
+func (s *Store) CompleteDelivery(ctx context.Context, claim *signal.DeliveryClaim, failure error) (signal.DeliveryResult, error) {
+	if claim.PreparationError == nil && mustRedactDeliveryError(failure, claim.UsedSecrets) {
+		failure = errors.New("receiver delivery failed")
+	}
+	var result signal.DeliveryResult
+	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		completion, err := lockDeliveryCompletion(ctx, tx, claim)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+
+		result = signal.DeliveryResult{
+			Attempted:  true,
+			Failure:    failure,
+			Diagnostic: deliveryDiagnostic(failure),
+			DeliveryID: claim.Event.DeliveryID,
+			ReceiverID: claim.Receiver.ID,
+			SignalID:   claim.Event.SignalID,
+			Attempt:    completion.attemptCount + 1,
+		}
+		result.Status, err = s.finishDelivery(ctx, tx, claim, completion, failure, result.Diagnostic)
+		return err
+	})
+	if err != nil {
+		return signal.DeliveryResult{}, err
+	}
+	return result, nil
+}
+
+// lockDeliveryCompletion fences expired, cancelled and replaced leases before modifying history.
+func lockDeliveryCompletion(ctx context.Context, tx pgx.Tx, claim *signal.DeliveryClaim) (deliveryCompletion, error) {
+	var completion deliveryCompletion
+	err := tx.QueryRow(ctx, `
+SELECT h.id, h.attempts, h.budget_used
+FROM deliveries d
+JOIN notification_deliveries h ON h.event_id = d.event_id AND h.receiver_id = d.receiver_id
+WHERE d.event_id = $1 AND d.receiver_id = $2
+  AND d.lease_token = $3::text::uuid AND d.lease_expires_at > clock_timestamp()
+FOR UPDATE OF d
+`, claim.EventID, claim.Receiver.ID, claim.Token).Scan(
+		&completion.historyID,
+		&completion.attemptCount,
+		&completion.budgetUsed,
+	)
+	return completion, err
 }
 
 // isHTTPDeliveryError recognizes errors that contain only the HTTP status code.
@@ -236,9 +289,9 @@ func deliveryOutcome(policy signal.RetryPolicy, used int, now time.Time, failure
 }
 
 // finishDelivery records the completed attempt and updates the queue atomically.
-func (s *Store) finishDelivery(ctx context.Context, tx pgx.Tx, leased leasedDelivery, started time.Time, failure error, diagnostic string) (signal.DeliveryStatus, error) {
-	number := leased.attemptCount + 1
-	used := leased.budgetUsed + 1
+func (s *Store) finishDelivery(ctx context.Context, tx pgx.Tx, claim *signal.DeliveryClaim, completion deliveryCompletion, failure error, diagnostic string) (signal.DeliveryStatus, error) {
+	number := completion.attemptCount + 1
+	used := completion.budgetUsed + 1
 	now := time.Now()
 	outcome, next, finished := deliveryOutcome(s.retryPolicy, used, now, failure)
 	_, err := tx.Exec(ctx, `
@@ -253,10 +306,10 @@ INSERT INTO delivery_attempts (
 )
 VALUES ($1, $2, $3, $4, $5, $6, $7)
 `,
-		leased.historyID,
+		completion.historyID,
 		number,
 		now,
-		now.Sub(started).Milliseconds(),
+		max(0, now.Sub(claim.StartedAt).Milliseconds()),
 		outcome,
 		diagnostic,
 		next,
@@ -274,7 +327,7 @@ SET status = $2,
     last_error = $7
 WHERE id = $1
 `,
-		leased.historyID,
+		completion.historyID,
 		outcome,
 		now,
 		finished,
@@ -288,15 +341,15 @@ WHERE id = $1
 	if next != nil {
 		_, err = tx.Exec(ctx, `
 UPDATE deliveries
-SET next_attempt = $3
+SET next_attempt = $3, lease_token = NULL, lease_expires_at = NULL
 WHERE event_id = $1 AND receiver_id = $2
-`, leased.eventID, leased.receiver.ID, next)
+`, claim.EventID, claim.Receiver.ID, next)
 		return outcome, err
 	}
 	_, err = tx.Exec(ctx, `
 DELETE FROM deliveries
 WHERE event_id = $1 AND receiver_id = $2
-`, leased.eventID, leased.receiver.ID)
+`, claim.EventID, claim.Receiver.ID)
 	return outcome, err
 }
 

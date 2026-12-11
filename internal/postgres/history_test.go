@@ -62,7 +62,7 @@ func TestOperationalHistory(t *testing.T) {
 			_, err := s.db.Exec(ctx, `UPDATE deliveries SET next_attempt = now() - interval '1 second'`)
 			require.NoError(t, err)
 
-			result, err := s.DeliverNext(ctx, func(context.Context, signal.Receiver, signal.Event) error {
+			result, err := signal.DeliverNext(ctx, s, func(context.Context, signal.Receiver, signal.Event) error {
 				return &signal.HTTPDeliveryError{StatusCode: 503}
 			})
 			require.NoError(t, err)
@@ -86,7 +86,7 @@ func TestOperationalHistory(t *testing.T) {
 		require.NoError(t, s.RetryDelivery(ctx, d.ID))
 		assert.ErrorIs(t, s.RetryDelivery(ctx, d.ID), signal.ErrRetryUnavailable)
 
-		result, err := s.DeliverNext(ctx, func(context.Context, signal.Receiver, signal.Event) error {
+		result, err := signal.DeliverNext(ctx, s, func(context.Context, signal.Receiver, signal.Event) error {
 			return nil
 		})
 		require.NoError(t, err)

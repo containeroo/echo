@@ -64,7 +64,7 @@ WHERE signal_id = $1 AND receiver_id = $2
 
 // cancelInactiveDeliveries removes queued work for muted or detached destinations, preserving its history.
 func cancelInactiveDeliveries(ctx context.Context, tx pgx.Tx, id string) error {
-	// A leased delivery may finish before deletion acquires its row lock.
+	// Removing the queue row also invalidates any outstanding delivery claim.
 	_, err := tx.Exec(ctx, `
 DELETE FROM deliveries d
 USING signal_events e

@@ -26,14 +26,18 @@ type deliveryQueueFixture struct {
 	calls     int
 }
 
-func (f *deliveryQueueFixture) DeliverNext(context.Context, func(context.Context, Receiver, Event) error) (DeliveryResult, error) {
+func (f *deliveryQueueFixture) ClaimDelivery(context.Context) (*DeliveryClaim, error) {
 	f.calls++
 	if f.failure != nil {
-		return DeliveryResult{}, f.failure
+		return nil, f.failure
 	}
 	if len(f.remaining) == 0 {
-		return DeliveryResult{}, nil
+		return nil, nil
 	}
+	return &DeliveryClaim{SendDeadline: time.Now().Add(DeliveryAttemptTimeout)}, nil
+}
+
+func (f *deliveryQueueFixture) CompleteDelivery(context.Context, *DeliveryClaim, error) (DeliveryResult, error) {
 	result := f.remaining[0]
 	f.remaining = f.remaining[1:]
 	return result, nil
@@ -58,7 +62,7 @@ func TestDeliveryCycle(t *testing.T) {
 			deadline: time.Now().Add(time.Hour),
 		}
 
-		deadline, err := deliveryCycle(t.Context(), q, nil, logger)
+		deadline, err := deliveryCycle(t.Context(), q, func(context.Context, Receiver, Event) error { return nil }, logger)
 		require.NoError(t, err)
 		assert.Equal(t, q.deadline, deadline)
 		assert.Equal(t, 3, q.calls)
@@ -70,7 +74,7 @@ func TestDeliveryCycle(t *testing.T) {
 
 		q := &deliveryQueueFixture{failure: errors.New("storage failed")}
 
-		deadline, err := deliveryCycle(t.Context(), q, nil, logger)
+		deadline, err := deliveryCycle(t.Context(), q, func(context.Context, Receiver, Event) error { return nil }, logger)
 		require.ErrorIs(t, err, q.failure)
 		assert.True(t, deadline.IsZero())
 		assert.Equal(t, 1, q.calls)
@@ -148,9 +152,9 @@ type idleWorkerQueue struct {
 	calls atomic.Int32
 }
 
-func (q *idleWorkerQueue) DeliverNext(context.Context, func(context.Context, Receiver, Event) error) (DeliveryResult, error) {
+func (q *idleWorkerQueue) ClaimDelivery(context.Context) (*DeliveryClaim, error) {
 	q.calls.Add(1)
-	return DeliveryResult{}, nil
+	return nil, nil
 }
 
 func (q *idleWorkerQueue) NextDeliveryDeadline(context.Context) (time.Time, error) {
@@ -206,7 +210,7 @@ func TestWorkerDiagnostics(t *testing.T) {
 			Status:     DeliveryRetrying,
 		}},
 	}
-	_, err := deliveryCycle(t.Context(), q, nil, logger)
+	_, err := deliveryCycle(t.Context(), q, func(context.Context, Receiver, Event) error { return nil }, logger)
 	require.NoError(t, err)
 	assert.Contains(t, output.String(), "event-receiver")
 	assert.Contains(t, output.String(), "attempt=2")
@@ -314,9 +318,9 @@ func (f *leaderQueueFixture) NextSignalDeadline(context.Context) (time.Time, err
 	return time.Time{}, nil
 }
 
-func (f *leaderQueueFixture) DeliverNext(context.Context, func(context.Context, Receiver, Event) error) (DeliveryResult, error) {
+func (f *leaderQueueFixture) ClaimDelivery(context.Context) (*DeliveryClaim, error) {
 	f.deliveries.Add(1)
-	return DeliveryResult{}, nil
+	return nil, nil
 }
 
 func (f *leaderQueueFixture) NextDeliveryDeadline(context.Context) (time.Time, error) {

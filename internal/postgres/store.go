@@ -136,10 +136,3 @@ func (s *Store) PingDatabase(ctx context.Context) error { return s.db.Ping(ctx) 
 
 // Close releases database connections.
 func (s *Store) Close() { s.db.Close() }
-
-// DeliveryWorkerLimit reserves pooled connections for scheduling and HTTP operations where possible.
-func (s *Store) DeliveryWorkerLimit(requested int) int {
-	// Reserve two connections where possible without reducing positive worker counts to zero.
-	available := max(1, int(s.db.Config().MaxConns)-2)
-	return min(requested, available)
-}

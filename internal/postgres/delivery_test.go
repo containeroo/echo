@@ -79,7 +79,7 @@ func TestUnavailableSecretDeliveryExhaustsBudget(t *testing.T) {
 		_, err := s.db.Exec(ctx, `UPDATE deliveries SET next_attempt = now() - interval '1 second'`)
 		require.NoError(t, err)
 
-		result, err := s.DeliverNext(ctx, func(context.Context, signal.Receiver, signal.Event) error {
+		result, err := signal.DeliverNext(ctx, s, func(context.Context, signal.Receiver, signal.Event) error {
 			called = true
 			return nil
 		})
