@@ -31,15 +31,18 @@ export function initSignalDetail(): void {
   let stopped = false;
   let controller: AbortController | undefined;
 
-  // Refresh only marked sections from the authorized server-rendered page.
-  async function refresh(): Promise<void> {
-    if (
-      pending ||
+  // Keep an in-flight response from replacing sections after the editor opens.
+  function refreshBlocked(): boolean {
+    return (
       stopped ||
       document.hidden ||
-      document.querySelector("#signal-editor[open]")
-    )
-      return;
+      document.querySelector("#signal-editor[open]") !== null
+    );
+  }
+
+  // Refresh only marked sections from the authorized server-rendered page.
+  async function refresh(): Promise<void> {
+    if (pending || refreshBlocked()) return;
     pending = true;
     controller = new AbortController();
     const url = new URL(window.location.href);
@@ -52,7 +55,7 @@ export function initSignalDetail(): void {
         cache: "no-store",
         signal: controller.signal,
       });
-      if (stopped) return;
+      if (refreshBlocked()) return;
       if (response.redirected) {
         window.location.assign(response.url);
         return;
@@ -62,7 +65,7 @@ export function initSignalDetail(): void {
         await response.text(),
         "text/html",
       );
-      if (stopped) return;
+      if (refreshBlocked()) return;
       if (!html.querySelector("[data-signal-detail]"))
         throw new Error("Signal details missing");
       for (const current of document.querySelectorAll<HTMLElement>(
