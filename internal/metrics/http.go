@@ -49,9 +49,9 @@ type statusWriter struct {
 // Unwrap returns the underlying writer to http.ResponseController.
 func (w *statusWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
-// WriteHeader records the first non-informational response status.
+// WriteHeader records the final status, including a protocol switch that ends HTTP handling.
 func (w *statusWriter) WriteHeader(status int) {
-	if status >= http.StatusOK && w.status == 0 {
+	if w.status == 0 && (status >= http.StatusOK || status == http.StatusSwitchingProtocols) {
 		w.status = status
 	}
 

@@ -47,6 +47,16 @@ func TestInstrumentHTTP(t *testing.T) {
 		assert.NotContains(t, output, "private-")
 	})
 
+	t.Run("records switching protocols as final", func(t *testing.T) {
+		t.Parallel()
+		r := NewRegistry(true, "test", nil)
+		handler := r.InstrumentHTTP(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusSwitchingProtocols)
+		}))
+		handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil))
+		assert.Contains(t, scrape(t, r), `echo_http_requests_total{code="101",method="GET",route="unmatched"} 1`)
+	})
+
 	t.Run("unmatched requests and arbitrary methods have bounded labels", func(t *testing.T) {
 		t.Parallel()
 
