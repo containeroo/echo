@@ -22,7 +22,11 @@ type Workload struct {
 	Warmup time.Duration `json:"warmup_ns"`
 	// DatabaseConnections is the total configured application pool budget, or zero if unspecified.
 	DatabaseConnections int `json:"database_connections"`
-	// HistoryPerSignal records the pre-seeded execution population per signal.
+	// PingHistoryLimit records the enabled count-based maintenance policy.
+	PingHistoryLimit int `json:"ping_history_limit,omitempty"`
+	// HistoryModel identifies the history storage model; old reports omit it.
+	HistoryModel string `json:"history_model,omitempty"`
+	// HistoryPerSignal records the pre-seeded ordinary ping population per signal.
 	HistoryPerSignal int `json:"history_per_signal,omitempty"`
 	// AnalyzeAfterWarmup indicates whether fixture statistics were refreshed before measurement.
 	AnalyzeAfterWarmup bool `json:"analyze_after_warmup,omitempty"`
@@ -80,6 +84,8 @@ type Report struct {
 	LatencyMillis map[string]float64 `json:"latency_ms"`
 	// Counters stores measured counter and histogram sum/count deltas.
 	Counters map[string]float64 `json:"counter_deltas"`
+	// PingHistory records retained and pruned ping counts across measurement.
+	PingHistory *PingHistoryChange `json:"ping_history,omitempty"`
 	// Storage measures physical database allocation and WAL insertion growth.
 	Storage *StorageGrowth `json:"storage,omitempty"`
 	// Postgres contains measured PostgreSQL WAL, checkpoint and relation diagnostics.
@@ -92,6 +98,25 @@ type Report struct {
 	ReplicaAcknowledgements []int64 `json:"replica_acknowledgements,omitempty"`
 	// Resources holds sampled Docker resource usage by container role.
 	Resources map[string]ResourceUsage `json:"resources,omitempty"`
+}
+
+// PingHistoryCounts describes ordinary activity retained or removed by maintenance.
+type PingHistoryCounts struct {
+	// Retained counts physical ordinary ping events visible at the snapshot.
+	Retained int64 `json:"retained"`
+	// Pruned counts events removed by maintenance since schema upgrade.
+	Pruned int64 `json:"pruned"`
+}
+
+// Total returns the number of recorded pings accounted for by both counts.
+func (c PingHistoryCounts) Total() int64 { return c.Retained + c.Pruned }
+
+// PingHistoryChange records the storage population at both measurement boundaries.
+type PingHistoryChange struct {
+	// Before excludes the measured workload.
+	Before PingHistoryCounts `json:"before"`
+	// After includes the measured workload and any concurrent pruning.
+	After PingHistoryCounts `json:"after"`
 }
 
 // StorageGrowth records the database size change and WAL insertion bytes across the measured phase.

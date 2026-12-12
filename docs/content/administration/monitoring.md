@@ -109,3 +109,15 @@ The example PrometheusRule alerts on queue age above five minutes for one minute
 Enable structured application request logs with `--access-log` or `ECHO__ACCESS_LOG=true`. Local development (`make run` and `make serve`) enables access logging automatically. Production access logging is opt-in.
 
 Each completed application request emits `event=request_complete` with its HTTP method, application-relative path, response status, duration, and error reference when present. Query strings, request bodies, cookies and authorization headers are not included. Management requests (`/healthz`, `/readyz`, `/metrics`) do not emit access logs. Ping paths include their UUID or custom alias; treat access logs as sensitive and restrict access to them, particularly for signals without bearer authentication.
+
+## Maintenance
+
+| Metric | Type | Meaning / labels |
+| --- | --- | --- |
+| `echo_maintenance_cycles_total` | Counter | Due passes by `outcome` (`success`, `deferred`, `error`) |
+| `echo_maintenance_cycle_duration_seconds` | Histogram | Pass duration, including yields and final status persistence |
+| `echo_maintenance_batches_total` | Counter | Batch attempts by `category` and `outcome` |
+| `echo_maintenance_batch_duration_seconds` | Histogram | Batch selection, deletion and commit duration by `category` |
+| `echo_maintenance_deleted_rows_total` | Counter | Committed primary deletions by `category` |
+
+Categories are `deliveries`, `events` (age-based), `runs`, `pauses`, `sessions` and `pings` (count-based). Only maintenance-role processes register these collectors. Batch durations exclude deliberate inter-batch yields; cycle durations exclude connection setup and election. Deferred passes include unfinished work; deferred batches indicate transient SQL contention or deadlines. Busy standbys and no-op schedule checks are not counted as passes. Metrics reset when a process restarts; the persisted `pruned_ping_events` counter is authoritative for benchmark accounting. The `events` category may include ordinary ping deletions due to age as well as other event kinds.

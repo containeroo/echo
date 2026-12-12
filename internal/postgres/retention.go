@@ -5,11 +5,16 @@ import (
 	"errors"
 	"time"
 
+	"github.com/containeroo/echo/internal/maintenance"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // retentionBatchSize limits the number of primary records changed in one pruning transaction.
 const retentionBatchSize = 1000
+
+// pingRetentionBatchSize limits high-volume ordinary ping deletions independently of lifecycle history.
+const pingRetentionBatchSize = 4000
 
 // pingRetentionSignalsPerBatch bounds each scan of signal retention boundaries.
 const pingRetentionSignalsPerBatch = 100
@@ -20,10 +25,10 @@ WITH candidates AS (
     SELECT id FROM signal_runs
     WHERE finished_at < $1 AND finished_at >= coalesce($3::timestamptz, '-infinity')
       AND (finished_at, id) > (coalesce($3::timestamptz, '-infinity'), $4::bigint)
-    ORDER BY finished_at, id LIMIT $2 FOR UPDATE
+    ORDER BY finished_at, id LIMIT $2 FOR UPDATE SKIP LOCKED
 ), removed AS (
     DELETE FROM signal_runs r USING candidates c WHERE r.id = c.id
-    RETURNING r.finished_at AS at, r.id
+    RETURNING r.finished_at AS at, r.id, false AS ping
 )
 `
 
@@ -33,10 +38,10 @@ WITH candidates AS (
     SELECT id FROM signal_pauses
     WHERE ended_at < $1 AND ended_at >= coalesce($3::timestamptz, '-infinity')
       AND (ended_at, id) > (coalesce($3::timestamptz, '-infinity'), $4::bigint)
-    ORDER BY ended_at, id LIMIT $2 FOR UPDATE
+    ORDER BY ended_at, id LIMIT $2 FOR UPDATE SKIP LOCKED
 ), removed AS (
     DELETE FROM signal_pauses p USING candidates c WHERE p.id = c.id
-    RETURNING p.ended_at AS at, p.id
+    RETURNING p.ended_at AS at, p.id, false AS ping
 )
 `
 
@@ -47,10 +52,10 @@ WITH candidates AS (
     WHERE finished_at < $1 AND status IN ('delivered', 'exhausted', 'cancelled')
       AND finished_at >= coalesce($3::timestamptz, '-infinity')
       AND (finished_at, id) > (coalesce($3::timestamptz, '-infinity'), $4::bigint)
-    ORDER BY finished_at, id LIMIT $2 FOR UPDATE
+    ORDER BY finished_at, id LIMIT $2 FOR UPDATE SKIP LOCKED
 ), removed AS (
     DELETE FROM notification_deliveries d USING candidates c WHERE d.id = c.id
-    RETURNING d.finished_at AS at, d.id
+    RETURNING d.finished_at AS at, d.id, false AS ping
 )
 `
 
@@ -62,22 +67,22 @@ WITH candidates AS (
       AND (e.occurred_at, e.id) > (coalesce($3::timestamptz, '-infinity'), $4::bigint)
       AND NOT EXISTS (SELECT 1 FROM notification_deliveries d WHERE d.event_id = e.id)
       AND NOT EXISTS (SELECT 1 FROM deliveries d WHERE d.event_id = e.id)
-    ORDER BY e.occurred_at, e.id LIMIT $2 FOR UPDATE OF e
+    ORDER BY e.occurred_at, e.id LIMIT $2 FOR UPDATE OF e SKIP LOCKED
 ), removed AS (
     DELETE FROM signal_events e USING candidates c WHERE e.id = c.id
-    RETURNING e.occurred_at AS at, e.id
+    RETURNING e.occurred_at AS at, e.id, e.kind = 'ping' AS ping
 )
 `
 
 // pruneBatchResultSQL returns the count and last key from a bounded delete without transferring every row.
 const pruneBatchResultSQL = `
-SELECT count(*) OVER (), at, id FROM removed ORDER BY at DESC, id DESC LIMIT 1
+SELECT count(*) OVER (), count(*) FILTER (WHERE ping) OVER (), at, id FROM removed ORDER BY at DESC, id DESC LIMIT 1
 `
 
 // countPrunedEventsSQL records committed event deletion progress.
 const countPrunedEventsSQL = `
 UPDATE maintenance_status
-SET deleted_events = deleted_events + $1
+SET deleted_events = deleted_events + $1, pruned_ping_events = pruned_ping_events + $2
 WHERE singleton
 `
 
@@ -96,133 +101,197 @@ type retentionCursor struct {
 	id int64
 }
 
-// pruneHistory advances availability coverage before pruning history in independently committed batches.
-func (s *Store) pruneHistory(ctx context.Context, conn *pgx.Conn, now time.Time) error {
+// retentionWorkBudget limits cooperative work before yielding to the next scheduled pass.
+const retentionWorkBudget = 10 * time.Second
+
+// retentionBatchDelay gives foreground traffic time between independently committed deletes.
+const retentionBatchDelay = 2 * time.Millisecond
+
+// retentionStep performs one bounded batch and reports whether its category has more work.
+type retentionStep func() (bool, error)
+
+// pruneHistory advances availability coverage and rotates between independent retention categories.
+func (s *Store) pruneHistory(ctx context.Context, conn *pgx.Conn, now time.Time) (bool, error) {
 	cutoff := now.Add(-s.maintenancePolicy.HistoryRetention)
-	if err := advanceHistoryCoverage(ctx, conn, cutoff); err != nil {
-		return err
+	// A global monotonic floor avoids updating and locking every signal on each pass.
+	if _, err := conn.Exec(ctx, `
+UPDATE maintenance_status
+SET history_floor = greatest(history_floor, $1)
+WHERE singleton
+`, cutoff); err != nil {
+		return false, err
 	}
-	if err := pruneHistoryBatches(ctx, conn, cutoff, pruneRunsSQL, ""); err != nil {
-		return err
-	}
-	if err := pruneHistoryBatches(ctx, conn, cutoff, prunePausesSQL, ""); err != nil {
-		return err
-	}
-	if err := pruneHistoryBatches(ctx, conn, now.Add(-s.maintenancePolicy.NotificationRetention), pruneDeliveriesSQL, countPrunedDeliveriesSQL); err != nil {
-		return err
-	}
-	if err := pruneHistoryBatches(ctx, conn, cutoff, pruneEventsSQL, countPrunedEventsSQL); err != nil {
-		return err
+	steps := []retentionStep{
+		s.historyStep(ctx, conn, now.Add(-s.maintenancePolicy.NotificationRetention), pruneDeliveriesSQL, countPrunedDeliveriesSQL, maintenance.Deliveries),
+		s.historyStep(ctx, conn, cutoff, pruneEventsSQL, countPrunedEventsSQL, maintenance.Events),
+		s.historyStep(ctx, conn, cutoff, pruneRunsSQL, "", maintenance.Runs),
+		s.historyStep(ctx, conn, cutoff, prunePausesSQL, "", maintenance.Pauses),
+		s.sessionHistoryStep(ctx, conn, now.UnixNano()),
 	}
 	if s.maintenancePolicy.PingHistoryLimit > 0 {
-		if err := prunePingHistory(ctx, conn, s.maintenancePolicy.PingHistoryLimit); err != nil {
-			return err
-		}
+		steps = append(steps, s.pingHistoryStep(ctx, conn, s.maintenancePolicy.PingHistoryLimit))
 	}
-	return pruneSessions(ctx, conn, now.UnixNano())
+	return runRetentionSteps(ctx, steps, now.Add(retentionWorkBudget))
 }
 
-// prunePingHistory advances through signals and commits bounded deletions independently.
-func prunePingHistory(ctx context.Context, conn *pgx.Conn, limit int) error {
-	var after string
-	for {
-		var count int64
-		var next *string
-		err := pgx.BeginFunc(ctx, conn, func(tx pgx.Tx) error {
-			if err := tx.QueryRow(ctx, `
+// runRetentionSteps yields between batches and gives every category a turn before repeating.
+func runRetentionSteps(ctx context.Context, steps []retentionStep, deadline time.Time) (bool, error) {
+	// Even when the first round exceeds the budget, every category gets one turn.
+	firstRound := len(steps)
+	var deferred bool
+	var failures error
+	for len(steps) > 0 {
+		if err := ctx.Err(); err != nil {
+			return true, errors.Join(failures, err)
+		}
+		if firstRound <= 0 && time.Now().After(deadline) {
+			return true, failures
+		}
+		step := steps[0]
+		steps = steps[1:]
+		firstRound--
+		more, err := step()
+		if err != nil {
+			deferred = true
+			failures = errors.Join(failures, retentionFailure(err))
+		}
+		if err == nil && more {
+			steps = append(steps, step)
+		}
+		if !waitRetentionBatch(ctx) {
+			return true, errors.Join(failures, ctx.Err())
+		}
+	}
+	return deferred, failures
+}
+
+// retentionFailure leaves transient contention for a later pass without marking cleanup failed.
+func retentionFailure(err error) error {
+	if retentionContended(err) {
+		return nil
+	}
+	return err
+}
+
+// retentionContended recognizes short database lock and statement deadlines as deferred work.
+func retentionContended(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && (pgErr.Code == "55P03" || pgErr.Code == "57014" || pgErr.Code == "40P01")
+}
+
+// waitRetentionBatch allows cancellation during the maintenance throttle interval.
+func waitRetentionBatch(ctx context.Context) bool {
+	timer := time.NewTimer(retentionBatchDelay)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return false
+	case <-timer.C:
+		return true
+	}
+}
+
+// historyStep keeps a chronological cursor for this pass and revisits skipped rows next pass.
+func (s *Store) historyStep(ctx context.Context, conn *pgx.Conn, cutoff time.Time, query, counter string, category maintenance.Category) retentionStep {
+	var cursor retentionCursor
+	return func() (bool, error) {
+		started := time.Now()
+		count, next, err := pruneHistoryBatch(ctx, conn, cutoff, query, counter, cursor)
+		s.observeRetentionBatch(category, started, count, err)
+		if err == nil && count > 0 {
+			cursor = next
+		}
+		return count > 0, err
+	}
+}
+
+// pingHistoryStep visits one signal page at a time and persists progress across worker restarts.
+func (s *Store) pingHistoryStep(ctx context.Context, conn *pgx.Conn, limit int) retentionStep {
+	var deleted bool
+	return func() (bool, error) {
+		started := time.Now()
+		count, end, err := prunePingHistoryBatch(ctx, conn, limit)
+		s.observeRetentionBatch(maintenance.Pings, started, count, err)
+		deleted = deleted || count > 0
+		// Finish the sweep before starting another. Remaining excess is visited on the next pass.
+		if end && deleted && err == nil {
+			deleted = false
+			return true, nil
+		}
+		return !end, err
+	}
+}
+
+// prunePingHistoryBatch commits bounded deletions and advances the durable page cursor.
+func prunePingHistoryBatch(ctx context.Context, conn *pgx.Conn, limit int) (int64, bool, error) {
+	var count int64
+	var next *string
+	err := pgx.BeginFunc(ctx, conn, func(tx pgx.Tx) error {
+		// Compute the latest pending cron event per signal once, rather than checking every candidate ping.
+		return tx.QueryRow(ctx, `
 WITH page AS MATERIALIZED (
-    SELECT id FROM signals WHERE id > $1 ORDER BY id LIMIT $2
+    SELECT id
+    FROM signals
+    WHERE id > (SELECT ping_cursor FROM maintenance_status WHERE singleton)
+    ORDER BY id
+    LIMIT $1
 ), boundaries AS MATERIALIZED (
     SELECT p.id, boundary.occurred_at, boundary.event_id
     FROM page p
     CROSS JOIN LATERAL (
         SELECT occurred_at, id AS event_id FROM signal_events
         WHERE signal_id = p.id AND kind = 'ping'
-        ORDER BY occurred_at DESC, id DESC OFFSET $3 - 1 LIMIT 1
+        ORDER BY occurred_at DESC, id DESC OFFSET $2 LIMIT 1
     ) boundary
+), protected AS MATERIALIZED (
+    SELECT pending.signal_id, max(pending.occurred_at) AS protected_through
+    FROM deliveries d
+    JOIN signal_events pending ON pending.id = d.event_id
+    JOIN boundaries b ON b.id = pending.signal_id
+    WHERE pending.schedule_every_ns IS NULL
+    GROUP BY pending.signal_id
 ), candidates AS MATERIALIZED (
-    SELECT e.id FROM boundaries b
-    JOIN signal_events e ON e.signal_id = b.id AND e.kind = 'ping'
-      AND (e.occurred_at, e.id) < (b.occurred_at, b.event_id)
-    WHERE NOT EXISTS (SELECT 1 FROM notification_deliveries n WHERE n.event_id = e.id)
-      AND NOT EXISTS (SELECT 1 FROM deliveries d WHERE d.event_id = e.id)
-      AND NOT EXISTS (
-          SELECT 1 FROM deliveries d JOIN signal_events pending ON pending.id = d.event_id
-          WHERE pending.signal_id = e.signal_id AND pending.schedule_every_ns IS NULL
-            AND pending.occurred_at >= e.occurred_at
-      )
-    ORDER BY e.occurred_at, e.id LIMIT $4 FOR UPDATE OF e
+    SELECT e.id
+    FROM boundaries b
+    LEFT JOIN protected p ON p.signal_id = b.id
+    CROSS JOIN LATERAL (
+        SELECT e.id FROM signal_events e
+        WHERE e.signal_id = b.id AND e.kind = 'ping'
+          AND (e.occurred_at, e.id) <= (b.occurred_at, b.event_id)
+          AND NOT EXISTS (SELECT 1 FROM notification_deliveries n WHERE n.event_id = e.id)
+          AND NOT EXISTS (SELECT 1 FROM deliveries d WHERE d.event_id = e.id)
+          AND (p.protected_through IS NULL OR e.occurred_at > p.protected_through)
+        ORDER BY e.occurred_at, e.id
+        LIMIT (SELECT greatest(1, $3::bigint / greatest(1, count(*))) FROM boundaries)
+        FOR UPDATE OF e SKIP LOCKED
+    ) e
+    LIMIT $3
 ), removed AS (
     DELETE FROM signal_events e USING candidates c WHERE e.id = c.id RETURNING e.id
+), progress AS (
+    SELECT (SELECT count(*) FROM removed) AS deleted, (SELECT max(id) FROM page) AS next
 )
-SELECT (SELECT count(*) FROM removed), (SELECT max(id) FROM page)
-`, after, pingRetentionSignalsPerBatch, limit, retentionBatchSize).Scan(&count, &next); err != nil {
-				return err
-			}
-			if count > 0 {
-				_, err := tx.Exec(ctx, countPrunedEventsSQL, count)
-				return err
-			}
-			return nil
-		})
-		if err != nil {
-			return err
-		}
-		if next == nil {
-			return nil
-		}
-		if count == 0 {
-			after = *next
-		}
+UPDATE maintenance_status m
+SET deleted_events = m.deleted_events + p.deleted,
+    pruned_ping_events = m.pruned_ping_events + p.deleted,
+    ping_cursor = coalesce(p.next, '')
+FROM progress p
+WHERE m.singleton
+RETURNING p.deleted, p.next
+`, pingRetentionSignalsPerBatch, limit, pingRetentionBatchSize).Scan(&count, &next)
+	})
+	if err != nil {
+		return 0, false, err
 	}
-}
-
-// advanceHistoryCoverage commits the conservative availability boundary before removing any evidence.
-func advanceHistoryCoverage(ctx context.Context, conn *pgx.Conn, cutoff time.Time) error {
-	var after string
-	for {
-		var next *string
-		err := conn.QueryRow(ctx, `
-WITH candidates AS (
-    SELECT id FROM signals WHERE id > $2 AND history_since < $1
-    ORDER BY id LIMIT $3 FOR UPDATE
-), updated AS (
-    UPDATE signals s SET history_since = $1 FROM candidates c WHERE s.id = c.id
-    RETURNING s.id
-)
-SELECT max(id) FROM updated
-`, cutoff, after, retentionBatchSize).Scan(&next)
-		if err != nil {
-			return err
-		}
-		if next == nil {
-			return nil
-		}
-		after = *next
-	}
-}
-
-// pruneHistoryBatches advances a chronological cursor until all eligible rows in this pass are removed.
-func pruneHistoryBatches(ctx context.Context, conn *pgx.Conn, cutoff time.Time, query, counter string) error {
-	var cursor retentionCursor
-	for {
-		count, next, err := pruneHistoryBatch(ctx, conn, cutoff, query, counter, cursor)
-		if err != nil {
-			return err
-		}
-		if count == 0 {
-			return nil
-		}
-		cursor = next
-	}
+	return count, next == nil, nil
 }
 
 // pruneHistoryBatch commits deletions and their maintenance counter together before advancing the cursor.
 func pruneHistoryBatch(ctx context.Context, conn *pgx.Conn, cutoff time.Time, query, counter string, cursor retentionCursor) (int64, retentionCursor, error) {
-	var count int64
+	var count, pings int64
 	var next retentionCursor
 	err := pgx.BeginFunc(ctx, conn, func(tx pgx.Tx) error {
-		err := tx.QueryRow(ctx, query+pruneBatchResultSQL, cutoff, retentionBatchSize, cursor.at, cursor.id).Scan(&count, &next.at, &next.id)
+		err := tx.QueryRow(ctx, query+pruneBatchResultSQL, cutoff, retentionBatchSize, cursor.at, cursor.id).Scan(&count, &pings, &next.at, &next.id)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
@@ -232,8 +301,7 @@ func pruneHistoryBatch(ctx context.Context, conn *pgx.Conn, cutoff time.Time, qu
 		if counter == "" {
 			return nil
 		}
-		_, err = tx.Exec(ctx, counter, count)
-		return err
+		return recordPrunedHistory(ctx, tx, counter, count, pings)
 	})
 	if err != nil {
 		return 0, cursor, err
@@ -241,37 +309,69 @@ func pruneHistoryBatch(ctx context.Context, conn *pgx.Conn, cutoff time.Time, qu
 	return count, next, nil
 }
 
-// pruneSessions removes expired sessions and records committed progress in bounded transactions.
-func pruneSessions(ctx context.Context, conn *pgx.Conn, cutoff int64) error {
-	for {
-		var count int64
-		err := pgx.BeginFunc(ctx, conn, func(tx pgx.Tx) error {
-			tag, err := tx.Exec(ctx, `
+// recordPrunedHistory counts deleted ping events in the same transaction as their removal.
+func recordPrunedHistory(ctx context.Context, tx pgx.Tx, counter string, count, pings int64) error {
+	if counter == countPrunedEventsSQL {
+		_, err := tx.Exec(ctx, counter, count, pings)
+		return err
+	}
+	_, err := tx.Exec(ctx, counter, count)
+	return err
+}
+
+// pruneSessionsBatch removes expired sessions and records progress in one transaction.
+func pruneSessionsBatch(ctx context.Context, conn *pgx.Conn, cutoff int64) (int64, error) {
+	var count int64
+	err := pgx.BeginFunc(ctx, conn, func(tx pgx.Tx) error {
+		tag, err := tx.Exec(ctx, `
 WITH candidates AS (
     SELECT token_hash FROM sessions WHERE expires_at <= $1
-    ORDER BY expires_at, token_hash LIMIT $2 FOR UPDATE
+    ORDER BY expires_at, token_hash LIMIT $2 FOR UPDATE SKIP LOCKED
 )
 DELETE FROM sessions s USING candidates c WHERE s.token_hash = c.token_hash
 `, cutoff, retentionBatchSize)
-			if err != nil {
-				return err
-			}
-			count = tag.RowsAffected()
-			if count == 0 {
-				return nil
-			}
-			_, err = tx.Exec(ctx, `
+		if err != nil {
+			return err
+		}
+		count = tag.RowsAffected()
+		if count == 0 {
+			return nil
+		}
+		_, err = tx.Exec(ctx, `
 UPDATE maintenance_status
 SET deleted_sessions = deleted_sessions + $1
 WHERE singleton
 `, count)
-			return err
-		})
-		if err != nil {
-			return err
-		}
-		if count == 0 {
-			return nil
+		return err
+	})
+	if err != nil {
+		return 0, err
+	}
+	return count, nil
+}
+
+// sessionHistoryStep observes committed session deletions like other retention categories.
+func (s *Store) sessionHistoryStep(ctx context.Context, conn *pgx.Conn, cutoff int64) retentionStep {
+	return func() (bool, error) {
+		started := time.Now()
+		count, err := pruneSessionsBatch(ctx, conn, cutoff)
+		s.observeRetentionBatch(maintenance.Sessions, started, count, err)
+		return count > 0, err
+	}
+}
+
+// observeRetentionBatch records only committed primary records and classifies deferred work.
+func (s *Store) observeRetentionBatch(category maintenance.Category, started time.Time, count int64, err error) {
+	if s.maintenanceObserver == nil {
+		return
+	}
+	outcome := maintenance.Success
+	if err != nil {
+		outcome = maintenance.Error
+		count = 0
+		if retentionContended(err) {
+			outcome = maintenance.Deferred
 		}
 	}
+	s.maintenanceObserver.ObserveBatch(category, outcome, count, time.Since(started))
 }

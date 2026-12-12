@@ -87,6 +87,7 @@ func (s *Session) Finish(ctx context.Context) (*report.ExtendedDiagnostics, erro
 		Interval:        s.interval,
 		ActivitySamples: activity.samples,
 		Activity:        activity.activity,
+		History:         activity.history,
 		Statements:      costs,
 		CPU:             usage,
 	}, nil

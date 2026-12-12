@@ -3,9 +3,9 @@ package maintenance
 import "time"
 
 const (
-	// DefaultInterval schedules database housekeeping once per day.
-	DefaultInterval = 24 * time.Hour
-	// MinInterval prevents excessive vacuum and pruning work.
+	// DefaultInterval schedules database housekeeping once per minute.
+	DefaultInterval = time.Minute
+	// MinInterval bounds the frequency of scheduled pruning passes.
 	MinInterval = time.Minute
 	// MaxRetention bounds operator-configured retention and maintenance durations.
 	MaxRetention = 365 * 24 * time.Hour

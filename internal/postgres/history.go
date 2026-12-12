@@ -416,6 +416,7 @@ WITH coverage AS (
         CASE
             WHEN history_since IS NOT NULL THEN greatest(
                 history_since,
+                (SELECT history_floor FROM maintenance_status WHERE singleton),
                 now() - $4::bigint * interval '1 microsecond'
             )
         END AS since,

@@ -14,7 +14,7 @@ func tryStandaloneSuccess(ctx context.Context, tx pgx.Tx, state *reportState, re
 		return false, nil
 	}
 
-	available, err := canInsertStandaloneRun(ctx, tx, state.id)
+	available, err := canRecordStandaloneSuccess(ctx, tx, state.id)
 	if err != nil || !available {
 		return false, err
 	}
@@ -29,8 +29,8 @@ func standaloneSuccessEligible(state *reportState, report signal.RunReport, now 
 		!shouldRecordMissingOnPing(state.alerting, state.schedule, state.due, now)
 }
 
-// canInsertStandaloneRun checks for active executions and retained implicit expiry before inserting a new run.
-func canInsertStandaloneRun(ctx context.Context, tx pgx.Tx, id string) (bool, error) {
+// canRecordStandaloneSuccess checks for active executions and retained implicit expiry before accepting a standalone success.
+func canRecordStandaloneSuccess(ctx context.Context, tx pgx.Tx, id string) (bool, error) {
 	// Read after acquiring the signal lock: a concurrent start may have committed while we waited.
 	// Even disabled runtime limits cannot rule out active runs with previously snapshotted deadlines.
 	var available bool
@@ -55,7 +55,7 @@ SELECT NOT EXISTS (
 ), true)
 `
 
-// batchStandaloneSuccess persists execution, schedule and activity using the normal lifecycle statements.
+// batchStandaloneSuccess persists a success using the normal lifecycle statements.
 func batchStandaloneSuccess(ctx context.Context, tx pgx.Tx, state *reportState, report signal.RunReport, now time.Time) error {
 	var batch pgx.Batch
 	if err := queueStandaloneSuccess(&batch, state, report, now); err != nil {
@@ -72,7 +72,9 @@ func queueStandaloneSuccess(batch *pgx.Batch, state *reportState, report signal.
 		return err
 	}
 	// Keep statement order so the first-ping trigger records monitoring start before the ping event.
-	batch.Queue(insertRunCompletionSQL, state.id, report.ID, now, report.ExitCode, signal.RunSucceeded, report.FailureMessage, report.ExecutionSummary)
+	if report.ExitCode != nil {
+		batch.Queue(insertRunCompletionSQL, state.id, report.ID, now, report.ExitCode, signal.RunSucceeded, report.FailureMessage, report.ExecutionSummary)
+	}
 	batch.Queue(updateSignalSuccessSQL, state.id, now, nextDue)
 	batch.Queue(insertSignalEventSQL, state.id, signal.EventPing, now, "", nil, "", report.ExecutionSummary)
 	return nil

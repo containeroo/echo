@@ -31,6 +31,8 @@ type Status struct {
 	Finished *time.Time
 	// Events counts signal events removed by the last housekeeping run.
 	Events int64
+	// PrunedPings counts ordinary ping events removed by maintenance since the schema upgrade.
+	PrunedPings int64
 	// Deliveries counts terminal notification records removed by the last housekeeping run.
 	Deliveries int64
 	// Policy contains the configured retention and schedule.
@@ -39,12 +41,23 @@ type Status struct {
 	Sessions int64
 }
 
-// Store persists housekeeping state and coordinates manual or scheduled runs.
+// requestPollInterval bounds the delay before a worker observes a manual request.
+const requestPollInterval = 5 * time.Second
+
+// Store persists housekeeping state and executes due work in the maintenance role.
 type Store interface {
 	// MaintenanceStatus reads the last run and next deadline.
 	MaintenanceStatus(context.Context) (Status, error)
-	// RunMaintenance executes housekeeping if manual or due.
-	RunMaintenance(context.Context, bool) error
+	// RunMaintenance executes one due housekeeping pass.
+	RunMaintenance(context.Context) error
+}
+
+// RequestStore is the browser's narrow housekeeping interface; it cannot execute cleanup.
+type RequestStore interface {
+	// MaintenanceStatus reads the last run and next deadline.
+	MaintenanceStatus(context.Context) (Status, error)
+	// RequestMaintenance schedules a background pass.
+	RequestMaintenance(context.Context) error
 }
 
 // Run checks the persisted deadline on election and sleeps between maintenance runs.
@@ -72,9 +85,9 @@ func maintenanceCycle(ctx context.Context, store Store, logger *slog.Logger) tim
 	}
 	delay := time.Until(status.Next)
 	if delay > 0 {
-		return delay
+		return min(delay, requestPollInterval)
 	}
-	if err := store.RunMaintenance(ctx, false); err != nil {
+	if err := store.RunMaintenance(ctx); err != nil {
 		return maintenanceRetryDelay(ctx, logger, "run maintenance", err)
 	}
 	return 0

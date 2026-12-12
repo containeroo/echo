@@ -76,6 +76,9 @@ func NewInfrastructure(ctx context.Context, cfg cli.Flags, logger *slog.Logger, 
 
 	registry := metrics.NewRegistry(cfg.Metrics, version, store.OperationalSnapshot)
 	registry.RegisterPool(store.PoolStats)
+	if slices.Contains(cfg.Roles, cli.RoleMaintenance) {
+		store.SetMaintenanceObserver(registry.MaintenanceObserver())
+	}
 
 	if slices.Contains(cfg.Roles, cli.RoleIngestion) && cfg.Ingestion.Size > 0 {
 		if err := store.EnablePingBatching(cfg.Ingestion, registry.IngestionObserver()); err != nil {

@@ -70,5 +70,5 @@ type Config struct {
 	// TestReceiver sends one test notification using a saved receiver.
 	TestReceiver func(context.Context, string, signal.EventKind) error
 	// Maintenance provides access to database housekeeping operations.
-	Maintenance maintenance.Store
+	Maintenance maintenance.RequestStore
 }

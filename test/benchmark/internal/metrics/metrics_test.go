@@ -29,11 +29,11 @@ func TestCounterDeltas(t *testing.T) {
 	})
 }
 
-func TestOptionalBatchDiagnostics(t *testing.T) {
+func TestOptionalRoleDiagnostics(t *testing.T) {
 	t.Parallel()
 	counters := make(map[string]float64)
 	for _, key := range DiagnosticCounters {
-		if strings.HasPrefix(key, "echo_ingestion_") {
+		if strings.HasPrefix(key, "echo_ingestion_") || strings.HasPrefix(key, "echo_maintenance_") {
 			continue
 		}
 		counters[key] = 0
@@ -45,5 +45,14 @@ func TestOptionalBatchDiagnostics(t *testing.T) {
 	deltas, err := Deltas(map[string]float64{key: 1}, map[string]float64{key: 3})
 	if err != nil || deltas[key] != 2 {
 		t.Fatalf("got %v, %v", deltas, err)
+	}
+}
+
+func TestMaintenanceCounterDeltas(t *testing.T) {
+	t.Parallel()
+	key := `echo_maintenance_deleted_rows_total{category="pings"}`
+	deltas, err := Deltas(map[string]float64{key: 100}, map[string]float64{key: 4100})
+	if err != nil || deltas[key] != 4000 {
+		t.Fatalf("incorrect maintenance delta: %v, %v", deltas, err)
 	}
 }

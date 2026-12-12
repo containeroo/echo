@@ -12,7 +12,7 @@ import (
 
 const (
 	// maintenanceFailureInterval sets the persisted retry schedule after failed housekeeping.
-	maintenanceFailureInterval = time.Hour
+	maintenanceFailureInterval = time.Minute
 	// maintenanceFinishTimeout bounds persisting a housekeeping result after cancellation.
 	maintenanceFinishTimeout = 3 * time.Second
 )
@@ -38,7 +38,8 @@ SELECT
     finished_at,
     deleted_events,
     deleted_sessions,
-    deleted_deliveries
+    deleted_deliveries,
+    pruned_ping_events
 FROM maintenance_status
 WHERE singleton
 `).Scan(
@@ -49,14 +50,33 @@ WHERE singleton
 		&status.Events,
 		&status.Sessions,
 		&status.Deliveries,
+		&status.PrunedPings,
 	)
 	status.Policy = s.maintenancePolicy
 	return status, err
 }
 
-// RunMaintenance holds a separate session lock across pruning and nontransactional VACUUM.
-func (s *Store) RunMaintenance(ctx context.Context, manual bool) error {
-	conn, err := pgx.ConnectConfig(ctx, s.db.Config().ConnConfig)
+// RequestMaintenance persists an idempotent request without performing housekeeping.
+func (s *Store) RequestMaintenance(ctx context.Context) error {
+	_, err := s.db.Exec(ctx, `
+UPDATE maintenance_status
+SET requested = true, next_run = least(next_run, now()),
+    state = CASE WHEN state = 'running' THEN state ELSE 'scheduled' END
+WHERE singleton AND NOT requested
+`)
+	return err
+}
+
+// RunMaintenance holds a dedicated session lock across one cooperative pruning pass.
+func (s *Store) RunMaintenance(ctx context.Context) error {
+	config := s.db.Config().ConnConfig
+	// Bound only maintenance statements, never the ingestion connection pool.
+	if config.RuntimeParams == nil {
+		config.RuntimeParams = make(map[string]string)
+	}
+	config.RuntimeParams["lock_timeout"] = "100ms"
+	config.RuntimeParams["statement_timeout"] = "2s"
+	conn, err := pgx.ConnectConfig(ctx, config)
 	if err != nil {
 		return err
 	}
@@ -81,14 +101,15 @@ SELECT pg_try_advisory_lock($1::int, 'maintenance_status'::regclass::oid::int)
 	tag, err := conn.Exec(ctx, `
 UPDATE maintenance_status
 SET state = 'running',
+    requested = false,
     started_at = now(),
     finished_at = NULL,
     deleted_events = 0,
     deleted_sessions = 0,
     deleted_deliveries = 0
 WHERE singleton
-  AND ($1 OR next_run <= now())
-`, manual)
+  AND next_run <= now()
+`)
 	if err != nil {
 		return err
 	}
@@ -97,8 +118,12 @@ WHERE singleton
 		return nil
 	}
 
-	workErr := s.pruneAndVacuum(ctx, conn)
+	started := time.Now()
+	more, workErr := s.pruneHistory(ctx, conn, started)
 	state, delay := maintenance.Completed, s.maintenancePolicy.Interval
+	if more {
+		delay = time.Second
+	}
 	if workErr != nil {
 		state, delay = maintenance.Failed, maintenanceFailureInterval
 	}
@@ -112,32 +137,32 @@ UPDATE maintenance_status
 SET state = $1,
     finished_at = now(),
     next_run = CASE
-        WHEN $3 THEN next_run
+        WHEN requested THEN now()
         ELSE now() + $2::bigint * interval '1 microsecond'
     END
 WHERE singleton
-`, state, delay.Microseconds(), manual)
-	return errors.Join(workErr, err)
+`, state, delay.Microseconds())
+	result := errors.Join(workErr, err)
+	s.observeMaintenanceCycle(started, more, result)
+	return result
 }
 
-// pruneAndVacuum removes expired data and analyzes the affected PostgreSQL tables.
-func (s *Store) pruneAndVacuum(ctx context.Context, conn *pgx.Conn) error {
-	now := time.Now()
-	if err := s.pruneHistory(ctx, conn, now); err != nil {
-		return err
-	}
+// SetMaintenanceObserver configures housekeeping instrumentation before starting workers.
+func (s *Store) SetMaintenanceObserver(observer maintenance.Observer) {
+	s.maintenanceObserver = observer
+}
 
-	_, err := conn.Exec(ctx, `
-VACUUM (ANALYZE)
-    signal_events,
-    signal_runs,
-    signal_pauses,
-    deliveries,
-    notification_deliveries,
-    delivery_attempts,
-    signals,
-    sessions,
-    session_links
-`)
-	return err
+// observeMaintenanceCycle reports completed passes including their persisted result.
+func (s *Store) observeMaintenanceCycle(started time.Time, more bool, err error) {
+	if s.maintenanceObserver == nil {
+		return
+	}
+	outcome := maintenance.Success
+	if more {
+		outcome = maintenance.Deferred
+	}
+	if err != nil {
+		outcome = maintenance.Error
+	}
+	s.maintenanceObserver.ObserveCycle(outcome, time.Since(started))
 }

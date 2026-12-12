@@ -63,7 +63,9 @@ type Database struct {
 	Connections int
 	// Image records the PostgreSQL image.
 	Image string
-	// HistoryPerSignal records the number of pre-seeded standalone executions per signal.
+	// PingHistoryLimit enables maintenance with the supplied per-signal count limit; zero disables it.
+	PingHistoryLimit int
+	// HistoryPerSignal records the number of pre-seeded ordinary pings per signal.
 	HistoryPerSignal int
 	// AnalyzeAfterWarmup refreshes fixture statistics before the measured phase.
 	AnalyzeAfterWarmup bool
@@ -219,17 +221,31 @@ func (c Config) ContainerNames() []string {
 	return names
 }
 
-// validateDiagnostics bounds sampling overhead and requires the disposable database fixture.
-func (c Config) validateDiagnostics() error {
-	if c.Database.HistoryPerSignal < 0 || c.Database.HistoryPerSignal > 1000 {
+// validateFixture checks history and query-plan settings for the disposable database.
+func (d Database) validateFixture() error {
+	if d.PingHistoryLimit < 0 || d.PingHistoryLimit > 1000000 {
+		return errors.New("ping history limit must be between 0 and 1000000")
+	}
+	if d.PingHistoryLimit > 0 && d.Container == "" {
+		return errors.New("ping history limit requires the disposable database fixture")
+	}
+	if d.HistoryPerSignal < 0 || d.HistoryPerSignal > 1000 {
 		return errors.New("history per signal must be between 0 and 1000")
 	}
-	rate := c.Database.ExplainSampleRate
+	rate := d.ExplainSampleRate
 	if math.IsNaN(rate) || rate < 0 || rate > 1 {
 		return errors.New("explain sample rate must be between 0 and 1")
 	}
-	if c.Database.Container == "" && (c.Database.HistoryPerSignal > 0 || c.Database.AnalyzeAfterWarmup || rate > 0) {
+	if d.Container == "" && (d.HistoryPerSignal > 0 || d.AnalyzeAfterWarmup || rate > 0) {
 		return errors.New("history seeding, post-warmup analysis and live plans require a PostgreSQL Docker fixture")
+	}
+	return nil
+}
+
+// validateDiagnostics bounds sampling overhead and validates fixture settings.
+func (c Config) validateDiagnostics() error {
+	if err := c.Database.validateFixture(); err != nil {
+		return err
 	}
 	if c.DiagnosticsInterval == 0 {
 		return nil

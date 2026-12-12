@@ -13,14 +13,6 @@ import (
 
 // CreateSession stores only Appkit's purpose-separated token hash.
 func (s *Store) CreateSession(ctx context.Context, hash string, user accounts.User, expires time.Time) error {
-	// Prune expired records during session creation to keep the store bounded.
-	if _, err := s.db.Exec(ctx, `
-DELETE FROM sessions
-WHERE expires_at <= $1
-`, time.Now().UnixNano()); err != nil {
-		return fmt.Errorf("prune expired sessions: %w", err)
-	}
-
 	tx, err := s.db.Begin(ctx)
 	if err != nil {
 		return err

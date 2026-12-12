@@ -27,8 +27,11 @@ WHERE outcome = 'running' AND deadline IS NOT NULL;
 DELETE FROM echo_schema_migrations WHERE version = 17;
 `)
 	require.NoError(t, err)
-	require.NoError(t, s.Ping(ctx, m.ID, ""))
-	require.NoError(t, s.Ping(ctx, m.ID, ""))
+	_, err = s.db.Exec(ctx, `
+INSERT INTO signal_runs (signal_id, finished_at, outcome)
+VALUES ($1, now(), 'success'), ($1, now(), 'success')
+`, m.ID)
+	require.NoError(t, err)
 	reportRun(t, s, ctx, m.ID, "", "0", runA)
 	reportRun(t, s, ctx, m.ID, "", "start", runB)
 	require.NoError(t, s.Migrate(ctx, slog.Default()))
@@ -49,9 +52,9 @@ VALUES ($1, $2::uuid, now(), 'success')
 
 	history, err := s.ExecutionHistory(ctx, m.ID, "24h")
 	require.NoError(t, err)
-	assert.Len(t, history.Runs, 5)
-	assert.EqualValues(t, 5, history.Statistics.Total)
-	assert.EqualValues(t, 5, history.Statistics.Succeeded)
+	assert.Len(t, history.Runs, 4)
+	assert.EqualValues(t, 4, history.Statistics.Total)
+	assert.EqualValues(t, 4, history.Statistics.Succeeded)
 	assert.EqualValues(t, 1, history.Statistics.Measured)
 
 	var obsolete, replacement bool

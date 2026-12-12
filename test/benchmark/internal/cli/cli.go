@@ -87,48 +87,51 @@ func registerWorkloadFlags(tf *tinyflags.FlagSet, config *benchconfig.Config) {
 
 // registerDiagnosticsFlags binds optional Docker diagnostics and the JSON output destination.
 func registerDiagnosticsFlags(tf *tinyflags.FlagSet, config *benchconfig.Config, endpoints *connectionFlags) {
-	tf.IntVar(
-		&config.Outage.ExpectedBatchSize,
-		"expected-batch-size",
-		0,
-		"Verify minimum scheduler processing calls for this batch size (zero disables)",
-	).Section(sectionDiagnostics)
-	tf.DurationVar(&config.DiagnosticsInterval, "diagnostics-interval", 0, "Extended PostgreSQL sampling interval (zero disables)").Section(sectionDiagnostics)
-	tf.StringVar(&config.OutputFile, "output", "", "Write verified JSON results to this file").Section(sectionDiagnostics)
-	tf.StringVar(
-		&endpoints.containers,
-		"echo-container",
-		"",
-		"Matching comma-separated Echo container names",
-	).Section(sectionDiagnostics)
-	tf.StringVar(
-		&config.Database.Container,
-		"postgres-container",
-		"",
-		"Disposable PostgreSQL container name",
-	).Section(sectionDiagnostics)
-	tf.IntVar(
-		&config.Database.Connections,
-		"database-connections",
-		0,
-		"Total database pool limit across replicas (metadata)",
-	).Section(sectionDiagnostics)
+	tf.IntVar(&config.Outage.ExpectedBatchSize, "expected-batch-size", 0, "Verify minimum scheduler processing calls for this batch size (zero disables)").
+		Section(sectionDiagnostics)
+	tf.DurationVar(&config.DiagnosticsInterval, "diagnostics-interval", 0, "Extended PostgreSQL sampling interval (zero disables)").
+		Section(sectionDiagnostics)
+	tf.StringVar(&config.OutputFile, "output", "", "Write verified JSON results to this file").
+		Section(sectionDiagnostics)
+	tf.StringVar(&endpoints.containers, "echo-container", "", "Matching comma-separated Echo container names").
+		Section(sectionDiagnostics)
+	tf.StringVar(&config.Database.Container, "postgres-container", "", "Disposable PostgreSQL container name").
+		Section(sectionDiagnostics)
+	tf.IntVar(&config.Database.Connections, "database-connections", 0, "Total database pool limit across replicas (metadata)").
+		Section(sectionDiagnostics)
 	defaults := ingestion.DefaultConfig()
-	tf.IntVar(&config.Ingestion.Size, "ingestion-batch-size", defaults.Size, "Fixture maximum batch size (metadata)").Section(sectionDiagnostics)
-	tf.DurationVar(&config.Ingestion.Delay, "ingestion-batch-delay", defaults.Delay, "Fixture batch delay (metadata)").Section(sectionDiagnostics)
-	tf.IntVar(&config.Ingestion.Workers, "ingestion-workers", defaults.Workers, "Fixture ingestion workers (metadata)").Section(sectionDiagnostics)
-	tf.IntVar(&config.Ingestion.QueueSize, "ingestion-queue-size", defaults.QueueSize, "Fixture ingestion queue capacity (metadata)").Section(sectionDiagnostics)
-	tf.IntVar(&config.Database.HistoryPerSignal, "history-per-signal", 0, "Pre-seeded completed runs per signal (metadata)").Section(sectionWorkload)
-	tf.BoolVar(&config.Database.AnalyzeAfterWarmup, "analyze-after-warmup", false, "Analyze fixture tables after warmup").Section(sectionDiagnostics)
-	tf.Float64Var(&config.Database.ExplainSampleRate, "explain-sample-rate", 0, "Server-side plan sampling fraction (metadata)").Section(sectionDiagnostics)
-	tf.StringVar(&config.Database.Image, "postgres-image", "", "PostgreSQL image (metadata)").Section(sectionDiagnostics)
-	tf.StringVar(&config.Revision, "revision", "", "Echo source revision (metadata)").Section(sectionDiagnostics)
-	tf.StringVar(&config.Topology, "topology", "", "Deployment layout (metadata)").Section(sectionDiagnostics)
-	tf.IntVar(&config.ProcessCount, "process-count", 0, "Total Echo processes (metadata)").Section(sectionDiagnostics)
-	tf.StringVar(&config.CPUsPerProcess, "cpus-per-process", "", "Docker CPU limit per Echo process (metadata)").Section(sectionDiagnostics)
-	tf.StringVar(&config.MemoryPerProcess, "memory-per-process", "", "Docker memory limit per Echo process (metadata)").Section(sectionDiagnostics)
-	tf.StringVar(&endpoints.observerMetrics, "observer-metrics-url", "", "Comma-separated metrics URLs for non-ingestion processes").Section(sectionDiagnostics)
-	tf.StringVar(&endpoints.observerContainers, "observer-containers", "", "Matching Docker containers for non-ingestion processes").Section(sectionDiagnostics)
+	tf.IntVar(&config.Ingestion.Size, "ingestion-batch-size", defaults.Size, "Fixture maximum batch size (metadata)").
+		Section(sectionDiagnostics)
+	tf.DurationVar(&config.Ingestion.Delay, "ingestion-batch-delay", defaults.Delay, "Fixture batch delay (metadata)").
+		Section(sectionDiagnostics)
+	tf.IntVar(&config.Ingestion.Workers, "ingestion-workers", defaults.Workers, "Fixture ingestion workers (metadata)").
+		Section(sectionDiagnostics)
+	tf.IntVar(&config.Ingestion.QueueSize, "ingestion-queue-size", defaults.QueueSize, "Fixture ingestion queue capacity (metadata)").
+		Section(sectionDiagnostics)
+	tf.IntVar(&config.Database.HistoryPerSignal, "history-per-signal", 0, "Pre-seeded ordinary pings per signal (metadata)").
+		Section(sectionWorkload)
+	tf.IntVar(&config.Database.PingHistoryLimit, "ping-history-limit", 0, "Fixture ping count limit (metadata; zero disables maintenance)").
+		Section(sectionWorkload)
+	tf.BoolVar(&config.Database.AnalyzeAfterWarmup, "analyze-after-warmup", false, "Analyze fixture tables after warmup").
+		Section(sectionDiagnostics)
+	tf.Float64Var(&config.Database.ExplainSampleRate, "explain-sample-rate", 0, "Server-side plan sampling fraction (metadata)").
+		Section(sectionDiagnostics)
+	tf.StringVar(&config.Database.Image, "postgres-image", "", "PostgreSQL image (metadata)").
+		Section(sectionDiagnostics)
+	tf.StringVar(&config.Revision, "revision", "", "Echo source revision (metadata)").
+		Section(sectionDiagnostics)
+	tf.StringVar(&config.Topology, "topology", "", "Deployment layout (metadata)").
+		Section(sectionDiagnostics)
+	tf.IntVar(&config.ProcessCount, "process-count", 0, "Total Echo processes (metadata)").
+		Section(sectionDiagnostics)
+	tf.StringVar(&config.CPUsPerProcess, "cpus-per-process", "", "Docker CPU limit per Echo process (metadata)").
+		Section(sectionDiagnostics)
+	tf.StringVar(&config.MemoryPerProcess, "memory-per-process", "", "Docker memory limit per Echo process (metadata)").
+		Section(sectionDiagnostics)
+	tf.StringVar(&endpoints.observerMetrics, "observer-metrics-url", "", "Comma-separated metrics URLs for non-ingestion processes").
+		Section(sectionDiagnostics)
+	tf.StringVar(&endpoints.observerContainers, "observer-containers", "", "Matching Docker containers for non-ingestion processes").
+		Section(sectionDiagnostics)
 }
 
 // connectionFlags holds the external comma-separated input until parsing finishes.
@@ -151,18 +154,22 @@ func (f connectionFlags) observers() ([]benchconfig.Observer, error) {
 		}
 		return nil, nil
 	}
+
 	metrics := strings.Split(f.observerMetrics, ",")
 	containers := make([]string, len(metrics))
+
 	if f.observerContainers != "" {
 		containers = strings.Split(f.observerContainers, ",")
 		if len(containers) != len(metrics) {
 			return nil, errors.New("observer containers require matching metrics endpoints")
 		}
 	}
+
 	observers := make([]benchconfig.Observer, len(metrics))
 	for i := range metrics {
 		observers[i] = benchconfig.Observer{MetricsURL: metrics[i], Container: containers[i]}
 	}
+
 	return observers, nil
 }
 

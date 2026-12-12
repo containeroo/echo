@@ -2,6 +2,7 @@ package diagnostics
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -110,5 +111,14 @@ func TestDisabledDiagnostics(t *testing.T) {
 	result, err := session.Finish(context.Background())
 	if result != nil || err != nil {
 		t.Fatalf("unexpected disabled result: %v, %v", result, err)
+	}
+}
+
+func TestActivitySampleHistory(t *testing.T) {
+	t.Parallel()
+	var sample activitySample
+	err := json.Unmarshal([]byte(`{"activity":[],"history":{"at":"2026-12-12T20:00:00+00:00","estimated_live_events":12345,"estimated_dead_events":100,"pruned_pings":4000,"event_relation_bytes":8192}}`), &sample)
+	if err != nil || sample.History.At.IsZero() || sample.History.PrunedPings != 4000 || sample.History.EstimatedLiveEvents != 12345 || sample.History.EventRelationBytes != 8192 {
+		t.Fatalf("unexpected history sample: %+v, %v", sample, err)
 	}
 }

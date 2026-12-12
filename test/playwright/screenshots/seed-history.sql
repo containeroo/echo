@@ -2,12 +2,9 @@
 BEGIN;
 
 -- Give the initial successful report a representative measured runtime.
-UPDATE signal_runs r
-SET started_at = r.finished_at - interval '270 seconds',
-    run_id = gen_random_uuid(), exit_code = 0
-FROM signals s
-WHERE s.id = r.signal_id AND s.ping_alias = 'database-backup'
-  AND r.outcome = 'success' AND r.started_at IS NULL;
+INSERT INTO signal_runs (signal_id, run_id, started_at, finished_at, exit_code, outcome)
+SELECT id, gen_random_uuid(), last_ping - interval '270 seconds', last_ping, 0, 'success'
+FROM signals WHERE ping_alias = 'database-backup' AND last_ping IS NOT NULL;
 
 -- Add prior daily completions without waiting for real jobs or sending notifications.
 WITH sample(days_ago, runtime_seconds, exit_code) AS (

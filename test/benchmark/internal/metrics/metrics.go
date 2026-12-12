@@ -44,6 +44,47 @@ var DiagnosticCounters = []string{
 	"echo_ingestion_fallback_pings_total",
 	"echo_ingestion_failed_pings_total",
 	"echo_ingestion_rejected_pings_total",
+	"echo_maintenance_cycle_duration_seconds_count",
+	"echo_maintenance_cycle_duration_seconds_sum",
+	`echo_maintenance_cycles_total{outcome="success"}`,
+	`echo_maintenance_cycles_total{outcome="deferred"}`,
+	`echo_maintenance_cycles_total{outcome="error"}`,
+	`echo_maintenance_batch_duration_seconds_count{category="deliveries"}`,
+	`echo_maintenance_batch_duration_seconds_sum{category="deliveries"}`,
+	`echo_maintenance_deleted_rows_total{category="deliveries"}`,
+	`echo_maintenance_batches_total{category="deliveries",outcome="success"}`,
+	`echo_maintenance_batches_total{category="deliveries",outcome="deferred"}`,
+	`echo_maintenance_batches_total{category="deliveries",outcome="error"}`,
+	`echo_maintenance_batch_duration_seconds_count{category="events"}`,
+	`echo_maintenance_batch_duration_seconds_sum{category="events"}`,
+	`echo_maintenance_deleted_rows_total{category="events"}`,
+	`echo_maintenance_batches_total{category="events",outcome="success"}`,
+	`echo_maintenance_batches_total{category="events",outcome="deferred"}`,
+	`echo_maintenance_batches_total{category="events",outcome="error"}`,
+	`echo_maintenance_batch_duration_seconds_count{category="runs"}`,
+	`echo_maintenance_batch_duration_seconds_sum{category="runs"}`,
+	`echo_maintenance_deleted_rows_total{category="runs"}`,
+	`echo_maintenance_batches_total{category="runs",outcome="success"}`,
+	`echo_maintenance_batches_total{category="runs",outcome="deferred"}`,
+	`echo_maintenance_batches_total{category="runs",outcome="error"}`,
+	`echo_maintenance_batch_duration_seconds_count{category="pauses"}`,
+	`echo_maintenance_batch_duration_seconds_sum{category="pauses"}`,
+	`echo_maintenance_deleted_rows_total{category="pauses"}`,
+	`echo_maintenance_batches_total{category="pauses",outcome="success"}`,
+	`echo_maintenance_batches_total{category="pauses",outcome="deferred"}`,
+	`echo_maintenance_batches_total{category="pauses",outcome="error"}`,
+	`echo_maintenance_batch_duration_seconds_count{category="sessions"}`,
+	`echo_maintenance_batch_duration_seconds_sum{category="sessions"}`,
+	`echo_maintenance_deleted_rows_total{category="sessions"}`,
+	`echo_maintenance_batches_total{category="sessions",outcome="success"}`,
+	`echo_maintenance_batches_total{category="sessions",outcome="deferred"}`,
+	`echo_maintenance_batches_total{category="sessions",outcome="error"}`,
+	`echo_maintenance_batch_duration_seconds_count{category="pings"}`,
+	`echo_maintenance_batch_duration_seconds_sum{category="pings"}`,
+	`echo_maintenance_deleted_rows_total{category="pings"}`,
+	`echo_maintenance_batches_total{category="pings",outcome="success"}`,
+	`echo_maintenance_batches_total{category="pings",outcome="deferred"}`,
+	`echo_maintenance_batches_total{category="pings",outcome="error"}`,
 }
 
 // Scrape reads the committed report counter and diagnostic series outside the admission window.
@@ -114,8 +155,8 @@ func Deltas(before, after map[string]float64) (map[string]float64, error) {
 // RequireDiagnostics ensures the isolated Echo fixture exposes the expected application counters.
 func RequireDiagnostics(counters map[string]float64) error {
 	for _, key := range DiagnosticCounters {
-		// Batch metrics only exist on processes with enabled ingestion batching.
-		if !strings.HasPrefix(key, "echo_") || strings.HasPrefix(key, "echo_ingestion_") {
+		// Optional collectors exist only on processes with batching or maintenance enabled.
+		if !strings.HasPrefix(key, "echo_") || strings.HasPrefix(key, "echo_ingestion_") || strings.HasPrefix(key, "echo_maintenance_") {
 			continue
 		}
 

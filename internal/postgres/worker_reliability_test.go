@@ -117,7 +117,7 @@ func TestDeliveryWorkerRecoversAfterProcessDeath(t *testing.T) {
 	// Shorten only the abandoned lease, leaving the successor to discover and process its deadline.
 	_, err = s.db.Exec(ctx, `UPDATE deliveries SET lease_expires_at = clock_timestamp() + interval '3 seconds' WHERE lease_token IS NOT NULL`)
 	require.NoError(t, err)
-	stopWorker := startReliabilityWorker(ctx, s)
+	stopWorker := startReliabilityDispatcher(ctx, s)
 	defer stopWorker()
 
 	replay := awaitReceivedDelivery(t, ctx, received)
@@ -170,14 +170,29 @@ func startDeliveryWorkerProcess(t *testing.T, ctx context.Context, s *Store) fun
 	}
 }
 
-// startReliabilityWorker runs the production worker loop until the returned stop function is called.
-func startReliabilityWorker(ctx context.Context, s *Store) func() {
+// startReliabilityDispatcher runs the production dispatcher until the returned stop function is called.
+func startReliabilityDispatcher(ctx context.Context, s *Store) func() {
 	ctx, cancel := context.WithCancel(ctx)
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
 		logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 		signal.RunDispatcher(ctx, s, s, notification.NewSender("test").Send, logger, 2, nil)
+	}()
+	return func() {
+		cancel()
+		<-done
+	}
+}
+
+// startReliabilityScheduler runs the elected production scheduler until the returned stop function is called.
+func startReliabilityScheduler(ctx context.Context, s *Store) func() {
+	ctx, cancel := context.WithCancel(ctx)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+		signal.RunSchedulerWorker(ctx, s, logger, nil)
 	}()
 	return func() {
 		cancel()
@@ -257,8 +272,11 @@ func TestWorkerExpiresRunBeforeLateCompletion(t *testing.T) {
 	record := createSignal(t, s, ctx, signal.Record{
 		Title: "Backup", ExpectedEvery: time.Hour, MaxRuntime: time.Hour, Receivers: []string{receiver.ID},
 	})
-	stop := startReliabilityWorker(ctx, s)
-	defer stop()
+	stopDispatcher := startReliabilityDispatcher(ctx, s)
+	defer stopDispatcher()
+	stopScheduler := startReliabilityScheduler(ctx, s)
+	defer stopScheduler()
+
 	reportRun(t, s, ctx, record.ID, "", "start", runA)
 
 	// Exercise the production scheduler's timer without waiting for the configured one-hour limit.
@@ -299,6 +317,7 @@ func TestWorkerExpiresRunBeforeLateCompletion(t *testing.T) {
 			assert.Equal(c, 2, delivered)
 		}
 	}, 5*time.Second, 20*time.Millisecond)
-	stop()
+	stopScheduler()
+	stopDispatcher()
 	assert.Empty(t, received)
 }

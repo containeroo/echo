@@ -36,6 +36,7 @@ func Compare(output io.Writer, baseline, candidate benchreport.Report) error {
 	compareConnectionBudgets(output, baseline.Workload.DatabaseConnections, candidate.Workload.DatabaseConnections)
 	compareDiagnosticMode(output, baseline.Extended, candidate.Extended)
 	comparePlannerDiagnostics(output, baseline.Workload, candidate.Workload)
+	compareHistoryModels(output, baseline.Workload, candidate.Workload)
 	compareIngestion(output, baseline, candidate)
 	_, _ = fmt.Fprintf(output, "%-58s %14s %14s %12s\n", "Metric", "Baseline", "Candidate", "Change")
 	compareValue(output, "Pings/sec", baseline.PingsPerSecond, candidate.PingsPerSecond)
@@ -90,7 +91,19 @@ func compatibleWorkloads(baseline, candidate benchreport.Workload) bool {
 	baseline.ExplainSampleRate = 0
 	candidate.ExplainSampleRate = 0
 
+	baseline.HistoryModel, candidate.HistoryModel = "", ""
+	baseline.PingHistoryLimit, candidate.PingHistoryLimit = 0, 0
 	return baseline == candidate
+}
+
+// compareHistoryModels identifies retention and storage changes that may intentionally differ.
+func compareHistoryModels(output io.Writer, baseline, candidate benchreport.Workload) {
+	if baseline.HistoryModel != candidate.HistoryModel {
+		_, _ = fmt.Fprintln(output, "History storage models differ; compare as a history optimization experiment.")
+	}
+	if baseline.PingHistoryLimit != candidate.PingHistoryLimit {
+		_, _ = fmt.Fprintf(output, "Ping retention limits differ: %d vs %d (0 disables fixture cleanup).\n", baseline.PingHistoryLimit, candidate.PingHistoryLimit)
+	}
 }
 
 // compareConnectionBudgets reports configured pool limits and warns about unequal or unknown budgets.

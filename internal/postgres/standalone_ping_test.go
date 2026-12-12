@@ -89,8 +89,8 @@ func TestStandaloneSuccess(t *testing.T) {
 
 		history, err := s.ExecutionHistory(ctx, m.ID, "24h")
 		require.NoError(t, err)
-		require.Len(t, history.Runs, 2)
-		assert.EqualValues(t, 2, history.Statistics.Succeeded)
+		require.Len(t, history.Runs, 1)
+		assert.EqualValues(t, 1, history.Statistics.Succeeded)
 		assert.Zero(t, history.Statistics.Measured)
 		var numericCompletions int
 		for _, run := range history.Runs {
@@ -117,7 +117,7 @@ func TestStandaloneSuccess(t *testing.T) {
 		assert.Zero(t, queued)
 	})
 
-	t.Run("fast path inserts a standalone completion", func(t *testing.T) {
+	t.Run("fast path stores only ordinary ping activity", func(t *testing.T) {
 		t.Parallel()
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Fast path"))
@@ -135,7 +135,7 @@ func TestStandaloneSuccess(t *testing.T) {
 		}
 		history, err := s.ExecutionHistory(ctx, m.ID, "24h")
 		require.NoError(t, err)
-		assert.Len(t, history.Runs, 2)
+		assert.Empty(t, history.Runs)
 		assert.Equal(t, []string{"ping", "ping"}, failureEventKinds(t, s, ctx, m.ID))
 	})
 
@@ -268,7 +268,7 @@ func TestStandaloneRunEligibility(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			got, err := canInsertStandaloneRun(ctx, tx, m.ID)
+			got, err := canRecordStandaloneSuccess(ctx, tx, m.ID)
 			assert.Equal(t, want, got)
 			return err
 		}))
@@ -287,4 +287,32 @@ func TestStandaloneRunEligibility(t *testing.T) {
 	check(false)
 	reportRun(t, s, ctx, m.ID, "", "0", "")
 	check(true)
+}
+
+func TestOrdinaryActivityDoesNotCreateRuns(t *testing.T) {
+	t.Parallel()
+	s := testStore(t)
+	ctx := scoped(t, "admin", createGroup(t, s, "Ordinary activity"))
+	m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour, FailureMessages: true})
+	require.NoError(t, s.Ping(ctx, m.ID, ""))
+	require.NoError(t, s.ReportExecution(ctx, m.ID, "", signal.RunReport{Action: signal.RunFailure, FailureMessage: "Disk full"}))
+	require.NoError(t, s.Fail(ctx, m.ID, ""))
+	require.NoError(t, s.Ping(ctx, m.ID, ""))
+	history, err := s.ExecutionHistory(ctx, m.ID, "24h")
+	require.NoError(t, err)
+	assert.Empty(t, history.Runs)
+	assert.Zero(t, history.Statistics.Total)
+	var kinds []string
+	require.NoError(t, s.db.QueryRow(ctx, `
+SELECT array_agg(kind ORDER BY id) FROM signal_events
+WHERE signal_id = $1 AND kind <> 'started'
+`, m.ID).Scan(&kinds))
+	assert.Equal(t, []string{"ping", "failure", "missing", "failure", "restored"}, kinds)
+	page, err := s.History(ctx, signal.HistoryQuery{Kind: signal.HistoryLifecycle, SignalID: m.ID, Search: "Disk full"})
+	require.NoError(t, err)
+	require.Len(t, page.Entries, 2)
+	assert.Equal(t, signal.EventMissing, page.Entries[0].Kind)
+	assert.Equal(t, signal.EventFailure, page.Entries[1].Kind)
+	assert.Equal(t, "Disk full", page.Entries[0].FailureMessage)
+	assert.Equal(t, "Disk full", page.Entries[1].FailureMessage)
 }

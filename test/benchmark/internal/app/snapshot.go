@@ -16,8 +16,8 @@ type measurementSnapshot struct {
 	metrics []map[string]float64
 	// observers holds non-ingestion process counters in configured order.
 	observers []map[string]float64
-	// runs counts persisted successful executions in the isolated database.
-	runs int64
+	// pings captures retained and pruned ordinary ping counts.
+	pings benchreport.PingHistoryCounts
 	// storage holds the absolute database allocation and WAL position when Docker is enabled.
 	storage benchreport.StorageGrowth
 	// postgres holds cumulative PostgreSQL statistics and relation sizes.
@@ -43,7 +43,7 @@ func takeSnapshot(ctx context.Context, client *http.Client, config benchconfig.C
 	}
 	if config.Database.Container != "" {
 		var err error
-		snapshot.runs, err = postgres.SuccessfulRuns(ctx, config.Database.Container)
+		snapshot.pings, err = postgres.PingHistorySnapshot(ctx, config.Database.Container)
 		if err != nil {
 			return measurementSnapshot{}, err
 		}

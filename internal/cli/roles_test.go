@@ -39,8 +39,24 @@ func TestRuntimeRoles(t *testing.T) {
 		require.Equal(t, []Role{RoleScheduler, RoleMaintenance}, flags.Roles)
 	})
 
+	t.Run("duplicate comma-separated roles", func(t *testing.T) {
+		_, err := Parse(append(base, "--roles", "server, server"), "test")
+		require.ErrorContains(t, err, "duplicate elements at positions 1 and 2")
+	})
+
+	t.Run("duplicate repeated roles", func(t *testing.T) {
+		_, err := Parse(append(base, "--roles", "server,ingestion", "--roles", "server"), "test")
+		require.ErrorContains(t, err, "duplicate elements at positions 1 and 3")
+	})
+
+	t.Run("duplicate environment roles", func(t *testing.T) {
+		t.Setenv("ECHO__ROLES", "scheduler,maintenance,scheduler")
+		_, err := Parse(base, "test")
+		require.ErrorContains(t, err, "duplicate elements at positions 1 and 3")
+	})
+
 	t.Run("invalid selections", func(t *testing.T) {
-		for _, invalid := range []string{"", "server,", "server,server", "unknown"} {
+		for _, invalid := range []string{"", "server,", "unknown"} {
 			_, err := Parse(append(base, "--roles", invalid), "test")
 			require.Error(t, err, invalid)
 		}

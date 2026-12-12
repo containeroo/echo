@@ -336,12 +336,12 @@
           </tbody>
         </table>
       </div>
-      <p class="muted">Showing up to 100 executions, running first. Statistics cover all retained completions in the selected window.</p>
+      <p class="muted">Showing up to 100 executions, running first. Statistics cover retained execution completions in the selected window. Ordinary pings appear in Activity.</p>
     {{else}}
       <div class="execution-empty">
         {{template "ui-activity"}}
         <h3>No executions recorded</h3>
-        <p class="muted">Send a start ping followed by a completion ping to measure execution runtime.</p>
+        <p class="muted">Ordinary pings appear in Activity. Send a start ping followed by a completion ping to measure execution runtime.</p>
         {{with .HistorySignal}}
         <button type="button" class="secondary-action" data-copy="{{$.PingBase}}{{.PingPath}}/start" data-copy-label="Copy start URL" data-copy-title="Copy start URL" aria-label="Copy start URL">{{template "ui-copy"}} <span class="copy-feedback" aria-live="polite">Copy start URL</span></button>
         {{end}}

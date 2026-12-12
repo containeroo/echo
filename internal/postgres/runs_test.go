@@ -155,9 +155,9 @@ func TestExecutionLifecycle(t *testing.T) {
 		require.NoError(t, s.Ping(ctx, m.ID, ""))
 		history, err := s.ExecutionHistory(ctx, m.ID, "24h")
 		require.NoError(t, err)
-		assert.Len(t, history.Runs, 2)
+		assert.Len(t, history.Runs, 1)
 		assert.Equal(t, int64(1), history.Statistics.Measured)
-		assert.Equal(t, int64(2), history.Statistics.Succeeded)
+		assert.Equal(t, int64(1), history.Statistics.Succeeded)
 	})
 }
 
@@ -238,8 +238,7 @@ func TestFailureMessagePersistence(t *testing.T) {
 		require.NoError(t, s.ReportExecution(ctx, m.ID, token, report))
 		history, err := s.ExecutionHistory(ctx, m.ID, "24h")
 		require.NoError(t, err)
-		require.Len(t, history.Runs, 1)
-		assert.Empty(t, history.Runs[0].FailureMessage)
+		assert.Empty(t, history.Runs)
 		page, err := s.History(ctx, signal.HistoryQuery{
 			Kind:     signal.HistoryLifecycle,
 			SignalID: m.ID,
@@ -301,7 +300,7 @@ func TestExecutionSummaryPersistence(t *testing.T) {
 		require.NoError(t, s.ReportExecution(ctx, m.ID, "", report))
 		history, err := s.ExecutionHistory(ctx, m.ID, "24h")
 		require.NoError(t, err)
-		require.Len(t, history.Runs, 2)
+		require.Len(t, history.Runs, 1)
 		assert.EqualValues(t, 1, history.Statistics.Succeeded)
 		for _, run := range history.Runs {
 			if run.Outcome == signal.RunSucceeded {

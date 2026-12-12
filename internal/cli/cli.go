@@ -202,7 +202,8 @@ func registerAppearanceFlags(tf *tinyflags.FlagSet, flags *Flags) {
 func registerNotificationFlags(tf *tinyflags.FlagSet, flags *Flags) {
 	defaults := signal.DefaultRetryPolicy()
 
-	tf.StringVar(&flags.ReceiverEncryptionKey, "receiver-encryption-key", "", "Receiver encryption key (exactly 32 literal bytes, not Base64-decoded; generate with openssl rand -base64 24)").
+	tf.StringVar(&flags.ReceiverEncryptionKey, "receiver-encryption-key", "",
+		"Receiver encryption key (exactly 32 literal bytes, not Base64-decoded; generate with openssl rand -base64 24)").
 		Section(sectionNotifications).
 		Required().
 		Validate(tinyflags.ExactLength(security.ReceiverEncryptionKeyBytes)).

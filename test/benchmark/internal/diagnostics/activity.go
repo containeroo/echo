@@ -12,19 +12,43 @@ import (
 
 // activitySQL groups active and background processes without exposing their SQL or credentials.
 const activitySQL = `
-SELECT coalesce(jsonb_agg(to_jsonb(a)), '[]'::jsonb)
-FROM (
-    SELECT backend_type,
-           coalesce(state, '') AS state,
-           coalesce(wait_event_type, '') AS wait_type,
-           coalesce(wait_event, '') AS wait_event,
-           count(*) AS count
-    FROM pg_stat_activity
-    WHERE pid <> pg_backend_pid()
-      AND (datname = current_database() OR datname IS NULL)
-      AND (backend_type <> 'client backend' OR state IS DISTINCT FROM 'idle')
-    GROUP BY 1, 2, 3, 4
-) a`
+SELECT jsonb_build_object(
+    'activity', (
+        SELECT coalesce(jsonb_agg(to_jsonb(a)), '[]'::jsonb)
+        FROM (
+            SELECT backend_type,
+                   coalesce(state, '') AS state,
+                   coalesce(wait_event_type, '') AS wait_type,
+                   coalesce(wait_event, '') AS wait_event,
+                   count(*) AS count
+            FROM pg_stat_activity
+            WHERE pid <> pg_backend_pid()
+              AND (datname = current_database() OR datname IS NULL)
+              AND (backend_type <> 'client backend' OR state IS DISTINCT FROM 'idle')
+            GROUP BY 1, 2, 3, 4
+        ) a
+    ),
+    'history', (
+        SELECT jsonb_build_object(
+            'at', statement_timestamp(),
+            'estimated_live_events', stats.n_live_tup,
+            'estimated_dead_events', stats.n_dead_tup,
+            'pruned_pings', m.pruned_ping_events,
+            'event_relation_bytes', pg_total_relation_size(stats.relid)
+        )
+        FROM pg_stat_user_tables stats
+        CROSS JOIN maintenance_status m
+        WHERE stats.relid = 'signal_events'::regclass AND m.singleton
+    )
+)`
+
+// activitySample reads activity and inexpensive retention observations in one diagnostic query.
+type activitySample struct {
+	// Activity holds current backend observations.
+	Activity []report.BackendActivity `json:"activity"`
+	// History records approximate event counts and exact committed pruning progress.
+	History report.HistorySample `json:"history"`
+}
 
 // activityResult contains completed observations or a failed sampling command.
 type activityResult struct {
@@ -32,6 +56,8 @@ type activityResult struct {
 	samples int
 	// activity holds grouped backend observations.
 	activity []report.BackendActivity
+	// history contains the periodic history observations.
+	history []report.HistorySample
 	// err reports a failed observation.
 	err error
 }
@@ -52,12 +78,15 @@ func sampleActivity(ctx context.Context, container string, interval time.Duratio
 			result.err = err
 			return result
 		}
-		var rows []report.BackendActivity
-		if err := json.Unmarshal(output, &rows); err != nil {
+		var sample activitySample
+		if err := json.Unmarshal(output, &sample); err != nil {
 			result.err = fmt.Errorf("decode backend activity: %w", err)
 			return result
 		}
-		mergeActivity(counts, rows)
+		mergeActivity(counts, sample.Activity)
+		if !sample.History.At.IsZero() {
+			result.history = append(result.history, sample.History)
+		}
 		result.samples++
 		select {
 		case <-ctx.Done():

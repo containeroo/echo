@@ -27,6 +27,8 @@ type Store struct {
 	cipher cipher.AEAD
 	// maintenancePolicy controls housekeeping schedules and retention.
 	maintenancePolicy maintenance.Policy
+	// maintenanceObserver records housekeeping work when metrics are enabled.
+	maintenanceObserver maintenance.Observer
 	// retryPolicy controls queued notification retry budgets.
 	retryPolicy signal.RetryPolicy
 }

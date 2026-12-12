@@ -35,10 +35,10 @@ func verifiedReport(
 	if err := mergeObserverCounters(before.observers, after.observers, counters, config.Database.Container != ""); err != nil {
 		return benchreport.Report{}, err
 	}
-	if config.Database.Container != "" && after.runs-before.runs != committed {
+	if config.Database.Container != "" && after.pings.Total()-before.pings.Total() != committed {
 		return benchreport.Report{}, fmt.Errorf(
-			"database recorded %d successful runs for %d acknowledgements",
-			after.runs-before.runs,
+			"database recorded %d ping events for %d acknowledgements",
+			after.pings.Total()-before.pings.Total(),
 			committed,
 		)
 	}
@@ -57,6 +57,7 @@ func verifiedReport(
 			return benchreport.Report{}, err
 		}
 		report.Storage = &storage
+		report.PingHistory = &benchreport.PingHistoryChange{Before: before.pings, After: after.pings}
 		report.Postgres, err = postgres.Difference(before.postgres, after.postgres)
 		if err != nil {
 			return benchreport.Report{}, err
@@ -167,6 +168,8 @@ func newReport(
 			Warmup:              config.Workload.Warmup,
 			DatabaseConnections: config.Database.Connections,
 			HistoryPerSignal:    config.Database.HistoryPerSignal,
+			PingHistoryLimit:    config.Database.PingHistoryLimit,
+			HistoryModel:        "events-only",
 			AnalyzeAfterWarmup:  config.Database.AnalyzeAfterWarmup,
 			ExplainSampleRate:   config.Database.ExplainSampleRate,
 			PostgresImage:       config.Database.Image,

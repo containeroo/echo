@@ -14,10 +14,26 @@ type ExtendedDiagnostics struct {
 	ActivitySamples int `json:"activity_samples"`
 	// Activity contains summed backend observations, not elapsed wait time.
 	Activity []BackendActivity `json:"activity"`
+	// History contains periodic event storage estimates and durable pruning counts.
+	History []HistorySample `json:"history_samples,omitempty"`
 	// Statements contains the most expensive statements by cumulative execution time.
 	Statements []StatementCost `json:"statements"`
 	// CPU records integrated PostgreSQL container CPU usage across its measurement boundaries.
 	CPU CPUUsage `json:"postgres_cpu"`
+}
+
+// HistorySample observes retention without counting every event during ingestion.
+type HistorySample struct {
+	// At is the database statement timestamp.
+	At time.Time `json:"at"`
+	// EstimatedLiveEvents includes all live event kinds, not just pings.
+	EstimatedLiveEvents int64 `json:"estimated_live_events"`
+	// EstimatedDeadEvents counts estimated dead event tuples awaiting reclamation.
+	EstimatedDeadEvents int64 `json:"estimated_dead_events"`
+	// PrunedPings counts committed ping deletions since migration.
+	PrunedPings int64 `json:"pruned_pings"`
+	// EventRelationBytes is allocated event heap, index and auxiliary storage.
+	EventRelationBytes int64 `json:"event_relation_bytes"`
 }
 
 // BackendActivity groups observations by backend type, state and wait event.

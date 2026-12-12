@@ -1,9 +1,6 @@
 package cli
 
 import (
-	"errors"
-	"fmt"
-
 	appkitconfig "github.com/containeroo/appkit/config"
 	"github.com/containeroo/tinyflags"
 )
@@ -37,21 +34,8 @@ func registerRoleFlags(tf *tinyflags.FlagSet, roles *[]Role) {
 		Section(appkitconfig.SectionServer).
 		Delimiter(",").
 		TrimSpace().
-		ValidateAll(validateRoles)
-}
-
-// validateRoles requires a nonempty selection without duplicate components.
-func validateRoles(roles []Role) error {
-	if len(roles) == 0 {
-		return errors.New("at least one runtime role is required")
-	}
-
-	seen := make(map[Role]struct{}, len(roles))
-	for _, role := range roles {
-		if _, exists := seen[role]; exists {
-			return fmt.Errorf("duplicate runtime role %q", role)
-		}
-		seen[role] = struct{}{}
-	}
-	return nil
+		ValidateAll(tinyflags.AllOf(
+			tinyflags.MinItems[Role](1),
+			tinyflags.Unique[Role](),
+		))
 }

@@ -22,14 +22,13 @@
           Runs every {{.Policy.Interval}}. Retains signal events for
           {{.Policy.HistoryRetention}} and completed notifications for
           {{.Policy.NotificationRetention}}. Pending deliveries and their source
-          events are preserved. Expired sessions are removed and affected tables are
-          vacuumed.
+          events are preserved. Expired sessions are removed in small background batches. PostgreSQL manages vacuuming.
         </p>
         <form
           method="post"
           action="{{$.Prefix}}/maintenance"
         >
-          <button class="primary-action">{{template "ui-wrench"}} Run maintenance now</button>
+          <button class="primary-action">{{template "ui-wrench"}} Request maintenance</button>
         </form>
       </div>
     </section>
@@ -61,6 +60,10 @@
             <dd>
               {{.Events}}
             </dd>
+          </div>
+          <div>
+            <dt>Total pings pruned since upgrade</dt>
+            <dd>{{.PrunedPings}}</dd>
           </div>
           <div>
             <dt>Notifications removed (including attempts)</dt>

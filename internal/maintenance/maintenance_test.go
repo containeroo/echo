@@ -15,15 +15,15 @@ import (
 // maintenanceStore delegates status reads and maintenance runs to test callbacks.
 type maintenanceStore struct {
 	status func(context.Context) (Status, error)
-	run    func(context.Context, bool) error
+	run    func(context.Context) error
 }
 
 func (s maintenanceStore) MaintenanceStatus(ctx context.Context) (Status, error) {
 	return s.status(ctx)
 }
 
-func (s maintenanceStore) RunMaintenance(ctx context.Context, manual bool) error {
-	return s.run(ctx, manual)
+func (s maintenanceStore) RunMaintenance(ctx context.Context) error {
+	return s.run(ctx)
 }
 
 func TestMaintenanceCycle(t *testing.T) {
@@ -36,14 +36,14 @@ func TestMaintenanceCycle(t *testing.T) {
 			status: func(context.Context) (Status, error) {
 				return Status{Next: time.Now().Add(time.Hour)}, nil
 			},
-			run: func(context.Context, bool) error {
+			run: func(context.Context) error {
 				t.Fatal("unexpected maintenance run")
 				return nil
 			},
 		}
 		delay := maintenanceCycle(t.Context(), store, slog.Default())
 		assert.Positive(t, delay)
-		assert.LessOrEqual(t, delay, time.Hour)
+		assert.LessOrEqual(t, delay, requestPollInterval)
 	})
 
 	t.Run("completed run reads another deadline immediately", func(t *testing.T) {
@@ -54,8 +54,7 @@ func TestMaintenanceCycle(t *testing.T) {
 			status: func(context.Context) (Status, error) {
 				return Status{Next: time.Now().Add(-time.Minute)}, nil
 			},
-			run: func(_ context.Context, manual bool) error {
-				assert.False(t, manual)
+			run: func(context.Context) error {
 				calls++
 				return nil
 			},
@@ -88,7 +87,7 @@ func TestMaintenanceCycle(t *testing.T) {
 			status: func(context.Context) (Status, error) {
 				return Status{}, nil
 			},
-			run: func(context.Context, bool) error {
+			run: func(context.Context) error {
 				return ErrBusy
 			},
 		}
@@ -115,7 +114,7 @@ func TestRun(t *testing.T) {
 				}
 				return Status{}, nil
 			},
-			run: func(context.Context, bool) error {
+			run: func(context.Context) error {
 				runs++
 				return nil
 			},

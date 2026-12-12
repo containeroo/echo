@@ -1,7 +1,7 @@
 -- Run only on a disposable populated benchmark database.
 \set ON_ERROR_STOP on
 \pset pager off
-SELECT signal_id AS probe FROM signal_runs WHERE run_id IS NULL ORDER BY id LIMIT 1 \gset
+SELECT id AS probe FROM signals ORDER BY id LIMIT 1 \gset
 \echo Probe signal: :probe
 SELECT count(*) AS runs, count(DISTINCT signal_id) AS signals FROM signal_runs;
 SELECT relname, n_live_tup, n_dead_tup, last_analyze, last_autoanalyze

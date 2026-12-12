@@ -202,7 +202,7 @@ WHERE id = $1
 	return err
 }
 
-// completeRun records an outcome even if the sender did not send a start report.
+// completeRun records actual execution outcomes and ordinary report activity.
 func completeRun(ctx context.Context, tx pgx.Tx, state *reportState, run signal.Run, report signal.RunReport, now time.Time) error {
 	outcome := signal.RunSucceeded
 	if report.Action == signal.RunFailure {
@@ -239,8 +239,11 @@ INSERT INTO signal_runs (signal_id, run_id, finished_at, exit_code, outcome, fai
 VALUES ($1, nullif($2, '')::uuid, $3, $4, $5, $6, $7)
 `
 
-// persistCompletion inserts an uncorrelated terminal run or finishes an existing run.
+// persistCompletion records execution-specific outcomes; plain activity needs no run row.
 func persistCompletion(ctx context.Context, tx pgx.Tx, id string, rowID int64, report signal.RunReport, outcome signal.RunOutcome, now time.Time) error {
+	if rowID == 0 && report.ID == "" && report.ExitCode == nil {
+		return nil
+	}
 	if rowID == 0 {
 		_, err := tx.Exec(ctx, insertRunCompletionSQL, id, report.ID, now, report.ExitCode, outcome, report.FailureMessage, report.ExecutionSummary)
 		return err

@@ -36,7 +36,7 @@ func (r Report) verified() bool {
 	if r.SchemaVersion != SchemaVersion || r.Successful <= 0 || r.Failed != 0 || r.Committed != r.Successful {
 		return false
 	}
-	if !r.replicasMatchCommitted() || !r.timelineMatchesSuccessful() {
+	if !r.replicasMatchCommitted() || !r.timelineMatchesSuccessful() || !r.pingHistoryMatchesCommitted() {
 		return false
 	}
 	if r.ElapsedSeconds <= 0 || r.PingsPerSecond <= 0 {
@@ -49,6 +49,16 @@ func (r Report) verified() bool {
 		return false
 	}
 	return math.Abs(r.PingsPerSecond-float64(r.Successful)/r.ElapsedSeconds) <= 0.001
+}
+
+// pingHistoryMatchesCommitted verifies the optional durable history accounting.
+func (r Report) pingHistoryMatchesCommitted() bool {
+	if r.PingHistory == nil {
+		return true
+	}
+	before, after := r.PingHistory.Before, r.PingHistory.After
+	return before.Retained >= 0 && before.Pruned >= 0 && after.Retained >= 0 &&
+		after.Pruned >= before.Pruned && after.Total()-before.Total() == r.Committed
 }
 
 // timelineMatchesSuccessful verifies optional completion buckets without requiring them in older reports.

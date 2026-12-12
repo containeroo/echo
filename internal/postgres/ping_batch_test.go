@@ -50,7 +50,7 @@ func TestPingBatch(t *testing.T) {
 		assert.Equal(t, 1, result.Committed)
 		assert.Equal(t, 3, result.Fallback)
 		assertBatchHistory(t, s, ctx, a.ID, 2)
-		assertBatchHistory(t, s, ctx, b.ID, 1)
+		assertPingHistory(t, s, ctx, b.ID, 1, 1)
 		assertBatchHistory(t, s, ctx, c.ID, 1)
 		history, err := s.ExecutionHistory(ctx, b.ID, "24h")
 		require.NoError(t, err)
@@ -125,12 +125,18 @@ func TestPingBatch(t *testing.T) {
 	})
 }
 
-// assertBatchHistory verifies that both persisted histories agree with committed reports.
+// assertBatchHistory verifies ordinary pings do not create execution rows.
 func assertBatchHistory(t *testing.T, s *Store, ctx context.Context, id string, want int) {
+	t.Helper()
+	assertPingHistory(t, s, ctx, id, want, 0)
+}
+
+// assertPingHistory checks activity and execution counts independently.
+func assertPingHistory(t *testing.T, s *Store, ctx context.Context, id string, want, wantRuns int) {
 	t.Helper()
 	var runs, events int
 	require.NoError(t, s.db.QueryRow(ctx, `SELECT count(*) FROM signal_runs WHERE signal_id=$1`, id).Scan(&runs))
 	require.NoError(t, s.db.QueryRow(ctx, `SELECT count(*) FROM signal_events WHERE signal_id=$1 AND kind='ping'`, id).Scan(&events))
-	assert.Equal(t, want, runs)
+	assert.Equal(t, wantRuns, runs)
 	assert.Equal(t, want, events)
 }

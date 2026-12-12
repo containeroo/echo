@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/containeroo/echo/internal/accounts"
 	"github.com/containeroo/echo/internal/maintenance"
 	"github.com/containeroo/echo/internal/signal"
 	"github.com/stretchr/testify/assert"
@@ -64,7 +65,8 @@ INSERT INTO sessions (token_hash, username, is_local, expires_at)
 VALUES ('expired', 'admin', true, 1)
 `)
 		require.NoError(t, err)
-		require.NoError(t, s.RunMaintenance(ctx, true))
+		require.NoError(t, s.RequestMaintenance(ctx))
+		require.NoError(t, s.RunMaintenance(ctx))
 
 		status, err := s.MaintenanceStatus(ctx)
 		require.NoError(t, err)
@@ -124,7 +126,8 @@ UPDATE signal_events
 SET occurred_at = now() - interval '31 days'
 `)
 		require.NoError(t, err)
-		require.NoError(t, s.RunMaintenance(ctx, true))
+		require.NoError(t, s.RequestMaintenance(ctx))
+		require.NoError(t, s.RunMaintenance(ctx))
 
 		status, err := s.MaintenanceStatus(ctx)
 		require.NoError(t, err)
@@ -208,4 +211,28 @@ RETURNING next_run
 		assert.Equal(t, maintenance.Running, status.State)
 		assert.True(t, status.Next.Equal(previous))
 	})
+}
+
+func TestMaintenanceRequestDoesNotDelete(t *testing.T) {
+	t.Parallel()
+	s := testStore(t)
+	ctx := t.Context()
+	require.NoError(t, s.CreateSession(ctx, "expired", accounts.User{Name: "admin", Local: true}, time.Now().Add(-time.Hour)))
+	require.NoError(t, s.CreateSession(ctx, "valid", accounts.User{Name: "admin", Local: true}, time.Now().Add(time.Hour)))
+	_, err := s.LookupSession(ctx, "expired")
+	require.ErrorIs(t, err, accounts.ErrNotFound)
+	require.NoError(t, s.RunMaintenance(ctx)) // Not due yet.
+	require.NoError(t, s.RequestMaintenance(ctx))
+	require.NoError(t, s.RequestMaintenance(ctx))
+	status, err := s.MaintenanceStatus(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, maintenance.Scheduled, status.State)
+	var count int
+	require.NoError(t, s.db.QueryRow(ctx, `SELECT count(*) FROM sessions`).Scan(&count))
+	assert.Equal(t, 2, count)
+	require.NoError(t, s.RunMaintenance(ctx))
+	require.NoError(t, s.db.QueryRow(ctx, `SELECT count(*) FROM sessions`).Scan(&count))
+	assert.Equal(t, 1, count)
+	_, err = s.LookupSession(ctx, "valid")
+	require.NoError(t, err)
 }

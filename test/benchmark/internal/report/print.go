@@ -32,6 +32,11 @@ func (r Report) PrintDiagnostics(output io.Writer) {
 	printAverage(output, r.Counters, "Acquires encountering empty pool (%)", metrics.PoolContention)
 	printAverage(output, r.Counters, metrics.SchedulerCycle.Label, metrics.SchedulerCycle)
 	printAverage(output, r.Counters, metrics.SchedulerDeadline.Label, metrics.SchedulerDeadline)
+	if r.PingHistory != nil {
+		_, _ = fmt.Fprintf(output, "Retained ping events: %d -> %d | pruned during measurement: %d\n",
+			r.PingHistory.Before.Retained, r.PingHistory.After.Retained,
+			r.PingHistory.After.Pruned-r.PingHistory.Before.Pruned)
+	}
 	if r.Storage != nil {
 		_, _ = fmt.Fprintf(
 			output,

@@ -15,6 +15,7 @@ expected_batch_size=${BENCH_EXPECTED_BATCH_SIZE:-0}
 diagnostics=${BENCH_DIAGNOSTICS:-false}
 keep_database=${BENCH_KEEP_DATABASE:-false}
 history_per_signal=${BENCH_HISTORY_PER_SIGNAL:-0}
+ping_history_limit=${BENCH_PING_HISTORY_LIMIT:-0}
 analyze_after_warmup=${BENCH_ANALYZE_AFTER_WARMUP:-false}
 explain=${BENCH_EXPLAIN:-false}
 explain_sample_rate=${BENCH_EXPLAIN_SAMPLE_RATE:-0.001}
@@ -54,6 +55,7 @@ validate_config() {
       exit 2
     fi
   fi
+  positive_integer BENCH_PING_HISTORY_LIMIT "$ping_history_limit" 0 1000000
   positive_integer BENCH_HISTORY_PER_SIGNAL "$history_per_signal" 0 1000
   case "$keep_database" in
     true|false) ;;
@@ -67,7 +69,7 @@ validate_config() {
   positive_integer BENCH_OUTAGE_SIGNALS "$outage_signals" 0 1000000
   positive_integer BENCH_SIGNALS "$signals" 1 1000000
   if ! awk -v signals="$signals" -v history="$history_per_signal" 'BEGIN { exit !(signals * history <= 10000000) }'; then
-    printf 'Seeded execution history is limited to 10000000 rows (plus matching events)\n' >&2
+    printf 'Seeded ping history is limited to 10000000 rows\n' >&2
     exit 2
   fi
   positive_integer BENCH_CONCURRENCY "$concurrency" 1 4096
@@ -87,6 +89,10 @@ validate_config() {
 }
 
 validate_config
+
+# Retention is opt-in; normal throughput runs do not include cleanup.
+maintenance_interval=8760h
+if [ "$ping_history_limit" -gt 0 ]; then maintenance_interval=1m; fi
 
 results_dir=${BENCH_RESULTS_DIR:-test/benchmark/results}
 case "${BENCH_OUTPUT:-}" in
@@ -227,6 +233,8 @@ start_replicas() {
       --env ECHO__SETUP_TOKEN="$setup_token" \
       --env ECHO__RECEIVER_ENCRYPTION_KEY="$encryption_key" \
       --env ECHO__METRICS=true \
+      --env ECHO__MAINTENANCE_INTERVAL="$maintenance_interval" \
+      --env ECHO__PING_HISTORY_LIMIT="$ping_history_limit" \
       --env ECHO__INGESTION_BATCH_SIZE="$ingestion_batch_size" \
       --env ECHO__INGESTION_BATCH_DELAY="$ingestion_batch_delay" \
       --env ECHO__INGESTION_WORKERS="$ingestion_workers" \
@@ -283,7 +291,7 @@ SQL
 
 seed_history() {
   if [ "$history_per_signal" -gt 0 ]; then
-    printf 'Seeding %s completed executions and matching ping events per signal\n' "$history_per_signal"
+    printf 'Seeding %s ordinary ping events per signal\n' "$history_per_signal"
     docker exec -i "$postgres" psql -X -q -v ON_ERROR_STOP=1 \
       -v history_per_signal="$history_per_signal" -U postgres -d postgres \
       < test/benchmark/seed-history.sql
@@ -352,6 +360,7 @@ run_benchmark() {
     --echo-container "$containers" \
     --postgres-container "$postgres" --postgres-image "$postgres_image" \
     --database-connections "$db_connections" --history-per-signal "$history_per_signal" \
+    --ping-history-limit "$ping_history_limit" \
     --ingestion-batch-size "$ingestion_batch_size" --ingestion-batch-delay "$ingestion_batch_delay" \
     --ingestion-workers "$ingestion_workers" --ingestion-queue-size "$ingestion_queue_size" \
     --outage-signals "$outage_signals" --expected-batch-size "$expected_batch_size" \

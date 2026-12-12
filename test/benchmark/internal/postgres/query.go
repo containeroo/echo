@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
-	"strconv"
 	"strings"
 
 	"github.com/containeroo/echo/test/benchmark/internal/docker"
@@ -81,15 +80,18 @@ func Query(ctx context.Context, container, query string) ([]byte, error) {
 	return output, nil
 }
 
-// SuccessfulRuns counts committed successful executions outside the measurement window.
-func SuccessfulRuns(ctx context.Context, container string) (int64, error) {
+// PingHistorySnapshot reads retained and pruned ping counts from one MVCC snapshot.
+func PingHistorySnapshot(ctx context.Context, container string) (benchreport.PingHistoryCounts, error) {
 	raw, err := Query(ctx, container, `
-SELECT count(*)
-FROM signal_runs
-WHERE outcome = 'success'
+SELECT (SELECT count(*) FROM signal_events WHERE kind = 'ping'), pruned_ping_events
+FROM maintenance_status WHERE singleton
 `)
 	if err != nil {
-		return 0, err
+		return benchreport.PingHistoryCounts{}, err
 	}
-	return strconv.ParseInt(strings.TrimSpace(string(raw)), 10, 64)
+	var counts benchreport.PingHistoryCounts
+	if _, err := fmt.Sscan(string(raw), &counts.Retained, &counts.Pruned); err != nil {
+		return benchreport.PingHistoryCounts{}, fmt.Errorf("decode ping history snapshot: %w", err)
+	}
+	return counts, nil
 }

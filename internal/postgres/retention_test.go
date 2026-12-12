@@ -1,6 +1,7 @@
 package postgres
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -76,7 +77,8 @@ VALUES ($1, now() - interval '40 days', now() - interval '31 days'),
        ($1, now() - interval '1 hour', NULL)
 `, m.ID)
 	require.NoError(t, err)
-	require.NoError(t, s.RunMaintenance(ctx, true))
+	require.NoError(t, s.RequestMaintenance(ctx))
+	require.NoError(t, s.RunMaintenance(ctx))
 
 	var runs, active, pauses, open int
 	require.NoError(t, s.db.QueryRow(ctx, `
@@ -91,7 +93,7 @@ SELECT count(*), count(*) FILTER (WHERE ended_at IS NULL) FROM signal_pauses WHE
 	assert.Equal(t, 1, open)
 
 	var since time.Time
-	require.NoError(t, s.db.QueryRow(ctx, `SELECT history_since FROM signals WHERE id = $1`, m.ID).Scan(&since))
+	require.NoError(t, s.db.QueryRow(ctx, `SELECT history_floor FROM maintenance_status WHERE singleton`).Scan(&since))
 	assert.WithinDuration(t, time.Now().Add(-maintenance.Retention), since, time.Minute)
 	status, err := s.MaintenanceStatus(ctx)
 	require.NoError(t, err)
@@ -115,7 +117,14 @@ INSERT INTO signal_events (signal_id, kind, occurred_at) VALUES ($1, 'failure', 
 	conn, err := s.db.Acquire(ctx)
 	require.NoError(t, err)
 	defer conn.Release()
-	require.NoError(t, prunePingHistory(ctx, conn.Conn(), 5))
+	step := s.pingHistoryStep(ctx, conn.Conn(), 5)
+	for {
+		more, err := step()
+		require.NoError(t, err)
+		if !more {
+			break
+		}
+	}
 	var pings, failures int
 	require.NoError(t, s.db.QueryRow(ctx, `
 SELECT count(*) FILTER (WHERE kind = 'ping'), count(*) FILTER (WHERE kind = 'failure')
@@ -136,12 +145,160 @@ SELECT $1, 'ping', now() FROM generate_series(1, 1005)
 `, m.ID)
 	require.NoError(t, err)
 	s.maintenancePolicy.PingHistoryLimit = 0
-	require.NoError(t, s.RunMaintenance(ctx, true))
+	require.NoError(t, s.RequestMaintenance(ctx))
+	require.NoError(t, s.RunMaintenance(ctx))
 	var count int
 	require.NoError(t, s.db.QueryRow(ctx, `SELECT count(*) FROM signal_events WHERE signal_id = $1 AND kind = 'ping'`, m.ID).Scan(&count))
 	assert.Equal(t, 1005, count)
 	s.maintenancePolicy.PingHistoryLimit = maintenance.DefaultPingHistoryLimit
-	require.NoError(t, s.RunMaintenance(ctx, true))
+	require.NoError(t, s.RequestMaintenance(ctx))
+	require.NoError(t, s.RunMaintenance(ctx))
 	require.NoError(t, s.db.QueryRow(ctx, `SELECT count(*) FROM signal_events WHERE signal_id = $1 AND kind = 'ping'`, m.ID).Scan(&count))
 	assert.Equal(t, 1000, count)
+}
+
+func TestRetentionSkipsLockedRowsDuringIngestion(t *testing.T) {
+	t.Parallel()
+	s := testStore(t)
+	ctx, cancel := context.WithTimeout(scoped(t, "admin", createGroup(t, s, "Cooperative retention")), 15*time.Second)
+	defer cancel()
+	m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour})
+	require.NoError(t, s.Ping(ctx, m.ID, ""))
+	_, err := s.db.Exec(ctx, `
+INSERT INTO signal_events (signal_id, kind, occurred_at)
+SELECT $1, 'ping', now() - interval '31 days' FROM generate_series(1, 2)
+`, m.ID)
+	require.NoError(t, err)
+	tx, err := s.db.Begin(ctx)
+	require.NoError(t, err)
+	defer tx.Rollback(ctx) // nolint:errcheck
+	var locked int64
+	require.NoError(t, tx.QueryRow(ctx, `
+SELECT id FROM signal_events WHERE signal_id = $1 AND kind = 'ping'
+ORDER BY occurred_at, id LIMIT 1 FOR UPDATE
+`, m.ID).Scan(&locked))
+	require.NoError(t, s.RequestMaintenance(ctx))
+	done := make(chan error, 1)
+	go func() { done <- s.RunMaintenance(ctx) }()
+	require.NoError(t, s.Ping(ctx, m.ID, ""))
+	select {
+	case err := <-done:
+		require.NoError(t, err)
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+	var kept bool
+	require.NoError(t, s.db.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM signal_events WHERE id = $1)`, locked).Scan(&kept))
+	assert.True(t, kept)
+	status, err := s.MaintenanceStatus(ctx)
+	require.NoError(t, err)
+	assert.EqualValues(t, 1, status.PrunedPings)
+	require.NoError(t, tx.Commit(ctx))
+	require.NoError(t, s.RequestMaintenance(ctx))
+	require.NoError(t, s.RunMaintenance(ctx))
+	status, err = s.MaintenanceStatus(ctx)
+	require.NoError(t, err)
+	assert.EqualValues(t, 2, status.PrunedPings)
+	var pings int
+	require.NoError(t, s.db.QueryRow(ctx, `SELECT count(*) FROM signal_events WHERE signal_id = $1 AND kind = 'ping'`, m.ID).Scan(&pings))
+	assert.Equal(t, 2, pings)
+}
+
+func TestRetentionBudgetVisitsEveryCategory(t *testing.T) {
+	t.Parallel()
+	var visits []int
+	steps := []retentionStep{
+		func() (bool, error) { visits = append(visits, 1); return true, nil },
+		func() (bool, error) { visits = append(visits, 2); return true, nil },
+		func() (bool, error) { visits = append(visits, 3); return false, nil },
+	}
+	more, err := runRetentionSteps(t.Context(), steps, time.Now().Add(-time.Second))
+	require.NoError(t, err)
+	assert.True(t, more)
+	assert.Equal(t, []int{1, 2, 3}, visits)
+}
+
+func TestPingRetentionBatchBound(t *testing.T) {
+	t.Parallel()
+	s := testStore(t)
+	ctx := scoped(t, "admin", createGroup(t, s, "Bounded ping pruning"))
+	m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour})
+	const keep = 10
+	const total = pingRetentionBatchSize + keep + 1
+	_, err := s.db.Exec(ctx, `
+INSERT INTO signal_events (signal_id, kind, occurred_at)
+SELECT $1, 'ping', now() FROM generate_series(1, $2::integer)
+`, m.ID, total)
+	require.NoError(t, err)
+	conn, err := s.db.Acquire(ctx)
+	require.NoError(t, err)
+	defer conn.Release()
+	count, end, err := prunePingHistoryBatch(ctx, conn.Conn(), keep)
+	require.NoError(t, err)
+	assert.False(t, end)
+	assert.EqualValues(t, pingRetentionBatchSize, count)
+	status, err := s.MaintenanceStatus(ctx)
+	require.NoError(t, err)
+	assert.EqualValues(t, count, status.PrunedPings)
+	var retained int
+	require.NoError(t, s.db.QueryRow(ctx, `SELECT count(*) FROM signal_events WHERE signal_id = $1 AND kind = 'ping'`, m.ID).Scan(&retained))
+	assert.Equal(t, keep+1, retained)
+}
+
+func TestPingRetentionProtectsPendingCronContext(t *testing.T) {
+	t.Parallel()
+	s := testStore(t)
+	ctx := scoped(t, "admin", createGroup(t, s, "Cron retention"))
+	m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour})
+	r := createReceiver(t, s, ctx, signal.Receiver{Name: "Ops", Kind: "webhook"})
+	_, err := s.db.Exec(ctx, `
+INSERT INTO signal_events (signal_id, kind, occurred_at)
+VALUES ($1, 'ping', '2026-01-01 00:01:00+00'),
+       ($1, 'missing', '2026-01-01 00:02:00+00'),
+       ($1, 'ping', '2026-01-01 00:03:00+00'),
+       ($1, 'ping', '2026-01-01 00:04:00+00')
+`, m.ID)
+	require.NoError(t, err)
+	_, err = s.db.Exec(ctx, `
+INSERT INTO deliveries (event_id, receiver_id)
+SELECT id, $2 FROM signal_events WHERE signal_id = $1 AND kind = 'missing'
+`, m.ID, r.ID)
+	require.NoError(t, err)
+	conn, err := s.db.Acquire(ctx)
+	require.NoError(t, err)
+	defer conn.Release()
+	count, _, err := prunePingHistoryBatch(ctx, conn.Conn(), 1)
+	require.NoError(t, err)
+	assert.EqualValues(t, 1, count)
+	var old, newest int
+	require.NoError(t, s.db.QueryRow(ctx, `
+SELECT count(*) FILTER (WHERE occurred_at < '2026-01-01 00:02:00+00'),
+       count(*) FILTER (WHERE occurred_at > '2026-01-01 00:03:00+00')
+FROM signal_events WHERE signal_id = $1 AND kind = 'ping'
+`, m.ID).Scan(&old, &newest))
+	assert.Equal(t, 1, old)
+	assert.Equal(t, 1, newest)
+}
+
+func TestPingRetentionRollsBackWithProgress(t *testing.T) {
+	t.Parallel()
+	s := testStore(t)
+	ctx := scoped(t, "admin", createGroup(t, s, "Rollback retention"))
+	m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour})
+	_, err := s.db.Exec(ctx, `
+INSERT INTO signal_events (signal_id, kind, occurred_at)
+SELECT $1, 'ping', now() FROM generate_series(1, 10)
+`, m.ID)
+	require.NoError(t, err)
+	_, err = s.db.Exec(ctx, `ALTER TABLE maintenance_status ADD CHECK (pruned_ping_events = 0)`)
+	require.NoError(t, err)
+	conn, err := s.db.Acquire(ctx)
+	require.NoError(t, err)
+	defer conn.Release()
+	count, _, err := prunePingHistoryBatch(ctx, conn.Conn(), 1)
+	require.Error(t, err)
+	assert.Zero(t, count)
+	var retained int
+	require.NoError(t, s.db.QueryRow(ctx, `SELECT count(*) FROM signal_events WHERE signal_id = $1 AND kind = 'ping'`, m.ID).Scan(&retained))
+	assert.Equal(t, 10, retained)
 }
