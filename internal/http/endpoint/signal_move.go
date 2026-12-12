@@ -22,7 +22,7 @@ func moveDestinations(groups []group.Group, source string) []group.Group {
 }
 
 // MoveSignal performs the authorized atomic signal transfer from the editor modal.
-func MoveSignal(repo signal.SignalMutations, p *Pages) http.HandlerFunc {
+func MoveSignal(groups group.Repository, repo signal.SignalMutations, p *Pages) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if err := parseForm(w, r, maxFormBodySize); err != nil {
 			p.formProblem(r, w, http.StatusBadRequest, "Invalid transfer form.", nil)
@@ -31,9 +31,19 @@ func MoveSignal(repo signal.SignalMutations, p *Pages) http.HandlerFunc {
 		scope := group.FromContext(r.Context())
 		destination := r.PostForm.Get("destination")
 
-		err := repo.MoveSignal(r.Context(), scope.Actor, scope.GroupID, destination, r.PostForm.Get("id"), r.PostForm["receiver"])
+		if destination == "" || destination == scope.GroupID {
+			finishGroupMutation(p, w, r, group.ErrInvalid, "")
+			return
+		}
 
-		finishGroupMutation(p, w, r, err, "/groups/"+destination+"/signals")
+		target, err := moveDestination(r.Context(), groups, scope.Actor, destination)
+		if err != nil {
+			finishGroupMutation(p, w, r, err, "")
+			return
+		}
+
+		err = repo.MoveSignal(r.Context(), scope.Actor, scope.GroupID, target.ID, r.PostForm.Get("id"), r.PostForm["receiver"])
+		finishGroupMutation(p, w, r, err, "/groups/"+target.Slug+"/signals")
 	}
 }
 
@@ -73,15 +83,8 @@ func moveReceiverChoices(ctx context.Context, groups group.Repository, signals s
 		return nil, group.ErrForbidden
 	}
 
-	target, err := groups.Group(ctx, scope.Actor, destination)
-	if errors.Is(err, group.ErrNotFound) {
-		return nil, group.ErrForbidden
-	}
-	if err != nil {
+	if _, err := moveDestination(ctx, groups, scope.Actor, destination); err != nil {
 		return nil, err
-	}
-	if !target.Role.Allows(group.Manager) {
-		return nil, group.ErrForbidden
 	}
 
 	ctx = group.WithScope(ctx, group.Scope{Actor: scope.Actor, GroupID: destination})
@@ -99,4 +102,19 @@ func moveReceiverChoices(ctx context.Context, groups group.Repository, signals s
 	}
 
 	return choices, nil
+}
+
+// moveDestination resolves the destination by its immutable ID and verifies manager access.
+func moveDestination(ctx context.Context, groups group.Repository, actor, id string) (group.Group, error) {
+	target, err := groups.Group(ctx, actor, id)
+	if errors.Is(err, group.ErrNotFound) {
+		return group.Group{}, group.ErrForbidden
+	}
+	if err != nil {
+		return group.Group{}, err
+	}
+	if !target.Role.Allows(group.Manager) {
+		return group.Group{}, group.ErrForbidden
+	}
+	return target, nil
 }

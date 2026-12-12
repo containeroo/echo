@@ -112,7 +112,7 @@ func registerGroupRoutes(mux routeRegistrar, config Config, access browserAccess
 	mux.Handle("POST /groups/{group}/signals/{id}/resume", access.scoped(group.Member, endpoint.ResumeSignal(config.Signals, config.Pages)))
 	mux.Handle("POST /groups/{group}/signals/delete", access.scoped(group.Member, endpoint.DeleteSignal(config.Signals, config.Pages)))
 	mux.Handle("GET /groups/{group}/signals/move/receivers", access.scoped(group.Manager, endpoint.MoveSignalReceivers(config.Groups, config.Signals, config.Pages)))
-	mux.Handle("POST /groups/{group}/signals/move", access.scoped(group.Manager, endpoint.MoveSignal(config.Signals, config.Pages)))
+	mux.Handle("POST /groups/{group}/signals/move", access.scoped(group.Manager, endpoint.MoveSignal(config.Groups, config.Signals, config.Pages)))
 	mux.Handle("POST /groups/{group}/receivers", access.scoped(group.Member, endpoint.SaveReceiver(config.Signals, config.Pages)))
 	mux.Handle("POST /groups/{group}/receivers/preview", access.scoped(group.Member, http.HandlerFunc(endpoint.ReceiverPreview)))
 	mux.Handle("POST /groups/{group}/receivers/{id}/test", access.scoped(group.Member, endpoint.TestReceiver(config.TestReceiver, config.Pages)))

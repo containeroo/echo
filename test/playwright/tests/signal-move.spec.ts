@@ -55,7 +55,7 @@ test("move a signal from its editor", async ({
   await discard.check();
   await expect(submit).toBeEnabled();
   await submit.click();
-  await expect(page).toHaveURL(/\/groups\/[^/]+\/signals$/);
+  await expect(page).toHaveURL("/groups/applications/signals");
   const backup = page.locator("#signal-status tbody tr").filter({
     has: page.getByRole("link", { name: "Database backup", exact: true }),
   });

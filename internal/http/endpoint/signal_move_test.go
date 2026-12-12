@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/containeroo/echo/internal/group"
@@ -189,5 +190,93 @@ func TestSignalMoveDialog(t *testing.T) {
 		requireElement(t, root, "form", map[string]string{"action": "/hb/groups/source/signals/move", "method": "post"})
 		assert.Contains(t, body.String(), "Global · Retained")
 		assert.Contains(t, body.String(), "Discard unsaved changes")
+	})
+}
+
+// moveMutationFixture captures a transfer without requiring a database.
+type moveMutationFixture struct {
+	// SignalMutations supplies unused operations.
+	signal.SignalMutations
+	// destination records the immutable destination group ID.
+	destination string
+	// receivers records the selected destination receiver IDs.
+	receivers []string
+	// err is the simulated repository failure.
+	err error
+}
+
+// MoveSignal captures the requested transfer and returns the configured result.
+func (f *moveMutationFixture) MoveSignal(_ context.Context, _, _, destination, _ string, receivers []string) error {
+	f.destination = destination
+	f.receivers = receivers
+	return f.err
+}
+
+func TestMoveSignalRedirect(t *testing.T) {
+	t.Parallel()
+
+	p, err := NewPages(testPagesConfig(t, "/hb", slog.Default(), ""))
+	require.NoError(t, err)
+	groups := moveGroupFixture{groups: []group.Group{
+		{ID: "destination-id", Slug: "applications", Role: group.Manager},
+		{ID: "viewer-id", Slug: "viewers", Role: group.Viewer},
+	}}
+	request := func(destination string, enhanced bool) *http.Request {
+		r := httptest.NewRequest(http.MethodPost, "/groups/source/signals/move", strings.NewReader("destination="+destination+"&id=signal-id&receiver=discord-id"))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		if enhanced {
+			r.Header.Set("Accept", "application/json")
+			r.Header.Set("X-Echo-Form", "1")
+		}
+		return r.WithContext(group.WithScope(r.Context(), group.Scope{Actor: "admin", GroupID: "source-id", GroupSlug: "source"}))
+	}
+
+	t.Run("enhanced form returns prefixed slug URL", func(t *testing.T) {
+		t.Parallel()
+		repo := &moveMutationFixture{}
+		w := httptest.NewRecorder()
+		MoveSignal(groups, repo, p)(w, request("destination-id", true))
+
+		require.Equal(t, http.StatusOK, w.Code)
+		assert.JSONEq(t, `{"redirect":"/hb/groups/applications/signals"}`, w.Body.String())
+		assert.Equal(t, "destination-id", repo.destination)
+		assert.Equal(t, []string{"discord-id"}, repo.receivers)
+	})
+
+	t.Run("ordinary form redirects to slug", func(t *testing.T) {
+		t.Parallel()
+		repo := &moveMutationFixture{}
+		w := httptest.NewRecorder()
+		MoveSignal(groups, repo, p)(w, request("destination-id", false))
+		require.Equal(t, http.StatusSeeOther, w.Code)
+		assert.Equal(t, "/groups/applications/signals", w.Header().Get("Location"))
+	})
+
+	t.Run("non-manager cannot move", func(t *testing.T) {
+		t.Parallel()
+		repo := &moveMutationFixture{}
+		w := httptest.NewRecorder()
+		MoveSignal(groups, repo, p)(w, request("viewer-id", true))
+		assert.Equal(t, http.StatusForbidden, w.Code)
+		assert.Empty(t, repo.destination)
+	})
+
+	t.Run("unknown destination is denied", func(t *testing.T) {
+		t.Parallel()
+		repo := &moveMutationFixture{}
+		w := httptest.NewRecorder()
+		MoveSignal(groups, repo, p)(w, request("unknown", true))
+		assert.Equal(t, http.StatusForbidden, w.Code)
+		assert.Empty(t, repo.destination)
+	})
+
+	t.Run("failed mutation does not redirect", func(t *testing.T) {
+		t.Parallel()
+		repo := &moveMutationFixture{err: signal.ErrInvalid}
+		w := httptest.NewRecorder()
+		MoveSignal(groups, repo, p)(w, request("destination-id", true))
+		assert.Equal(t, http.StatusBadRequest, w.Code)
+		assert.Empty(t, w.Header().Get("Location"))
+		assert.NotContains(t, w.Body.String(), `"redirect"`)
 	})
 }
