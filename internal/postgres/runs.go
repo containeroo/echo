@@ -14,6 +14,8 @@ import (
 type reportState struct {
 	// id identifies the signal independently of its ping alias.
 	id string
+	// alias is the current optional public ping alias.
+	alias string
 	// alerting identifies a persisted outage.
 	alerting bool
 	// schedule describes the current expected ping cadence.
@@ -46,23 +48,31 @@ type reportState struct {
 	digest []byte
 }
 
-// loadReportState locks one signal by permanent ID or, for incoming reports, by its alias.
-func loadReportState(ctx context.Context, tx pgx.Tx, address string, aliases bool) (reportState, error) {
-	var state reportState
-	err := tx.QueryRow(ctx, `
-SELECT id, alerting, expected_every_ns, grace_period_ns, cron, timezone,
+// reportStateColumns selects the lifecycle snapshot shared by individual and batched reports.
+const reportStateColumns = `
+id, alerting, expected_every_ns, grace_period_ns, cron, timezone,
        max_runtime_ns, ping_token_hash, missing_since, last_failure_at,
        pause_mode, paused_at, pause_until, failure_messages, success_summaries, runtime_warning_ns, heartbeat_timeout_ns, progress_timeout_ns,
-       (`+signalExpected+`)
+       (` + signalExpected + `), coalesce(ping_alias, '')`
+
+// loadReportState locks one signal by permanent ID or, for incoming reports, by its alias.
+func loadReportState(ctx context.Context, tx pgx.Tx, address string, aliases bool) (reportState, error) {
+	return scanReportState(tx.QueryRow(ctx, `SELECT `+reportStateColumns+`
 FROM signals
 WHERE id = $1 OR ($2 AND ping_alias = $1)
 FOR UPDATE
-`, address, aliases).Scan(
+`, address, aliases))
+}
+
+// scanReportState decodes a locked lifecycle snapshot and its current alias.
+func scanReportState(row pgx.Row) (reportState, error) {
+	var state reportState
+	err := row.Scan(
 		&state.id, &state.alerting, (*int64)(&state.schedule.ExpectedEvery),
 		(*int64)(&state.schedule.GracePeriod), &state.schedule.Cron, &state.schedule.Timezone,
 		(*int64)(&state.maxRuntime), &state.digest, &state.missingSince, &state.lastFailure,
 		&state.pauseMode, &state.pausedAt, &state.pauseUntil, &state.failureMessages, &state.successSummaries,
-		(*int64)(&state.runtimeWarning), (*int64)(&state.heartbeatTimeout), (*int64)(&state.progressTimeout), &state.due,
+		(*int64)(&state.runtimeWarning), (*int64)(&state.heartbeatTimeout), (*int64)(&state.progressTimeout), &state.due, &state.alias,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return reportState{}, signal.ErrUnknown

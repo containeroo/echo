@@ -1,0 +1,248 @@
+package ingestion
+
+import (
+	"context"
+	"errors"
+	"sync"
+	"time"
+)
+
+const (
+	// batchTimeout bounds database work for a collected batch, including fallbacks.
+	batchTimeout = 5 * time.Second
+	// drainTimeout bounds graceful draining before workers are canceled.
+	drainTimeout = 10 * time.Second
+)
+
+// ErrUnavailable indicates that the queue cannot accept another request.
+var ErrUnavailable = errors.New("ingestion queue unavailable")
+
+// Ping contains the public address and credential of one ordinary success report.
+type Ping struct {
+	// Address is a permanent signal identifier or ping alias.
+	Address string
+	// Token is the credential supplied by the sender.
+	Token string
+}
+
+// Result describes one processing attempt, in the order of its input requests.
+type Result struct {
+	// Errors contains one outcome per request; nil means its transaction committed.
+	Errors []error
+	// Committed counts pings committed together in the shared fast-path transaction.
+	Committed int
+	// Fallback counts requests sent to the existing synchronous report path.
+	Fallback int
+}
+
+// Processor persists the requests and returns only after all outcomes are known.
+type Processor func(context.Context, []Ping) Result
+
+// Observer records bounded queue and processing metrics without request identity.
+type Observer interface {
+	// ObserveQueueWait records how long a request waited before processing.
+	ObserveQueueWait(time.Duration)
+	// ObserveBatch records the size, fast-path commits, fallbacks, errors and duration.
+	ObserveBatch(int, int, int, int, time.Duration)
+	// Reject counts a request refused before admission.
+	Reject()
+}
+
+// request keeps the response channel independent of the HTTP request lifetime.
+type request struct {
+	// ping is the report to persist.
+	ping Ping
+	// queuedAt marks the admission time.
+	queuedAt time.Time
+	// result is buffered so a disconnected client cannot block a worker.
+	result chan error
+}
+
+// Queue collects requests and owns a fixed number of processing goroutines.
+type Queue struct {
+	// config bounds collection and concurrency.
+	config Config
+	// process persists a complete batch.
+	process Processor
+	// observer is optional instrumentation.
+	observer Observer
+	// pending contains admitted requests not yet collected by a worker.
+	pending chan request
+	// mu serializes admission against shutdown and channel closure.
+	mu sync.Mutex
+	// closed prevents admission after shutdown starts.
+	closed bool
+	// cancel stops database processing if the graceful drain expires.
+	cancel context.CancelFunc
+	// done closes after all workers exit.
+	done chan struct{}
+	// closeOnce makes concurrent Close calls safe.
+	closeOnce sync.Once
+}
+
+// New starts an explicitly enabled batcher; the owner must close it before closing storage.
+func New(config Config, process Processor, observer Observer) (*Queue, error) {
+	if err := config.Validate(); err != nil {
+		return nil, err
+	}
+	if config.Size == 0 || process == nil {
+		return nil, errors.New("enabled ingestion configuration and processor are required")
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	q := &Queue{
+		config:   config,
+		process:  process,
+		observer: observer,
+		pending:  make(chan request, config.QueueSize),
+		cancel:   cancel,
+		done:     make(chan struct{}),
+	}
+	var workers sync.WaitGroup
+	for range config.Workers {
+		workers.Add(1)
+		go func() { defer workers.Done(); q.run(ctx) }()
+	}
+	go func() { workers.Wait(); close(q.done) }()
+	return q, nil
+}
+
+// Submit admits without blocking on queue capacity and waits for durable completion or caller cancellation.
+func (q *Queue) Submit(ctx context.Context, ping Ping) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	req := request{ping: ping, queuedAt: time.Now(), result: make(chan error, 1)}
+	if err := q.admit(ctx, req); err != nil {
+		return err
+	}
+	// After admission, caller cancellation cannot roll back a batch shared with other clients.
+	select {
+	case err := <-req.result:
+		return err
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// admit serializes channel sends against Close and rejects overload immediately.
+func (q *Queue) admit(ctx context.Context, req request) error {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if !q.closed {
+		select {
+		case q.pending <- req:
+			return nil
+		default:
+		}
+	}
+	if q.observer != nil {
+		q.observer.Reject()
+	}
+	return ErrUnavailable
+}
+
+// Close rejects new work, drains queued requests and cancels remaining database work at the deadline.
+func (q *Queue) Close() {
+	if q == nil {
+		return
+	}
+	q.closeOnce.Do(func() {
+		q.mu.Lock()
+		q.closed = true
+		close(q.pending)
+		q.mu.Unlock()
+		timer := time.NewTimer(drainTimeout)
+		defer timer.Stop()
+		select {
+		case <-q.done:
+		case <-timer.C:
+			q.cancel()
+			<-q.done
+		}
+		q.cancel()
+	})
+}
+
+// run collects bounded batches until admission is closed and the queue is drained.
+func (q *Queue) run(ctx context.Context) {
+	for first := range q.pending {
+		batch := q.collect(ctx, first)
+		q.execute(ctx, batch)
+	}
+}
+
+// collect flushes at the size limit, collection deadline or queue closure.
+func (q *Queue) collect(ctx context.Context, first request) []request {
+	batch := make([]request, 1, q.config.Size)
+	batch[0] = first
+	if q.config.Size == 1 {
+		return batch
+	}
+	timer := time.NewTimer(q.config.Delay)
+	defer timer.Stop()
+	for len(batch) < q.config.Size {
+		select {
+		case <-ctx.Done():
+			return batch
+		case <-timer.C:
+			return batch
+		case req, ok := <-q.pending:
+			if !ok {
+				return batch
+			}
+			batch = append(batch, req)
+		}
+	}
+	return batch
+}
+
+// execute delivers one result per admitted request, even if its caller disconnected.
+func (q *Queue) execute(ctx context.Context, batch []request) {
+	started := time.Now()
+	pings := make([]Ping, len(batch))
+	for i, req := range batch {
+		pings[i] = req.ping
+		if q.observer != nil {
+			q.observer.ObserveQueueWait(started.Sub(req.queuedAt))
+		}
+	}
+	result := q.processBatch(ctx, pings)
+	failures := 0
+	for _, err := range result.Errors {
+		if err != nil {
+			failures++
+		}
+	}
+	if q.observer != nil {
+		q.observer.ObserveBatch(len(batch), result.Committed, result.Fallback, failures, time.Since(started))
+	}
+	for i, req := range batch {
+		req.result <- result.Errors[i]
+	}
+}
+
+// processBatch prevents canceled shutdown work from reaching storage and bounds each processing attempt.
+func (q *Queue) processBatch(ctx context.Context, pings []Ping) Result {
+	if err := ctx.Err(); err != nil {
+		return failedResult(len(pings), err)
+	}
+	batchCtx, cancel := context.WithTimeout(ctx, batchTimeout)
+	defer cancel()
+	result := q.process(batchCtx, pings)
+	if len(result.Errors) != len(pings) {
+		return failedResult(len(pings), errors.New("invalid ingestion processor result"))
+	}
+	return result
+}
+
+// failedResult gives each request the same failure without acknowledging any of them.
+func failedResult(size int, err error) Result {
+	result := Result{Errors: make([]error, size)}
+	for i := range result.Errors {
+		result.Errors[i] = err
+	}
+	return result
+}

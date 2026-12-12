@@ -1,0 +1,201 @@
+package ingestion
+
+import (
+	"context"
+	"errors"
+	"sync"
+	"testing"
+	"time"
+)
+
+func TestQueueCommitBoundary(t *testing.T) {
+	t.Parallel()
+	config := DefaultConfig()
+	config.Size = 2
+	config.Workers = 1
+	config.Delay = 100 * time.Millisecond
+	started := make(chan []Ping, 1)
+	release := make(chan struct{})
+	queue, err := New(config, func(ctx context.Context, pings []Ping) Result {
+		started <- pings
+		select {
+		case <-release:
+		case <-ctx.Done():
+			return failedResult(len(pings), ctx.Err())
+		}
+		return Result{Errors: make([]error, len(pings)), Committed: len(pings)}
+	}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer queue.Close()
+	var once sync.Once
+	defer once.Do(func() { close(release) })
+	outcomes := make(chan error, 2)
+	for _, id := range []string{"a", "b"} {
+		go func() { outcomes <- queue.Submit(context.Background(), Ping{Address: id}) }()
+	}
+	select {
+	case batch := <-started:
+		if len(batch) != 2 {
+			t.Fatalf("got %d requests, want 2", len(batch))
+		}
+	case <-time.After(time.Second):
+		t.Fatal("batch not collected")
+	}
+	select {
+	case err := <-outcomes:
+		t.Fatalf("acknowledged before commit: %v", err)
+	default:
+	}
+	once.Do(func() { close(release) })
+	for range 2 {
+		select {
+		case err := <-outcomes:
+			if err != nil {
+				t.Fatal(err)
+			}
+		case <-time.After(time.Second):
+			t.Fatal("missing acknowledgement")
+		}
+	}
+}
+
+func TestQueueOverloadAndDrain(t *testing.T) {
+	t.Parallel()
+	config := DefaultConfig()
+	config.Size = 1
+	config.QueueSize = 1
+	config.Workers = 1
+	started := make(chan struct{}, 2)
+	release := make(chan struct{})
+	queue, err := New(config, func(ctx context.Context, pings []Ping) Result {
+		started <- struct{}{}
+		select {
+		case <-release:
+		case <-ctx.Done():
+			return failedResult(len(pings), ctx.Err())
+		}
+		return Result{Errors: make([]error, len(pings)), Committed: len(pings)}
+	}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer queue.Close()
+	var once sync.Once
+	defer once.Do(func() { close(release) })
+	outcomes := make(chan error, 2)
+	go func() { outcomes <- queue.Submit(context.Background(), Ping{Address: "first"}) }()
+	select {
+	case <-started:
+	case <-time.After(time.Second):
+		t.Fatal("worker not started")
+	}
+	go func() { outcomes <- queue.Submit(context.Background(), Ping{Address: "second"}) }()
+	deadline := time.After(time.Second)
+	for len(queue.pending) != 1 {
+		select {
+		case <-deadline:
+			t.Fatal("queue not filled")
+		case <-time.After(time.Millisecond):
+		}
+	}
+	if err := queue.Submit(context.Background(), Ping{Address: "third"}); !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("expected overload, got %v", err)
+	}
+	once.Do(func() { close(release) })
+	queue.Close()
+	for range 2 {
+		select {
+		case err := <-outcomes:
+			if err != nil {
+				t.Fatal(err)
+			}
+		case <-time.After(time.Second):
+			t.Fatal("drain lost request")
+		}
+	}
+	if err := queue.Submit(context.Background(), Ping{}); !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("expected closed queue, got %v", err)
+	}
+}
+
+func TestQueueCallerCancellation(t *testing.T) {
+	t.Parallel()
+	config := DefaultConfig()
+	config.Size = 1
+	config.Workers = 1
+	started := make(chan struct{})
+	release := make(chan struct{})
+	committed := make(chan struct{})
+	queue, err := New(config, func(ctx context.Context, pings []Ping) Result {
+		close(started)
+		select {
+		case <-release:
+		case <-ctx.Done():
+			return failedResult(len(pings), ctx.Err())
+		}
+		close(committed)
+		return Result{Errors: make([]error, len(pings)), Committed: len(pings)}
+	}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer queue.Close()
+	var once sync.Once
+	defer once.Do(func() { close(release) })
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	outcome := make(chan error, 1)
+	go func() { outcome <- queue.Submit(ctx, Ping{Address: "cancelled"}) }()
+	select {
+	case <-started:
+	case <-time.After(time.Second):
+		t.Fatal("worker not started")
+	}
+	cancel()
+	select {
+	case err := <-outcome:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatal(err)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("caller did not cancel")
+	}
+	once.Do(func() { close(release) })
+	queue.Close()
+	select {
+	case <-committed:
+	default:
+		t.Fatal("caller cancellation rolled back admitted work")
+	}
+}
+
+func TestQueueProcessingError(t *testing.T) {
+	t.Parallel()
+	config := DefaultConfig()
+	config.Size = 1
+	config.Workers = 1
+	failure := errors.New("commit failed")
+	queue, err := New(config, func(_ context.Context, pings []Ping) Result { return failedResult(len(pings), failure) }, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer queue.Close()
+	if err := queue.Submit(context.Background(), Ping{}); !errors.Is(err, failure) {
+		t.Fatalf("expected persistence error, got %v", err)
+	}
+}
+
+func TestConfigValidation(t *testing.T) {
+	t.Parallel()
+	config := DefaultConfig()
+	if err := config.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	config.Size = 32
+	config.QueueSize = 16
+	if err := config.Validate(); err == nil {
+		t.Fatal("accepted undersized queue")
+	}
+}

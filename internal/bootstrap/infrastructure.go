@@ -77,6 +77,13 @@ func NewInfrastructure(ctx context.Context, cfg cli.Flags, logger *slog.Logger, 
 	registry := metrics.NewRegistry(cfg.Metrics, version, store.OperationalSnapshot)
 	registry.RegisterPool(store.PoolStats)
 
+	if slices.Contains(cfg.Roles, cli.RoleIngestion) && cfg.Ingestion.Size > 0 {
+		if err := store.EnablePingBatching(cfg.Ingestion, registry.IngestionObserver()); err != nil {
+			store.Close()
+			return nil, fmt.Errorf("initialize ping batching: %w", err)
+		}
+	}
+
 	return &Infrastructure{
 		deliveryWorkers:   cfg.DeliveryWorkers,
 		dispatcherEnabled: slices.Contains(cfg.Roles, cli.RoleDispatcher),

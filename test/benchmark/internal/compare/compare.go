@@ -36,6 +36,7 @@ func Compare(output io.Writer, baseline, candidate benchreport.Report) error {
 	compareConnectionBudgets(output, baseline.Workload.DatabaseConnections, candidate.Workload.DatabaseConnections)
 	compareDiagnosticMode(output, baseline.Extended, candidate.Extended)
 	comparePlannerDiagnostics(output, baseline.Workload, candidate.Workload)
+	compareIngestion(output, baseline, candidate)
 	_, _ = fmt.Fprintf(output, "%-58s %14s %14s %12s\n", "Metric", "Baseline", "Candidate", "Change")
 	compareValue(output, "Pings/sec", baseline.PingsPerSecond, candidate.PingsPerSecond)
 	for _, key := range []string{"p50", "p95", "p99"} {
@@ -171,4 +172,31 @@ func comparePlannerDiagnostics(output io.Writer, baseline, candidate benchreport
 	if baseline.ExplainSampleRate > 0 || candidate.ExplainSampleRate > 0 {
 		_, _ = fmt.Fprintf(output, "Live plan sampling fractions: %g vs %g; instrumentation affects throughput.\n", baseline.ExplainSampleRate, candidate.ExplainSampleRate)
 	}
+}
+
+// compareIngestion prints the fixture settings and the observed candidate batch efficiency.
+func compareIngestion(output io.Writer, baseline, candidate benchreport.Report) {
+	if baseline.Ingestion == nil && candidate.Ingestion == nil {
+		return
+	}
+	_, _ = fmt.Fprintf(output, "Ingestion: %s vs %s\n", ingestionDescription(baseline.Ingestion), ingestionDescription(candidate.Ingestion))
+	for _, entry := range []struct {
+		label  string
+		report benchreport.Report
+	}{{"Baseline", baseline}, {"Candidate", candidate}} {
+		if entry.report.Ingestion == nil {
+			continue
+		}
+		if size, ok := metrics.Ratio(entry.report.Counters, "echo_ingestion_batch_size_sum", "echo_ingestion_batch_size_count"); ok {
+			_, _ = fmt.Fprintf(output, "%s mean collected batch size: %.2f\n", entry.label, size)
+		}
+	}
+}
+
+// ingestionDescription formats the configured per-replica batch settings.
+func ingestionDescription(config *benchreport.IngestionSettings) string {
+	if config == nil {
+		return "synchronous"
+	}
+	return fmt.Sprintf("size=%d delay=%s workers=%d queue=%d", config.Size, config.Delay, config.Workers, config.QueueSize)
 }

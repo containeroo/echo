@@ -34,6 +34,18 @@ type Workload struct {
 	Platform string `json:"platform"`
 }
 
+// IngestionSettings records the enabled per-replica microbatch configuration.
+type IngestionSettings struct {
+	// Size limits the collected batch.
+	Size int `json:"size"`
+	// Delay bounds collection after the first request.
+	Delay time.Duration `json:"delay_ns"`
+	// Workers limits concurrent batches.
+	Workers int `json:"workers"`
+	// QueueSize limits waiting requests.
+	QueueSize int `json:"queue_size"`
+}
+
 // Report stores a completed, verified benchmark and its diagnostics.
 type Report struct {
 	// SchemaVersion identifies the JSON contract.
@@ -46,6 +58,8 @@ type Report struct {
 	ProcessCount     int    `json:"process_count,omitempty"`
 	CPUsPerProcess   string `json:"cpus_per_process,omitempty"`
 	MemoryPerProcess string `json:"memory_per_process,omitempty"`
+	// Ingestion records optional per-replica batching; nil denotes synchronous ingestion.
+	Ingestion *IngestionSettings `json:"ingestion,omitempty"`
 	// Workload records comparable settings.
 	Workload Workload `json:"workload"`
 	// ElapsedSeconds includes the final request drain.

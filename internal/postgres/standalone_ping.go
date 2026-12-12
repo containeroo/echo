@@ -34,7 +34,12 @@ func canInsertStandaloneRun(ctx context.Context, tx pgx.Tx, id string) (bool, er
 	// Read after acquiring the signal lock: a concurrent start may have committed while we waited.
 	// Even disabled runtime limits cannot rule out active runs with previously snapshotted deadlines.
 	var available bool
-	err := tx.QueryRow(ctx, `
+	err := tx.QueryRow(ctx, standaloneEligibilitySQL, id).Scan(&available)
+	return available, err
+}
+
+// standaloneEligibilitySQL checks execution correlation while the signal row is locked.
+const standaloneEligibilitySQL = `
 SELECT NOT EXISTS (
     SELECT 1
     FROM signal_runs
@@ -48,23 +53,27 @@ SELECT NOT EXISTS (
     ORDER BY id DESC
     LIMIT 1
 ), true)
-`, id).Scan(&available)
-	return available, err
-}
+`
 
 // batchStandaloneSuccess persists execution, schedule and activity using the normal lifecycle statements.
 func batchStandaloneSuccess(ctx context.Context, tx pgx.Tx, state *reportState, report signal.RunReport, now time.Time) error {
+	var batch pgx.Batch
+	if err := queueStandaloneSuccess(&batch, state, report, now); err != nil {
+		return err
+	}
+	// Closing the batch drains all results and returns any statement error to the enclosing transaction.
+	return tx.SendBatch(ctx, &batch).Close()
+}
+
+// queueStandaloneSuccess appends the existing fast-path writes in lifecycle order.
+func queueStandaloneSuccess(batch *pgx.Batch, state *reportState, report signal.RunReport, now time.Time) error {
 	nextDue, err := nextCronDue(state.schedule, now)
 	if err != nil {
 		return err
 	}
-
 	// Keep statement order so the first-ping trigger records monitoring start before the ping event.
-	var batch pgx.Batch
 	batch.Queue(insertRunCompletionSQL, state.id, report.ID, now, report.ExitCode, signal.RunSucceeded, report.FailureMessage, report.ExecutionSummary)
 	batch.Queue(updateSignalSuccessSQL, state.id, now, nextDue)
 	batch.Queue(insertSignalEventSQL, state.id, signal.EventPing, now, "", nil, "", report.ExecutionSummary)
-
-	// Closing the batch drains all results and returns any statement error to the enclosing transaction.
-	return tx.SendBatch(ctx, &batch).Close()
+	return nil
 }

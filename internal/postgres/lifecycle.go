@@ -6,6 +6,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/containeroo/echo/internal/ingestion"
 	"github.com/containeroo/echo/internal/signal"
 )
 
@@ -70,6 +71,9 @@ func shouldRecordMissingOnPing(alerting bool, schedule signal.Schedule, due *tim
 
 // Ping atomically records a ping and any associated recovery event.
 func (s *Store) Ping(ctx context.Context, address, token string) error {
+	if s.pingQueue != nil {
+		return s.pingQueue.Submit(ctx, ingestion.Ping{Address: address, Token: token})
+	}
 	return s.ReportExecution(ctx, address, token, signal.RunReport{Action: signal.RunSuccess})
 }
 

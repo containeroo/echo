@@ -10,12 +10,15 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/containeroo/echo/internal/icon"
+	"github.com/containeroo/echo/internal/ingestion"
 	"github.com/containeroo/echo/internal/maintenance"
 	"github.com/containeroo/echo/internal/signal"
 )
 
 // Store persists Echo application data.
 type Store struct {
+	// pingQueue optionally batches ordinary successes; configured before serving HTTP.
+	pingQueue *ingestion.Queue
 	// db owns the connection pool.
 	db *pgxpool.Pool
 	// icons validates installed icon selections.
@@ -135,7 +138,10 @@ func (s *Store) initialize(ctx context.Context, logger *slog.Logger) error {
 func (s *Store) PingDatabase(ctx context.Context) error { return s.db.Ping(ctx) }
 
 // Close releases database connections.
-func (s *Store) Close() { s.db.Close() }
+func (s *Store) Close() {
+	s.pingQueue.Close()
+	s.db.Close()
+}
 
 // PoolStats returns a point-in-time snapshot of the application connection pool without acquiring a connection.
 func (s *Store) PoolStats() *pgxpool.Stat { return s.db.Stat() }

@@ -1,6 +1,7 @@
 package metrics
 
 import (
+	"strings"
 	"testing"
 )
 
@@ -26,4 +27,23 @@ func TestCounterDeltas(t *testing.T) {
 			t.Fatal("expected missing series error")
 		}
 	})
+}
+
+func TestOptionalBatchDiagnostics(t *testing.T) {
+	t.Parallel()
+	counters := make(map[string]float64)
+	for _, key := range DiagnosticCounters {
+		if strings.HasPrefix(key, "echo_ingestion_") {
+			continue
+		}
+		counters[key] = 0
+	}
+	if err := RequireDiagnostics(counters); err != nil {
+		t.Fatal(err)
+	}
+	key := "echo_ingestion_batch_size_count"
+	deltas, err := Deltas(map[string]float64{key: 1}, map[string]float64{key: 3})
+	if err != nil || deltas[key] != 2 {
+		t.Fatalf("got %v, %v", deltas, err)
+	}
 }

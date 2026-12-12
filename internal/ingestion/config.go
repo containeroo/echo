@@ -1,0 +1,46 @@
+// Package ingestion owns the bounded queue and lifecycle of durable ping batches.
+package ingestion
+
+import (
+	"errors"
+	"time"
+)
+
+// Config controls the optional per-process ping batcher.
+type Config struct {
+	// Size is the maximum batch size; zero disables batching.
+	Size int
+	// Delay is the maximum collection delay after the first request is dequeued.
+	Delay time.Duration
+	// Workers bounds concurrent database batches.
+	Workers int
+	// QueueSize bounds the number of requests waiting for a worker.
+	QueueSize int
+}
+
+// DefaultConfig returns conservative opt-in batching settings.
+func DefaultConfig() Config {
+	return Config{
+		Size:      0,
+		Delay:     2 * time.Millisecond,
+		Workers:   4,
+		QueueSize: 4096,
+	}
+}
+
+// Validate rejects unbounded or inconsistent ingestion settings.
+func (c *Config) Validate() error {
+	if c.Size < 0 || c.Size > 128 {
+		return errors.New("ingestion batch size must be between 0 and 128")
+	}
+	if c.Delay < time.Microsecond || c.Delay > 100*time.Millisecond {
+		return errors.New("ingestion batch delay must be between 1us and 100ms")
+	}
+	if c.Workers < 1 || c.Workers > 32 {
+		return errors.New("ingestion workers must be between 1 and 32")
+	}
+	if c.QueueSize < max(1, c.Size) || c.QueueSize > 65536 {
+		return errors.New("ingestion queue size must accommodate a batch and not exceed 65536")
+	}
+	return nil
+}

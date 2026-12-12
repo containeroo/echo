@@ -45,6 +45,11 @@ func verifiedReport(
 	if measured.Failed() > 0 || measured.Successful == 0 {
 		return benchreport.Report{}, errors.New("benchmark completed with failed requests or no successful pings")
 	}
+	if config.Ingestion.Size > 0 {
+		if err := verifyBatchCounters(counters, committed); err != nil {
+			return benchreport.Report{}, err
+		}
+	}
 	report := newReport(config, signals, measured, committed, counters)
 	if config.Database.Container != "" {
 		storage, err := postgres.StorageDifference(before.storage, after.storage)
@@ -58,6 +63,22 @@ func verifiedReport(
 		}
 	}
 	return report, nil
+}
+
+// verifyBatchCounters confirms the fixture actually used the batcher and accounted for every committed ping.
+func verifyBatchCounters(counters map[string]float64, committed int64) error {
+	batched, hasBatched := counters["echo_ingestion_batched_pings_total"]
+	fallback, hasFallback := counters["echo_ingestion_fallback_pings_total"]
+	if !hasBatched || !hasFallback || batched+fallback != float64(committed) {
+		return errors.New("ingestion batch counters do not match committed pings")
+	}
+	if counters["echo_ingestion_batch_size_count"] <= 0 || counters["echo_ingestion_batch_size_sum"] != float64(committed) {
+		return errors.New("ingestion batch collection counters do not match committed pings")
+	}
+	if counters["echo_ingestion_failed_pings_total"] != 0 || counters["echo_ingestion_rejected_pings_total"] != 0 {
+		return errors.New("ingestion batch counters contain failed or rejected pings")
+	}
+	return nil
 }
 
 // mergeObserverCounters adds non-ingestion diagnostics without treating them as acknowledged pings.
@@ -162,6 +183,11 @@ func newReport(
 			"p99": measured.PercentileMillis(99),
 		},
 		Counters: counters,
+	}
+	if config.Ingestion.Size > 0 {
+		report.Ingestion = &benchreport.IngestionSettings{
+			Size: config.Ingestion.Size, Delay: config.Ingestion.Delay, Workers: config.Ingestion.Workers, QueueSize: config.Ingestion.QueueSize,
+		}
 	}
 	if measured.SuccessfulPerSecond != nil {
 		started := measured.StartedAt.UTC()

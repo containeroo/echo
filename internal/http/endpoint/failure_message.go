@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/containeroo/echo/internal/ingestion"
 	"github.com/containeroo/echo/internal/signal"
 )
 
@@ -65,6 +66,9 @@ func readReportText(r *http.Request) (string, error) {
 // writePingError returns fixed public diagnostics without exposing caller-supplied text or storage errors.
 func writePingError(w http.ResponseWriter, err error) {
 	switch {
+	case errors.Is(err, ingestion.ErrUnavailable):
+		w.Header().Set("Retry-After", "1")
+		http.Error(w, "Ping unavailable", http.StatusServiceUnavailable)
 	case errors.Is(err, signal.ErrUnauthorized):
 		w.Header().Set("WWW-Authenticate", `Bearer realm="Echo"`)
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)

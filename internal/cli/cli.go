@@ -11,6 +11,7 @@ import (
 	appkitconfig "github.com/containeroo/appkit/config"
 	"github.com/containeroo/tinyflags"
 
+	"github.com/containeroo/echo/internal/ingestion"
 	"github.com/containeroo/echo/internal/maintenance"
 	"github.com/containeroo/echo/internal/security"
 	"github.com/containeroo/echo/internal/signal"
@@ -64,6 +65,8 @@ type Flags struct {
 	PingRateLimit int
 	// PingConcurrency limits in-flight ping requests per process; zero disables it.
 	PingConcurrency int
+	// Ingestion controls optional durable ordinary-ping batching.
+	Ingestion ingestion.Config
 	// Roles selects the components started by this process.
 	Roles []Role
 	// Database selects the PostgreSQL database.
@@ -105,6 +108,7 @@ func Parse(args []string, version string) (flags Flags, err error) {
 	tf.NoPositional()
 
 	finalizeServer := registerServerFlags(tf, &flags)
+	registerIngestionFlags(tf, &flags.Ingestion)
 	appkitconfig.RegisterPostgres(tf, &flags.Database, appkitconfig.PostgresOptions{})
 	registerSetupFlags(tf, &flags)
 	finalizeAuthentication := registerAuthenticationFlags(tf, &flags)

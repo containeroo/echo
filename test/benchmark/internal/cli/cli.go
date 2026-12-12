@@ -9,6 +9,7 @@ import (
 	appkitconfig "github.com/containeroo/appkit/config"
 	"github.com/containeroo/tinyflags"
 
+	"github.com/containeroo/echo/internal/ingestion"
 	benchconfig "github.com/containeroo/echo/test/benchmark/internal/config"
 )
 
@@ -112,6 +113,11 @@ func registerDiagnosticsFlags(tf *tinyflags.FlagSet, config *benchconfig.Config,
 		0,
 		"Total database pool limit across replicas (metadata)",
 	).Section(sectionDiagnostics)
+	defaults := ingestion.DefaultConfig()
+	tf.IntVar(&config.Ingestion.Size, "ingestion-batch-size", defaults.Size, "Fixture maximum batch size (metadata)").Section(sectionDiagnostics)
+	tf.DurationVar(&config.Ingestion.Delay, "ingestion-batch-delay", defaults.Delay, "Fixture batch delay (metadata)").Section(sectionDiagnostics)
+	tf.IntVar(&config.Ingestion.Workers, "ingestion-workers", defaults.Workers, "Fixture ingestion workers (metadata)").Section(sectionDiagnostics)
+	tf.IntVar(&config.Ingestion.QueueSize, "ingestion-queue-size", defaults.QueueSize, "Fixture ingestion queue capacity (metadata)").Section(sectionDiagnostics)
 	tf.IntVar(&config.Database.HistoryPerSignal, "history-per-signal", 0, "Pre-seeded completed runs per signal (metadata)").Section(sectionWorkload)
 	tf.BoolVar(&config.Database.AnalyzeAfterWarmup, "analyze-after-warmup", false, "Analyze fixture tables after warmup").Section(sectionDiagnostics)
 	tf.Float64Var(&config.Database.ExplainSampleRate, "explain-sample-rate", 0, "Server-side plan sampling fraction (metadata)").Section(sectionDiagnostics)

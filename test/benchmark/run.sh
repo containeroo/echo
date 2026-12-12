@@ -18,6 +18,10 @@ history_per_signal=${BENCH_HISTORY_PER_SIGNAL:-0}
 analyze_after_warmup=${BENCH_ANALYZE_AFTER_WARMUP:-false}
 explain=${BENCH_EXPLAIN:-false}
 explain_sample_rate=${BENCH_EXPLAIN_SAMPLE_RATE:-0.001}
+ingestion_batch_size=${BENCH_INGESTION_BATCH_SIZE:-0}
+ingestion_batch_delay=${BENCH_INGESTION_BATCH_DELAY:-2ms}
+ingestion_workers=${BENCH_INGESTION_WORKERS:-4}
+ingestion_queue_size=${BENCH_INGESTION_QUEUE_SIZE:-4096}
 
 # Bound fixture size and concurrency before allocating Docker resources.
 positive_integer() {
@@ -30,6 +34,12 @@ positive_integer() {
   fi
 }
 validate_config() {
+  positive_integer BENCH_INGESTION_BATCH_SIZE "$ingestion_batch_size" 0 128
+  positive_integer BENCH_INGESTION_WORKERS "$ingestion_workers" 1 32
+  positive_integer BENCH_INGESTION_QUEUE_SIZE "$ingestion_queue_size" 1 65536
+  if [ "$ingestion_queue_size" -lt "$ingestion_batch_size" ]; then
+    printf 'Ingestion queue must accommodate one batch\n' >&2; exit 2
+  fi
   case "$analyze_after_warmup" in
     true|false) ;;
     *) printf 'BENCH_ANALYZE_AFTER_WARMUP must be true or false\n' >&2; exit 2 ;;
@@ -217,6 +227,10 @@ start_replicas() {
       --env ECHO__SETUP_TOKEN="$setup_token" \
       --env ECHO__RECEIVER_ENCRYPTION_KEY="$encryption_key" \
       --env ECHO__METRICS=true \
+      --env ECHO__INGESTION_BATCH_SIZE="$ingestion_batch_size" \
+      --env ECHO__INGESTION_BATCH_DELAY="$ingestion_batch_delay" \
+      --env ECHO__INGESTION_WORKERS="$ingestion_workers" \
+      --env ECHO__INGESTION_QUEUE_SIZE="$ingestion_queue_size" \
       --env ECHO__ROLES="$role" \
       "$image" >/dev/null
     app_address=$(docker port "$app" 8080/tcp)
@@ -338,6 +352,8 @@ run_benchmark() {
     --echo-container "$containers" \
     --postgres-container "$postgres" --postgres-image "$postgres_image" \
     --database-connections "$db_connections" --history-per-signal "$history_per_signal" \
+    --ingestion-batch-size "$ingestion_batch_size" --ingestion-batch-delay "$ingestion_batch_delay" \
+    --ingestion-workers "$ingestion_workers" --ingestion-queue-size "$ingestion_queue_size" \
     --outage-signals "$outage_signals" --expected-batch-size "$expected_batch_size" \
     --revision "$revision" --topology "$layout" --process-count "$replicas" \
     --cpus-per-process "${BENCH_CPUS:-}" --memory-per-process "${BENCH_MEMORY:-}" \

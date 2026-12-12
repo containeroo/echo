@@ -34,6 +34,16 @@ var DiagnosticCounters = []string{
 	"echo_scheduler_deadline_query_duration_seconds_count",
 	"echo_scheduler_deadline_query_duration_seconds_sum",
 	"process_cpu_seconds_total",
+	"echo_ingestion_queue_wait_seconds_count",
+	"echo_ingestion_queue_wait_seconds_sum",
+	"echo_ingestion_batch_size_count",
+	"echo_ingestion_batch_size_sum",
+	"echo_ingestion_batch_duration_seconds_count",
+	"echo_ingestion_batch_duration_seconds_sum",
+	"echo_ingestion_batched_pings_total",
+	"echo_ingestion_fallback_pings_total",
+	"echo_ingestion_failed_pings_total",
+	"echo_ingestion_rejected_pings_total",
 }
 
 // Scrape reads the committed report counter and diagnostic series outside the admission window.
@@ -104,7 +114,8 @@ func Deltas(before, after map[string]float64) (map[string]float64, error) {
 // RequireDiagnostics ensures the isolated Echo fixture exposes the expected application counters.
 func RequireDiagnostics(counters map[string]float64) error {
 	for _, key := range DiagnosticCounters {
-		if !strings.HasPrefix(key, "echo_") {
+		// Batch metrics only exist on processes with enabled ingestion batching.
+		if !strings.HasPrefix(key, "echo_") || strings.HasPrefix(key, "echo_ingestion_") {
 			continue
 		}
 

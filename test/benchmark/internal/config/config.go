@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"math"
 	"time"
+
+	"github.com/containeroo/echo/internal/ingestion"
 )
 
 const (
@@ -87,6 +89,8 @@ type Config struct {
 	Workload Workload
 	// Database describes the optional database fixture.
 	Database Database
+	// Ingestion records the fixture batching settings.
+	Ingestion ingestion.Config
 	// Outage describes the optional scheduler experiment.
 	Outage Outage
 	// DiagnosticsInterval enables extended PostgreSQL diagnostics when positive.
@@ -122,6 +126,11 @@ func (c Config) Validate() error {
 	}
 	if c.Workload.Duration <= 0 || c.Workload.Warmup < 0 {
 		return errors.New("duration must be positive and warmup must be nonnegative")
+	}
+	if c.Ingestion.Size != 0 {
+		if err := c.Ingestion.Validate(); err != nil {
+			return err
+		}
 	}
 	if err := c.validateDiagnostics(); err != nil {
 		return err
