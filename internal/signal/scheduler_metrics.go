@@ -31,7 +31,7 @@ type SchedulerObserver interface {
 }
 
 // runScheduler instruments the existing scheduler loop when an observer is configured.
-func runScheduler(ctx context.Context, q Queue, logger *slog.Logger, wake <-chan struct{}, observer SchedulerObserver) {
+func runScheduler(ctx context.Context, q SchedulerStore, logger *slog.Logger, wake <-chan struct{}, observer SchedulerObserver) {
 	cycle := func() (time.Time, error) { return scheduleCycle(ctx, q) }
 	if observer == nil {
 		runScheduledWithFallback(ctx, wake, logger, cycle, nil, schedulerFallbackInterval)

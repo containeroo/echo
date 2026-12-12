@@ -8,7 +8,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/containeroo/echo/internal/maintenance"
 	"github.com/containeroo/echo/internal/security"
 )
 
@@ -51,18 +50,21 @@ type DeliveryResult struct {
 	Attempt int
 }
 
-// Queue provides durable scheduling, delivery, and worker leadership operations.
-type Queue interface {
-	maintenance.Store
-	// WithWorkerLeadership runs a worker session with schedule and delivery wakeups.
-	WithWorkerLeadership(context.Context, func(context.Context, <-chan struct{}, <-chan struct{})) error
-	// MarkMissing commits one batch of due monitoring changes and returns the number of processed signals.
+// SchedulerStore supplies deadline processing and elected scheduler sessions.
+type SchedulerStore interface {
+	// WithSchedulerLeadership runs a single elected scheduler session.
+	WithSchedulerLeadership(context.Context, func(context.Context, <-chan struct{})) error
+	// MarkMissing commits one batch of due monitoring changes.
 	MarkMissing(context.Context) (int, error)
 	// NextSignalDeadline returns the next monitored deadline.
 	NextSignalDeadline(context.Context) (time.Time, error)
+}
+
+// DeliveryStore supplies durable delivery operations and retry deadlines.
+type DeliveryStore interface {
+	DeliveryQueue
 	// NextDeliveryDeadline returns the next queued notification deadline.
 	NextDeliveryDeadline(context.Context) (time.Time, error)
-	DeliveryQueue
 }
 
 // DeliverySubscriber starts an independent dispatcher wake-up session.
@@ -72,9 +74,9 @@ type DeliverySubscriber interface {
 }
 
 // RunSchedulerWorker elects one scheduler and rereads durable deadlines after each election.
-func RunSchedulerWorker(ctx context.Context, q Queue, logger *slog.Logger, observer SchedulerObserver) {
+func RunSchedulerWorker(ctx context.Context, q SchedulerStore, logger *slog.Logger, observer SchedulerObserver) {
 	for ctx.Err() == nil {
-		err := q.WithWorkerLeadership(ctx, func(leader context.Context, schedule, _ <-chan struct{}) {
+		err := q.WithSchedulerLeadership(ctx, func(leader context.Context, schedule <-chan struct{}) {
 			runScheduler(leader, q, logger, schedule, observer)
 		})
 		if ctx.Err() != nil {
@@ -88,9 +90,14 @@ func RunSchedulerWorker(ctx context.Context, q Queue, logger *slog.Logger, obser
 }
 
 // RunDispatcher reconnects its notification session and drains durable delivery work independently.
-func RunDispatcher(ctx context.Context, subscriber DeliverySubscriber, q Queue, send func(context.Context, Receiver, Event) error, logger *slog.Logger, workers int) {
+func RunDispatcher(ctx context.Context, subscriber DeliverySubscriber, q DeliveryStore, send func(context.Context, Receiver, Event) error, logger *slog.Logger, workers int, onSession func(bool)) {
+	if onSession == nil {
+		onSession = func(bool) {}
+	}
 	for ctx.Err() == nil {
 		err := subscriber.WithDeliveryNotifications(ctx, func(session context.Context, wake <-chan struct{}) {
+			onSession(true)
+			defer onSession(false)
 			runDeliveryWorkers(session, q, send, logger, wake, workers)
 		})
 		if ctx.Err() != nil {
@@ -99,28 +106,6 @@ func RunDispatcher(ctx context.Context, subscriber DeliverySubscriber, q Queue, 
 		if err != nil {
 			logger.Error("dispatcher session failed", "event", "dispatcher_session_failed", "error_kind", security.ErrorKind(err))
 		}
-		waitUntil(ctx, nil, time.Now().Add(leaderRetryDelay+rand.N(leaderRetryJitter)))
-	}
-}
-
-// RunWorkers competes for leadership until shutdown and resumes durable work after each election.
-func RunWorkers(ctx context.Context, q Queue, send func(context.Context, Receiver, Event) error, logger *slog.Logger, deliveryWorkers int, observer SchedulerObserver) {
-	for ctx.Err() == nil {
-		err := q.WithWorkerLeadership(ctx, func(leader context.Context, schedule, delivery <-chan struct{}) {
-			runLeader(leader, q, send, logger, schedule, delivery, deliveryWorkers, observer)
-		})
-
-		if ctx.Err() != nil {
-			return
-		}
-
-		if err != nil {
-			logger.Error("worker leadership session failed",
-				"event", "worker_leadership_failed",
-				"error_kind", security.ErrorKind(err),
-			)
-		}
-
 		waitUntil(ctx, nil, time.Now().Add(leaderRetryDelay+rand.N(leaderRetryJitter)))
 	}
 }
@@ -188,35 +173,8 @@ func waitUntilWithFallback(ctx context.Context, wake <-chan struct{}, deadline t
 	}
 }
 
-// runLeader runs the independent maintenance, schedule and delivery loops for one leadership session.
-func runLeader(
-	ctx context.Context,
-	q Queue,
-	send func(context.Context, Receiver, Event) error,
-	logger *slog.Logger,
-	schedule, delivery <-chan struct{},
-	deliveryWorkers int,
-	observer SchedulerObserver,
-) {
-	logger.Info("acquired worker leadership",
-		"event", "worker_leadership_acquired",
-		"delivery_workers", deliveryWorkers,
-	)
-	defer logger.Info("released worker leadership",
-		"event", "worker_leadership_released",
-	)
-
-	var workers sync.WaitGroup
-	workers.Go(func() { maintenance.Run(ctx, q, logger) })
-	workers.Go(func() {
-		runScheduler(ctx, q, logger.With("worker", "schedule"), schedule, observer)
-	})
-	runDeliveryWorkers(ctx, q, send, logger, delivery, deliveryWorkers)
-	workers.Wait()
-}
-
 // scheduleCycle commits one batch before calculating the next deadline, which may still be overdue.
-func scheduleCycle(ctx context.Context, q Queue) (time.Time, error) {
+func scheduleCycle(ctx context.Context, q SchedulerStore) (time.Time, error) {
 	if _, err := q.MarkMissing(ctx); err != nil {
 		return time.Time{}, operationError("mark missing", err)
 	}
@@ -227,7 +185,7 @@ func scheduleCycle(ctx context.Context, q Queue) (time.Time, error) {
 // deliveryCycle drains due notifications before calculating the next retry deadline.
 func deliveryCycle(
 	ctx context.Context,
-	q Queue,
+	q DeliveryStore,
 	send func(context.Context, Receiver, Event) error,
 	logger *slog.Logger,
 ) (time.Time, error) {
@@ -270,7 +228,7 @@ func nextDeliveryWake(deadline, now time.Time) time.Time {
 // runDeliveryWorkers broadcasts durable-work wakeups to every independent delivery loop.
 func runDeliveryWorkers(
 	ctx context.Context,
-	q Queue,
+	q DeliveryStore,
 	send func(context.Context, Receiver, Event) error,
 	logger *slog.Logger,
 	wake <-chan struct{},

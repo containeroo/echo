@@ -12,32 +12,32 @@ import (
 
 // leadershipFixture supplies an elected or unelected session for the worker adapter.
 type leadershipFixture struct {
-	// Queue provides unused persistence operations.
-	signal.Queue
+	// SchedulerStore provides unused persistence operations.
+	signal.SchedulerStore
 	// elected controls whether a leadership callback is invoked.
 	elected bool
 }
 
-// WithWorkerLeadership invokes the callback only when this fixture is elected.
-func (f *leadershipFixture) WithWorkerLeadership(ctx context.Context, run func(context.Context, <-chan struct{}, <-chan struct{})) error {
+// WithSchedulerLeadership invokes the callback only when this fixture is elected.
+func (f *leadershipFixture) WithSchedulerLeadership(ctx context.Context, run func(context.Context, <-chan struct{})) error {
 	if f.elected {
-		run(ctx, nil, nil)
+		run(ctx, nil)
 	}
 	return nil
 }
 
-func TestInstrumentQueue(t *testing.T) {
+func TestInstrumentScheduler(t *testing.T) {
 	t.Parallel()
 
 	t.Run("gauge follows elected session lifetime", func(t *testing.T) {
 		t.Parallel()
 
 		r := NewRegistry(true, "test", nil)
-		queue := r.InstrumentQueue(&leadershipFixture{elected: true})
+		queue := r.InstrumentScheduler(&leadershipFixture{elected: true})
 
 		assert.Contains(t, scrape(t, r), "echo_worker_leader 0")
 
-		withWorkerLeadershipErr := queue.WithWorkerLeadership(t.Context(), func(context.Context, <-chan struct{}, <-chan struct{}) {
+		withWorkerLeadershipErr := queue.WithSchedulerLeadership(t.Context(), func(context.Context, <-chan struct{}) {
 			assert.Contains(t, scrape(t, r), "echo_worker_leader 1")
 		})
 		require.NoError(t, withWorkerLeadershipErr)
@@ -48,15 +48,15 @@ func TestInstrumentQueue(t *testing.T) {
 		t.Parallel()
 
 		original := &leadershipFixture{}
-		actual := NewRegistry(false, "test", nil).InstrumentQueue(original)
+		actual := NewRegistry(false, "test", nil).InstrumentScheduler(original)
 		assert.Same(t, original, actual)
 	})
 }
 
 // deliveryMetricsFixture supplies claim and completion results without external I/O.
 type deliveryMetricsFixture struct {
-	// Queue provides unused worker operations.
-	signal.Queue
+	// DeliveryStore provides unused delivery operations.
+	signal.DeliveryStore
 	claim *signal.DeliveryClaim
 	// result supplies the committed attempt result.
 	result signal.DeliveryResult
@@ -79,7 +79,7 @@ func TestInstrumentDeliveryQueue(t *testing.T) {
 		t.Parallel()
 		r := NewRegistry(true, "test", nil)
 		fixture := &deliveryMetricsFixture{}
-		queue := r.InstrumentQueue(fixture)
+		queue := r.InstrumentDelivery(fixture)
 
 		_, err := queue.ClaimDelivery(t.Context())
 		require.NoError(t, err)
@@ -102,7 +102,7 @@ func TestInstrumentDeliveryQueue(t *testing.T) {
 		t.Parallel()
 		r := NewRegistry(true, "test", nil)
 		fixture := &deliveryMetricsFixture{}
-		queue := r.InstrumentQueue(fixture)
+		queue := r.InstrumentDelivery(fixture)
 		failure := errors.New("credential unavailable")
 		claim := &signal.DeliveryClaim{PreparationError: failure}
 
@@ -127,7 +127,7 @@ func TestInstrumentDeliveryQueue(t *testing.T) {
 		t.Parallel()
 		r := NewRegistry(true, "test", nil)
 		fixture := &deliveryMetricsFixture{result: signal.DeliveryResult{Status: signal.DeliveryDelivered}}
-		queue := r.InstrumentQueue(fixture)
+		queue := r.InstrumentDelivery(fixture)
 		claim := &signal.DeliveryClaim{}
 
 		_, err := queue.CompleteDelivery(t.Context(), claim, nil)

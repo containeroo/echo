@@ -36,11 +36,17 @@ func canInsertStandaloneRun(ctx context.Context, tx pgx.Tx, id string) (bool, er
 	var available bool
 	err := tx.QueryRow(ctx, `
 SELECT NOT EXISTS (
-    SELECT 1 FROM signal_runs WHERE signal_id = $1 AND outcome = 'running'
+    SELECT 1
+    FROM signal_runs
+    WHERE signal_id = $1
+      AND outcome = 'running'
 ) AND coalesce((
-    SELECT outcome IN ('success', 'failed') FROM signal_runs
-    WHERE signal_id = $1 AND run_id IS NULL
-    ORDER BY id DESC LIMIT 1
+    SELECT outcome IN ('success', 'failed')
+    FROM signal_runs
+    WHERE signal_id = $1
+      AND run_id IS NULL
+    ORDER BY id DESC
+    LIMIT 1
 ), true)
 `, id).Scan(&available)
 	return available, err

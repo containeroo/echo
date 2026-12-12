@@ -13,8 +13,8 @@ import (
 
 // schedulerQueueFixture supplies deterministic scheduler storage results.
 type schedulerQueueFixture struct {
-	// Queue supplies unused operations.
-	signal.Queue
+	// SchedulerStore supplies unused operations.
+	signal.SchedulerStore
 	// processed is the count returned by deadline processing.
 	processed int
 	// err simulates a storage failure.
@@ -57,7 +57,7 @@ func TestSchedulerMetrics(t *testing.T) {
 		t.Parallel()
 		r := NewRegistry(true, "test", nil)
 		fixture := &schedulerQueueFixture{processed: 3}
-		queue := r.InstrumentQueue(fixture)
+		queue := r.InstrumentScheduler(fixture)
 		count, err := queue.MarkMissing(t.Context())
 		require.NoError(t, err)
 		assert.Equal(t, 3, count)

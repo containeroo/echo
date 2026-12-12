@@ -47,7 +47,7 @@ func TestIndependentDispatchers(t *testing.T) {
 	}
 	done := make(chan struct{}, 2)
 	start := func() {
-		go func() { signal.RunDispatcher(ctx, s, s, send, slog.Default(), 1); done <- struct{}{} }()
+		go func() { signal.RunDispatcher(ctx, s, s, send, slog.Default(), 1, nil); done <- struct{}{} }()
 	}
 	start()
 	select {

@@ -55,7 +55,17 @@ func Run(ctx context.Context, args []string, assets fs.FS, version string, stdou
 	}
 	defer infrastructure.Close()
 
-	serverConfig, configurationWorker, err := bootstrap.PrepareHTTP(ctx, flags, infrastructure, assets, logger, version)
+	configurationWorker, err := infrastructure.StartConfiguration(ctx, flags, logger.With("component", "configuration"))
+	if err != nil {
+		setupLogger.Error("initialize resource configuration",
+			"event", "configuration_init_failed",
+			"error", err,
+		)
+		return err
+	}
+	defer configurationWorker.Close()
+
+	serverConfig, err := bootstrap.NewHTTPConfig(ctx, flags, infrastructure, assets, logger, version)
 	if err != nil {
 		setupLogger.Error("initialize HTTP",
 			"event", "http_setup_failed",
@@ -63,9 +73,8 @@ func Run(ctx context.Context, args []string, assets fs.FS, version string, stdou
 		)
 		return err
 	}
-	defer configurationWorker.Close()
 
-	workers := infrastructure.RunComponents(ctx, flags.Roles, logger)
+	workers := infrastructure.StartWorkers(ctx, flags.Roles, logger)
 	defer workers.Close()
 
 	if err := bootstrap.RunHTTP(ctx, flags.Server, serverConfig, logger); err != nil {

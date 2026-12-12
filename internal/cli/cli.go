@@ -65,7 +65,7 @@ type Flags struct {
 	// PingConcurrency limits in-flight ping requests per process; zero disables it.
 	PingConcurrency int
 	// Roles selects the components started by this process.
-	Roles []string
+	Roles []Role
 	// Database selects the PostgreSQL database.
 	Database appkitconfig.Postgres
 	// ThemeDirectory overlays embedded palettes with deployment-specific YAML files.

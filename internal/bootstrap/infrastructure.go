@@ -2,7 +2,6 @@ package bootstrap
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
@@ -34,17 +33,6 @@ type Infrastructure struct {
 	dispatcherEnabled bool
 	// dispatcherReady reports an active dispatcher notification session.
 	dispatcherReady atomic.Bool
-}
-
-// Ready checks PostgreSQL and, when enabled, the dispatcher notification session.
-func (i *Infrastructure) Ready(ctx context.Context) error {
-	if err := i.store.PingDatabase(ctx); err != nil {
-		return err
-	}
-	if i.dispatcherEnabled && !i.dispatcherReady.Load() {
-		return errors.New("dispatcher notification session unavailable")
-	}
-	return nil
 }
 
 // NewInfrastructure opens and migrates the configured PostgreSQL database.

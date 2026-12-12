@@ -27,16 +27,16 @@ func TestWorkerLeadership(t *testing.T) {
 		defer cancel()
 
 		called := false
-		run := func(context.Context, <-chan struct{}, <-chan struct{}) {
+		run := func(context.Context, <-chan struct{}) {
 			called = true
 		}
-		require.NoError(t, s.WithWorkerLeadership(ctx, run))
+		require.NoError(t, s.WithSchedulerLeadership(ctx, run))
 		require.True(t, called)
 
 		called = false
 		// The backend may still be closing its session after the client returns.
 		for !called && ctx.Err() == nil {
-			require.NoError(t, s.WithWorkerLeadership(ctx, run))
+			require.NoError(t, s.WithSchedulerLeadership(ctx, run))
 			if !called {
 				time.Sleep(10 * time.Millisecond)
 			}
@@ -95,22 +95,18 @@ func testWorkerLeadership(t *testing.T, s *Store) {
 	)
 	defer cancel()
 
-	type signals struct {
-		schedule <-chan struct{}
-		delivery <-chan struct{}
-	}
-	elected := make(chan signals, 1)
+	elected := make(chan (<-chan struct{}), 1)
 	exited := make(chan error, 1)
 	start := func() {
 		go func() {
-			exited <- s.WithWorkerLeadership(ctx, func(leader context.Context, schedule, delivery <-chan struct{}) {
-				elected <- signals{schedule, delivery}
+			exited <- s.WithSchedulerLeadership(ctx, func(leader context.Context, schedule <-chan struct{}) {
+				elected <- schedule
 				<-leader.Done()
 			})
 		}()
 	}
 
-	awaitElection := func() signals {
+	awaitElection := func() <-chan struct{} {
 		t.Helper()
 
 		select {
@@ -122,11 +118,11 @@ func testWorkerLeadership(t *testing.T, s *Store) {
 			require.NoError(t, ctx.Err())
 		}
 
-		return signals{}
+		return nil
 	}
 	start()
 	sig := awaitElection()
-	withWorkerLeadershipErr := s.WithWorkerLeadership(ctx, func(context.Context, <-chan struct{}, <-chan struct{}) {
+	withWorkerLeadershipErr := s.WithSchedulerLeadership(ctx, func(context.Context, <-chan struct{}) {
 		assert.Fail(t, "second session acquired leadership")
 	})
 	require.NoError(t, withWorkerLeadershipErr)
@@ -140,43 +136,12 @@ func testWorkerLeadership(t *testing.T, s *Store) {
 	// Creating a waiting signal is silent; its first ping introduces a deadline.
 	require.NoError(t, s.Ping(ctx, m.ID, ""))
 	select {
-	case <-sig.schedule:
+	case <-sig:
 	case <-ctx.Done():
 		require.FailNow(t, "no wake-up for newly armed signal")
 	}
-	// A separate pooled connection enqueues a recovery and wakes the leader.
-	r := createReceiver(t, s, ctx, signal.Receiver{Name: "Election ops", Kind: "webhook"})
-	_, err := s.db.Exec(
-		ctx,
-		`
-INSERT INTO signal_receivers (signal_id, receiver_id)
-VALUES ($1, $2)
-`,
-		m.ID,
-		r.ID,
-	)
-	require.NoError(t, err)
-	require.NoError(t, s.Ping(ctx, m.ID, ""))
 
-	_, err = s.db.Exec(
-		ctx,
-		`
-UPDATE signals
-SET last_ping = now() - interval '2 hours'
-WHERE id = $1
-`,
-		m.ID,
-	)
-	require.NoError(t, err)
-	requireMarkMissing(t, s, ctx)
-	select {
-	case <-sig.delivery:
-	case <-ctx.Done():
-		require.FailNow(t, "no wake-up for committed delivery")
-	}
-	require.NoError(t, s.Ping(ctx, m.ID, ""))
-
-	_, err = s.db.Exec(ctx, `
+	_, err := s.db.Exec(ctx, `
 SELECT pg_terminate_backend(pid)
 FROM pg_locks
 WHERE locktype = 'advisory'

@@ -11,14 +11,13 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/containeroo/echo/internal/maintenance"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
 // deliveryQueueFixture supplies committed delivery outcomes and an optional storage error.
 type deliveryQueueFixture struct {
-	Queue
+	DeliveryStore
 	// remaining lists pending delivery results in processing order.
 	remaining []DeliveryResult
 	failure   error
@@ -172,7 +171,7 @@ func TestSchedulerFallbackWake(t *testing.T) {
 
 // idleWorkerQueue records idle probes without sharing mutable state between delivery workers.
 type idleWorkerQueue struct {
-	Queue
+	DeliveryStore
 	calls atomic.Int32
 }
 
@@ -271,7 +270,7 @@ func TestWorkerRetriesStorageFailure(t *testing.T) {
 
 // scheduleQueueFixture records scheduler operation order and independent failures.
 type scheduleQueueFixture struct {
-	Queue
+	SchedulerStore
 	calls       []string
 	markErr     error
 	deadlineErr error
@@ -321,20 +320,18 @@ func TestScheduleCycle(t *testing.T) {
 
 // leaderQueueFixture supplies independent idle worker operations and counts invocations.
 type leaderQueueFixture struct {
-	Queue
-	elections        atomic.Int32
-	schedules        atomic.Int32
-	deliveries       atomic.Int32
-	maintenanceReads atomic.Int32
-	electionErr      error
+	SchedulerStore
+	elections   atomic.Int32
+	schedules   atomic.Int32
+	electionErr error
 }
 
-func (f *leaderQueueFixture) WithWorkerLeadership(ctx context.Context, run func(context.Context, <-chan struct{}, <-chan struct{})) error {
+func (f *leaderQueueFixture) WithSchedulerLeadership(ctx context.Context, run func(context.Context, <-chan struct{})) error {
 	f.elections.Add(1)
 	if f.electionErr != nil {
 		return f.electionErr
 	}
-	run(ctx, make(chan struct{}), make(chan struct{}))
+	run(ctx, make(chan struct{}))
 	return ctx.Err()
 }
 
@@ -347,22 +344,9 @@ func (f *leaderQueueFixture) NextSignalDeadline(context.Context) (time.Time, err
 	return time.Time{}, nil
 }
 
-func (f *leaderQueueFixture) ClaimDelivery(context.Context) (*DeliveryClaim, error) {
-	f.deliveries.Add(1)
-	return nil, nil
-}
-
-func (f *leaderQueueFixture) NextDeliveryDeadline(context.Context) (time.Time, error) {
-	return time.Time{}, nil
-}
-
-func (f *leaderQueueFixture) MaintenanceStatus(context.Context) (maintenance.Status, error) {
-	f.maintenanceReads.Add(1)
-	return maintenance.Status{Next: time.Now().Add(time.Hour)}, nil
-}
-func TestRunWorkers(t *testing.T) {
+func TestRunSchedulerWorker(t *testing.T) {
 	t.Parallel()
-	t.Run("cancellation joins all elected worker loops", func(t *testing.T) {
+	t.Run("cancellation joins the elected scheduler", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
 			ctx, cancel := context.WithCancel(t.Context())
@@ -370,12 +354,10 @@ func TestRunWorkers(t *testing.T) {
 			q := &leaderQueueFixture{}
 			logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 			done := make(chan struct{})
-			go func() { defer close(done); RunWorkers(ctx, q, nil, logger, 2, nil) }()
+			go func() { defer close(done); RunSchedulerWorker(ctx, q, logger, nil) }()
 			synctest.Wait()
 			assert.Equal(t, int32(1), q.elections.Load())
 			assert.Equal(t, int32(1), q.schedules.Load())
-			assert.Equal(t, int32(2), q.deliveries.Load())
-			assert.Equal(t, int32(1), q.maintenanceReads.Load())
 			cancel()
 			synctest.Wait()
 			select {
@@ -393,7 +375,7 @@ func TestRunWorkers(t *testing.T) {
 			q := &leaderQueueFixture{electionErr: errors.New("storage unavailable")}
 			logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 			done := make(chan struct{})
-			go func() { defer close(done); RunWorkers(ctx, q, nil, logger, 2, nil) }()
+			go func() { defer close(done); RunSchedulerWorker(ctx, q, logger, nil) }()
 			synctest.Wait()
 			require.Equal(t, int32(1), q.elections.Load())
 			time.Sleep(leaderRetryDelay - time.Nanosecond)
@@ -410,6 +392,106 @@ func TestRunWorkers(t *testing.T) {
 				t.Fatal("election retry did not stop")
 			}
 		})
+	})
+}
+
+// dispatcherFixture provides independent subscription sessions for lifecycle tests.
+type dispatcherFixture struct {
+	calls   atomic.Int32 // Subscription attempts.
+	failure error        // Optional connection error before invoking the callback.
+}
+
+func (f *dispatcherFixture) WithDeliveryNotifications(ctx context.Context, run func(context.Context, <-chan struct{})) error {
+	f.calls.Add(1)
+	if f.failure != nil {
+		return f.failure
+	}
+	run(ctx, nil)
+	return ctx.Err()
+}
+
+func TestDispatcherSessionReadiness(t *testing.T) {
+	t.Parallel()
+	t.Run("readiness follows the subscription lifetime", func(t *testing.T) {
+		t.Parallel()
+		synctest.Test(t, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			var ready atomic.Bool
+			q := &idleWorkerQueue{}
+			subscriber := &dispatcherFixture{}
+			done := make(chan struct{})
+			go func() {
+				defer close(done)
+				RunDispatcher(ctx, subscriber, q, nil, slog.Default(), 2, ready.Store)
+			}()
+			synctest.Wait()
+			assert.True(t, ready.Load())
+			assert.Equal(t, int32(2), q.calls.Load())
+			cancel()
+			<-done
+			assert.False(t, ready.Load())
+		})
+	})
+	t.Run("failed connection never reports ready", func(t *testing.T) {
+		t.Parallel()
+		synctest.Test(t, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			var ready atomic.Bool
+			subscriber := &dispatcherFixture{failure: errors.New("connection failed")}
+			done := make(chan struct{})
+			go func() {
+				defer close(done)
+				RunDispatcher(ctx, subscriber, &idleWorkerQueue{}, nil, slog.Default(), 1, ready.Store)
+			}()
+			synctest.Wait()
+			assert.False(t, ready.Load())
+			assert.Equal(t, int32(1), subscriber.calls.Load())
+			cancel()
+			<-done
+		})
+	})
+}
+
+// reconnectingDispatcherFixture loses its first subscription and keeps the next one active.
+type reconnectingDispatcherFixture struct {
+	calls atomic.Int32 // Subscription attempts.
+}
+
+func (f *reconnectingDispatcherFixture) WithDeliveryNotifications(ctx context.Context, run func(context.Context, <-chan struct{})) error {
+	if f.calls.Add(1) == 1 {
+		session, cancel := context.WithCancel(ctx)
+		cancel()
+		run(session, nil)
+		return errors.New("subscription lost")
+	}
+	run(ctx, nil)
+	return ctx.Err()
+}
+
+func TestDispatcherReconnectReadiness(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		var ready atomic.Bool
+		subscriber := &reconnectingDispatcherFixture{}
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			RunDispatcher(ctx, subscriber, &idleWorkerQueue{}, nil, slog.Default(), 1, ready.Store)
+		}()
+		synctest.Wait()
+		assert.False(t, ready.Load())
+		assert.Equal(t, int32(1), subscriber.calls.Load())
+		time.Sleep(leaderRetryDelay + leaderRetryJitter)
+		synctest.Wait()
+		assert.True(t, ready.Load())
+		assert.Equal(t, int32(2), subscriber.calls.Load())
+		cancel()
+		<-done
+		assert.False(t, ready.Load())
 	})
 }
 

@@ -6,9 +6,11 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"slices"
 	"syscall"
 	"time"
 
+	"github.com/containeroo/echo/internal/cli"
 	"github.com/containeroo/echo/internal/configuration"
 	"github.com/containeroo/echo/internal/notification"
 	signalmodel "github.com/containeroo/echo/internal/signal"
@@ -18,8 +20,8 @@ import (
 const configurationTimeout = 60 * time.Second
 
 // StartConfiguration applies the initial snapshot and starts a joined SIGHUP reload loop.
-func (i *Infrastructure) StartConfiguration(ctx context.Context, directory string, logger *slog.Logger) (*Workers, error) {
-	if directory == "" {
+func (i *Infrastructure) StartConfiguration(ctx context.Context, cfg cli.Flags, logger *slog.Logger) (*Workers, error) {
+	if !slices.Contains(cfg.Roles, cli.RoleServer) || cfg.ConfigDirectory == "" {
 		return nil, nil
 	}
 
@@ -27,7 +29,7 @@ func (i *Infrastructure) StartConfiguration(ctx context.Context, directory strin
 	signal.Notify(reload, syscall.SIGHUP)
 
 	apply := func(ctx context.Context) error {
-		return i.applyConfiguration(ctx, directory, logger)
+		return i.applyConfiguration(ctx, cfg.ConfigDirectory, logger)
 	}
 	if err := apply(ctx); err != nil {
 		signal.Stop(reload)

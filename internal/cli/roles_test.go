@@ -17,26 +17,26 @@ func TestRuntimeRoles(t *testing.T) {
 	t.Run("defaults", func(t *testing.T) {
 		flags, err := Parse(base, "test")
 		require.NoError(t, err)
-		require.Equal(t, []string{RoleServer, RoleIngestion, RoleScheduler, RoleDispatcher, RoleMaintenance}, flags.Roles)
+		require.Equal(t, []Role{RoleServer, RoleIngestion, RoleScheduler, RoleDispatcher, RoleMaintenance}, flags.Roles)
 	})
 
 	t.Run("comma-separated", func(t *testing.T) {
 		flags, err := Parse(append(base, "--roles", "ingestion, dispatcher"), "test")
 		require.NoError(t, err)
-		require.Equal(t, []string{RoleIngestion, RoleDispatcher}, flags.Roles)
+		require.Equal(t, []Role{RoleIngestion, RoleDispatcher}, flags.Roles)
 	})
 
 	t.Run("repeated", func(t *testing.T) {
 		flags, err := Parse(append(base, "--roles", "server", "--roles", "ingestion"), "test")
 		require.NoError(t, err)
-		require.Equal(t, []string{RoleServer, RoleIngestion}, flags.Roles)
+		require.Equal(t, []Role{RoleServer, RoleIngestion}, flags.Roles)
 	})
 
 	t.Run("environment", func(t *testing.T) {
 		t.Setenv("ECHO__ROLES", "scheduler,maintenance")
 		flags, err := Parse(base, "test")
 		require.NoError(t, err)
-		require.Equal(t, []string{RoleScheduler, RoleMaintenance}, flags.Roles)
+		require.Equal(t, []Role{RoleScheduler, RoleMaintenance}, flags.Roles)
 	})
 
 	t.Run("invalid selections", func(t *testing.T) {

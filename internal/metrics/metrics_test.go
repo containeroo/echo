@@ -97,7 +97,7 @@ func TestNilRegistry(t *testing.T) {
 		assert.Equal(t, http.StatusNoContent, w.Code)
 
 		queue := &leadershipFixture{}
-		assert.Same(t, queue, registry.InstrumentQueue(queue))
+		assert.Same(t, queue, registry.InstrumentScheduler(queue))
 
 		failure := errors.New("send failure")
 		send := registry.InstrumentSender(func(context.Context, signal.Receiver, signal.Event) error {

@@ -11,46 +11,20 @@ import (
 
 	"github.com/containeroo/echo/internal/cli"
 	"github.com/containeroo/echo/internal/http/auth"
-	"github.com/containeroo/echo/internal/notification"
-	"github.com/containeroo/echo/internal/signal"
 )
 
-// Application contains the configured browser authentication service.
-type Application struct {
-	// identity owns local, OIDC, or trusted-proxy authentication.
-	identity *auth.Service
-	// signals provides signal administration and ping operations.
-	signals *signal.Service
-}
-
-// NewApplication initializes browser authentication.
-func NewApplication(
-	ctx context.Context,
-	cfg cli.Flags,
-	infrastructure *Infrastructure,
-	logger *slog.Logger,
-) (*Application, error) {
+// newAuthentication initializes browser authentication using the configured identity policy.
+func newAuthentication(ctx context.Context, cfg cli.Flags, infrastructure *Infrastructure, logger *slog.Logger) (*auth.Service, error) {
 	settings, err := authenticationConfig(cfg)
 	if err != nil {
 		return nil, fmt.Errorf("resolve authentication settings: %w", err)
 	}
-
 	settings.Logger = logger
-
 	identity, err := auth.New(ctx, settings, infrastructure.store)
 	if err != nil {
 		return nil, fmt.Errorf("configure browser authentication: %w", err)
 	}
-
-	return &Application{
-		identity: identity,
-		signals: signal.New(
-			infrastructure.store,
-			notification.Validate,
-			infrastructure.metrics,
-			infrastructure.icons,
-		),
-	}, nil
+	return identity, nil
 }
 
 // authenticationConfig translates parsed deployment settings into effective authentication policy.

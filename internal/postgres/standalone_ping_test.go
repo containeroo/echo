@@ -253,3 +253,38 @@ func TestStandaloneSuccess(t *testing.T) {
 		assert.EqualValues(t, 1, history.Statistics.Measured)
 	})
 }
+
+func TestStandaloneRunEligibility(t *testing.T) {
+	t.Parallel()
+	s := testStore(t)
+	ctx := scoped(t, "admin", createGroup(t, s, "Eligibility"))
+	m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour})
+	other := createSignal(t, s, ctx, signal.Record{Title: "Other", ExpectedEvery: time.Hour})
+
+	check := func(want bool) {
+		t.Helper()
+		require.NoError(t, pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+			_, err := loadReportState(ctx, tx, m.ID, false)
+			if err != nil {
+				return err
+			}
+			got, err := canInsertStandaloneRun(ctx, tx, m.ID)
+			assert.Equal(t, want, got)
+			return err
+		}))
+	}
+
+	check(true)
+	require.NoError(t, s.Ping(ctx, m.ID, ""))
+	check(true)
+	reportRun(t, s, ctx, other.ID, "", "start", runA)
+	check(true)
+	reportRun(t, s, ctx, m.ID, "", "start", runA)
+	check(false)
+	reportRun(t, s, ctx, m.ID, "", "0", runA)
+	check(true)
+	reportRun(t, s, ctx, m.ID, "", "start", "")
+	check(false)
+	reportRun(t, s, ctx, m.ID, "", "0", "")
+	check(true)
+}
