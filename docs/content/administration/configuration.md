@@ -4,6 +4,8 @@ Echo uses command-line flags and environment variables. Flags use kebab-case; th
 
 ## Server and database
 
+Incoming ping traffic can be bounded per Echo instance with `--ping-rate-limit` (`ECHO__PING_RATE_LIMIT`, requests per second) and `--ping-concurrency` (`ECHO__PING_CONCURRENCY`, in-flight requests). Both default to `0`, which disables the corresponding limit. The rate limiter permits a burst of one second's configured rate. Excess requests receive HTTP 429 for the rate limit or HTTP 503 for exhausted concurrency, with `Retry-After: 1`. These limits are local to each replica, so aggregate capacity changes with the number of replicas. Clients should retry with backoff.
+
 | Flag                          | Environment variable              | Purpose                                                                      |
 | ----------------------------- | --------------------------------- | ---------------------------------------------------------------------------- |
 | `--listen-address`            | `ECHO__LISTEN_ADDRESS`            | Application listener, default `127.0.0.1:8080`                               |

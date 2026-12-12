@@ -117,6 +117,12 @@ func TestDeliveryWorkers(t *testing.T) {
 func TestPolicyFlags(t *testing.T) {
 	t.Parallel()
 
+	t.Run("ping history limit rejects negative values", func(t *testing.T) {
+		t.Parallel()
+		_, err := Parse([]string{"--receiver-encryption-key", testReceiverEncryptionKey, "--database-url", "postgres://localhost/echo", "--ping-history-limit", "-1"}, "test")
+		require.ErrorContains(t, err, "ping-history-limit")
+	})
+
 	t.Run("defaults", func(t *testing.T) {
 		t.Parallel()
 
@@ -142,6 +148,7 @@ func TestPolicyFlags(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, maintenance.Policy{
 			HistoryRetention:      time.Hour,
+			PingHistoryLimit:      maintenance.DefaultPingHistoryLimit,
 			NotificationRetention: time.Hour,
 			Interval:              time.Minute,
 		}, flags.Housekeeping)
@@ -169,6 +176,7 @@ func TestPolicyFlags(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, maintenance.Policy{
 			HistoryRetention:      8760 * time.Hour,
+			PingHistoryLimit:      maintenance.DefaultPingHistoryLimit,
 			NotificationRetention: 8760 * time.Hour,
 			Interval:              8760 * time.Hour,
 		}, flags.Housekeeping)
@@ -287,6 +295,7 @@ func TestSecretEnvironment(t *testing.T) {
 func TestPolicyEnvironment(t *testing.T) {
 	t.Run("environment values bind directly", func(t *testing.T) {
 		t.Setenv("ECHO__HISTORY_RETENTION", "48h")
+		t.Setenv("ECHO__PING_HISTORY_LIMIT", "0")
 		t.Setenv("ECHO__NOTIFICATION_RETENTION", "72h")
 		t.Setenv("ECHO__MAINTENANCE_INTERVAL", "2h")
 		t.Setenv("ECHO__DELIVERY_WORKERS", "6")

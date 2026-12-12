@@ -107,9 +107,10 @@ func browserMiddleware(config Config) func(http.Handler) http.Handler {
 
 // registerPingRoutes exposes machine reports independently of browser and API authentication.
 func registerPingRoutes(mux *http.ServeMux, config Config) {
-	mux.HandleFunc("/ping/{id}", endpoint.Ping(config.Signals))
-	mux.HandleFunc("/ping/{id}/fail", endpoint.Fail(config.Signals))
-	mux.HandleFunc("/ping/{id}/{action}", endpoint.ExecutionPing(config.Signals))
+	limit := newPingLimiter(config.PingRateLimit, config.PingConcurrency)
+	mux.Handle("/ping/{id}", limit.wrap(endpoint.Ping(config.Signals)))
+	mux.Handle("/ping/{id}/fail", limit.wrap(endpoint.Fail(config.Signals)))
+	mux.Handle("/ping/{id}/{action}", limit.wrap(endpoint.ExecutionPing(config.Signals)))
 	mux.HandleFunc("/ping/", http.NotFound)
 	mux.HandleFunc("/ping", http.NotFound)
 }

@@ -11,6 +11,9 @@ import (
 // retentionBatchSize limits the number of primary records changed in one pruning transaction.
 const retentionBatchSize = 1000
 
+// pingRetentionSignalsPerBatch bounds each scan of signal retention boundaries.
+const pingRetentionSignalsPerBatch = 100
+
 // pruneRunsSQL deletes completed executions in chronological batches, never active runs.
 const pruneRunsSQL = `
 WITH candidates AS (
@@ -111,7 +114,67 @@ func (s *Store) pruneHistory(ctx context.Context, conn *pgx.Conn, now time.Time)
 	if err := pruneHistoryBatches(ctx, conn, cutoff, pruneEventsSQL, countPrunedEventsSQL); err != nil {
 		return err
 	}
+	if s.maintenancePolicy.PingHistoryLimit > 0 {
+		if err := prunePingHistory(ctx, conn, s.maintenancePolicy.PingHistoryLimit); err != nil {
+			return err
+		}
+	}
 	return pruneSessions(ctx, conn, now.UnixNano())
+}
+
+// prunePingHistory advances through signals and commits bounded deletions independently.
+func prunePingHistory(ctx context.Context, conn *pgx.Conn, limit int) error {
+	var after string
+	for {
+		var count int64
+		var next *string
+		err := pgx.BeginFunc(ctx, conn, func(tx pgx.Tx) error {
+			if err := tx.QueryRow(ctx, `
+WITH page AS MATERIALIZED (
+    SELECT id FROM signals WHERE id > $1 ORDER BY id LIMIT $2
+), boundaries AS MATERIALIZED (
+    SELECT p.id, boundary.occurred_at, boundary.event_id
+    FROM page p
+    CROSS JOIN LATERAL (
+        SELECT occurred_at, id AS event_id FROM signal_events
+        WHERE signal_id = p.id AND kind = 'ping'
+        ORDER BY occurred_at DESC, id DESC OFFSET $3 - 1 LIMIT 1
+    ) boundary
+), candidates AS MATERIALIZED (
+    SELECT e.id FROM boundaries b
+    JOIN signal_events e ON e.signal_id = b.id AND e.kind = 'ping'
+      AND (e.occurred_at, e.id) < (b.occurred_at, b.event_id)
+    WHERE NOT EXISTS (SELECT 1 FROM notification_deliveries n WHERE n.event_id = e.id)
+      AND NOT EXISTS (SELECT 1 FROM deliveries d WHERE d.event_id = e.id)
+      AND NOT EXISTS (
+          SELECT 1 FROM deliveries d JOIN signal_events pending ON pending.id = d.event_id
+          WHERE pending.signal_id = e.signal_id AND pending.schedule_every_ns IS NULL
+            AND pending.occurred_at >= e.occurred_at
+      )
+    ORDER BY e.occurred_at, e.id LIMIT $4 FOR UPDATE OF e
+), removed AS (
+    DELETE FROM signal_events e USING candidates c WHERE e.id = c.id RETURNING e.id
+)
+SELECT (SELECT count(*) FROM removed), (SELECT max(id) FROM page)
+`, after, pingRetentionSignalsPerBatch, limit, retentionBatchSize).Scan(&count, &next); err != nil {
+				return err
+			}
+			if count > 0 {
+				_, err := tx.Exec(ctx, countPrunedEventsSQL, count)
+				return err
+			}
+			return nil
+		})
+		if err != nil {
+			return err
+		}
+		if next == nil {
+			return nil
+		}
+		if count == 0 {
+			after = *next
+		}
+	}
 }
 
 // advanceHistoryCoverage commits the conservative availability boundary before removing any evidence.

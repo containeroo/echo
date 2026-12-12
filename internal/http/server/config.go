@@ -43,6 +43,10 @@ type Config struct {
 	MetricsEnabled bool
 	// Metrics supplies Prometheus exposition and HTTP request instrumentation when enabled.
 	Metrics Metrics
+	// PingRateLimit bounds ping requests per second for this instance; zero disables it.
+	PingRateLimit int
+	// PingConcurrency bounds concurrent ping requests for this instance; zero disables it.
+	PingConcurrency int
 
 	// Authentication boundary.
 	// Identity handles Appkit local, OIDC, or trusted-proxy authentication.

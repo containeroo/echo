@@ -3,6 +3,7 @@
 ## Before upgrading
 
 - Review the release notes and pin the target image version.
+- The default ping history limit is 1,000 ordinary ping events per signal. Set `ECHO__PING_HISTORY_LIMIT=0` before starting the new version to disable this count limit; age-based retention remains active.
 - Back up PostgreSQL, the receiver encryption key and deployment credentials; test restoration.
 - Review schema compatibility before starting the new version. Do not assume an older binary can read a migrated database.
 

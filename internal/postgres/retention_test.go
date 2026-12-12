@@ -97,3 +97,51 @@ SELECT count(*), count(*) FILTER (WHERE ended_at IS NULL) FROM signal_pauses WHE
 	require.NoError(t, err)
 	assert.Equal(t, maintenance.Completed, status.State)
 }
+
+func TestPingHistoryCountLimit(t *testing.T) {
+	t.Parallel()
+	s := testStore(t)
+	ctx := scoped(t, "admin", createGroup(t, s, "Ping history limit"))
+	m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour})
+	_, err := s.db.Exec(ctx, `
+INSERT INTO signal_events (signal_id, kind, occurred_at)
+SELECT $1, 'ping', now() FROM generate_series(1, 1010)
+`, m.ID)
+	require.NoError(t, err)
+	_, err = s.db.Exec(ctx, `
+INSERT INTO signal_events (signal_id, kind, occurred_at) VALUES ($1, 'failure', now())
+`, m.ID)
+	require.NoError(t, err)
+	conn, err := s.db.Acquire(ctx)
+	require.NoError(t, err)
+	defer conn.Release()
+	require.NoError(t, prunePingHistory(ctx, conn.Conn(), 5))
+	var pings, failures int
+	require.NoError(t, s.db.QueryRow(ctx, `
+SELECT count(*) FILTER (WHERE kind = 'ping'), count(*) FILTER (WHERE kind = 'failure')
+FROM signal_events WHERE signal_id = $1
+`, m.ID).Scan(&pings, &failures))
+	assert.Equal(t, 5, pings)
+	assert.Equal(t, 1, failures)
+}
+
+func TestMaintenancePingHistoryLimit(t *testing.T) {
+	t.Parallel()
+	s := testStore(t)
+	ctx := scoped(t, "admin", createGroup(t, s, "Ping limit policy"))
+	m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour})
+	_, err := s.db.Exec(ctx, `
+INSERT INTO signal_events (signal_id, kind, occurred_at)
+SELECT $1, 'ping', now() FROM generate_series(1, 1005)
+`, m.ID)
+	require.NoError(t, err)
+	s.maintenancePolicy.PingHistoryLimit = 0
+	require.NoError(t, s.RunMaintenance(ctx, true))
+	var count int
+	require.NoError(t, s.db.QueryRow(ctx, `SELECT count(*) FROM signal_events WHERE signal_id = $1 AND kind = 'ping'`, m.ID).Scan(&count))
+	assert.Equal(t, 1005, count)
+	s.maintenancePolicy.PingHistoryLimit = maintenance.DefaultPingHistoryLimit
+	require.NoError(t, s.RunMaintenance(ctx, true))
+	require.NoError(t, s.db.QueryRow(ctx, `SELECT count(*) FROM signal_events WHERE signal_id = $1 AND kind = 'ping'`, m.ID).Scan(&count))
+	assert.Equal(t, 1000, count)
+}

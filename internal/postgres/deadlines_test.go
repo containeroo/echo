@@ -34,7 +34,7 @@ CREATE TRIGGER run_schedule_changed
 AFTER INSERT OR UPDATE OR DELETE ON signal_runs
 FOR EACH ROW EXECUTE FUNCTION wake_echo_worker('echo_schedule');
 ALTER TABLE signals DROP COLUMN schedule_deadline;
-DELETE FROM echo_schema_migrations WHERE version >= 15;
+DELETE FROM echo_schema_migrations WHERE version IN (15, 16);
 `)
 		require.NoError(t, err)
 		anchor := time.Now().Truncate(time.Microsecond)

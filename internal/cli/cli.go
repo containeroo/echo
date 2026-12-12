@@ -60,6 +60,10 @@ type Flags struct {
 	Retry signal.RetryPolicy
 	// Metrics enables Prometheus exposition and instrumentation.
 	Metrics bool
+	// PingRateLimit is the per-process average accepted ping requests per second; zero disables it.
+	PingRateLimit int
+	// PingConcurrency limits in-flight ping requests per process; zero disables it.
+	PingConcurrency int
 	// Database selects the PostgreSQL database.
 	Database appkitconfig.Postgres
 	// ThemeDirectory overlays embedded palettes with deployment-specific YAML files.
@@ -132,6 +136,12 @@ func registerServerFlags(tf *tinyflags.FlagSet, flags *Flags) func() {
 
 	tf.BoolVar(&flags.Metrics, "metrics", false, "Expose Prometheus metrics on the management listener").
 		Section(appkitconfig.SectionServer)
+	tf.IntVar(&flags.PingRateLimit, "ping-rate-limit", 0, "Per-instance ping requests per second (0 disables rate limiting)").
+		Section(appkitconfig.SectionServer).
+		Validate(tinyflags.Between(0, 1000000))
+	tf.IntVar(&flags.PingConcurrency, "ping-concurrency", 0, "Maximum in-flight ping requests per instance (0 disables the limit)").
+		Section(appkitconfig.SectionServer).
+		Validate(tinyflags.Between(0, 1000000))
 
 	return finalize
 }
@@ -220,6 +230,10 @@ func registerMaintenanceFlags(tf *tinyflags.FlagSet, policy *maintenance.Policy)
 	tf.DurationVar(&policy.HistoryRetention, "history-retention", defaults.HistoryRetention, "Retention of signal events").
 		Section(sectionMaintenance).
 		Validate(tinyflags.Between(maintenance.MinRetention, maintenance.MaxRetention))
+
+	tf.IntVar(&policy.PingHistoryLimit, "ping-history-limit", defaults.PingHistoryLimit, "Maximum retained ping events per signal (0 disables the count limit)").
+		Section(sectionMaintenance).
+		Validate(tinyflags.Between(0, maintenance.MaxPingHistoryLimit))
 
 	tf.DurationVar(&policy.NotificationRetention, "notification-retention", defaults.NotificationRetention, "Retention of terminal notification records and attempts").
 		Section(sectionMaintenance).
