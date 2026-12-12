@@ -75,6 +75,8 @@ type receiverResponse struct {
 	Managed bool `json:"managed,omitempty"`
 	// ID identifies the receiver.
 	ID string `json:"id"`
+	// Slug identifies the receiver in its browser editor.
+	Slug string `json:"slug"`
 	// GroupID identifies the owning group.
 	GroupID string `json:"group_id"`
 	// Global indicates instance ownership.
@@ -98,6 +100,7 @@ func receiverView(r signal.ReceiverMetadata) receiverResponse {
 	return receiverResponse{
 		Managed:      r.Managed,
 		ID:           r.ID,
+		Slug:         r.Slug,
 		GroupID:      r.GroupID,
 		Global:       r.GroupID == "",
 		Name:         r.Name,

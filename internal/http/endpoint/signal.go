@@ -71,8 +71,15 @@ func writeInvalidSaveError(p *Pages, w http.ResponseWriter, r *http.Request, err
 // maxSignalFormBodySize accommodates URL-encoded descriptions and 32 Unicode labels.
 const maxSignalFormBodySize = 256 * 1024
 
+// signalSaveRepository persists signals and resolves the saved browser destination.
+type signalSaveRepository interface {
+	signal.SignalMutations
+	// Signal resolves the saved signal and its canonical browser slug.
+	Signal(context.Context, string) (signal.Record, error)
+}
+
 // SaveSignal parses and persists an interval-based or cron-based signal.
-func SaveSignal(repo signal.SignalMutations, p *Pages) http.HandlerFunc {
+func SaveSignal(repo signalSaveRepository, p *Pages) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if err := parseForm(w, r, maxSignalFormBodySize); err != nil {
 			p.formProblem(r, w, http.StatusBadRequest, "Unable to read the submitted form.", nil)
@@ -87,7 +94,7 @@ func SaveSignal(repo signal.SignalMutations, p *Pages) http.HandlerFunc {
 		if !finishSaveError(p, w, r, err) {
 			return
 		}
-		destination := signalEditorDestination(r, saved)
+		destination := savedSignalDestination(r, repo, saved)
 		if token != "" {
 			p.showPingToken(w, r, token, destination)
 			return
@@ -252,64 +259,68 @@ func scheduleFromForm(form url.Values) (signal.Schedule, error) {
 	return schedule, nil
 }
 
-// Ping accepts GET and POST and returns plain-text responses without browser rendering.
-func Ping(repo signal.Reporter) http.HandlerFunc {
-	return correlatedPing(repo, "", repo.Ping)
+// pingReporter supplies ordinary and explicitly correlated report operations.
+type pingReporter interface {
+	// Ping records an ordinary successful report.
+	Ping(context.Context, string, string) error
+	signal.ExecutionReporter
 }
 
-// Fail accepts an explicit failure report using the same protocol as a successful ping.
-func Fail(repo signal.Reporter) http.HandlerFunc {
-	return correlatedPing(repo, "fail", repo.Fail)
-}
-
-// correlatedPing preserves legacy reports while accepting optional execution identifiers.
-func correlatedPing(repo signal.Reporter, action string, legacy func(context.Context, string, string) error) http.HandlerFunc {
+// Ping records ordinary successes through the queue and forwards correlated reports to execution tracking.
+func Ping(repo pingReporter) http.HandlerFunc {
+	ordinary := pingHandler(func(r *http.Request, id, token string) error {
+		return repo.Ping(r.Context(), id, token)
+	})
+	correlated := executionPing(repo, "")
+	invalid := pingHandler(func(*http.Request, string, string) error { return signal.ErrInvalidRun })
 	return func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.RawQuery == "" {
+			ordinary(w, r)
+			return
+		}
 		values, err := url.ParseQuery(r.URL.RawQuery)
 		if err != nil {
-			pingHandler(func(context.Context, string, string) error { return signal.ErrInvalidRun })(w, r)
+			invalid(w, r)
 			return
 		}
-		if !requiresExecutionReport(r, values, action) {
-			pingHandler(legacy)(w, r)
+		if values.Has("rid") {
+			correlated(w, r)
 			return
 		}
-		reporter, ok := repo.(signal.ExecutionReporter)
-		if !ok {
-			http.Error(w, "Ping unavailable", http.StatusServiceUnavailable)
-			return
-		}
-		executionPing(reporter, action)(w, r)
+		ordinary(w, r)
 	}
 }
 
-// requiresExecutionReport keeps empty legacy reports compatible while routing diagnostic bodies to execution tracking.
-func requiresExecutionReport(r *http.Request, values url.Values, action string) bool {
-	return values.Has("rid") || (action == "fail" && r.Method == http.MethodPost && r.ContentLength != 0)
+// Fail records explicit failure reports, with or without an execution ID or diagnostic body.
+func Fail(repo signal.ExecutionReporter) http.HandlerFunc {
+	return executionPing(repo, "fail")
 }
 
-// ExecutionPing accepts start and numeric exit-code reports through the existing ping protocol.
+// ExecutionPing accepts execution actions through the public reporting protocol.
 func ExecutionPing(repo signal.ExecutionReporter) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		executionPing(repo, r.PathValue("action"))(w, r)
-	}
+	return pingHandler(func(r *http.Request, id, token string) error {
+		return reportExecution(r, repo, r.PathValue("action"), id, token)
+	})
 }
 
-// executionPing validates the action and run ID before invoking the authenticated repository.
+// executionPing constructs a handler for a fixed execution action.
 func executionPing(repo signal.ExecutionReporter, action string) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		pingHandler(func(ctx context.Context, id, token string) error {
-			report, err := runReportFromRequest(r, action)
-			if err != nil {
-				return err
-			}
-			return repo.ReportExecution(ctx, id, token, report)
-		})(w, r)
+	return pingHandler(func(r *http.Request, id, token string) error {
+		return reportExecution(r, repo, action, id, token)
+	})
+}
+
+// reportExecution validates the action and report before invoking the authenticated repository.
+func reportExecution(r *http.Request, repo signal.ExecutionReporter, action, id, token string) error {
+	report, err := runReportFromRequest(r, action)
+	if err != nil {
+		return err
 	}
+	return repo.ReportExecution(r.Context(), id, token, report)
 }
 
 // pingHandler handles the common public signal reporting protocol.
-func pingHandler(report func(context.Context, string, string) error) http.HandlerFunc {
+func pingHandler(report func(*http.Request, string, string) error) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
@@ -320,9 +331,7 @@ func pingHandler(report func(context.Context, string, string) error) http.Handle
 			return
 		}
 
-		err := report(r.Context(), r.PathValue("id"), security.Bearer(r.Header.Values("Authorization")))
-
-		if err != nil {
+		if err := report(r, r.PathValue("id"), security.Bearer(r.Header.Values("Authorization"))); err != nil {
 			writePingError(w, err)
 			return
 		}

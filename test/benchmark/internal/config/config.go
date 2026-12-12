@@ -95,6 +95,8 @@ type Config struct {
 	Ingestion ingestion.Config
 	// Outage describes the optional scheduler experiment.
 	Outage Outage
+	// Profiling selects an optional private Go runtime capture.
+	Profiling Profiling
 	// DiagnosticsInterval enables extended PostgreSQL diagnostics when positive.
 	DiagnosticsInterval time.Duration
 	// OutputFile optionally stores verified JSON results.
@@ -134,10 +136,7 @@ func (c Config) Validate() error {
 			return err
 		}
 	}
-	if err := c.validateDiagnostics(); err != nil {
-		return err
-	}
-	return c.validateOutage()
+	return c.validateOptions()
 }
 
 // validateReplicas rejects duplicate endpoints and incomplete diagnostic configuration.
@@ -257,4 +256,15 @@ func (c Config) validateDiagnostics() error {
 		return errors.New("diagnostics interval must be between 1s and 1m (zero disables)")
 	}
 	return nil
+}
+
+// validateOptions checks independent diagnostic and outage settings.
+func (c Config) validateOptions() error {
+	if err := c.validateDiagnostics(); err != nil {
+		return err
+	}
+	if err := c.validateOutage(); err != nil {
+		return err
+	}
+	return c.Profiling.Validate(c.Workload.Duration, c.OutputFile)
 }

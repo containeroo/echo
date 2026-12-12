@@ -4,7 +4,7 @@ import { test, expect } from "../fixtures/echo";
 test("send a receiver test", async ({ page, dashboard: _dashboard }) => {
   const groups = await page.request.get("/api/v1/groups");
   expect(groups.ok()).toBeTruthy();
-  const entries = (await groups.json()) as { id: string; name: string }[];
+  const entries = (await groups.json()) as { id: string; slug: string; name: string }[];
   const group = entries.find((entry) => entry.name === "Infrastructure");
   expect(group).toBeDefined();
   if (!group) throw new Error("Missing Infrastructure group");
@@ -12,7 +12,7 @@ test("send a receiver test", async ({ page, dashboard: _dashboard }) => {
   const before = await page.request.get(path);
   expect(before.ok()).toBeTruthy();
   const history: unknown = await before.json();
-  await page.goto(`/groups/${group.id}/receivers`);
+  await page.goto(`/groups/${group.slug}/receivers`);
   const row = page.getByRole("row").filter({ hasText: "Slack" });
   await row.getByRole("button", { name: "Send test to Slack" }).click();
   await page
@@ -37,10 +37,10 @@ test("show and dismiss a receiver test failure", async ({
   dashboard: _dashboard,
 }) => {
   const groups = await page.request.get("/api/v1/groups");
-  const entries = (await groups.json()) as { id: string; name: string }[];
+  const entries = (await groups.json()) as { id: string; slug: string; name: string }[];
   const group = entries.find((entry) => entry.name === "Infrastructure");
   if (!group) throw new Error("Missing Infrastructure group");
-  await page.goto(`/groups/${group.id}/receivers`);
+  await page.goto(`/groups/${group.slug}/receivers`);
   await page.route("**/receivers/*/test", (route) =>
     route.fulfill({
       status: 502,
@@ -65,10 +65,10 @@ test("send a receiver test from the editor", async ({
   dashboard: _dashboard,
 }) => {
   const groups = await page.request.get("/api/v1/groups");
-  const entries = (await groups.json()) as { id: string; name: string }[];
+  const entries = (await groups.json()) as { id: string; slug: string; name: string }[];
   const group = entries.find((entry) => entry.name === "Infrastructure");
   if (!group) throw new Error("Missing Infrastructure group");
-  await page.goto(`/groups/${group.id}/receivers`);
+  await page.goto(`/groups/${group.slug}/receivers`);
   await page.getByRole("link", { name: "Edit receiver Slack" }).click();
   const editor = page.locator("#receiver-editor");
   const name = editor.locator('input[name="name"]');
@@ -118,10 +118,10 @@ test("configure Slack Bot and preview a restored notification", async ({
 }) => {
   const groups = await page.request.get("/api/v1/groups");
   expect(groups.ok()).toBeTruthy();
-  const entries = (await groups.json()) as { id: string; name: string }[];
+  const entries = (await groups.json()) as { id: string; slug: string; name: string }[];
   const group = entries.find((entry) => entry.name === "Infrastructure");
   if (!group) throw new Error("Missing Infrastructure group");
-  await page.goto(`/groups/${group.id}/receivers`);
+  await page.goto(`/groups/${group.slug}/receivers`);
   await page.getByRole("button", { name: "New receiver" }).click();
   const editor = page.locator("#receiver-editor form[data-kind=webhook]");
   await editor.locator("[data-preset]").selectOption("slack-bot");
@@ -187,7 +187,7 @@ test("edit receiver with a removed preset", async ({
 }) => {
   const groups = await page.request.get("/api/v1/groups");
   expect(groups.ok()).toBeTruthy();
-  const entries = (await groups.json()) as { id: string; name: string }[];
+  const entries = (await groups.json()) as { id: string; slug: string; name: string }[];
   const group = entries.find((entry) => entry.name === "Infrastructure");
   if (!group) throw new Error("Missing Infrastructure group");
   const origin = new URL(page.url()).origin;
@@ -233,8 +233,11 @@ test("edit receiver with a removed preset", async ({
   );
   expect(created.status()).toBe(201);
   const { id } = (await created.json()) as { id: string };
+  const metadata = await page.request.get(`/api/v1/groups/infrastructure/receivers/${id}`);
+  expect(metadata.ok()).toBeTruthy();
+  const { slug } = (await metadata.json()) as { slug: string };
   const path = `/groups/infrastructure/receivers`;
-  await page.goto(`${path}?edit=${id}`);
+  await page.goto(`${path}/${slug}/edit`);
   const editor = page.locator("#receiver-editor form[data-kind=webhook]");
   await expect(editor.locator("[data-applied-preset]")).toContainText(
     "Removed example",
@@ -254,7 +257,7 @@ test("edit receiver with a removed preset", async ({
   await editor.locator('[data-variable="mode"] select').selectOption("long");
   await editor.getByRole("button", { name: "Save changes" }).click();
   await expect(page).toHaveURL(`${origin}${path}`);
-  await page.goto(`${path}?edit=${id}`);
+  await page.goto(`${path}/${slug}/edit`);
   await expect(
     editor.locator('[data-variable="enabled"] input[type=checkbox]'),
   ).toBeChecked();
@@ -315,8 +318,11 @@ test("use secret references in preset and custom variables", async ({
   });
   expect(created.status()).toBe(201);
   const { id } = (await created.json()) as { id: string };
+  const metadata = await page.request.get(`/api/v1/groups/infrastructure/receivers/${id}`);
+  expect(metadata.ok()).toBeTruthy();
+  const { slug } = (await metadata.json()) as { slug: string };
   const path = "/groups/infrastructure/receivers";
-  await page.goto(`${path}?edit=${id}`);
+  await page.goto(`${path}/${slug}/edit`);
   const editor = page.locator("#receiver-editor form[data-kind=webhook]");
   await expect(
     editor.locator('[data-variable="channel"] .secret-chip'),
@@ -344,7 +350,7 @@ test("use secret references in preset and custom variables", async ({
   await editor.locator('[name="name"]').fill("Updated secret variables");
   await editor.getByRole("button", { name: "Save changes" }).click();
   await expect(page).toHaveURL(`${origin}${path}`);
-  await page.goto(`${path}?edit=${id}`);
+  await page.goto(`${path}/${slug}/edit`);
   await expect(
     editor.locator('[data-variable="channel"] [name="var_value"]'),
   ).toHaveValue("${channel-secret}");
@@ -357,10 +363,10 @@ test("dismiss the receiver icon picker", async ({
 }) => {
   const groups = await page.request.get("/api/v1/groups");
   expect(groups.ok()).toBeTruthy();
-  const entries = (await groups.json()) as { id: string; name: string }[];
+  const entries = (await groups.json()) as { id: string; slug: string; name: string }[];
   const group = entries.find((entry) => entry.name === "Infrastructure");
   if (!group) throw new Error("Missing Infrastructure group");
-  await page.goto(`/groups/${group.id}/receivers`);
+  await page.goto(`/groups/${group.slug}/receivers`);
   await page.getByRole("button", { name: "New receiver" }).click();
   const dialog = page.getByRole("dialog", { name: "Create receiver" });
   const editor = dialog.locator("form[data-kind=webhook]");
@@ -405,10 +411,10 @@ test("upload and replace a receiver icon", async ({
 }) => {
   const groups = await page.request.get("/api/v1/groups");
   expect(groups.ok()).toBeTruthy();
-  const entries = (await groups.json()) as { id: string; name: string }[];
+  const entries = (await groups.json()) as { id: string; slug: string; name: string }[];
   const group = entries.find((entry) => entry.name === "Infrastructure");
   if (!group) throw new Error("Missing Infrastructure group");
-  await page.goto(`/groups/${group.id}/receivers`);
+  await page.goto(`/groups/${group.slug}/receivers`);
   const edit = page.getByRole("link", { name: "Edit receiver Slack" });
   await edit.click();
   const editor = page.locator("#receiver-editor form[data-kind=webhook]");
@@ -477,7 +483,7 @@ test("isolate receiver SVG content", async ({
 }) => {
   const groups = await page.request.get("/api/v1/groups");
   expect(groups.ok()).toBeTruthy();
-  const entries = (await groups.json()) as { id: string; name: string }[];
+  const entries = (await groups.json()) as { id: string; slug: string; name: string }[];
   const group = entries.find((entry) => entry.name === "Infrastructure");
   if (!group) throw new Error("Missing Infrastructure group");
 
@@ -493,7 +499,7 @@ test("isolate receiver SVG content", async ({
   });
   const artwork = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" onload="parent.document.documentElement.setAttribute('data-svg-executed','yes')"><script>parent.document.documentElement.setAttribute('data-svg-executed','yes')</script><style>@import url("${probe}");</style><circle cx="12" cy="12" r="8"/></svg>`;
 
-  await page.goto(`/groups/${group.id}/receivers`);
+  await page.goto(`/groups/${group.slug}/receivers`);
   await page.getByRole("link", { name: "Edit receiver Slack" }).click();
   const editor = page.locator("#receiver-editor form[data-kind=webhook]");
   await editor.locator("[data-icon-toggle]").click();

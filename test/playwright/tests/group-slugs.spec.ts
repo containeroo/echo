@@ -1,7 +1,7 @@
 import { test, expect } from "../fixtures/echo";
 
 // Browser slugs never change the underlying API group or signal identity.
-test("group and signal slugs preserve legacy bookmarks and ping URLs", async ({
+test("group and signal slugs use canonical browser URLs and preserve ping URLs", async ({
   page,
   stack,
   dashboard: _dashboard,
@@ -16,7 +16,7 @@ test("group and signal slugs preserve legacy bookmarks and ping URLs", async ({
   const group = entries.find((entry) => entry.name === "Infrastructure");
   if (!group) throw new Error("Missing Infrastructure group");
   expect(group.slug).toBe("infrastructure");
-  await page.goto(`/groups/${group.id}/signals`);
+  await page.goto(`/groups/${group.slug}/signals`);
   await expect(page).toHaveURL("/groups/infrastructure/signals");
   const edit = page.getByRole("link", { name: "Edit signal Database backup" });
   const href = "/groups/infrastructure/signals/database-backup/edit";
@@ -45,15 +45,11 @@ test("group and signal slugs preserve legacy bookmarks and ping URLs", async ({
     "Renamed infrastructure",
   );
   await expect(page.getByLabel("URL slug")).toHaveCount(0);
-  await page.goto(
-    `/groups/${group.id}/signals/configure?edit=${signalID}&keep=1`,
-  );
-  await expect(page).toHaveURL(`${href}?keep=1`);
+  const obsolete = await page.request.get(`/groups/${group.id}/signals`, { maxRedirects: 0 });
+  expect(obsolete.status()).toBe(403);
+  await page.goto(href);
   await expect(page.locator("#permanent-ping")).toHaveValue(pingURL);
-  await page.goto(`/groups/${group.id}/signals/${signalID}?kind=all`);
-  await expect(page).toHaveURL(
-    "/groups/infrastructure/signals/database-backup?kind=all",
-  );
+  await page.goto("/groups/infrastructure/signals/database-backup?tab=activity&kind=all");
   const byID = await page.request.get(
     `/api/v1/groups/${group.id}/signals/${signalID}`,
     { maxRedirects: 0 },

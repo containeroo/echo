@@ -8,6 +8,7 @@ import (
 	"github.com/containeroo/echo/internal/ingestion"
 	"github.com/containeroo/echo/internal/security"
 	"github.com/containeroo/echo/internal/signal"
+	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -72,6 +73,15 @@ func TestPingBatch(t *testing.T) {
 		}
 		assertBatchHistory(t, s, ctx, a.ID, 0)
 		assertBatchHistory(t, s, ctx, b.ID, 0)
+		for _, id := range []string{a.ID, b.ID} {
+			state, err := s.Signal(ctx, id)
+			require.NoError(t, err)
+			assert.Equal(t, signal.Waiting, state.Status)
+			assert.Nil(t, state.LastPing)
+			var events int
+			require.NoError(t, s.db.QueryRow(ctx, `SELECT count(*) FROM signal_events WHERE signal_id = $1`, id).Scan(&events))
+			assert.Zero(t, events)
+		}
 	})
 	t.Run("enabled queue preserves the public Ping contract", func(t *testing.T) {
 		t.Parallel()
@@ -123,6 +133,111 @@ func TestPingBatch(t *testing.T) {
 		assertBatchHistory(t, s, ctx, a.ID, 2)
 		assertBatchHistory(t, s, ctx, b.ID, 2)
 	})
+}
+
+func TestBatchEligibility(t *testing.T) {
+	t.Parallel()
+	s := testStore(t)
+	ctx := scoped(t, "admin", createGroup(t, s, "Bulk eligibility"))
+	empty := createSignal(t, s, ctx, signal.Record{Title: "No executions", ExpectedEvery: time.Hour})
+	active := createSignal(t, s, ctx, signal.Record{Title: "Explicit active", ExpectedEvery: time.Hour})
+	terminal := createSignal(t, s, ctx, signal.Record{Title: "Implicit success", ExpectedEvery: time.Hour})
+	expired := createSignal(t, s, ctx, signal.Record{Title: "Implicit expiry", ExpectedEvery: time.Hour, MaxRuntime: time.Minute})
+	reportRun(t, s, ctx, active.ID, "", "start", runA)
+	reportRun(t, s, ctx, terminal.ID, "", "start", "")
+	reportRun(t, s, ctx, terminal.ID, "", "0", "")
+	reportRun(t, s, ctx, expired.ID, "", "start", "")
+	_, err := s.db.Exec(ctx, `
+UPDATE signal_runs
+SET started_at = now() - interval '2 minutes', deadline = now() - interval '1 minute'
+WHERE signal_id = $1
+`, expired.ID)
+	require.NoError(t, err)
+	require.NoError(t, s.Ping(ctx, expired.ID, ""))
+	// Restore health with an explicit completion without replacing the implicit timeout boundary.
+	reportRun(t, s, ctx, expired.ID, "", "0", runA)
+
+	requests := []ingestion.Ping{{Address: expired.ID}, {Address: empty.ID}, {Address: active.ID}, {Address: terminal.ID}}
+	require.NoError(t, pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		states, err := loadBatchStates(ctx, tx, requests)
+		if err != nil {
+			return err
+		}
+		batch := pingBatch{requests: requests, result: ingestion.Result{Errors: make([]error, len(requests))}}
+		candidates := batch.candidates(states)
+		require.Len(t, candidates, len(requests))
+		available, err := batchEligibility(ctx, tx, candidates)
+		if err != nil {
+			return err
+		}
+		assert.Equal(t, []bool{false, true, false, true}, available)
+		for i, candidate := range candidates {
+			want, err := canRecordStandaloneSuccess(ctx, tx, candidate.state.id)
+			if err != nil {
+				return err
+			}
+			assert.Equal(t, want, available[i])
+		}
+		return nil
+	}))
+
+	result := s.processPingBatch(ctx, requests)
+	require.Equal(t, 2, result.Committed)
+	assert.Equal(t, 2, result.Fallback)
+	for _, err := range result.Errors {
+		require.NoError(t, err)
+	}
+	assertBatchHistory(t, s, ctx, empty.ID, 1)
+	assertPingHistory(t, s, ctx, active.ID, 1, 1)
+	assertPingHistory(t, s, ctx, terminal.ID, 2, 1)
+	assertPingHistory(t, s, ctx, expired.ID, 0, 2)
+	assert.Equal(t, []string{"missing", "restored"}, failureEventKinds(t, s, ctx, expired.ID))
+}
+
+func TestPingBatchConcurrentStart(t *testing.T) {
+	t.Parallel()
+	s := testStore(t)
+	ctx, cancel := context.WithTimeout(scoped(t, "admin", createGroup(t, s, "Concurrent batch start")), 20*time.Second)
+	defer cancel()
+	m := createSignal(t, s, ctx, signal.Record{Title: "Started", ExpectedEvery: time.Hour})
+	other := createSignal(t, s, ctx, signal.Record{Title: "Ordinary", ExpectedEvery: time.Hour})
+	tx, err := s.db.Begin(ctx)
+	require.NoError(t, err)
+	defer func() { _ = tx.Rollback(context.Background()) }()
+	state, err := loadReportState(ctx, tx, m.ID, false)
+	require.NoError(t, err)
+	require.NoError(t, startRun(ctx, tx, &state, signal.RunReport{Action: signal.RunStart}, time.Now().Truncate(time.Microsecond)))
+	var pid int32
+	require.NoError(t, tx.QueryRow(ctx, `SELECT pg_backend_pid()`).Scan(&pid))
+
+	results := make(chan ingestion.Result, 1)
+	go func() {
+		results <- s.processPingBatch(ctx, []ingestion.Ping{{Address: m.ID}, {Address: other.ID}})
+	}()
+	// The eligibility statement must see a start that commits while signal locking is blocked.
+	require.Eventually(t, func() bool {
+		var blocked bool
+		err := s.db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid)))`, pid).Scan(&blocked)
+		return err == nil && blocked
+	}, 5*time.Second, 20*time.Millisecond)
+	require.NoError(t, tx.Commit(ctx))
+	select {
+	case result := <-results:
+		assert.Equal(t, 1, result.Committed)
+		assert.Equal(t, 1, result.Fallback)
+		for _, err := range result.Errors {
+			require.NoError(t, err)
+		}
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+	assertPingHistory(t, s, ctx, m.ID, 1, 1)
+	assertBatchHistory(t, s, ctx, other.ID, 1)
+	history, err := s.ExecutionHistory(ctx, m.ID, "24h")
+	require.NoError(t, err)
+	require.Len(t, history.Runs, 1)
+	assert.NotNil(t, history.Runs[0].StartedAt)
+	assert.Equal(t, signal.RunSucceeded, history.Runs[0].Outcome)
 }
 
 // assertBatchHistory verifies ordinary pings do not create execution rows.

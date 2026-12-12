@@ -78,10 +78,10 @@ SELECT
     m.title,
     m.description,
     m.labels,
-    coalesce(e.schedule_every_ns, m.expected_every_ns),
-    coalesce(e.schedule_grace_ns, m.grace_period_ns),
-    coalesce(e.schedule_cron, m.cron),
-    coalesce(e.schedule_timezone, m.timezone),
+    e.schedule_every_ns,
+    e.schedule_grace_ns,
+    e.schedule_cron,
+    e.schedule_timezone,
     g.name,
     m.group_id,
     e.reason,
@@ -89,16 +89,7 @@ SELECT
     e.execution_summary,
     e.outage_start,
     e.next_expected_at,
-    CASE
-        WHEN e.schedule_every_ns IS NOT NULL THEN e.last_ping_at
-        ELSE (
-            SELECT max(p.occurred_at)
-            FROM signal_events p
-            WHERE p.signal_id = e.signal_id
-                AND p.kind IN ('ping', 'restored')
-                AND p.occurred_at <= e.occurred_at
-        )
-    END
+    e.last_ping_at
 FROM deliveries d
 JOIN receivers r ON r.id = d.receiver_id
 JOIN signal_events e ON e.id = d.event_id

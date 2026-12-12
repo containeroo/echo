@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"path/filepath"
 
 	benchconfig "github.com/containeroo/echo/test/benchmark/internal/config"
 	"github.com/containeroo/echo/test/benchmark/internal/docker"
@@ -53,6 +54,9 @@ func RunBenchmark(ctx context.Context, config benchconfig.Config, output io.Writ
 		return err
 	}
 	report.PrintDiagnostics(output)
+	if report.Profile != nil {
+		_, _ = fmt.Fprintf(output, "Runtime profile: %s\n", filepath.Join(filepath.Dir(config.OutputFile), report.Profile.File))
+	}
 	if config.OutputFile != "" {
 		if err := benchreport.Write(config.OutputFile, report); err != nil {
 			return err
@@ -103,6 +107,7 @@ func runMeasurement(
 	report.Outage = measurement.outage
 	report.Resources = measurement.resources
 	report.Extended = measurement.extended
+	report.Profile = measurement.profile
 	return report, nil
 }
 

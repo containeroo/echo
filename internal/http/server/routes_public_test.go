@@ -42,9 +42,10 @@ func TestFailureRoutes(t *testing.T) {
 		assert.Equal(t, "OK\n", w.Body.String())
 		assert.Equal(t, "no-store", w.Header().Get("Cache-Control"))
 		assert.Equal(t, "text/plain; charset=utf-8", w.Header().Get("Content-Type"))
-		assert.Equal(t, "watchdog", repo.failed)
+		assert.Equal(t, "watchdog", repo.received)
+		assert.Equal(t, signal.RunFailure, repo.run.Action)
 		assert.Equal(t, token, repo.token)
-		assert.Empty(t, repo.received)
+		assert.Empty(t, repo.failed)
 	})
 
 	t.Run("GET reports failure", func(t *testing.T) {
@@ -55,8 +56,9 @@ func TestFailureRoutes(t *testing.T) {
 		handlers.Application.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/hb/ping/backup/fail", nil))
 
 		assert.Equal(t, http.StatusOK, w.Code)
-		assert.Equal(t, "backup", repo.failed)
-		assert.Empty(t, repo.received)
+		assert.Equal(t, "backup", repo.received)
+		assert.Equal(t, signal.RunFailure, repo.run.Action)
+		assert.Empty(t, repo.failed)
 	})
 
 	t.Run("HEAD never reports failure", func(t *testing.T) {

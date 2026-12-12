@@ -308,7 +308,7 @@ func TestApplicationMetrics(t *testing.T) {
 func TestFailureMessageRoutes(t *testing.T) {
 	t.Parallel()
 
-	t.Run("legacy failure with a body reaches the execution reporter", func(t *testing.T) {
+	t.Run("failure with a body reaches the execution reporter", func(t *testing.T) {
 		t.Parallel()
 
 		handlers, repo := routeFixture(t)
@@ -320,14 +320,16 @@ func TestFailureMessageRoutes(t *testing.T) {
 		assert.Equal(t, "Disk full", repo.run.FailureMessage)
 	})
 
-	t.Run("empty body retains legacy failure route", func(t *testing.T) {
+	t.Run("empty body reaches the same execution reporter", func(t *testing.T) {
 		t.Parallel()
 
 		handlers, repo := routeFixture(t)
 		w := httptest.NewRecorder()
 		handlers.Application.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/hb/ping/backup/fail", nil))
 		require.Equal(t, http.StatusOK, w.Code)
-		assert.Equal(t, "backup", repo.failed)
+		assert.Equal(t, "backup", repo.received)
+		assert.Equal(t, signal.RunFailure, repo.run.Action)
+		assert.Empty(t, repo.run.FailureMessage)
 	})
 
 	t.Run("invalid and oversized body never reach persistence", func(t *testing.T) {

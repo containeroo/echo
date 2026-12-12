@@ -27,10 +27,12 @@ RUN --mount=type=cache,target=/go/pkg/mod \
 ARG TARGETOS
 ARG TARGETARCH
 ARG VERSION=dev
+ARG ECHO_COMMAND=echo
 ARG LDFLAGS="-s -w -X main.Version=${VERSION}"
 
 # Copy the Go source and templates.
 COPY cmd/echo/ cmd/echo/
+COPY cmd/echo-profile/ cmd/echo-profile/
 COPY internal/ internal/
 COPY docs/openapi.go docs/openapi.yaml docs/
 COPY templates/ templates/
@@ -54,7 +56,7 @@ RUN --mount=type=cache,target=/go/pkg/mod \
   go build \
   -ldflags="$LDFLAGS" \
   -o /outfs/echo \
-  ./cmd/echo
+  "./cmd/${ECHO_COMMAND}"
 
 # Use distroless as a minimal base image for the Echo server binary.
 # Refer to https://github.com/GoogleContainerTools/distroless for more details.

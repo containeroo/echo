@@ -17,7 +17,7 @@ func TestQueueCommitBoundary(t *testing.T) {
 	started := make(chan []Ping, 1)
 	release := make(chan struct{})
 	queue, err := New(config, func(ctx context.Context, pings []Ping) Result {
-		started <- pings
+		started <- append([]Ping(nil), pings...)
 		select {
 		case <-release:
 		case <-ctx.Done():
@@ -197,5 +197,35 @@ func TestConfigValidation(t *testing.T) {
 	config.QueueSize = 16
 	if err := config.Validate(); err == nil {
 		t.Fatal("accepted undersized queue")
+	}
+}
+
+func TestCollectionTimerReuse(t *testing.T) {
+	t.Parallel()
+	config := DefaultConfig()
+	config.Size = 2
+	config.Delay = 20 * time.Millisecond
+	q := &Queue{config: config, pending: make(chan request, 1)}
+	timer := time.NewTimer(config.Delay)
+	timer.Stop()
+	defer timer.Stop()
+	batch := make([]request, 0, config.Size)
+
+	q.pending <- request{ping: Ping{Address: "second"}}
+	batch = q.collect(context.Background(), append(batch[:0], request{ping: Ping{Address: "first"}}), timer)
+	if len(batch) != 2 {
+		t.Fatalf("got %d requests, want 2", len(batch))
+	}
+	clear(batch)
+
+	// Let the former deadline elapse before collecting a partial batch.
+	time.Sleep(config.Delay)
+	started := time.Now()
+	batch = q.collect(context.Background(), append(batch[:0], request{ping: Ping{Address: "third"}}), timer)
+	if len(batch) != 1 || batch[0].ping.Address != "third" {
+		t.Fatalf("unexpected partial batch: %v", batch)
+	}
+	if time.Since(started) < config.Delay/2 {
+		t.Fatal("collection returned before the new deadline")
 	}
 }

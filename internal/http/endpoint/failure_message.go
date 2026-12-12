@@ -13,7 +13,11 @@ import (
 
 // runReportFromRequest validates correlation and reads bounded text for failure, progress and explicit success POST reports.
 func runReportFromRequest(r *http.Request, action string) (signal.RunReport, error) {
-	query, err := url.ParseQuery(r.URL.RawQuery)
+	var query url.Values
+	var err error
+	if r.URL.RawQuery != "" {
+		query, err = url.ParseQuery(r.URL.RawQuery)
+	}
 	if err != nil {
 		return signal.RunReport{}, signal.ErrInvalidRun
 	}

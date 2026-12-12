@@ -78,12 +78,15 @@ func (d *layoutData) layout() *layoutData { return d }
 
 // GroupPath returns a prefix-free browser route using the visible group's slug.
 func (d layoutData) GroupPath(id string) string {
+	if d.GroupID == id && d.GroupSlug != "" {
+		return "/groups/" + d.GroupSlug
+	}
 	for _, g := range d.Groups {
 		if g.ID == id {
-			return "/groups/" + g.PathIdentifier()
+			return "/groups/" + g.Slug
 		}
 	}
-	return "/groups/" + id
+	return ""
 }
 
 // dashboardData contains data for the signal dashboard.

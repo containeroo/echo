@@ -3,7 +3,6 @@ package middleware
 import (
 	"errors"
 	"net/http"
-	"strings"
 
 	"github.com/containeroo/echo/internal/group"
 	"github.com/containeroo/echo/internal/http/auth"
@@ -98,7 +97,8 @@ func authorizeGroupRequest(
 		return
 	}
 
-	if canonicalGroupRedirect(w, r, selected) {
+	if selected.Slug != r.PathValue("group") {
+		problem(r, w, http.StatusForbidden, "Group access denied.")
 		return
 	}
 
@@ -109,33 +109,4 @@ func authorizeGroupRequest(
 	})
 
 	next.ServeHTTP(w, r.WithContext(ctx))
-}
-
-// canonicalGroupRedirect preserves authorized legacy bookmarks and query strings.
-func canonicalGroupRedirect(w http.ResponseWriter, r *http.Request, selected group.Group) bool {
-	// Redirect only navigation requests; redirecting writes would lose their submitted body.
-	if selected.Slug == "" || r.PathValue("group") == selected.Slug || (r.Method != http.MethodGet && r.Method != http.MethodHead) {
-		return false
-	}
-
-	// Appkit strips the mount prefix and rewrites response locations.
-	remainder, ok := strings.CutPrefix(r.URL.EscapedPath(), "/groups/")
-	if !ok {
-		return false
-	}
-	_, suffix, hasSuffix := strings.Cut(remainder, "/")
-
-	destination := "/groups/" + selected.Slug
-	if hasSuffix {
-		destination += "/" + suffix
-	}
-
-	if r.URL.RawQuery != "" {
-		destination += "?" + r.URL.RawQuery
-	}
-
-	w.Header().Set("Cache-Control", "private, no-store")
-	http.Redirect(w, r, destination, http.StatusSeeOther)
-
-	return true
 }

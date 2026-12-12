@@ -50,10 +50,5 @@ func SlugCandidate(base string, number int) string {
 	return strings.TrimRight(base[:prefixLength], "-") + suffix
 }
 
-// PathIdentifier returns the browser slug, falling back to the immutable ID.
-func (g Group) PathIdentifier() string {
-	if g.Slug != "" {
-		return g.Slug
-	}
-	return g.ID
-}
+// PathIdentifier returns the group's browser slug.
+func (g Group) PathIdentifier() string { return g.Slug }

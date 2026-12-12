@@ -33,7 +33,7 @@ const (
 type SignalQueries interface {
 	Signals(context.Context) ([]Record, error)
 	Signal(context.Context, string) (Record, error)
-	// SignalByPath resolves a scoped browser slug or legacy UUID.
+	// SignalByPath resolves a scoped browser slug.
 	SignalByPath(context.Context, string) (Record, error)
 	Events(context.Context) ([]Event, error)
 	EventsForSignal(context.Context, string) ([]Event, error)
@@ -78,7 +78,7 @@ type Operations interface {
 	HistoryRepository
 	// Receiver loads editable settings in the receiver's authorized owning scope.
 	Receiver(context.Context, string) (Receiver, error)
-	// ReceiverByPath resolves editable settings by scoped browser slug or UUID.
+	// ReceiverByPath resolves editable settings by scoped browser slug.
 	ReceiverByPath(context.Context, string) (Receiver, error)
 }
 

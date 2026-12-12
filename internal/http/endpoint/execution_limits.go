@@ -30,7 +30,7 @@ func executionLimits(maximum, warning, heartbeat, progress string) (signal.Recor
 	return limits, limits.ValidateExecutionLimits()
 }
 
-// optionalDuration omits disabled limits from legacy REST responses.
+// optionalDuration omits disabled limits from REST responses.
 func optionalDuration(value time.Duration) string {
 	if value == 0 {
 		return ""

@@ -20,13 +20,13 @@ func TestReceiverAPIView(t *testing.T) {
 	t.Run("receiver response omits all delivery settings", func(t *testing.T) {
 		t.Parallel()
 
-		r := signal.ReceiverMetadata{Name: "Slack"}
+		r := signal.ReceiverMetadata{Name: "Slack", Slug: "slack"}
 		encoded, err := json.Marshal(receiverView(r))
 		require.NoError(t, err)
 		assert.NotContains(t, string(encoded), "private")
 		assert.NotContains(t, string(encoded), "settings")
 
-		expectedJSON := `{"id":"","group_id":"","global":true,"name":"Slack","description":"","kind":"","icon":"","skip_missing":false,"skip_restored":false}`
+		expectedJSON := `{"id":"","slug":"slack","group_id":"","global":true,"name":"Slack","description":"","kind":"","icon":"","skip_missing":false,"skip_restored":false}`
 		assert.JSONEq(t, expectedJSON, string(encoded))
 	})
 }
@@ -87,13 +87,14 @@ func TestReceiverAPI(t *testing.T) {
 		t.Parallel()
 		f := &apiReceiverFixture{rows: []signal.ReceiverMetadata{{
 			ID:   "receiver-id",
+			Slug: "ops",
 			Name: "Ops",
 			Kind: signal.ReceiverWebhook,
 		}}}
 		w := httptest.NewRecorder()
 		API{Signals: f}.ListReceivers(w, apiResourceRequest(http.MethodGet, "", "", ""))
 		require.Equal(t, http.StatusOK, w.Code)
-		assert.JSONEq(t, `[{"id":"receiver-id","group_id":"","global":true,"name":"Ops","description":"","kind":"webhook","icon":"","skip_missing":false,"skip_restored":false}]`, w.Body.String())
+		assert.JSONEq(t, `[{"id":"receiver-id","slug":"ops","group_id":"","global":true,"name":"Ops","description":"","kind":"webhook","icon":"","skip_missing":false,"skip_restored":false}]`, w.Body.String())
 	})
 
 	t.Run("empty list is an array", func(t *testing.T) {

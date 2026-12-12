@@ -60,7 +60,7 @@ func TestRunReportFailureMessage(t *testing.T) {
 		assert.Empty(t, report.FailureMessage)
 	})
 
-	t.Run("empty legacy failure", func(t *testing.T) {
+	t.Run("empty failure", func(t *testing.T) {
 		t.Parallel()
 
 		r := httptest.NewRequest(http.MethodPost, "/ping/backup/fail", nil)

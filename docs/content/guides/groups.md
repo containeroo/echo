@@ -42,7 +42,7 @@ flowchart TB
     PingAuth --> DB
 ```
 
-Legacy UUID browser links resolve within the authorized group and redirect to the canonical slug URL. Browser paths are not API paths, and the browser slug need not match the ping alias. Moving or renaming a signal does not invalidate its permanent ping UUID.
+Browser group and signal links and receiver editor links use canonical slugs. Browser paths are not API paths, and the browser slug need not match the ping alias. Moving or renaming a signal does not invalidate its permanent ping UUID.
 
 ## Group dashboards and signal transfers
 

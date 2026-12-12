@@ -145,10 +145,13 @@ func registerServerFlags(tf *tinyflags.FlagSet, flags *Flags) func() {
 	registerRoleFlags(tf, &flags.Roles)
 	tf.IntVar(&flags.PingRateLimit, "ping-rate-limit", 0, "Per-instance ping requests per second (0 disables rate limiting)").
 		Section(appkitconfig.SectionServer).
-		Validate(tinyflags.Between(0, 1000000))
+		Validate(tinyflags.Between(0, 1000000)).
+		Placeholder("N")
+
 	tf.IntVar(&flags.PingConcurrency, "ping-concurrency", 0, "Maximum in-flight ping requests per instance (0 disables the limit)").
 		Section(appkitconfig.SectionServer).
-		Validate(tinyflags.Between(0, 1000000))
+		Validate(tinyflags.Between(0, 1000000)).
+		Placeholder("N")
 
 	return finalize
 }
@@ -186,16 +189,19 @@ func registerAuthenticationFlags(tf *tinyflags.FlagSet, flags *Flags) func() {
 // registerConfigurationFlags binds declarative resource provisioning settings.
 func registerConfigurationFlags(tf *tinyflags.FlagSet, flags *Flags) {
 	tf.StringVar(&flags.ConfigDirectory, "config-directory", "", "Directory containing declarative resource YAML (empty disables provisioning)").
-		Section(sectionConfiguration)
+		Section(sectionConfiguration).
+		Placeholder("PATH")
 }
 
 // registerAppearanceFlags binds custom theme and receiver icon directories.
 func registerAppearanceFlags(tf *tinyflags.FlagSet, flags *Flags) {
 	tf.StringVar(&flags.ThemeDirectory, "theme-directory", "", "Directory containing custom theme YAML files").
-		Section(sectionAppearance)
+		Section(sectionAppearance).
+		Placeholder("PATH")
 
 	tf.StringVar(&flags.IconDirectory, "icon-directory", "", "Directory containing additional receiver SVG icons").
-		Section(sectionAppearance)
+		Section(sectionAppearance).
+		Placeholder("PATH")
 }
 
 // registerNotificationFlags binds receiver encryption, templates, delivery workers and retry settings.
@@ -210,22 +216,27 @@ func registerNotificationFlags(tf *tinyflags.FlagSet, flags *Flags) {
 		OverriddenValueMaskFn(tinyflags.MaskFirstLast)
 
 	tf.StringSliceVar(&flags.TemplateDirectories, "template-directories", nil, "Additional notification template directories").
-		Section(sectionNotifications)
+		Section(sectionNotifications).
+		Placeholder("PATH")
 
 	tf.IntVar(&flags.DeliveryWorkers, "delivery-workers", signal.DefaultDeliveryWorkers, "Concurrent notification delivery workers").
 		Section(sectionNotifications).
+		Placeholder("N").
 		Validate(tinyflags.Between(1, signal.MaxDeliveryWorkers))
 
 	tf.IntVar(&flags.Retry.MaxAttempts, "delivery-max-attempts", defaults.MaxAttempts, "Maximum attempts per notification retry budget").
 		Section(sectionNotifications).
+		Placeholder("N").
 		Validate(tinyflags.Between(1, signal.MaxDeliveryAttempts))
 
 	tf.DurationVar(&flags.Retry.InitialDelay, "retry-initial-delay", defaults.InitialDelay, "Initial notification retry delay").
 		Section(sectionNotifications).
+		Placeholder("DUR").
 		Validate(tinyflags.Between(signal.MinRetryDelay, signal.MaxRetryDelay))
 
 	tf.DurationVar(&flags.Retry.MaxDelay, "retry-max-delay", defaults.MaxDelay, "Maximum notification retry delay").
 		Section(sectionNotifications).
+		Placeholder("DUR").
 		Validate(tinyflags.Between(signal.MinRetryDelay, signal.MaxRetryDelay))
 
 	tf.Validate(flags.validateRetryPolicy)
@@ -237,18 +248,22 @@ func registerMaintenanceFlags(tf *tinyflags.FlagSet, policy *maintenance.Policy)
 
 	tf.DurationVar(&policy.HistoryRetention, "history-retention", defaults.HistoryRetention, "Retention of signal events").
 		Section(sectionMaintenance).
+		Placeholder("DUR").
 		Validate(tinyflags.Between(maintenance.MinRetention, maintenance.MaxRetention))
 
 	tf.IntVar(&policy.PingHistoryLimit, "ping-history-limit", defaults.PingHistoryLimit, "Maximum retained ping events per signal (0 disables the count limit)").
 		Section(sectionMaintenance).
+		Placeholder("N").
 		Validate(tinyflags.Between(0, maintenance.MaxPingHistoryLimit))
 
 	tf.DurationVar(&policy.NotificationRetention, "notification-retention", defaults.NotificationRetention, "Retention of terminal notification records and attempts").
 		Section(sectionMaintenance).
+		Placeholder("DUR").
 		Validate(tinyflags.Between(maintenance.MinRetention, maintenance.MaxRetention))
 
 	tf.DurationVar(&policy.Interval, "maintenance-interval", defaults.Interval, "Interval between housekeeping runs").
 		Section(sectionMaintenance).
+		Placeholder("N").
 		Validate(tinyflags.Between(maintenance.MinInterval, maintenance.MaxRetention))
 }
 

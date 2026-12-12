@@ -197,11 +197,13 @@ func TestSignalDetailOverview(t *testing.T) {
 		Prefix:    "/echo",
 		ScopePath: "/groups/hq",
 		GroupID:   "hq",
+		GroupSlug: "hq",
 		PingBase:  "https://echo.example.com/echo",
 		Theme:     p.catalog[0],
 		Mode:      auth.ModeLocal,
 		HistorySignal: &signal.Record{
 			ID:            "signal-id",
+			Slug:          "backup",
 			GroupID:       "hq",
 			GroupName:     "HQ",
 			Title:         "Backup",
@@ -255,7 +257,7 @@ func TestSignalDetailOverview(t *testing.T) {
 	require.NoError(t, p.templates["signal-detail"].ExecuteTemplate(&body, "base", data))
 	require.Contains(t, body.String(), `data-copy="https://echo.example.com/echo/ping/backup"`)
 	require.Contains(t, body.String(), `data-copy="https://echo.example.com/echo/ping/signal-id"`)
-	require.Contains(t, body.String(), `href="/echo/groups/hq/signals/signal-id/view"`)
+	require.Contains(t, body.String(), `href="/echo/groups/hq/signals/backup/view"`)
 	require.Contains(t, body.String(), "Overdue · grace expired 13:38:54")
 	require.Contains(t, body.String(), "25.00% downtime")
 	require.NotContains(t, body.String(), `<th scope="col">Signal</th>`)
@@ -354,14 +356,14 @@ func TestSignalDetailTab(t *testing.T) {
 		t.Parallel()
 		assert.Equal(t, "overview", signalDetailTab(url.Values{}))
 	})
-	t.Run("preserves legacy execution links", func(t *testing.T) {
+	t.Run("requires an explicit executions tab", func(t *testing.T) {
 		t.Parallel()
-		assert.Equal(t, "executions", signalDetailTab(url.Values{"runs": {"7d"}}))
+		assert.Equal(t, "overview", signalDetailTab(url.Values{"runs": {"7d"}}))
 	})
-	t.Run("preserves legacy activity links", func(t *testing.T) {
+	t.Run("requires an explicit activity tab", func(t *testing.T) {
 		t.Parallel()
-		assert.Equal(t, "activity", signalDetailTab(url.Values{"kind": {"ping"}, "runs": {"30d"}}))
-		assert.Equal(t, "activity", signalDetailTab(url.Values{"before": {"cursor"}}))
+		assert.Equal(t, "overview", signalDetailTab(url.Values{"kind": {"ping"}, "runs": {"30d"}}))
+		assert.Equal(t, "overview", signalDetailTab(url.Values{"before": {"cursor"}}))
 	})
 	t.Run("explicit tab takes precedence", func(t *testing.T) {
 		t.Parallel()

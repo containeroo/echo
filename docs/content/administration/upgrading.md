@@ -35,7 +35,7 @@ Migration `013_delivery_leases.sql` adds nullable lease fields and an ordering i
 
 ### Runtime warnings and execution stalls
 
-Migration `010_execution_health.sql` adds runtime warning, heartbeat and progress settings and timestamps. Existing signals and running executions retain disabled new limits; previously configured maximum runtime remains intact. Existing ping URLs and legacy clients continue to work when the new limits are disabled. Stop old replicas before upgrading because they do not enforce the new deadlines. Back up PostgreSQL first; start only replicas running the new version after migration. Review custom receiver templates before enabling runtime warnings.
+Migration `010_execution_health.sql` adds runtime warning, heartbeat and progress settings and timestamps. Existing signals and running executions retain disabled new limits; previously configured maximum runtime remains intact. Ordinary ping URLs remain supported when the new limits are disabled. Stop old replicas before upgrading because they do not enforce the new deadlines. Back up PostgreSQL first; start only replicas running the new version after migration. Review custom receiver templates before enabling runtime warnings.
 
 ### Optional failure messages
 
@@ -51,7 +51,7 @@ Migration `007_execution_monitoring.sql` adds execution tracking and independent
 
 ### Signal and receiver browser URLs
 
-Migration `006_resource_slugs.sql` assigns scope-local readable identifiers to existing signals and receivers without changing their UUIDs or ping aliases. Legacy UUID detail and editor links redirect after authorization. Stop older application replicas before upgrading because old binaries cannot insert records with the new required slug columns. Existing data and ping clients need no changes. New browser-created signals suggest a custom ping alias by default.
+Migration `006_resource_slugs.sql` assigns scope-local readable identifiers to existing signals and receivers without changing their UUIDs or ping aliases. Browser detail and editor links require canonical slugs. Stop older application replicas before upgrading because old binaries cannot insert records with the new required slug columns. Existing data and ping clients need no changes. New browser-created signals suggest a custom ping alias by default.
 
 ### Group URL slugs
 
@@ -80,3 +80,7 @@ Migration `011_execution_summaries.sql` adds independently opt-in success summar
 ## Declarative resource schema
 
 Deployments using `ECHO__CONFIG_DIRECTORY` must update their resource documents to the [declarative resource schema](resource-configuration.md) before starting the new version. Use the `metadata` envelope, `spec.title`, `spec.type` for receivers and the separate preset, settings, templates and vars fields. Remove the directory-wide `Configuration` manifest. Migration `014_resource_revisions.sql` replaces the global revision with optional per-resource revisions; existing managed resources begin unversioned and retain their identities and fingerprints. No re-adoption is required. Set `metadata.revision` on any resource that needs stale-write protection. Upgrade all replicas together and apply the same desired resources and preset catalog.
+
+## Development compatibility removal
+
+Browser group, signal and receiver editor navigation requires canonical slugs. The former `/signals/configure` route, UUID redirects, `?edit=` and implicit monitoring tabs have been removed. Use explicit `?tab=activity` or `?tab=executions` for filtered signal detail views. API UUID identifiers, permanent ping URLs and ping aliases remain supported. Notification deliveries now require the original event schedule snapshot; migration `019_require_notification_snapshots.sql` refuses a database with obsolete pending or exhausted notification snapshots. Recreate a disposable development database if that check fails. The migration does not delete data. Existing historical migration files are unchanged.

@@ -394,6 +394,14 @@ func (s *securityRepo) SaveSignal(_ context.Context, record signal.Record) (stri
 	return record.ID, nil
 }
 
+// Signal returns the persisted signal's browser slug for editor redirects.
+func (s *securityRepo) Signal(_ context.Context, id string) (signal.Record, error) {
+	record := s.record
+	record.ID = id
+	record.Slug = "backup"
+	return record, nil
+}
+
 // Ping verifies the credential captured by SaveSignal.
 func (s *securityRepo) Ping(_ context.Context, _, token string) error {
 	if !security.Matches(s.record.PingTokenHash, token) {

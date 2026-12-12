@@ -38,6 +38,8 @@ func TestResourceSlugs(t *testing.T) {
 		found, err := s.SignalByPath(firstCtx, first.Slug)
 		require.NoError(t, err)
 		assert.Equal(t, first.ID, found.ID)
+		_, err = s.SignalByPath(firstCtx, first.ID)
+		require.ErrorIs(t, err, signal.ErrUnknown)
 		found, err = s.SignalByPath(secondCtx, third.Slug)
 		require.NoError(t, err)
 		assert.Equal(t, third.ID, found.ID)
@@ -85,6 +87,8 @@ func TestResourceSlugs(t *testing.T) {
 		record, err := s.ReceiverByPath(a, "slack")
 		require.NoError(t, err)
 		assert.Equal(t, one.ID, record.ID)
+		_, err = s.ReceiverByPath(a, one.ID)
+		require.ErrorIs(t, err, signal.ErrUnknown)
 		record.Name = "Renamed"
 		_, err = s.SaveReceiver(a, record)
 		require.NoError(t, err)

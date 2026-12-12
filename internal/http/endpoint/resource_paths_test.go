@@ -20,7 +20,7 @@ type pathFixture struct {
 	signal.Operations
 }
 
-// Signal resolves only the immutable ID, as used by legacy editor query links.
+// Signal resolves only the immutable ID, used for storage lookups.
 func (pathFixture) Signal(_ context.Context, id string) (signal.Record, error) {
 	if id != "uuid" {
 		return signal.Record{}, signal.ErrUnknown
@@ -28,12 +28,12 @@ func (pathFixture) Signal(_ context.Context, id string) (signal.Record, error) {
 	return signal.Record{ID: "uuid", Slug: "backup"}, nil
 }
 
-// SignalByPath accepts the browser slug or a legacy ID.
+// SignalByPath accepts only the browser slug.
 func (f pathFixture) SignalByPath(ctx context.Context, path string) (signal.Record, error) {
 	if path == "backup" {
 		return f.Signal(ctx, "uuid")
 	}
-	return f.Signal(ctx, path)
+	return signal.Record{}, signal.ErrUnknown
 }
 
 // Receiver resolves only the immutable receiver ID.
@@ -44,27 +44,19 @@ func (pathFixture) Receiver(_ context.Context, id string) (signal.Receiver, erro
 	return signal.Receiver{ID: "uuid", Slug: "slack"}, nil
 }
 
-// ReceiverByPath accepts the browser slug or a legacy ID.
+// ReceiverByPath accepts only the browser slug.
 func (f pathFixture) ReceiverByPath(ctx context.Context, path string) (signal.Receiver, error) {
 	if path == "slack" {
 		return f.Receiver(ctx, "uuid")
 	}
-	return f.Receiver(ctx, path)
+	return signal.Receiver{}, signal.ErrUnknown
 }
 
 func TestResourcePaths(t *testing.T) {
 	t.Parallel()
 	pages, err := NewPages(testPagesConfig(t, "", slog.Default(), ""))
 	require.NoError(t, err)
-	t.Run("legacy signal editor preserves query parameters", func(t *testing.T) {
-		t.Parallel()
-		r := httptest.NewRequest(http.MethodGet, "/groups/hq/signals/configure?edit=uuid&keep=1", nil)
-		r = r.WithContext(group.WithScope(r.Context(), group.Scope{GroupID: "group-id", GroupSlug: "hq"}))
-		w := httptest.NewRecorder()
-		require.False(t, loadSignalEdit(pathFixture{}, pages, w, r, &signalFormData{}))
-		assert.Equal(t, http.StatusSeeOther, w.Code)
-		assert.Equal(t, "/groups/hq/signals/backup/edit?keep=1", w.Header().Get("Location"))
-	})
+
 	t.Run("canonical signal editor loads saved UUID", func(t *testing.T) {
 		t.Parallel()
 
@@ -88,55 +80,6 @@ func TestResourcePaths(t *testing.T) {
 		require.NotNil(t, data.ReceiverEdit)
 		assert.Equal(t, "uuid", data.ReceiverEdit.ID)
 	})
-	t.Run("legacy receiver editor redirects to slug", func(t *testing.T) {
-		t.Parallel()
-		r := httptest.NewRequest(http.MethodGet, "/admin/receivers?edit=uuid", nil)
-		r = r.WithContext(group.WithScope(r.Context(), group.Scope{Global: true}))
-		w := httptest.NewRecorder()
-		require.False(t, loadReceiverEdit(pathFixture{}, pages, w, r, &receiversData{}))
-		assert.Equal(t, http.StatusSeeOther, w.Code)
-		assert.Equal(t, "/admin/receivers/slack/edit", w.Header().Get("Location"))
-	})
-	t.Run("legacy signal creation route preserves query parameters", func(t *testing.T) {
-		t.Parallel()
-
-		r := httptest.NewRequest(http.MethodGet, "/groups/hq/signals/configure?keep=1", nil)
-		r = r.WithContext(group.WithScope(r.Context(), group.Scope{GroupID: "group-id", GroupSlug: "hq"}))
-		w := httptest.NewRecorder()
-		var data signalFormData
-		require.False(t, loadSignalEdit(pathFixture{}, pages, w, r, &data))
-		assert.Nil(t, data.SignalEdit)
-		assert.Equal(t, http.StatusSeeOther, w.Code)
-		assert.Equal(t, "/groups/hq/signals/new?keep=1", w.Header().Get("Location"))
-	})
-
-	t.Run("canonical signal path takes precedence over edit query", func(t *testing.T) {
-		t.Parallel()
-
-		r := httptest.NewRequest(http.MethodGet, "/groups/hq/signals/backup/edit?edit=unknown&keep=1", nil)
-		r.SetPathValue("id", "backup")
-		r = r.WithContext(group.WithScope(r.Context(), group.Scope{GroupID: "group-id", GroupSlug: "hq"}))
-		w := httptest.NewRecorder()
-		var data signalFormData
-		require.False(t, loadSignalEdit(pathFixture{}, pages, w, r, &data))
-		assert.Nil(t, data.SignalEdit)
-		assert.Equal(t, http.StatusSeeOther, w.Code)
-		assert.Equal(t, "/groups/hq/signals/backup/edit?keep=1", w.Header().Get("Location"))
-	})
-
-	t.Run("legacy receiver ID path redirects to slug", func(t *testing.T) {
-		t.Parallel()
-
-		r := httptest.NewRequest(http.MethodGet, "/admin/receivers/uuid/edit?keep=1", nil)
-		r.SetPathValue("id", "uuid")
-		r = r.WithContext(group.WithScope(r.Context(), group.Scope{Global: true}))
-		w := httptest.NewRecorder()
-		var data receiversData
-		require.False(t, loadReceiverEdit(pathFixture{}, pages, w, r, &data))
-		assert.Nil(t, data.ReceiverEdit)
-		assert.Equal(t, http.StatusSeeOther, w.Code)
-		assert.Equal(t, "/admin/receivers/slack/edit?keep=1", w.Header().Get("Location"))
-	})
 
 	t.Run("new receiver route opens creation editor", func(t *testing.T) {
 		t.Parallel()
@@ -156,6 +99,21 @@ func TestResourcePaths(t *testing.T) {
 		var data receiversData
 		require.True(t, loadReceiverEdit(pathFixture{}, pages, w, r, &data))
 		assert.False(t, data.ReceiverCreate)
+		assert.Nil(t, data.ReceiverEdit)
+	})
+	t.Run("UUID signal editor paths are not accepted", func(t *testing.T) {
+		t.Parallel()
+		r := httptest.NewRequest(http.MethodGet, "/groups/hq/signals/uuid/edit", nil)
+		r.SetPathValue("id", "uuid")
+		w := httptest.NewRecorder()
+		require.False(t, loadSignalEdit(pathFixture{}, pages, w, r, &signalFormData{}))
+		assert.Equal(t, http.StatusNotFound, w.Code)
+	})
+	t.Run("old receiver edit query does not open an editor", func(t *testing.T) {
+		t.Parallel()
+		r := httptest.NewRequest(http.MethodGet, "/admin/receivers?edit=uuid", nil)
+		var data receiversData
+		require.True(t, loadReceiverEdit(pathFixture{}, pages, httptest.NewRecorder(), r, &data))
 		assert.Nil(t, data.ReceiverEdit)
 	})
 	t.Run("unknown signal returns not found", func(t *testing.T) {

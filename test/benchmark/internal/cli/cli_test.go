@@ -170,3 +170,15 @@ func TestPlannerDiagnosticFlags(t *testing.T) {
 		t.Fatalf("unexpected planner settings: %+v", config.Database)
 	}
 }
+
+func TestProfilingFlags(t *testing.T) {
+	t.Setenv("ECHO_BENCHMARK_PROFILE_TOKEN", "0123456789abcdef0123456789abcdef")
+	args := append(benchmarkArgs(), "--duration=60s", "--output=profile.json", "--profile-mode=cpu", "--profile-url=http://127.0.0.1:12345", "--profile-duration=30s")
+	config, err := Parse(args, "dev")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if config.Profiling.Mode != "cpu" || config.Profiling.Duration != 30*time.Second || config.Profiling.Token == "" {
+		t.Fatalf("unexpected profiling flags")
+	}
+}

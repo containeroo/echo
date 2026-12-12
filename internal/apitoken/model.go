@@ -173,7 +173,7 @@ func WithPrincipal(ctx context.Context, p Principal) context.Context {
 	return context.WithValue(ctx, principalKey{}, p)
 }
 
-// FromContext returns the principal, or an empty identity for legacy browser operations.
+// FromContext returns the principal, or an empty identity for browser operations without an API principal.
 func FromContext(ctx context.Context) Principal {
 	p, _ := ctx.Value(principalKey{}).(Principal)
 	return p

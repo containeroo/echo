@@ -2,13 +2,12 @@ package endpoint
 
 import "net/http"
 
-// canonicalResourceRedirect retains unrelated query parameters while replacing legacy editor paths.
+// canonicalResourceRedirect retains query parameters when switching to the authorized read-only view.
 func canonicalResourceRedirect(p *Pages, w http.ResponseWriter, r *http.Request, path string) bool {
 	values := r.URL.Query()
-	if r.URL.Path == path && !values.Has("edit") {
+	if r.URL.Path == path {
 		return false
 	}
-	values.Del("edit")
 	if query := values.Encode(); query != "" {
 		path += "?" + query
 	}

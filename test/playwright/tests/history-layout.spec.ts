@@ -48,7 +48,7 @@ test("history columns stay in place when delivery details expand", async ({
     group.replace(/\/signals$/, "/history"),
     signal,
   ]) {
-    await page.goto(`${path}?kind=notification`);
+    await page.goto(`${path}?tab=activity&kind=notification`);
     const details = delivered.locator(".history-attempts");
     const summary = details.locator("summary");
     await expect(summary).toBeVisible();

@@ -37,7 +37,7 @@ func readCPU(ctx context.Context, container string) (cpuSnapshot, error) {
 // parseCPU requires all CPU accounting fields used by the report.
 func parseCPU(output []byte, at time.Time) (cpuSnapshot, error) {
 	values := make(map[string]int64)
-	for _, line := range strings.Split(string(output), "\n") {
+	for line := range strings.SplitSeq(string(output), "\n") {
 		fields := strings.Fields(line)
 		if len(fields) != 2 {
 			continue

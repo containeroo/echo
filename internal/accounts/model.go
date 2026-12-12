@@ -23,7 +23,7 @@ type LocalUser struct {
 type IdentityLink struct {
 	// Issuer identifies the authority that verifies the subject.
 	Issuer string
-	// Subject is the stable external subject or legacy trusted proxy username.
+	// Subject is the stable external subject or trusted proxy username.
 	Subject string
 	// Username owns the mapping in the local directory.
 	Username string

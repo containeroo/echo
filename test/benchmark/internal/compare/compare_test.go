@@ -250,3 +250,16 @@ func TestPlannerDiagnosticComparison(t *testing.T) {
 		t.Fatal("expected different seeded populations to be rejected")
 	}
 }
+
+func TestProfilingWarning(t *testing.T) {
+	t.Parallel()
+	baseline, candidate := verifiedFixture(100), verifiedFixture(100)
+	candidate.Profile = &benchreport.Profile{Mode: "cpu", Duration: 20 * time.Second, Replica: 1, File: "result.cpu.pprof", Bytes: 200}
+	var output bytes.Buffer
+	if err := Compare(&output, baseline, candidate); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(output.String(), "do not use profiled runs as throughput baselines") {
+		t.Fatal(output.String())
+	}
+}

@@ -27,7 +27,7 @@ func (p permissionRepo) GroupByPath(_ context.Context, _ string, id string) (gro
 		}
 		return group.Group{}, group.ErrNotFound
 	}
-	return group.Group{ID: id, Role: p.role}, nil
+	return group.Group{ID: id, Slug: id, Role: p.role}, nil
 }
 
 func (p permissionRepo) IsAdministrator(context.Context, string) (bool, error) {
@@ -73,7 +73,7 @@ func TestGroupScope(t *testing.T) {
 
 		w := httptest.NewRecorder()
 		handler := GroupScope(permissionRepo{role: group.Member}, problemResponse)(group.Member, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			require.Equal(t, group.Scope{Actor: "alice", GroupID: "one"}, group.FromContext(r.Context()))
+			require.Equal(t, group.Scope{Actor: "alice", GroupID: "one", GroupSlug: "one"}, group.FromContext(r.Context()))
 
 			w.WriteHeader(http.StatusNoContent)
 		}))
@@ -149,17 +149,16 @@ func TestGroupSlugScope(t *testing.T) {
 		handler.ServeHTTP(w, r)
 		assert.Equal(t, http.StatusNoContent, w.Code)
 	})
-	t.Run("legacy bookmark preserves edit query", func(t *testing.T) {
+	t.Run("UUID bookmark is denied", func(t *testing.T) {
 		t.Parallel()
 		r := auth.WithUser(httptest.NewRequest(http.MethodGet, "/groups/"+selected.ID+"/signals/configure?edit=signal", nil), auth.User{Name: "alice"})
 		r.SetPathValue("group", selected.ID)
 		w := httptest.NewRecorder()
 		handler.ServeHTTP(w, r)
-		assert.Equal(t, http.StatusSeeOther, w.Code)
-		assert.Equal(t, "/groups/hq/signals/configure?edit=signal", w.Header().Get("Location"))
-		assert.Equal(t, "private, no-store", w.Header().Get("Cache-Control"))
+		assert.Equal(t, http.StatusForbidden, w.Code)
+		assert.Empty(t, w.Header().Get("Location"))
 	})
-	t.Run("legacy post executes once without redirecting the mutation", func(t *testing.T) {
+	t.Run("UUID post is denied", func(t *testing.T) {
 		t.Parallel()
 		r := requestWithActor(t)
 		r.Method = http.MethodPost
@@ -167,7 +166,7 @@ func TestGroupSlugScope(t *testing.T) {
 		r.URL.Path = "/groups/" + selected.ID + "/signals"
 		w := httptest.NewRecorder()
 		handler.ServeHTTP(w, r)
-		assert.Equal(t, http.StatusNoContent, w.Code)
+		assert.Equal(t, http.StatusForbidden, w.Code)
 	})
 	t.Run("unknown slug is not redirected", func(t *testing.T) {
 		t.Parallel()

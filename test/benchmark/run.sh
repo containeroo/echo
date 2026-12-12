@@ -23,6 +23,10 @@ ingestion_batch_size=${BENCH_INGESTION_BATCH_SIZE:-0}
 ingestion_batch_delay=${BENCH_INGESTION_BATCH_DELAY:-2ms}
 ingestion_workers=${BENCH_INGESTION_WORKERS:-4}
 ingestion_queue_size=${BENCH_INGESTION_QUEUE_SIZE:-4096}
+profile_mode=${BENCH_PROFILE:-off}
+profile_duration=${BENCH_PROFILE_DURATION:-20s}
+profile_token=""
+profile_url=""
 
 # Bound fixture size and concurrency before allocating Docker resources.
 positive_integer() {
@@ -88,7 +92,24 @@ validate_config() {
   pool_per_replica=$((db_connections / replicas))
 }
 
+# Validate the optional runtime profile before allocating fixture resources.
+validate_profile() {
+  case "$profile_mode" in
+    off) return ;;
+    cpu|allocs|heap|mutex|block|trace) ;;
+    *) printf 'BENCH_PROFILE must be off, cpu, allocs, heap, mutex, block or trace\n' >&2; exit 2 ;;
+  esac
+  case "$profile_duration" in
+    *s) profile_seconds=${profile_duration%s} ;;
+    *) printf 'BENCH_PROFILE_DURATION must be whole seconds (for example 20s)\n' >&2; exit 2 ;;
+  esac
+  maximum=60
+  if [ "$profile_mode" = trace ]; then maximum=10; fi
+  positive_integer BENCH_PROFILE_DURATION "$profile_seconds" 1 "$maximum"
+}
+
 validate_config
+validate_profile
 
 # Retention is opt-in; normal throughput runs do not include cleanup.
 maintenance_interval=8760h
@@ -147,7 +168,12 @@ trap 'exit 143' TERM
 build_images() {
   printf 'Building benchmark client and current Echo source\n'
   go build -o "$workdir/load" ./test/benchmark/cmd/benchmark
-  docker build --tag "$image" .
+  if [ "$profile_mode" = off ]; then
+    docker build --tag "$image" .
+  else
+    docker build --tag "$image" --build-arg ECHO_COMMAND=echo-profile .
+    profile_token=$(openssl rand -hex 32)
+  fi
   docker network create "$name" >/dev/null
 }
 
@@ -226,6 +252,11 @@ start_replicas() {
     set --
     if [ -n "${BENCH_CPUS:-}" ]; then set -- "$@" --cpus "$BENCH_CPUS"; fi
     if [ -n "${BENCH_MEMORY:-}" ]; then set -- "$@" --memory "$BENCH_MEMORY"; fi
+    if [ "$profile_mode" != off ] && [ "$replica" -eq 1 ]; then
+      set -- "$@" --publish 127.0.0.1::6060 \
+        --env "ECHO_BENCHMARK_PROFILE_MODE=$profile_mode" \
+        --env "ECHO_BENCHMARK_PROFILE_TOKEN=$profile_token"
+    fi
     docker run --detach --name "$app" --network "$name" "$@" \
       --publish 127.0.0.1::8080 --publish 127.0.0.1::8081 \
       --env ECHO__DATABASE_URL='postgres://postgres:test@postgres:5432/postgres?sslmode=disable' \
@@ -243,6 +274,10 @@ start_replicas() {
       "$image" >/dev/null
     app_address=$(docker port "$app" 8080/tcp)
     management_address=$(docker port "$app" 8081/tcp)
+    if [ "$profile_mode" != off ] && [ "$replica" -eq 1 ]; then
+      profile_address=$(docker port "$app" 6060/tcp)
+      profile_url="http://$profile_address"
+    fi
     base="http://$app_address"
     management="http://$management_address"
 
@@ -355,7 +390,11 @@ run_benchmark() {
   fi
   if [ "$analyze_after_warmup" = true ]; then set -- "$@" --analyze-after-warmup=true; fi
   if [ "$explain" = true ]; then set -- "$@" --explain-sample-rate "$explain_sample_rate"; fi
-  "$workdir/load" --url "$bases" --metrics-url "$metrics_urls" --ids "$workdir/ids" \
+  if [ "$profile_mode" != off ]; then
+    printf 'Runtime profiling: %s, %s, first ingestion replica (diagnostic run)\n' "$profile_mode" "$profile_duration"
+    set -- "$@" --profile-mode "$profile_mode" --profile-url "$profile_url" --profile-duration "$profile_duration"
+  fi
+  ECHO_BENCHMARK_PROFILE_TOKEN="$profile_token" "$workdir/load" --url "$bases" --metrics-url "$metrics_urls" --ids "$workdir/ids" \
     --concurrency "$concurrency" --duration "$duration" --warmup "$warmup" \
     --echo-container "$containers" \
     --postgres-container "$postgres" --postgres-image "$postgres_image" \

@@ -181,16 +181,16 @@ func TestBrowserAccess(t *testing.T) {
 		assert.Equal(t, http.StatusForbidden, w.Code)
 	})
 
-	t.Run("legacy group URL redirects after authorization", func(t *testing.T) {
+	t.Run("UUID group URL is denied", func(t *testing.T) {
 		t.Parallel()
 		access := newBrowserAccess(accessConfig(t, group.Member, false))
-		handler := access.scoped(group.Viewer, http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Fatal("expected canonical redirect") }))
+		handler := access.scoped(group.Viewer, http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Fatal("unexpected UUID access") }))
 		r := authenticatedAccessRequest(t, "/groups/group-id/signals?keep=1")
 		r.SetPathValue("group", "group-id")
 		w := httptest.NewRecorder()
 		handler.ServeHTTP(w, r)
-		assert.Equal(t, http.StatusSeeOther, w.Code)
-		assert.Equal(t, "/groups/hq/signals?keep=1", w.Header().Get("Location"))
+		assert.Equal(t, http.StatusForbidden, w.Code)
+		assert.Empty(t, w.Header().Get("Location"))
 	})
 
 	t.Run("aggregate scope uses verified user", func(t *testing.T) {

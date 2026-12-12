@@ -3,6 +3,7 @@ package postgres
 import (
 	"log/slog"
 	"testing"
+	"time"
 
 	"github.com/containeroo/echo/internal/maintenance"
 	"github.com/containeroo/echo/internal/signal"
@@ -132,4 +133,34 @@ func TestLoadMigrations(t *testing.T) {
 
 	assert.Equal(t, int64(1), migrations[0].version)
 	assert.Equal(t, "001_baseline.sql", migrations[0].name)
+}
+
+func TestNotificationSnapshotMigration(t *testing.T) {
+	t.Parallel()
+	s := testStore(t)
+	ctx := scoped(t, "admin", createGroup(t, s, "Snapshot migration"))
+	m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: 60 * time.Second})
+	r := createReceiver(t, s, ctx, signal.Receiver{Name: "Ops", Kind: "webhook"})
+	_, err := s.db.Exec(ctx, `
+WITH event AS (
+    INSERT INTO signal_events (signal_id, kind, occurred_at)
+    VALUES ($1, 'missing', now())
+    RETURNING id
+)
+INSERT INTO deliveries (event_id, receiver_id)
+SELECT id, $2 FROM event
+`, m.ID, r.ID)
+	require.NoError(t, err)
+	_, err = s.db.Exec(ctx, `DELETE FROM echo_schema_migrations WHERE version = 19`)
+	require.NoError(t, err)
+	assert.ErrorContains(t, s.Migrate(ctx, slog.Default()), "obsolete notification snapshots")
+
+	_, err = s.db.Exec(ctx, `
+UPDATE signal_events
+SET schedule_every_ns = 60000000000, schedule_grace_ns = 0,
+    schedule_cron = '', schedule_timezone = 'UTC'
+WHERE signal_id = $1 AND kind = 'missing'
+`, m.ID)
+	require.NoError(t, err)
+	require.NoError(t, s.Migrate(ctx, slog.Default()))
 }

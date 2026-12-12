@@ -243,24 +243,15 @@ WITH page AS MATERIALIZED (
         WHERE signal_id = p.id AND kind = 'ping'
         ORDER BY occurred_at DESC, id DESC OFFSET $2 LIMIT 1
     ) boundary
-), protected AS MATERIALIZED (
-    SELECT pending.signal_id, max(pending.occurred_at) AS protected_through
-    FROM deliveries d
-    JOIN signal_events pending ON pending.id = d.event_id
-    JOIN boundaries b ON b.id = pending.signal_id
-    WHERE pending.schedule_every_ns IS NULL
-    GROUP BY pending.signal_id
 ), candidates AS MATERIALIZED (
     SELECT e.id
     FROM boundaries b
-    LEFT JOIN protected p ON p.signal_id = b.id
     CROSS JOIN LATERAL (
         SELECT e.id FROM signal_events e
         WHERE e.signal_id = b.id AND e.kind = 'ping'
           AND (e.occurred_at, e.id) <= (b.occurred_at, b.event_id)
           AND NOT EXISTS (SELECT 1 FROM notification_deliveries n WHERE n.event_id = e.id)
           AND NOT EXISTS (SELECT 1 FROM deliveries d WHERE d.event_id = e.id)
-          AND (p.protected_through IS NULL OR e.occurred_at > p.protected_through)
         ORDER BY e.occurred_at, e.id
         LIMIT (SELECT greatest(1, $3::bigint / greatest(1, count(*))) FROM boundaries)
         FOR UPDATE OF e SKIP LOCKED

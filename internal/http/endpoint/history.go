@@ -85,9 +85,6 @@ func SignalDetail(repo historyQueries, p *Pages) http.HandlerFunc {
 			p.failure(r, w, err, "Unable to load signal.")
 			return
 		}
-		if canonicalResourceRedirect(p, w, r, scopePath(r)+"/signals/"+record.PathIdentifier()) {
-			return
-		}
 		renderHistory(w, r, repo, p, record.ID, nil)
 	}
 }
@@ -194,16 +191,10 @@ func loadSignalOverview(
 	}
 }
 
-// signalDetailTab recognizes explicit tabs and legacy execution or activity links.
+// signalDetailTab selects an explicit monitoring tab, defaulting to overview.
 func signalDetailTab(values url.Values) string {
 	if tab := values.Get("tab"); tab != "" {
 		return tab
-	}
-	if values.Has("kind") || values.Has("q") || values.Has("before") {
-		return "activity"
-	}
-	if values.Has("runs") {
-		return "executions"
 	}
 	return "overview"
 }

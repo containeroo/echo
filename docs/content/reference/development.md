@@ -344,7 +344,7 @@ Inspect actual plan shapes and autoanalyze timestamps with `grep -A 30 'Query Te
 
 The benchmark runner forwards `BENCH_INGESTION_BATCH_SIZE` (default `0`), `BENCH_INGESTION_BATCH_DELAY` (`2ms`), `BENCH_INGESTION_WORKERS` (`4`) and `BENCH_INGESTION_QUEUE_SIZE` (`4096`) to every fixture process; only ingestion roles start queues. Enabled settings are included in the JSON report under `ingestion`. Compare a synchronous baseline and batched candidate using identical fixture, concurrency, history, PostgreSQL durability settings and resource budgets. The comparator reports the observed mean collected batch size and the report retains queue wait, duration, fast-path committed, fallback, rejected and failed counters. Mean batch size is the sum divided by the count of collected batches; it is not the number of successful writes per transaction when fallbacks occur.
 
-The prototype bulk-loads locked signal snapshots, pipelines eligibility queries and uses the existing lifecycle SQL in one shared transaction. It does not yet use set-based updates or COPY. Validate the reliability suite and compare database history against acknowledged reports before enabling batching outside benchmarks.
+The prototype bulk-loads signal snapshots in canonical lock order, checks execution eligibility in one set-based query, and pipelines a bulk state update and ordinary event insert using typed arrays and `unnest()`. The statements run in one shared transaction; row-level lifecycle triggers finish before the history insert. Duplicate targets and complex lifecycle transitions use the original synchronous path. No COPY or external queue is required. Validate the reliability suite and compare database history against acknowledged reports before enabling batching outside benchmarks.
 
 
 ### Retention under sustained ingestion
@@ -354,3 +354,40 @@ Normal throughput fixtures disable count retention and postpone periodic houseke
 For example, start with 1,000 signals, 100 seeded pings each, a count limit of 100 and a ten-minute duration. Compare with a second otherwise identical run using `BENCH_PING_HISTORY_LIMIT=0`. Retention is eventual and autovacuum can reuse physical pages without shrinking files; repeat longer runs and inspect retained row counts, relation allocation and dead tuples before claiming steady-state storage stability.
 
 With `BENCH_DIAGNOSTICS=true`, the existing activity sampler also records `extended_diagnostics.history_samples`: the database timestamp, estimated live and dead event tuples, allocated event relation bytes (including indexes) and the durable cumulative ping deletion count. Live and dead estimates include all event kinds and can lag; exact retained ping counts are taken only at measurement boundaries to avoid repeatedly scanning a large history table during ingestion. The optional maintenance metrics in `counter_deltas` report committed rows, batch counts and durations per retention category, and pass outcomes. Compare retention-on and retention-off runs built from the same revision; repeat long enough to observe a plateau in allocation and retained history rather than relying on a single final snapshot.
+
+### Go runtime profiling
+
+Use `BENCH_PROFILE=cpu` or `BENCH_PROFILE=allocs` to find application CPU and allocation hotspots. Profiling is disabled by default (`BENCH_PROFILE=off`). The runner builds a separate benchmark-only executable from `cmd/echo-profile` when requested; the normal Echo executable and release images have no profiling listener. The fixture publishes a dedicated authenticated port on host loopback only, uses a random per-run bearer token, and profiles the first ingestion replica. The public application and management listeners are unchanged. Profiles can contain internal implementation details and should be kept private.
+
+| Mode | Capture |
+| --- | --- |
+| `cpu` | Sample CPU usage during the selected interval. |
+| `allocs` | Sample allocation count and byte deltas during the selected interval; not exact allocation counters. |
+| `heap` | Sample live heap at the end of the selected interval without forcing a GC. |
+| `mutex` | Sample contention during the interval (one in five events on average). |
+| `block` | Sample blocking during the interval (approximately one event per millisecond blocked). |
+| `trace` | Runtime execution trace; use a separate short diagnostic run (maximum 10 seconds). |
+
+`BENCH_PROFILE_DURATION` defaults to `20s`, accepts whole seconds from `1s` to `60s`, and must be at least two seconds shorter than `BENCH_DURATION`. Trace requires an explicit duration of at most `10s`. The collector starts approximately one second after measured traffic begins, after warmup and optional post-warmup analysis. Timed profiles capture the requested interval, while heap waits for that interval and takes a snapshot. Mutex and block sampling are enabled only in their selected fixture process; their interval profiles subtract cumulative samples before the requested capture. The collector cancels an unfinished capture when measured traffic ends. A capture failure prevents publishing a successful profiled report. The normal acknowledgement and database verification remain enabled. Profiling introduces overhead, so use these reports for diagnosis, not as throughput baselines. Only one mode is collected per run; compare application performance separately with profiling disabled.
+
+```sh
+make benchmark-ping BENCH_CPUS=1 BENCH_MEMORY=512m BENCH_DB_CONNECTIONS=12 BENCH_SIGNALS=10000 BENCH_CONCURRENCY=128 BENCH_DURATION=60s BENCH_WARMUP=15s BENCH_HISTORY_PER_SIGNAL=100 BENCH_ANALYZE_AFTER_WARMUP=true BENCH_DIAGNOSTICS=true BENCH_MAX_WAL_SIZE=4GB BENCH_WAL_COMPRESSION=off BENCH_INGESTION_BATCH_SIZE=32 BENCH_INGESTION_WORKERS=4 BENCH_PROFILE=cpu BENCH_PROFILE_DURATION=30s BENCH_OUTPUT=profile-cpu.json
+make benchmark-ping BENCH_CPUS=1 BENCH_MEMORY=512m BENCH_DB_CONNECTIONS=12 BENCH_SIGNALS=10000 BENCH_CONCURRENCY=128 BENCH_DURATION=60s BENCH_WARMUP=15s BENCH_HISTORY_PER_SIGNAL=100 BENCH_ANALYZE_AFTER_WARMUP=true BENCH_DIAGNOSTICS=true BENCH_MAX_WAL_SIZE=4GB BENCH_WAL_COMPRESSION=off BENCH_INGESTION_BATCH_SIZE=32 BENCH_INGESTION_WORKERS=4 BENCH_PROFILE=allocs BENCH_PROFILE_DURATION=30s BENCH_OUTPUT=profile-allocs.json
+```
+
+The optional `profile` report object records mode, requested duration, replica, capture request/completion times and a unique artifact filename relative to the report directory. Captures are written with private file permissions alongside the JSON; a failed run does not overwrite an older report's artifact. Successful captures may remain for diagnosis even if a later verification fails. Unprofiled reports omit the object. The comparator warns when either report was profiled. Use `jq` to resolve the filenames instead of guessing the unique suffix.
+
+```sh
+results=test/benchmark/results
+cpu="$results/$(jq -r .profile.file "$results/profile-cpu.json")"
+allocs="$results/$(jq -r .profile.file "$results/profile-allocs.json")"
+go tool pprof -top "$cpu"
+go tool pprof -top -cum "$cpu"
+go tool pprof -top -alloc_space "$allocs"
+go tool pprof -top -alloc_objects "$allocs"
+go tool pprof -http=127.0.0.1:0 "$cpu"
+```
+
+For a trace, run with `BENCH_PROFILE=trace BENCH_PROFILE_DURATION=5s` and open the reported `.trace` artifact with `go tool trace -http=127.0.0.1:0`. CPU, mutex and block profiles can be examined with `go tool pprof -top`; heap supports `-inuse_space` and `-inuse_objects`. Function names and source positions are embedded in Go profiles, so a separate executable is not required for top reports. Inspect the hottest callers and allocation sites before changing ingestion or database architecture.
+
+Ordinary batch ingestion locks a minimal signal snapshot, then checks execution eligibility and persists state and history in bulk. Worker-owned buffers and collection timers are reused between batches; processors must not retain the borrowed input slice.

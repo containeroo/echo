@@ -328,9 +328,6 @@ func scopePath(r *http.Request) string {
 	if scope.GroupSlug != "" {
 		return "/groups/" + scope.GroupSlug
 	}
-	if scope.GroupID != "" {
-		return "/groups/" + scope.GroupID
-	}
 	return ""
 }
 

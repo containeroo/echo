@@ -339,7 +339,7 @@ func (s *Store) Signal(ctx context.Context, id string) (signal.Record, error) {
 	return rows[0], nil
 }
 
-// SignalByPath resolves a browser slug or legacy ID within an authorized group.
+// SignalByPath resolves a browser slug within an authorized group.
 func (s *Store) SignalByPath(ctx context.Context, path string) (signal.Record, error) {
 	if path == "" || group.FromContext(ctx).GroupID == "" {
 		return signal.Record{}, signal.ErrUnknown
@@ -423,7 +423,7 @@ JOIN groups g ON g.id = m.group_id
 ` + where
 	if id != "" {
 		query += `
-AND (m.id = $3 OR ($4 AND m.slug = $3))
+AND CASE WHEN $4::boolean THEN m.slug = $3 ELSE m.id = $3 END
 `
 		args = append(args, id, browser)
 	}
@@ -624,7 +624,7 @@ SELECT
     skip_restored,
     config_key IS NOT NULL
 FROM receivers
-WHERE (id = $1 OR ($3 AND slug = $1)) AND group_id IS NOT DISTINCT FROM nullif($2, '')
+WHERE (CASE WHEN $3::boolean THEN slug = $1 ELSE id = $1 END) AND group_id IS NOT DISTINCT FROM nullif($2, '')
 `, id, scope.GroupID, browser).Scan(
 		&r.ID,
 		&r.Slug,

@@ -36,6 +36,7 @@ type Result struct {
 }
 
 // Processor persists the requests and returns only after all outcomes are known.
+// The input slice is borrowed for the call and must not be retained or modified.
 type Processor func(context.Context, []Ping) Result
 
 // Observer records bounded queue and processing metrics without request identity.
@@ -99,8 +100,7 @@ func New(config Config, process Processor, observer Observer) (*Queue, error) {
 	}
 	var workers sync.WaitGroup
 	for range config.Workers {
-		workers.Add(1)
-		go func() { defer workers.Done(); q.run(ctx) }()
+		workers.Go(func() { ; q.run(ctx) })
 	}
 	go func() { workers.Wait(); close(q.done) }()
 	return q, nil
@@ -168,20 +168,27 @@ func (q *Queue) Close() {
 
 // run collects bounded batches until admission is closed and the queue is drained.
 func (q *Queue) run(ctx context.Context) {
+	batch := make([]request, 0, q.config.Size)
+	pings := make([]Ping, q.config.Size)
+	timer := time.NewTimer(q.config.Delay)
+	timer.Stop()
+	defer timer.Stop()
+
 	for first := range q.pending {
-		batch := q.collect(ctx, first)
-		q.execute(ctx, batch)
+		batch = q.collect(ctx, append(batch[:0], first), timer)
+		q.execute(ctx, batch, pings[:len(batch)])
+		// Do not retain request credentials or completion channels while idle.
+		clear(batch)
+		clear(pings[:len(batch)])
 	}
 }
 
 // collect flushes at the size limit, collection deadline or queue closure.
-func (q *Queue) collect(ctx context.Context, first request) []request {
-	batch := make([]request, 1, q.config.Size)
-	batch[0] = first
+func (q *Queue) collect(ctx context.Context, batch []request, timer *time.Timer) []request {
 	if q.config.Size == 1 {
 		return batch
 	}
-	timer := time.NewTimer(q.config.Delay)
+	timer.Reset(q.config.Delay)
 	defer timer.Stop()
 	for len(batch) < q.config.Size {
 		select {
@@ -200,9 +207,8 @@ func (q *Queue) collect(ctx context.Context, first request) []request {
 }
 
 // execute delivers one result per admitted request, even if its caller disconnected.
-func (q *Queue) execute(ctx context.Context, batch []request) {
+func (q *Queue) execute(ctx context.Context, batch []request, pings []Ping) {
 	started := time.Now()
-	pings := make([]Ping, len(batch))
 	for i, req := range batch {
 		pings[i] = req.ping
 		if q.observer != nil {

@@ -64,6 +64,8 @@ type Report struct {
 	MemoryPerProcess string `json:"memory_per_process,omitempty"`
 	// Ingestion records optional per-replica batching; nil denotes synchronous ingestion.
 	Ingestion *IngestionSettings `json:"ingestion,omitempty"`
+	// Profile identifies an optional runtime capture; nil denotes an unprofiled run.
+	Profile *Profile `json:"profile,omitempty"`
 	// Workload records comparable settings.
 	Workload Workload `json:"workload"`
 	// ElapsedSeconds includes the final request drain.

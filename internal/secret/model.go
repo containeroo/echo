@@ -65,13 +65,8 @@ type ReceiverReference struct {
 	Slug string `json:"slug"`
 }
 
-// PathIdentifier prefers the receiver slug for navigation.
-func (r ReceiverReference) PathIdentifier() string {
-	if r.Slug != "" {
-		return r.Slug
-	}
-	return r.ID
-}
+// PathIdentifier returns the receiver's browser slug.
+func (r ReceiverReference) PathIdentifier() string { return r.Slug }
 
 // Input holds a new value or deployment binding supplied by an authorized editor.
 type Input struct {

@@ -1,0 +1,130 @@
+package postgres
+
+import (
+	"testing"
+	"time"
+
+	"github.com/containeroo/echo/internal/ingestion"
+	"github.com/containeroo/echo/internal/signal"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func TestPingWrites(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 12, 10, 0, 0, 0, time.UTC)
+	writes := newPingWrites(3)
+	interval := reportState{id: "interval", schedule: signal.Schedule{ExpectedEvery: time.Hour}}
+	cron := reportState{id: "cron", schedule: signal.Schedule{Cron: "0 8 * * *", Timezone: "Europe/Zurich"}}
+	invalid := reportState{id: "invalid", schedule: signal.Schedule{Cron: "invalid", Timezone: "UTC"}}
+	require.NoError(t, writes.add(interval.id, interval.schedule, now))
+	require.NoError(t, writes.add(cron.id, cron.schedule, now.Add(time.Second)))
+	require.Error(t, writes.add(invalid.id, invalid.schedule, now))
+	assert.Equal(t, []string{"interval", "cron"}, writes.ids)
+	assert.Equal(t, []time.Time{now, now.Add(time.Second)}, writes.timestamps)
+	require.Len(t, writes.cronDue, 2)
+	assert.Nil(t, writes.cronDue[0])
+	require.NotNil(t, writes.cronDue[1])
+	assert.True(t, time.Date(2026, 12, 13, 7, 0, 0, 0, time.UTC).Equal(*writes.cronDue[1]))
+}
+
+func TestBulkPingLifecycle(t *testing.T) {
+	t.Parallel()
+	s := testStore(t)
+	ctx := scoped(t, "admin", createGroup(t, s, "Bulk lifecycle"))
+	interval := createSignal(t, s, ctx, signal.Record{
+		Title:         "Interval",
+		ExpectedEvery: time.Hour,
+	})
+	cron := createSignal(t, s, ctx, signal.Record{
+		Title: "Cron",
+		Cron:  "0 8 * * *", Timezone: "Europe/Zurich", GracePeriod: time.Hour,
+	})
+	paused := createSignal(t, s, ctx, signal.Record{Title: "Paused", ExpectedEvery: time.Hour})
+	missing := createSignal(t, s, ctx, signal.Record{Title: "Missing", ExpectedEvery: time.Hour})
+	require.NoError(t, s.PauseSignal(ctx, paused.ID, signal.PauseRequest{Mode: signal.PauseManual}))
+	require.NoError(t, s.Fail(ctx, missing.ID, ""))
+
+	result := s.processPingBatch(ctx, []ingestion.Ping{{Address: cron.ID}, {Address: paused.ID}, {Address: interval.ID}, {Address: missing.ID}})
+	assert.Equal(t, 2, result.Committed)
+	assert.Equal(t, 2, result.Fallback)
+	for _, err := range result.Errors {
+		require.NoError(t, err)
+	}
+	result = s.processPingBatch(ctx, []ingestion.Ping{{Address: interval.ID}, {Address: cron.ID}})
+	assert.Equal(t, 2, result.Committed)
+	assert.Zero(t, result.Fallback)
+	for _, err := range result.Errors {
+		require.NoError(t, err)
+	}
+
+	for _, m := range []signal.Record{interval, cron} {
+		state, err := s.Signal(ctx, m.ID)
+		require.NoError(t, err)
+		assert.Equal(t, signal.Active, state.Status)
+		require.NotNil(t, state.LastPing)
+		require.NotNil(t, state.NextExpected)
+		next := state.LastPing.Add(time.Hour)
+		if m.Cron != "" {
+			next, err = m.NextCron(*state.LastPing)
+			require.NoError(t, err)
+		}
+		assert.True(t, next.Equal(*state.NextExpected))
+		var kinds []string
+		var last time.Time
+		require.NoError(t, s.db.QueryRow(ctx, `
+SELECT array_agg(kind ORDER BY id), max(occurred_at)
+FROM signal_events
+WHERE signal_id = $1
+`, m.ID).Scan(&kinds, &last))
+		assert.Equal(t, []string{"started", "ping", "ping"}, kinds)
+		assert.True(t, last.Equal(*state.LastPing))
+		assertBatchHistory(t, s, ctx, m.ID, 2)
+	}
+	state, err := s.Signal(ctx, paused.ID)
+	require.NoError(t, err)
+	assert.Equal(t, signal.Paused, state.Status)
+	assertBatchHistory(t, s, ctx, paused.ID, 1)
+	state, err = s.Signal(ctx, missing.ID)
+	require.NoError(t, err)
+	assert.Equal(t, signal.Active, state.Status)
+	assert.Equal(t, []string{"missing", "restored"}, failureEventKinds(t, s, ctx, missing.ID))
+	assertBatchHistory(t, s, ctx, missing.ID, 0)
+}
+
+func TestBulkPingWriteCountMismatch(t *testing.T) {
+	t.Parallel()
+	s := testStore(t)
+	ctx := scoped(t, "admin", createGroup(t, s, "Bulk write count"))
+	a := createSignal(t, s, ctx, signal.Record{Title: "A", ExpectedEvery: time.Hour})
+	b := createSignal(t, s, ctx, signal.Record{Title: "B", ExpectedEvery: time.Hour})
+	// A trigger that suppresses an insert must not turn a partial write into acknowledged success.
+	_, err := s.db.Exec(ctx, `
+CREATE FUNCTION suppress_test_ping() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF NEW.kind = 'ping' THEN
+        RETURN NULL;
+    END IF;
+    RETURN NEW;
+END;
+$$;
+CREATE TRIGGER suppress_test_ping
+BEFORE INSERT ON signal_events
+FOR EACH ROW EXECUTE FUNCTION suppress_test_ping();
+`)
+	require.NoError(t, err)
+	result := s.processPingBatch(ctx, []ingestion.Ping{{Address: a.ID}, {Address: b.ID}})
+	assert.Zero(t, result.Committed)
+	for _, err := range result.Errors {
+		require.ErrorContains(t, err, "batch insert ping events affected 0 rows, expected 2")
+	}
+	for _, id := range []string{a.ID, b.ID} {
+		state, err := s.Signal(ctx, id)
+		require.NoError(t, err)
+		assert.Equal(t, signal.Waiting, state.Status)
+		assert.Nil(t, state.LastPing)
+		var events int
+		require.NoError(t, s.db.QueryRow(ctx, `SELECT count(*) FROM signal_events WHERE signal_id = $1`, id).Scan(&events))
+		assert.Zero(t, events)
+	}
+}

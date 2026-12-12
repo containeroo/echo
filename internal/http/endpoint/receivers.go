@@ -66,17 +66,9 @@ func loadReceiverSecrets(p *Pages, w http.ResponseWriter, r *http.Request, data 
 	return true
 }
 
-// editorResourceID prefers the matched browser path over a legacy edit query parameter.
-func editorResourceID(r *http.Request) string {
-	if id := r.PathValue("id"); id != "" {
-		return id
-	}
-	return r.URL.Query().Get("edit")
-}
-
 // loadReceiverEdit loads the selected receiver or writes the appropriate error response.
 func loadReceiverEdit(repo receiverEditorQueries, p *Pages, w http.ResponseWriter, r *http.Request, data *receiversData) bool {
-	id := editorResourceID(r)
+	id := r.PathValue("id")
 	if id == "" {
 		data.ReceiverCreate = strings.HasSuffix(r.URL.Path, "/receivers/new")
 		return true
@@ -93,9 +85,6 @@ func loadReceiverEdit(repo receiverEditorQueries, p *Pages, w http.ResponseWrite
 	case receiver.Managed:
 		canonicalResourceRedirect(p, w, r, scopePath(r)+"/receivers/"+receiver.ID)
 	default:
-		if canonicalResourceRedirect(p, w, r, scopePath(r)+"/receivers/"+receiver.PathIdentifier()+"/edit") {
-			return false
-		}
 		data.ReceiverEdit = &receiver
 		return true
 	}

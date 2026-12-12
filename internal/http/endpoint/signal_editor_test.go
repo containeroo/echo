@@ -51,7 +51,7 @@ func TestSignalEditorDestination(t *testing.T) {
 	}
 	t.Run("monitoring page", func(t *testing.T) {
 		t.Parallel()
-		assert.Equal(t, "/groups/hq/signals/uuid?runs=7d&tab=executions", signalEditorDestination(request("/groups/hq/signals?tab=executions&runs=7d"), "uuid"))
+		assert.Equal(t, "/groups/hq/signals/backup?runs=7d&tab=executions", signalEditorDestination(request("/groups/hq/signals?tab=executions&runs=7d"), "backup"))
 	})
 	t.Run("aggregate dashboard", func(t *testing.T) {
 		t.Parallel()
@@ -65,7 +65,7 @@ func TestSignalEditorDestination(t *testing.T) {
 
 // signalEditorFixture provides the same scoped reads as the editor and its background.
 type signalEditorFixture struct {
-	// pathFixture resolves the test signal by its UUID or slug.
+	// pathFixture resolves the test signal by its immutable ID or browser slug.
 	pathFixture
 	// readScope captures the scope used to populate the background dashboard.
 	readScope group.Scope
@@ -148,6 +148,6 @@ func TestSignalModalSaveReturnsToMonitoring(t *testing.T) {
 	w := httptest.NewRecorder()
 	SaveSignal(&securityRepo{}, &Pages{prefix: "/echo"})(w, r)
 	require.Equal(t, http.StatusOK, w.Code)
-	assert.Contains(t, w.Body.String(), `/echo/groups/hq/signals/uuid?runs=7d\u0026tab=executions`)
+	assert.Contains(t, w.Body.String(), `/echo/groups/hq/signals/backup?runs=7d\u0026tab=executions`)
 	assert.Contains(t, w.Body.String(), `"ping_token"`)
 }

@@ -71,12 +71,24 @@ func signalEditorQuery(values url.Values) string {
 	return "?" + query.Encode()
 }
 
-// signalEditorDestination constructs a local return URL from the saved resource ID.
-func signalEditorDestination(r *http.Request, id string) string {
-	if query := signalEditorQuery(r.URL.Query()); id != "" && query != "" {
-		return scopePath(r) + "/signals/" + url.PathEscape(id) + query
+// savedSignalDestination resolves the persisted slug after saving, without treating a failed read as a failed write.
+func savedSignalDestination(r *http.Request, repo signalSaveRepository, id string) string {
+	if id == "" || signalEditorQuery(r.URL.Query()) == "" {
+		return signalEditorDestination(r, id)
 	}
-	if id != "" && r.URL.Query().Get("from") == "all" {
+	updated, err := repo.Signal(r.Context(), id)
+	if err != nil {
+		return signalListPath(r)
+	}
+	return signalEditorDestination(r, updated.Slug)
+}
+
+// signalEditorDestination constructs a local return URL from the saved browser slug.
+func signalEditorDestination(r *http.Request, slug string) string {
+	if query := signalEditorQuery(r.URL.Query()); slug != "" && query != "" {
+		return scopePath(r) + "/signals/" + url.PathEscape(slug) + query
+	}
+	if slug != "" && r.URL.Query().Get("from") == "all" {
 		return "/"
 	}
 	return signalListPath(r)
@@ -84,12 +96,8 @@ func signalEditorDestination(r *http.Request, id string) string {
 
 // loadSignalEdit loads the selected signal and switches the editor to edit mode.
 func loadSignalEdit(repo signal.SignalQueries, p *Pages, w http.ResponseWriter, r *http.Request, data *signalFormData) bool {
-	id := editorResourceID(r)
+	id := r.PathValue("id")
 	if id == "" {
-		if strings.HasSuffix(r.URL.Path, "/signals/configure") {
-			canonicalResourceRedirect(p, w, r, scopePath(r)+"/signals/new")
-			return false
-		}
 		return true
 	}
 

@@ -175,18 +175,18 @@ test("documentation screenshots", async ({ page, stack }) => {
 
   const response = await page.request.get("/api/v1/groups");
   expect(response.ok()).toBeTruthy();
-  const groups = (await response.json()) as { id: string; name: string }[];
+  const groups = (await response.json()) as { id: string; slug: string; name: string }[];
   const group = groups.find((entry) => entry.name === "Infrastructure");
   if (!group) throw new Error("Missing Infrastructure group");
 
-  await page.goto(`/groups/${group.id}/receivers`);
+  await page.goto(`/groups/${group.slug}/receivers`);
   await page.getByRole("link", { name: "Edit receiver Slack" }).click();
   const editor = page.locator("#receiver-editor form[data-kind=webhook]");
   await expect(editor).toBeVisible();
   await capture(page, "receiver-configuration");
 
   // Render a representative Slack Bot notification without contacting Slack.
-  await page.goto(`/groups/${group.id}/receivers`);
+  await page.goto(`/groups/${group.slug}/receivers`);
   await page.getByRole("button", { name: "New receiver" }).click();
   await editor.locator("[data-preset]").selectOption("slack-bot");
   page.once("dialog", (dialog) => dialog.accept());

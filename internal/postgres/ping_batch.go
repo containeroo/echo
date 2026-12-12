@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"time"
 
@@ -36,7 +37,7 @@ type pingCandidate struct {
 	// index identifies the original request and its result slot.
 	index int
 	// state contains the locked signal configuration and lifecycle state.
-	state *reportState
+	state *pingState
 }
 
 // pingBatch holds per-request decisions until the shared transaction commits.
@@ -75,7 +76,7 @@ func (s *Store) processPingBatch(ctx context.Context, requests []ingestion.Ping)
 	return batch.result
 }
 
-// persist resolves and locks the targets before pipelining eligibility checks and ordinary success writes.
+// persist resolves and locks the targets before checking execution eligibility and writing ordinary successes in bulk.
 func (b *pingBatch) persist(ctx context.Context, tx pgx.Tx) error {
 	states, err := loadBatchStates(ctx, tx, b.requests)
 	if err != nil {
@@ -93,12 +94,12 @@ func (b *pingBatch) persist(ctx context.Context, tx pgx.Tx) error {
 }
 
 // loadBatchStates locks all matching signal rows in canonical ID order across replicas.
-func loadBatchStates(ctx context.Context, tx pgx.Tx, requests []ingestion.Ping) (map[string]*reportState, error) {
+func loadBatchStates(ctx context.Context, tx pgx.Tx, requests []ingestion.Ping) (map[string]*pingState, error) {
 	addresses := make([]string, len(requests))
 	for i, ping := range requests {
 		addresses[i] = ping.Address
 	}
-	rows, err := tx.Query(ctx, `SELECT `+reportStateColumns+`
+	rows, err := tx.Query(ctx, `SELECT `+pingStateColumns+`
 FROM signals
 WHERE id = ANY($1::text[]) OR ping_alias = ANY($1::text[])
 ORDER BY id
@@ -108,22 +109,25 @@ FOR UPDATE
 		return nil, err
 	}
 	defer rows.Close()
-	states := make(map[string]*reportState, len(requests)*2)
+	states := make(map[string]*pingState, len(requests)*2)
+	// Allocate snapshots together; addresses referencing the same signal share its snapshot.
+	snapshots := make([]pingState, 0, len(requests))
 	for rows.Next() {
-		state, err := scanReportState(rows)
-		if err != nil {
+		snapshots = append(snapshots, pingState{})
+		state := &snapshots[len(snapshots)-1]
+		if err := scanPingState(rows, state); err != nil {
 			return nil, err
 		}
-		addBatchAddress(states, state.id, &state)
+		addBatchAddress(states, state.id, state)
 		if state.alias != "" {
-			addBatchAddress(states, state.alias, &state)
+			addBatchAddress(states, state.alias, state)
 		}
 	}
 	return states, rows.Err()
 }
 
 // addBatchAddress marks ambiguous addresses so they can use the original resolver.
-func addBatchAddress(states map[string]*reportState, address string, state *reportState) {
+func addBatchAddress(states map[string]*pingState, address string, state *pingState) {
 	if previous, exists := states[address]; exists && previous != state {
 		states[address] = nil
 		return
@@ -132,10 +136,9 @@ func addBatchAddress(states map[string]*reportState, address string, state *repo
 }
 
 // candidates authenticates under the row lock and defers duplicate targets and ambiguous addresses.
-func (b *pingBatch) candidates(states map[string]*reportState) []pingCandidate {
-	counts, ambiguous := batchTargetCounts(states, b.requests)
-	if ambiguous {
-		// An ambiguous legacy ID may overlap another request. Use the original path for the whole batch.
+func (b *pingBatch) candidates(states map[string]*pingState) []pingCandidate {
+	if !countBatchTargets(states, b.requests) {
+		// An inconsistent address mapping must not bypass authentication. Use the individual path.
 		for i := range b.requests {
 			b.fallback = append(b.fallback, i)
 		}
@@ -152,7 +155,7 @@ func (b *pingBatch) candidates(states map[string]*reportState) []pingCandidate {
 			b.result.Errors[i] = signal.ErrUnauthorized
 			continue
 		}
-		if counts[state.id] > 1 {
+		if state.requests > 1 {
 			b.fallback = append(b.fallback, i)
 			continue
 		}
@@ -161,54 +164,85 @@ func (b *pingBatch) candidates(states map[string]*reportState) []pingCandidate {
 	return candidates
 }
 
-// batchTargetCounts identifies duplicate canonical targets and ambiguous legacy addresses.
-func batchTargetCounts(states map[string]*reportState, requests []ingestion.Ping) (map[string]int, bool) {
-	counts := make(map[string]int, len(requests))
+// countBatchTargets counts requests per locked signal and detects ambiguous addresses.
+func countBatchTargets(states map[string]*pingState, requests []ingestion.Ping) bool {
 	for _, ping := range requests {
 		state, exists := states[ping.Address]
-		if exists && state == nil {
-			return nil, true
+		if !exists {
+			continue
 		}
-		if state != nil {
-			counts[state.id]++
+		if state == nil {
+			return false
 		}
+		state.requests++
 	}
-	return counts, false
+	return true
 }
+
+// batchEligibilitySQL mirrors standaloneEligibilitySQL for a set of locked signals.
+const batchEligibilitySQL = `
+SELECT NOT EXISTS (
+    SELECT 1
+    FROM signal_runs
+    WHERE signal_id = candidate.id
+      AND outcome = 'running'
+) AND coalesce((
+    SELECT outcome IN ('success', 'failed')
+    FROM signal_runs
+    WHERE signal_id = candidate.id
+      AND run_id IS NULL
+    ORDER BY id DESC
+    LIMIT 1
+), true)
+FROM unnest($1::text[]) WITH ORDINALITY AS candidate(id, ordinal)
+ORDER BY candidate.ordinal
+`
 
 // batchEligibility reads execution correlation after all signal locks are acquired.
 func batchEligibility(ctx context.Context, tx pgx.Tx, candidates []pingCandidate) ([]bool, error) {
-	var batch pgx.Batch
-	for _, candidate := range candidates {
-		batch.Queue(standaloneEligibilitySQL, candidate.state.id)
+	ids := make([]string, len(candidates))
+	for i, candidate := range candidates {
+		ids[i] = candidate.state.id
 	}
-	results := tx.SendBatch(ctx, &batch)
-	available := make([]bool, len(candidates))
-	for i := range candidates {
-		if err := results.QueryRow().Scan(&available[i]); err != nil {
-			return nil, errors.Join(err, results.Close())
+	rows, err := tx.Query(ctx, batchEligibilitySQL, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	available := make([]bool, 0, len(candidates))
+	for rows.Next() {
+		var eligible bool
+		if err := rows.Scan(&eligible); err != nil {
+			return nil, err
 		}
+		available = append(available, eligible)
 	}
-	return available, results.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if len(available) != len(candidates) {
+		return nil, fmt.Errorf("batch eligibility returned %d results for %d candidates", len(available), len(candidates))
+	}
+	return available, nil
 }
 
-// writeSuccesses reuses lifecycle SQL in one pipeline and defers all state transitions to the synchronous path.
+// writeSuccesses collects ordinary successes and defers lifecycle transitions to the synchronous path.
 func (b *pingBatch) writeSuccesses(ctx context.Context, tx pgx.Tx, candidates []pingCandidate, available []bool) error {
-	var writes pgx.Batch
-	report := signal.RunReport{Action: signal.RunSuccess}
+	writes := newPingWrites(len(candidates))
 	for i, candidate := range candidates {
 		now := time.Now().Truncate(time.Microsecond)
-		if !available[i] || !standaloneSuccessEligible(candidate.state, report, now) {
+		if !available[i] || !ordinarySuccessEligible(candidate.state.alerting, candidate.state.pauseMode, candidate.state.schedule, candidate.state.due, now) {
 			b.fallback = append(b.fallback, candidate.index)
 			continue
 		}
-		if err := queueStandaloneSuccess(&writes, candidate.state, report, now); err != nil {
+		if err := writes.add(candidate.state.id, candidate.state.schedule, now); err != nil {
 			return err
 		}
-		b.committed++
 	}
-	if writes.Len() == 0 {
-		return nil
+	if err := writes.persist(ctx, tx); err != nil {
+		return err
 	}
-	return tx.SendBatch(ctx, &writes).Close()
+	b.committed = len(writes.ids)
+	return nil
 }

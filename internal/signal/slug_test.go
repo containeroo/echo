@@ -15,7 +15,7 @@ func TestPathIdentifier(t *testing.T) {
 		record := Record{ID: "id", Slug: "backup"}
 		assert.Equal(t, "backup", record.PathIdentifier())
 		record.Slug = ""
-		assert.Equal(t, "id", record.PathIdentifier())
+		assert.Empty(t, record.PathIdentifier())
 	})
 
 	t.Run("receiver", func(t *testing.T) {
@@ -24,7 +24,7 @@ func TestPathIdentifier(t *testing.T) {
 		receiver := Receiver{ID: "id", Slug: "ops"}
 		assert.Equal(t, "ops", receiver.PathIdentifier())
 		receiver.Slug = ""
-		assert.Equal(t, "id", receiver.PathIdentifier())
+		assert.Empty(t, receiver.PathIdentifier())
 	})
 
 	t.Run("receiver metadata", func(t *testing.T) {
@@ -33,7 +33,7 @@ func TestPathIdentifier(t *testing.T) {
 		receiver := ReceiverMetadata{ID: "id", Slug: "ops"}
 		assert.Equal(t, "ops", receiver.PathIdentifier())
 		receiver.Slug = ""
-		assert.Equal(t, "id", receiver.PathIdentifier())
+		assert.Empty(t, receiver.PathIdentifier())
 	})
 
 	t.Run("history entry", func(t *testing.T) {
@@ -42,6 +42,6 @@ func TestPathIdentifier(t *testing.T) {
 		entry := HistoryEntry{SignalID: "id", SignalSlug: "backup"}
 		assert.Equal(t, "backup", entry.PathIdentifier())
 		entry.SignalSlug = ""
-		assert.Equal(t, "id", entry.PathIdentifier())
+		assert.Empty(t, entry.PathIdentifier())
 	})
 }

@@ -245,11 +245,11 @@ SELECT $1, 'ping', now() FROM generate_series(1, $2::integer)
 	assert.Equal(t, keep+1, retained)
 }
 
-func TestPingRetentionProtectsPendingCronContext(t *testing.T) {
+func TestPingRetentionPreservesSnapshottedNotification(t *testing.T) {
 	t.Parallel()
 	s := testStore(t)
 	ctx := scoped(t, "admin", createGroup(t, s, "Cron retention"))
-	m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour})
+	m := createSignal(t, s, ctx, signal.Record{Title: "Backup", Cron: "0 * * * *", Timezone: "UTC"})
 	r := createReceiver(t, s, ctx, signal.Receiver{Name: "Ops", Kind: "webhook"})
 	_, err := s.db.Exec(ctx, `
 INSERT INTO signal_events (signal_id, kind, occurred_at)
@@ -260,8 +260,16 @@ VALUES ($1, 'ping', '2026-01-01 00:01:00+00'),
 `, m.ID)
 	require.NoError(t, err)
 	_, err = s.db.Exec(ctx, `
+WITH snapshot AS (
+    UPDATE signal_events
+    SET schedule_every_ns = 0, schedule_grace_ns = 0,
+        schedule_cron = '0 * * * *', schedule_timezone = 'UTC',
+        last_ping_at = '2026-01-01 00:01:00+00'
+    WHERE signal_id = $1 AND kind = 'missing'
+    RETURNING id
+)
 INSERT INTO deliveries (event_id, receiver_id)
-SELECT id, $2 FROM signal_events WHERE signal_id = $1 AND kind = 'missing'
+SELECT id, $2 FROM snapshot
 `, m.ID, r.ID)
 	require.NoError(t, err)
 	conn, err := s.db.Acquire(ctx)
@@ -269,15 +277,21 @@ SELECT id, $2 FROM signal_events WHERE signal_id = $1 AND kind = 'missing'
 	defer conn.Release()
 	count, _, err := prunePingHistoryBatch(ctx, conn.Conn(), 1)
 	require.NoError(t, err)
-	assert.EqualValues(t, 1, count)
+	assert.EqualValues(t, 2, count)
 	var old, newest int
 	require.NoError(t, s.db.QueryRow(ctx, `
 SELECT count(*) FILTER (WHERE occurred_at < '2026-01-01 00:02:00+00'),
        count(*) FILTER (WHERE occurred_at > '2026-01-01 00:03:00+00')
 FROM signal_events WHERE signal_id = $1 AND kind = 'ping'
 `, m.ID).Scan(&old, &newest))
-	assert.Equal(t, 1, old)
+	assert.Zero(t, old)
 	assert.Equal(t, 1, newest)
+	var lastPing time.Time
+	require.NoError(t, s.db.QueryRow(ctx, `
+SELECT e.last_ping_at FROM deliveries d JOIN signal_events e ON e.id = d.event_id
+WHERE e.signal_id = $1
+`, m.ID).Scan(&lastPing))
+	assert.True(t, lastPing.Equal(time.Date(2026, 1, 1, 0, 1, 0, 0, time.UTC)))
 }
 
 func TestPingRetentionRollsBackWithProgress(t *testing.T) {

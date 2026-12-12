@@ -25,8 +25,12 @@ func tryStandaloneSuccess(ctx context.Context, tx pgx.Tx, state *reportState, re
 // standaloneSuccessEligible excludes reports that may change health or resume monitoring.
 func standaloneSuccessEligible(state *reportState, report signal.RunReport, now time.Time) bool {
 	return report.Action == signal.RunSuccess && report.ID == "" &&
-		state.pauseMode == "" && !state.alerting &&
-		!shouldRecordMissingOnPing(state.alerting, state.schedule, state.due, now)
+		ordinarySuccessEligible(state.alerting, state.pauseMode, state.schedule, state.due, now)
+}
+
+// ordinarySuccessEligible rejects health transitions before ordinary success writes.
+func ordinarySuccessEligible(alerting bool, pauseMode signal.PauseMode, schedule signal.Schedule, due *time.Time, now time.Time) bool {
+	return pauseMode == "" && !alerting && !shouldRecordMissingOnPing(alerting, schedule, due, now)
 }
 
 // canRecordStandaloneSuccess checks for active executions and retained implicit expiry before accepting a standalone success.

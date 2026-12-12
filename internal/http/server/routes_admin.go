@@ -107,7 +107,6 @@ func registerGroupRoutes(mux routeRegistrar, config Config, access browserAccess
 	mux.Handle("GET /groups/{group}/signals/new", signalEditor)
 	mux.Handle("GET /groups/{group}/signals/{id}/edit", signalEditor)
 	mux.Handle("GET /groups/{group}/signals/preview", access.scoped(group.Member, http.HandlerFunc(endpoint.CronPreview)))
-	mux.Handle("GET /groups/{group}/signals/configure", signalEditor)
 	mux.Handle("POST /groups/{group}/signals", access.scoped(group.Member, endpoint.SaveSignal(config.Signals, config.Pages)))
 	mux.Handle("POST /groups/{group}/signals/{id}/pause", access.scoped(group.Member, endpoint.PauseSignal(config.Signals, config.Pages)))
 	mux.Handle("POST /groups/{group}/signals/{id}/resume", access.scoped(group.Member, endpoint.ResumeSignal(config.Signals, config.Pages)))

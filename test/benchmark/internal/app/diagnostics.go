@@ -20,6 +20,8 @@ type measurement struct {
 	resources map[string]benchreport.ResourceUsage
 	// extended contains optional PostgreSQL diagnostics.
 	extended *benchreport.ExtendedDiagnostics
+	// profile records an optional completed runtime capture.
+	profile *benchreport.Profile
 	// outage records the optional scheduler outage observation.
 	outage *benchreport.OutageResult
 }
@@ -42,7 +44,7 @@ func measureWithDiagnostics(
 	outageCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	observationDone := outage.Start(outageCtx, settings, output)
-	measured, resources, err := measureWithResources(ctx, client, urls, config)
+	measured, resources, capture, err := measureWithProfile(ctx, client, urls, config)
 	if err != nil || ctx.Err() != nil {
 		cancel()
 	}
@@ -63,5 +65,6 @@ func measureWithDiagnostics(
 		resources: resources,
 		extended:  extended,
 		outage:    observation.Result,
+		profile:   capture,
 	}, nil
 }

@@ -35,6 +35,7 @@ func Compare(output io.Writer, baseline, candidate benchreport.Report) error {
 	}
 	compareConnectionBudgets(output, baseline.Workload.DatabaseConnections, candidate.Workload.DatabaseConnections)
 	compareDiagnosticMode(output, baseline.Extended, candidate.Extended)
+	compareProfiling(output, baseline.Profile, candidate.Profile)
 	comparePlannerDiagnostics(output, baseline.Workload, candidate.Workload)
 	compareHistoryModels(output, baseline.Workload, candidate.Workload)
 	compareIngestion(output, baseline, candidate)
@@ -212,4 +213,11 @@ func ingestionDescription(config *benchreport.IngestionSettings) string {
 		return "synchronous"
 	}
 	return fmt.Sprintf("size=%d delay=%s workers=%d queue=%d", config.Size, config.Delay, config.Workers, config.QueueSize)
+}
+
+// compareProfiling warns when sampling overhead makes the results diagnostic rather than throughput baselines.
+func compareProfiling(output io.Writer, baseline, candidate *benchreport.Profile) {
+	if baseline != nil || candidate != nil {
+		_, _ = fmt.Fprintln(output, "Runtime profiling was enabled in at least one run; do not use profiled runs as throughput baselines.")
+	}
 }
