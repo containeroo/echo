@@ -143,3 +143,18 @@ func TestReplicaFlags(t *testing.T) {
 		}
 	})
 }
+
+func TestExtendedDiagnosticsFlags(t *testing.T) {
+	t.Parallel()
+	args := append(benchmarkArgs(), "--echo-container=echo", "--postgres-container=postgres", "--diagnostics-interval=2s")
+	config, err := Parse(args, "dev")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if config.DiagnosticsInterval != 2*time.Second {
+		t.Fatalf("unexpected diagnostic interval: %s", config.DiagnosticsInterval)
+	}
+	if _, err := Parse(append(benchmarkArgs(), "--diagnostics-interval=2s"), "dev"); err == nil {
+		t.Fatal("expected Docker fixture validation error")
+	}
+}

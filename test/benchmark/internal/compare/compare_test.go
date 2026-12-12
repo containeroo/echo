@@ -113,6 +113,78 @@ func TestTopologyBudgetComparison(t *testing.T) {
 	}
 }
 
+func TestConnectionBudgetComparison(t *testing.T) {
+	t.Parallel()
+
+	t.Run("different budgets are comparable with a warning", func(t *testing.T) {
+		t.Parallel()
+		baseline := verifiedFixture(100)
+		baseline.Workload.DatabaseConnections = 8
+		candidate := verifiedFixture(200)
+		candidate.Workload.DatabaseConnections = 24
+
+		var output bytes.Buffer
+		if err := Compare(&output, baseline, candidate); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(output.String(), "Database connection budgets: 8 vs 24") ||
+			!strings.Contains(output.String(), "Database connection budgets differ") ||
+			!strings.Contains(output.String(), "+100.0%") {
+			t.Fatal(output.String())
+		}
+		if baseline.Workload.DatabaseConnections != 8 || candidate.Workload.DatabaseConnections != 24 {
+			t.Fatal("comparison modified the original budgets")
+		}
+	})
+
+	t.Run("equal known budgets need no warning", func(t *testing.T) {
+		t.Parallel()
+		baseline := verifiedFixture(100)
+		baseline.Workload.DatabaseConnections = 24
+		candidate := baseline
+
+		var output bytes.Buffer
+		if err := Compare(&output, baseline, candidate); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(output.String(), "Database connection budgets: 24 vs 24") ||
+			strings.Contains(output.String(), "Database connection budgets differ") {
+			t.Fatal(output.String())
+		}
+	})
+
+	t.Run("unspecified budgets warn", func(t *testing.T) {
+		t.Parallel()
+		baseline := verifiedFixture(100)
+		candidate := baseline
+
+		var output bytes.Buffer
+		if err := Compare(&output, baseline, candidate); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(output.String(), "Database connection budgets differ or are unspecified") {
+			t.Fatal(output.String())
+		}
+	})
+
+	t.Run("different budgets do not hide workload mismatches", func(t *testing.T) {
+		t.Parallel()
+		baseline := verifiedFixture(100)
+		baseline.Workload.DatabaseConnections = 8
+		candidate := baseline
+		candidate.Workload.DatabaseConnections = 24
+		candidate.Workload.Concurrency++
+
+		var output bytes.Buffer
+		if err := Compare(&output, baseline, candidate); err == nil || !strings.Contains(err.Error(), "benchmark workloads differ") {
+			t.Fatalf("expected workload mismatch, got %v", err)
+		}
+		if output.Len() != 0 {
+			t.Fatal("incompatible reports must not produce comparison output")
+		}
+	})
+}
+
 func TestPostgresReportComparison(t *testing.T) {
 	t.Parallel()
 	baseline := verifiedFixture(100)

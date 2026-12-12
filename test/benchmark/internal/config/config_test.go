@@ -85,3 +85,23 @@ func TestValidate(t *testing.T) {
 		}
 	})
 }
+
+func TestDiagnosticsInterval(t *testing.T) {
+	t.Parallel()
+	config := Config{DiagnosticsInterval: time.Second}
+	if err := config.validateDiagnostics(); err == nil {
+		t.Fatal("expected missing Docker fixture error")
+	}
+	config.Database.Container = "postgres"
+	if err := config.validateDiagnostics(); err != nil {
+		t.Fatal(err)
+	}
+	config.DiagnosticsInterval = time.Millisecond
+	if err := config.validateDiagnostics(); err == nil {
+		t.Fatal("expected invalid interval error")
+	}
+	config.DiagnosticsInterval = 0
+	if err := config.validateDiagnostics(); err != nil {
+		t.Fatal(err)
+	}
+}

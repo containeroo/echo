@@ -56,7 +56,12 @@ func (i *Infrastructure) RunComponents(ctx context.Context, roles []string, logg
 			switch role {
 			case cli.RoleScheduler:
 				workers.Go(func() {
-					signal.RunSchedulerWorker(workerCtx, queue, logger.With("worker", "schedule"), i.metrics.SchedulerObserver())
+					signal.RunSchedulerWorker(
+						workerCtx,
+						queue,
+						logger.With("worker", "schedule"),
+						i.metrics.SchedulerObserver(),
+					)
 				})
 			case cli.RoleDispatcher:
 				workers.Go(func() {

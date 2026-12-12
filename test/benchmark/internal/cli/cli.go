@@ -92,6 +92,7 @@ func registerDiagnosticsFlags(tf *tinyflags.FlagSet, config *benchconfig.Config,
 		0,
 		"Verify minimum scheduler processing calls for this batch size (zero disables)",
 	).Section(sectionDiagnostics)
+	tf.DurationVar(&config.DiagnosticsInterval, "diagnostics-interval", 0, "Extended PostgreSQL sampling interval (zero disables)").Section(sectionDiagnostics)
 	tf.StringVar(&config.OutputFile, "output", "", "Write verified JSON results to this file").Section(sectionDiagnostics)
 	tf.StringVar(
 		&endpoints.containers,

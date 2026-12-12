@@ -121,6 +121,8 @@ To isolate contention between the scheduler and an in-flight ping, run `go test 
 | `BENCH_WAL_COMPRESSION`    | Empty (server default)   | `off`, `on`, `pglz`, `lz4` or `zstd` (if supported by the image) |
 | `BENCH_MAX_WAL_SIZE`       | Empty (server default)   | PostgreSQL `max_wal_size`, e.g. `4GB`                            |
 | `BENCH_CHECKPOINT_TIMEOUT` | Empty (server default)   | PostgreSQL `checkpoint_timeout`, e.g. `15min`                    |
+| `BENCH_DIAGNOSTICS`        | `false`                  | Enable extended PostgreSQL diagnostics (disposable fixture only) |
+| `BENCH_DIAGNOSTICS_INTERVAL` | `1s`                   | Backend activity sample interval, 1s–1m                           |
 | `BENCH_RESULTS_DIR`        | `test/benchmark/results` | Directory for local JSON reports                                 |
 | `BENCH_OUTPUT`             | Generated unique name    | JSON report filename (written only after verification succeeds)  |
 
@@ -138,7 +140,24 @@ make benchmark-ping BENCH_LAYOUT=split BENCH_REPLICAS=3 BENCH_DB_CONNECTIONS=24 
 make benchmark-compare BASELINE=roles-combined.json CANDIDATE=roles-split.json
 ```
 
-The report records the layout, process count and per-process limits. The comparison warns when those budgets differ or are unspecified; it cannot verify Docker host limits, physical hardware or the additional database listener connections. Repeat runs and inspect PostgreSQL utilization before drawing conclusions.
+The report records the layout, process count, per-process limits and total application pool budget. The comparison warns when those budgets differ or are unspecified; it cannot verify Docker host limits, physical hardware or the additional database listener connections. Repeat runs and inspect PostgreSQL utilization before drawing conclusions.
+
+The fixed-total-budget comparison above allocates three ingestion-capable processes in combined mode but only one in split mode. To compare at equal ingestion replica counts, CPU limits and configured pool limits per ingestion process, use the following pairs instead. Split mode reserves two additional processes for server and background roles, so these comparisons deliberately use different total resource budgets. Each process receives eight pool connections; dedicated PostgreSQL listener connections are not included in that budget.
+
+```sh
+make benchmark-ping BENCH_LAYOUT=combined BENCH_REPLICAS=1 BENCH_DB_CONNECTIONS=8 \
+  BENCH_CPUS=1 BENCH_MEMORY=512m BENCH_OUTPUT=combined-single.json
+make benchmark-ping BENCH_LAYOUT=split BENCH_REPLICAS=3 BENCH_DB_CONNECTIONS=24 \
+  BENCH_CPUS=1 BENCH_MEMORY=512m BENCH_OUTPUT=split-single.json
+make benchmark-ping BENCH_LAYOUT=combined BENCH_REPLICAS=3 BENCH_DB_CONNECTIONS=24 \
+  BENCH_CPUS=1 BENCH_MEMORY=512m BENCH_OUTPUT=combined-triple.json
+make benchmark-ping BENCH_LAYOUT=split BENCH_REPLICAS=5 BENCH_DB_CONNECTIONS=40 \
+  BENCH_CPUS=1 BENCH_MEMORY=512m BENCH_OUTPUT=split-triple.json
+make benchmark-compare BASELINE=combined-single.json CANDIDATE=split-single.json
+make benchmark-compare BASELINE=combined-triple.json CANDIDATE=split-triple.json
+```
+
+Keep the signal count, outage count, concurrency, duration, warmup, PostgreSQL image and load-generator platform identical within each comparison. A difference in configured database connection budgets is reported as a warning, not a workload mismatch. Existing verified JSON reports remain compatible.
 
 The Go load generator reuses HTTP connections, selects seeded permanent UUIDs uniformly with a fixed pseudorandom seed, stops admitting requests at the phase deadline and drains outstanding requests. It measures successful pings per second using the full measured elapsed time, including drain, and reports p50/p95/p99 successful-response latency (rounded up to milliseconds), error counts and the equivalent daily rate. It checks the increase in `echo_signal_reports_total{kind="ping"}` against the measured HTTP acknowledgements and fails on any request error, missing metrics, or mismatch. The counter is sampled outside the measured interval. Database growth and WAL generation now exclude warmup but include background work and the boundary scrapes. They are reported in bytes and bytes per successful ping. Pool acquisition and scheduler counters are sampled at the boundaries; the differences include the diagnostic queries themselves. Docker statistics are sampled approximately every two seconds during the measured run, reporting mean sampled CPU percentage and peak sampled CPU and memory, not exact peaks or CPU-time integrals. Very short runs may finish before a sample is available. Seeding, image build and startup are excluded from throughput.
 
@@ -155,7 +174,7 @@ make benchmark-compare BASELINE=baseline.json CANDIDATE=optimized.json
 
 Each successful run saves a JSON report in `test/benchmark/results/` by default, using a unique filename unless `BENCH_OUTPUT` names one. The comparison target looks for both filenames in the same directory. Set `BENCH_RESULTS_DIR` on benchmark and comparison commands to use another directory. Reports are ignored by Git. A successful run using an existing `BENCH_OUTPUT` replaces that report.
 
-The JSON report includes the source revision (with a dirty marker), workload, committed counts, measured throughput, millisecond latency buckets, storage/WAL growth, sampled Docker usage and available counter deltas. The comparison rejects different workload settings, unverified reports and unsupported schema versions. It does not establish identical hardware, Docker resource limits or PostgreSQL image digests; keep these constant yourself. Compare repeated runs instead of relying on one noisy measurement. A failed benchmark does not overwrite an existing output file; use a new filename or remove the old result before rerunning. Do not compare the new measured-only storage figures directly with older warmup-inclusive figures.
+The JSON report includes the source revision (with a dirty marker), workload, committed counts, measured throughput, millisecond latency buckets, storage/WAL growth, sampled Docker usage and available counter deltas. The comparison rejects different workload settings (excluding the database connection budget), unverified reports and unsupported schema versions. Different or unspecified application pool budgets produce a warning. It does not establish identical hardware, Docker resource limits or PostgreSQL image digests; keep these constant yourself. Compare repeated runs instead of relying on one noisy measurement. A failed benchmark does not overwrite an existing output file; use a new filename or remove the old result before rerunning. Do not compare the new measured-only storage figures directly with older warmup-inclusive figures.
 
 ### PostgreSQL WAL and table diagnostics
 
@@ -172,6 +191,34 @@ make benchmark-compare BASELINE=wal-baseline.json CANDIDATE=wal-4gb.json
 ```
 
 The three optional tuning variables are passed only to the disposable PostgreSQL server. The compare command prints effective setting differences instead of rejecting intentional tuning experiments; existing workload compatibility checks remain in place. Old JSON reports remain readable, but PostgreSQL diagnostics can only be compared when both reports contain them. Compression trades CPU for lower full-page image volume, and increasing `max_wal_size` or `checkpoint_timeout` may increase required WAL disk space and crash recovery time. Allow ample free space, repeat measurements, and do not disable `fsync`, `full_page_writes` or synchronous commits. Use longer runs spanning several checkpoints before drawing conclusions about checkpoint configuration.
+
+### Extended PostgreSQL diagnostics
+
+Set `BENCH_DIAGNOSTICS=true` to preload and create `pg_stat_statements` in the disposable PostgreSQL container. The benchmark collects statement counter deltas around the measured phase, ranks the top 20 statements by cumulative execution time, and periodically groups `pg_stat_activity` observations by backend type, state and wait event. It also reads cumulative CPU and throttling counters directly from the PostgreSQL container's private cgroup v2 namespace before and after load. The PostgreSQL image must include the extension and the host must expose cgroup v2 CPU accounting (`usage_usec`, `throttled_usec` and `nr_throttled`). Missing diagnostic prerequisites or detectable counter resets fail the extended run rather than substituting zero. No server statistics are reset.
+
+```sh
+make benchmark-ping BENCH_REPLICAS=1 BENCH_DB_CONNECTIONS=8 \
+  BENCH_CPUS=1 BENCH_MEMORY=512m BENCH_SIGNALS=10000 \
+  BENCH_CONCURRENCY=64 BENCH_WARMUP=15s BENCH_DURATION=60s \
+  BENCH_DIAGNOSTICS=true BENCH_DIAGNOSTICS_INTERVAL=1s \
+  BENCH_OUTPUT=diagnostic-r1.json
+make benchmark-ping BENCH_REPLICAS=3 BENCH_DB_CONNECTIONS=24 \
+  BENCH_CPUS=1 BENCH_MEMORY=512m BENCH_SIGNALS=10000 \
+  BENCH_CONCURRENCY=64 BENCH_WARMUP=15s BENCH_DURATION=60s \
+  BENCH_DIAGNOSTICS=true BENCH_DIAGNOSTICS_INTERVAL=1s \
+  BENCH_OUTPUT=diagnostic-r3.json
+make benchmark-compare BASELINE=diagnostic-r1.json CANDIDATE=diagnostic-r3.json
+```
+
+The optional `extended_diagnostics` report field contains statement execution counts, cumulative execution time, rows, buffer reads/hits, WAL bytes, grouped backend observations, sample counts and integrated CPU counters. Execution time includes waits and is not CPU time; concurrent SQL can accumulate more execution time than wall-clock duration. Wait-event observations are samples, not exact wait durations or a lock graph. CPU deltas include the PostgreSQL container's background processes and brief diagnostic boundaries. The comparison shows integrated PostgreSQL CPU utilization, CPU milliseconds per successful ping and throttled periods per second when both reports include these fields, and warns if diagnostic settings differ. The optional field does not change the existing report schema version.
+
+Extended instrumentation adds overhead, including short-lived sampling connections and statement tracking. Use matching diagnostic settings for diagnostic comparisons, then repeat throughput measurements with diagnostics disabled. Statement text may contain SQL literals; keep reports private and use only the isolated benchmark fixture, never a production database or real credentials. Existing verification and durability settings remain unchanged.
+
+### Single-replica and horizontal scaling baseline
+
+Measure a pool sweep on one combined replica before comparing layouts. Keep CPU, memory, signal count, concurrency, duration, PostgreSQL image and effective WAL settings fixed. Repeat the sweep at least three times with unique filenames and alternate the order to expose thermal or host variance. Then compare 1, 2, 3 and 5 combined replicas at a fixed pool budget per replica; a second experiment can hold the total CPU and connection budgets fixed instead. Additional scheduler and dispatcher connections are outside the application pool budget. Dedicated PostgreSQL and load-generator resources should be sized and measured separately. Use the same hardware and a separate load-generator host for production capacity measurements.
+
+The current runner accepts up to 16 Echo processes and a total pool budget of 90 connections, with at least four connections per process. Larger experiments require explicit PostgreSQL connection-budget configuration instead of bypassing these bounds. For a fair distributed comparison, use the same number of ingestion listeners and pool limit per ingestion process and record the extra server and worker resource cost. Do not infer maximum single-replica capacity or linear scaling from a single run.
 
 ## Scheduler outage benchmark
 
@@ -264,3 +311,16 @@ The generated files are:
 | `maintenance.png`            | Housekeeping and retention settings                                      |
 
 Review the images before committing them. Each existing image is replaced only after its capture succeeds. Run `make screenshots` before building the documentation if the generated images are missing, and commit the new and updated files in `docs/assets/` together with their documentation references.
+
+## Inspect execution eligibility query plans
+
+Run a normal ping benchmark with `BENCH_KEEP_DATABASE=true` to retain the populated disposable PostgreSQL container after a successful run. Echo containers and the benchmark image are removed as usual. The database is not published on a host port. Copy the printed container name into `PG` and compare both prepared query shapes with generic and custom plans, before and after refreshing statistics. The script intentionally runs `ANALYZE` only after the first comparisons; do not run it on a production database.
+
+```sh
+make benchmark-ping BENCH_REPLICAS=1 BENCH_DB_CONNECTIONS=8 BENCH_CPUS=1 BENCH_MEMORY=512m BENCH_DURATION=60s BENCH_WARMUP=15s BENCH_DIAGNOSTICS=true BENCH_KEEP_DATABASE=true BENCH_OUTPUT=eligibility-baseline.json
+PG=echo-benchmark.REPLACE-postgres
+docker exec -i "$PG" psql -X -U postgres -d postgres < test/benchmark/eligibility-plan.sql
+docker rm -fv "$PG"
+```
+
+Compare index names, buffer hits, rows removed by filter and execution time; the candidate should use the existing composite partial index rather than scanning the global primary key in reverse order. This is an optimization hypothesis, not a guaranteed plan. Test long per-signal histories, missing implicit runs and active executions as well as ordinary pings. Retained containers consume disk and memory until explicitly removed.

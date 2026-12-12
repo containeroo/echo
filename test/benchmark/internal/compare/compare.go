@@ -13,9 +13,9 @@ import (
 
 // Compare prints measured values and relative changes for comparable successful runs.
 func Compare(output io.Writer, baseline, candidate benchreport.Report) error {
-	if baseline.Workload != candidate.Workload {
+	if !compatibleWorkloads(baseline.Workload, candidate.Workload) {
 		return errors.New("benchmark workloads differ (signal count, outage count, concurrency, " +
-			"duration, warmup, pool, PostgreSQL image or platform)")
+			"duration, warmup, PostgreSQL image or platform)")
 	}
 	_, _ = fmt.Fprintf(
 		output,
@@ -33,6 +33,8 @@ func Compare(output io.Writer, baseline, candidate benchreport.Report) error {
 			_, _ = fmt.Fprintln(output, "Resource budgets differ or are unspecified; compare with care.")
 		}
 	}
+	compareConnectionBudgets(output, baseline.Workload.DatabaseConnections, candidate.Workload.DatabaseConnections)
+	compareDiagnosticMode(output, baseline.Extended, candidate.Extended)
 	_, _ = fmt.Fprintf(output, "%-58s %14s %14s %12s\n", "Metric", "Baseline", "Candidate", "Change")
 	compareValue(output, "Pings/sec", baseline.PingsPerSecond, candidate.PingsPerSecond)
 	for _, key := range []string{"p50", "p95", "p99"} {
@@ -69,9 +71,27 @@ func Compare(output io.Writer, baseline, candidate benchreport.Report) error {
 	}
 	compareDerived(output, baseline, candidate)
 	compareResources(output, baseline, candidate)
+	compareIntegratedCPU(output, baseline, candidate)
 	compareCounters(output, baseline, candidate)
 	comparePostgres(output, baseline, candidate)
 	return nil
+}
+
+// compatibleWorkloads reports whether both runs used the same load and database environment.
+func compatibleWorkloads(baseline, candidate benchreport.Workload) bool {
+	// Pool limits describe deployment resources and may intentionally differ in scaling experiments.
+	baseline.DatabaseConnections = 0
+	candidate.DatabaseConnections = 0
+
+	return baseline == candidate
+}
+
+// compareConnectionBudgets reports configured pool limits and warns about unequal or unknown budgets.
+func compareConnectionBudgets(output io.Writer, baseline, candidate int) {
+	_, _ = fmt.Fprintf(output, "Database connection budgets: %d vs %d (0 = unspecified)\n", baseline, candidate)
+	if baseline != candidate || baseline == 0 {
+		_, _ = fmt.Fprintln(output, "Database connection budgets differ or are unspecified; compare with care.")
+	}
 }
 
 // compareResources compares observed CPU and memory when both reports contain resource samples.

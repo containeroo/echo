@@ -82,6 +82,8 @@ type Config struct {
 	Database Database
 	// Outage describes the optional scheduler experiment.
 	Outage Outage
+	// DiagnosticsInterval enables extended PostgreSQL diagnostics when positive.
+	DiagnosticsInterval time.Duration
 	// OutputFile optionally stores verified JSON results.
 	OutputFile string
 	// Revision identifies the source revision and dirty status.
@@ -113,6 +115,9 @@ func (c Config) Validate() error {
 	}
 	if c.Workload.Duration <= 0 || c.Workload.Warmup < 0 {
 		return errors.New("duration must be positive and warmup must be nonnegative")
+	}
+	if err := c.validateDiagnostics(); err != nil {
+		return err
 	}
 	return c.validateOutage()
 }
@@ -196,4 +201,18 @@ func (c Config) ContainerNames() []string {
 		names = append(names, observer.Container)
 	}
 	return names
+}
+
+// validateDiagnostics bounds sampling overhead and requires the disposable database fixture.
+func (c Config) validateDiagnostics() error {
+	if c.DiagnosticsInterval == 0 {
+		return nil
+	}
+	if c.Database.Container == "" {
+		return errors.New("extended diagnostics require a PostgreSQL Docker container")
+	}
+	if c.DiagnosticsInterval < time.Second || c.DiagnosticsInterval > time.Minute {
+		return errors.New("diagnostics interval must be between 1s and 1m (zero disables)")
+	}
+	return nil
 }

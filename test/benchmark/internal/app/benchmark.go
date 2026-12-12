@@ -72,13 +72,7 @@ func runMeasurement(
 		Duration:          config.Workload.Duration,
 		Container:         config.Database.Container,
 	}
-	observationDone := outage.Start(ctx, outageSettings, output)
-	measured, resources, err := measureWithResources(ctx, client, urls, config)
-	observation := <-observationDone
-	if observation.Err != nil {
-		return benchreport.Report{}, observation.Err
-	}
-	measured.Print(output)
+	measurement, err := measureWithDiagnostics(ctx, client, urls, config, outageSettings, output)
 	if err != nil {
 		return benchreport.Report{}, err
 	}
@@ -89,17 +83,18 @@ func runMeasurement(
 	if err != nil {
 		return benchreport.Report{}, err
 	}
-	report, err := verifiedReport(config, len(urls[0]), &measured, before, after, output)
+	report, err := verifiedReport(config, len(urls[0]), &measurement.load, before, after, output)
 	if err != nil {
 		return benchreport.Report{}, err
 	}
-	if observation.Result != nil {
+	if measurement.outage != nil {
 		if err := outage.Verify(ctx, outageSettings, report.Counters); err != nil {
 			return benchreport.Report{}, err
 		}
 	}
-	report.Outage = observation.Result
-	report.Resources = resources
+	report.Outage = measurement.outage
+	report.Resources = measurement.resources
+	report.Extended = measurement.extended
 	return report, nil
 }
 

@@ -8,7 +8,7 @@ import (
 // SchemaVersion identifies the supported JSON report schema.
 const SchemaVersion = 1
 
-// Workload identifies settings that must match when comparing benchmark results.
+// Workload records load and database environment settings, including the deployment pool budget.
 type Workload struct {
 	// Signals is the number of seeded signal targets.
 	Signals int `json:"signals"`
@@ -20,7 +20,7 @@ type Workload struct {
 	Duration time.Duration `json:"duration_ns"`
 	// Warmup is the configured warmup window.
 	Warmup time.Duration `json:"warmup_ns"`
-	// DatabaseConnections is the configured database pool limit, or zero if unspecified.
+	// DatabaseConnections is the total configured application pool budget, or zero if unspecified.
 	DatabaseConnections int `json:"database_connections"`
 	// PostgresImage identifies the PostgreSQL image used by the fixture.
 	PostgresImage string `json:"postgres_image"`
@@ -60,6 +60,8 @@ type Report struct {
 	Storage *StorageGrowth `json:"storage,omitempty"`
 	// Postgres contains measured PostgreSQL WAL, checkpoint and relation diagnostics.
 	Postgres *PostgresDiagnostics `json:"postgres,omitempty"`
+	// Extended contains optional statement, wait-event and CPU diagnostics.
+	Extended *ExtendedDiagnostics `json:"extended_diagnostics,omitempty"`
 	// Outage records verified mass-outage processing when requested.
 	Outage *OutageResult `json:"outage,omitempty"`
 	// ReplicaAcknowledgements records verified request counts in listener order.

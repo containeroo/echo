@@ -49,6 +49,9 @@ func (r Report) PrintDiagnostics(output io.Writer) {
 	if r.Postgres != nil {
 		r.Postgres.print(output)
 	}
+	if r.Extended != nil {
+		r.Extended.print(output)
+	}
 	for _, role := range []string{"echo", "postgres"} {
 		if sample, ok := r.Resources[role]; ok {
 			_, _ = fmt.Fprintf(

@@ -12,6 +12,8 @@ layout=${BENCH_LAYOUT:-combined}
 postgres_image=${BENCH_POSTGRES_IMAGE:-postgres:19}
 outage_signals=${BENCH_OUTAGE_SIGNALS:-0}
 expected_batch_size=${BENCH_EXPECTED_BATCH_SIZE:-0}
+diagnostics=${BENCH_DIAGNOSTICS:-false}
+keep_database=${BENCH_KEEP_DATABASE:-false}
 
 # Bound fixture size and concurrency before allocating Docker resources.
 positive_integer() {
@@ -24,6 +26,14 @@ positive_integer() {
   fi
 }
 validate_config() {
+  case "$keep_database" in
+    true|false) ;;
+    *) printf 'BENCH_KEEP_DATABASE must be true or false\n' >&2; exit 2 ;;
+  esac
+  case "$diagnostics" in
+    true|false) ;;
+    *) printf 'BENCH_DIAGNOSTICS must be true or false\n' >&2; exit 2 ;;
+  esac
   positive_integer BENCH_EXPECTED_BATCH_SIZE "$expected_batch_size" 0 1000000
   positive_integer BENCH_OUTAGE_SIGNALS "$outage_signals" 0 1000000
   positive_integer BENCH_SIGNALS "$signals" 1 1000000
@@ -66,7 +76,15 @@ cleanup() {
     docker logs --tail 20 "$postgres" >&2 || true
   fi
   for app in $apps; do docker rm -fv "$app" >/dev/null 2>&1 || true; done
-  docker rm -fv "$postgres" >/dev/null 2>&1 || true
+  if [ "$status" -eq 0 ] && [ "$keep_database" = true ]; then
+    # Leave only the database running for offline query-plan inspection.
+    docker network disconnect "$name" "$postgres" >/dev/null 2>&1 || true
+    printf '\nRetained benchmark database: %s\n' "$postgres"
+    printf 'Inspect: docker exec -it %s psql -X -U postgres -d postgres\n' "$postgres"
+    printf 'Cleanup: docker rm -fv %s\n' "$postgres"
+  else
+    docker rm -fv "$postgres" >/dev/null 2>&1 || true
+  fi
   docker network rm "$name" >/dev/null 2>&1 || true
   docker image rm "$image" >/dev/null 2>&1 || true
   rm -rf "$workdir"
@@ -99,7 +117,12 @@ start_postgres() {
   if [ -n "${BENCH_CHECKPOINT_TIMEOUT:-}" ]; then
     set -- "$@" -c "checkpoint_timeout=$BENCH_CHECKPOINT_TIMEOUT"
   fi
-  docker run --detach --name "$postgres" --network "$name" --network-alias postgres \
+  if [ "$diagnostics" = true ]; then
+    set -- "$@" -c shared_preload_libraries=pg_stat_statements
+  fi
+  cgroup_namespace=""
+  if [ "$diagnostics" = true ]; then cgroup_namespace=--cgroupns=private; fi
+  docker run --detach --name "$postgres" --network "$name" --network-alias postgres ${cgroup_namespace:+"$cgroup_namespace"} \
     --env POSTGRES_PASSWORD=test "$postgres_image" postgres "$@" >/dev/null
 
   attempts=0
@@ -111,6 +134,13 @@ start_postgres() {
     fi
     sleep 1
   done
+}
+
+create_diagnostics_extension() {
+  if [ "$diagnostics" = true ]; then
+    docker exec "$postgres" psql -X -q -v ON_ERROR_STOP=1 -U postgres -d postgres \
+      -c 'CREATE EXTENSION IF NOT EXISTS pg_stat_statements'
+  fi
 }
 
 start_replicas() {
@@ -243,6 +273,9 @@ run_benchmark() {
   if [ -n "$observer_metrics" ]; then
     set -- --observer-metrics-url "$observer_metrics" --observer-containers "$observer_containers"
   fi
+  if [ "$diagnostics" = true ]; then
+    set -- "$@" --diagnostics-interval "${BENCH_DIAGNOSTICS_INTERVAL:-1s}"
+  fi
   "$workdir/load" --url "$bases" --metrics-url "$metrics_urls" --ids "$workdir/ids" \
     --concurrency "$concurrency" --duration "$duration" --warmup "$warmup" \
     --echo-container "$containers" \
@@ -256,6 +289,7 @@ run_benchmark() {
 
 build_images
 start_postgres
+create_diagnostics_extension
 start_replicas
 seed_signals
 seed_outage_signals
