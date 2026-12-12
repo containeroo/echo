@@ -85,20 +85,25 @@ func SaveSignal(repo signalSaveRepository, p *Pages) http.HandlerFunc {
 			p.formProblem(r, w, http.StatusBadRequest, "Unable to read the submitted form.", nil)
 			return
 		}
+
 		id := strings.TrimSpace(r.PostForm.Get("id"))
+
 		record, token, err := signalFromForm(id, r.PostForm)
 		if !finishSaveError(p, w, r, err) {
 			return
 		}
+
 		saved, err := repo.SaveSignal(r.Context(), record)
 		if !finishSaveError(p, w, r, err) {
 			return
 		}
+
 		destination := savedSignalDestination(r, repo, saved)
 		if token != "" {
 			p.showPingToken(w, r, token, destination)
 			return
 		}
+
 		p.redirect(w, r, destination)
 	}
 }
@@ -110,15 +115,23 @@ func signalFromForm(id string, form url.Values) (signal.Record, string, error) {
 		return signal.Record{}, "", err
 	}
 
-	limits, err := executionLimits(form.Get("max_runtime"), form.Get("runtime_warning"), form.Get("heartbeat_timeout"), form.Get("progress_timeout"))
+	limits, err := executionLimits(
+		form.Get("max_runtime"),
+		form.Get("runtime_warning"),
+		form.Get("heartbeat_timeout"),
+		form.Get("progress_timeout"),
+	)
 	if err != nil {
 		return signal.Record{}, "", err
 	}
+
 	secure := form.Get("secure") == "on"
+
 	token, err := pingTokenFromForm(form, secure)
 	if err != nil {
 		return signal.Record{}, "", err
 	}
+
 	var digest []byte
 	if token != "" {
 		digest = security.Digest(token)
@@ -271,13 +284,16 @@ func Ping(repo pingReporter) http.HandlerFunc {
 	ordinary := pingHandler(func(r *http.Request, id, token string) error {
 		return repo.Ping(r.Context(), id, token)
 	})
+
 	correlated := executionPing(repo, "")
 	invalid := pingHandler(func(*http.Request, string, string) error { return signal.ErrInvalidRun })
+
 	return func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.RawQuery == "" {
 			ordinary(w, r)
 			return
 		}
+
 		values, err := url.ParseQuery(r.URL.RawQuery)
 		if err != nil {
 			invalid(w, r)
@@ -316,14 +332,20 @@ func reportExecution(r *http.Request, repo signal.ExecutionReporter, action, id,
 	if err != nil {
 		return err
 	}
+
 	return repo.ReportExecution(r.Context(), id, token, report)
 }
 
 // pingHandler handles the common public signal reporting protocol.
 func pingHandler(report func(*http.Request, string, string) error) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Cache-Control", "no-store")
-		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		headers := w.Header()
+		// The application security policy normally sets no-store already.
+		// Keep the same guarantee when the endpoint is used independently.
+		if values := headers.Values("Cache-Control"); len(values) != 1 || values[0] != "no-store" {
+			headers.Set("Cache-Control", "no-store")
+		}
+		headers.Set("Content-Type", "text/plain; charset=utf-8")
 
 		if r.Method != http.MethodGet && r.Method != http.MethodPost {
 			w.Header().Set("Allow", "GET, POST")

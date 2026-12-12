@@ -68,15 +68,13 @@ func newApplication(config Config) http.Handler {
 	)
 
 	handler := httpkitmiddleware.Chain(mux, middlewares...)
-	var application http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		handler.ServeHTTP(response.NewRequestWriter(w, r), r)
-	})
-
 	if config.MetricsEnabled {
-		application = config.Metrics.InstrumentHTTP(application)
+		handler = config.Metrics.InstrumentHTTP(handler)
 	}
 
-	return application
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		handler.ServeHTTP(response.NewRequestWriter(w, r), r)
+	})
 }
 
 // registerBrowserRoutes registers browser routes with their shared middleware.

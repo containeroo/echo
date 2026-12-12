@@ -38,6 +38,7 @@ type Infrastructure struct {
 // NewInfrastructure opens and migrates the configured PostgreSQL database.
 func NewInfrastructure(ctx context.Context, cfg cli.Flags, logger *slog.Logger, version string) (*Infrastructure, error) {
 	serverRole := slices.Contains(cfg.Roles, cli.RoleServer)
+
 	iconDirectory := ""
 	if serverRole {
 		iconDirectory = cfg.IconDirectory

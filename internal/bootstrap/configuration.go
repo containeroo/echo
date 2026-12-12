@@ -54,6 +54,7 @@ func (i *Infrastructure) StartConfiguration(ctx context.Context, cfg cli.Flags, 
 // applyConfiguration loads and reconciles a new complete snapshot without logging resource values.
 func (i *Infrastructure) applyConfiguration(ctx context.Context, directory string, logger *slog.Logger) error {
 	validator := signalmodel.New(i.store, notification.Validate, nil, i.icons)
+
 	cfg, err := configuration.Load(directory, i.presets, validator.ValidateReceiverInput)
 	if err != nil {
 		return err

@@ -121,3 +121,23 @@ func TestNilRegistry(t *testing.T) {
 		assert.NotContains(t, scrape(t, registry), "private-id")
 	})
 }
+
+func TestPreboundReportKinds(t *testing.T) {
+	t.Parallel()
+
+	r := NewRegistry(true, "test", nil)
+	r.RecordReport(signal.ReportStart)
+	r.RecordReport(signal.ReportHeartbeat)
+	r.RecordReport(signal.ReportProgress)
+	r.RecordReport(signal.ReportPing)
+	r.RecordReport(signal.ReportFailure)
+	r.RecordReport(signal.ReportKind("invalid"))
+
+	output := scrape(t, r)
+	assert.Contains(t, output, `echo_signal_reports_total{kind="start"} 1`)
+	assert.Contains(t, output, `echo_signal_reports_total{kind="heartbeat"} 1`)
+	assert.Contains(t, output, `echo_signal_reports_total{kind="progress"} 1`)
+	assert.Contains(t, output, `echo_signal_reports_total{kind="ping"} 1`)
+	assert.Contains(t, output, `echo_signal_reports_total{kind="fail"} 1`)
+	assert.NotContains(t, output, `kind="invalid"`)
+}

@@ -16,7 +16,14 @@ import (
 )
 
 // NewHTTPConfig constructs only the HTTP services required by the selected roles.
-func NewHTTPConfig(ctx context.Context, cfg cli.Flags, infrastructure *Infrastructure, assets fs.FS, logger *slog.Logger, version string) (server.Config, error) {
+func NewHTTPConfig(
+	ctx context.Context,
+	cfg cli.Flags,
+	infrastructure *Infrastructure,
+	assets fs.FS,
+	logger *slog.Logger,
+	version string,
+) (server.Config, error) {
 	config := newHTTPConfig(cfg, infrastructure, logger)
 	if config.DisableServer && config.DisableIngestion {
 		return config, nil

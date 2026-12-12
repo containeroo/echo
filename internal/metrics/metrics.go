@@ -22,8 +22,8 @@ type Registry struct {
 	httpRequests *prometheus.CounterVec
 	// httpDuration measures application request latency.
 	httpDuration *prometheus.HistogramVec
-	// reports counts accepted success and failure reports.
-	reports *prometheus.CounterVec
+	// reports contains prebound counters for each supported report kind.
+	reports map[signal.ReportKind]prometheus.Counter
 	// notificationAttempts counts completed notification sends.
 	notificationAttempts *prometheus.CounterVec
 	// notificationDuration measures notification send duration.
@@ -56,10 +56,6 @@ func NewRegistry(enabled bool, version string, snapshot func(context.Context) (s
 			Help:    "HTTP request duration by method and matched route.",
 			Buckets: prometheus.DefBuckets,
 		}, []string{"method", "route"}),
-		reports: prometheus.NewCounterVec(prometheus.CounterOpts{
-			Name: "echo_signal_reports_total",
-			Help: "Successfully committed signal reports, including repeated explicit failures.",
-		}, []string{"kind"}),
 		notificationAttempts: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: "echo_notification_attempts_total",
 			Help: "Completed notification sender calls by receiver kind, source, and outcome.",
@@ -91,11 +87,14 @@ func NewRegistry(enabled bool, version string, snapshot func(context.Context) (s
 		ConstLabels: prometheus.Labels{"version": version},
 	})
 	buildInfo.Set(1)
-	r.reports.WithLabelValues(string(signal.ReportStart))
-	r.reports.WithLabelValues(string(signal.ReportHeartbeat))
-	r.reports.WithLabelValues(string(signal.ReportProgress))
-	r.reports.WithLabelValues(string(signal.ReportPing))
-	r.reports.WithLabelValues(string(signal.ReportFailure))
+	reports := prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "echo_signal_reports_total",
+		Help: "Successfully committed signal reports, including repeated explicit failures.",
+	}, []string{"kind"})
+	r.reports = make(map[signal.ReportKind]prometheus.Counter, 5)
+	for _, kind := range []signal.ReportKind{signal.ReportStart, signal.ReportHeartbeat, signal.ReportProgress, signal.ReportPing, signal.ReportFailure} {
+		r.reports[kind] = reports.WithLabelValues(string(kind))
+	}
 
 	r.deliveryOutcomes.WithLabelValues(string(signal.DeliveryDelivered))
 	r.deliveryOutcomes.WithLabelValues(string(signal.DeliveryRetrying))
@@ -104,7 +103,7 @@ func NewRegistry(enabled bool, version string, snapshot func(context.Context) (s
 	r.registry.MustRegister(
 		collectors.NewGoCollector(),
 		collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}),
-		r.httpRequests, r.httpDuration, r.reports,
+		r.httpRequests, r.httpDuration, reports,
 		r.notificationAttempts, r.notificationDuration, r.deliveryOutcomes, r.leaseRecoveries, r.workerLeader, buildInfo,
 	)
 	if snapshot != nil {
@@ -127,8 +126,10 @@ func (r *Registry) Metrics() http.Handler {
 
 // RecordReport counts a successfully committed signal report by its fixed kind.
 func (r *Registry) RecordReport(kind signal.ReportKind) {
-	if !r.isEnabled() || !kind.Valid() {
+	if !r.isEnabled() {
 		return
 	}
-	r.reports.WithLabelValues(string(kind)).Inc()
+	if counter, ok := r.reports[kind]; ok {
+		counter.Inc()
+	}
 }

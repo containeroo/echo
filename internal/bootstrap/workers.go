@@ -15,6 +15,7 @@ import (
 func (i *Infrastructure) StartWorkers(ctx context.Context, roles []cli.Role, logger *slog.Logger) *Workers {
 	workerCtx, cancel := context.WithCancel(ctx)
 	done := make(chan struct{})
+
 	go func() {
 		defer close(done)
 		var workers sync.WaitGroup
@@ -29,6 +30,7 @@ func (i *Infrastructure) StartWorkers(ctx context.Context, roles []cli.Role, log
 		}
 		workers.Wait()
 	}()
+
 	return &Workers{
 		cancel: cancel,
 		done:   done,
@@ -37,7 +39,12 @@ func (i *Infrastructure) StartWorkers(ctx context.Context, roles []cli.Role, log
 
 // runScheduler runs the elected scheduler with deadline instrumentation.
 func (i *Infrastructure) runScheduler(ctx context.Context, logger *slog.Logger) {
-	signal.RunSchedulerWorker(ctx, i.metrics.InstrumentScheduler(i.store), logger.With("worker", "schedule"), i.metrics.SchedulerObserver())
+	signal.RunSchedulerWorker(
+		ctx,
+		i.metrics.InstrumentScheduler(i.store),
+		logger.With("worker", "schedule"),
+		i.metrics.SchedulerObserver(),
+	)
 }
 
 // runDispatcher runs independent delivery workers and reports session readiness.

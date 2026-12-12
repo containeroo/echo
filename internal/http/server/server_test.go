@@ -96,6 +96,8 @@ func TestRoutes(t *testing.T) {
 
 		require.Equal(t, 200, w.Code)
 		require.Empty(t, repo.received)
+		assert.Contains(t, w.Header().Get("Content-Security-Policy"), "script-src 'self'")
+		assert.Equal(t, "same-origin", w.Header().Get("Referrer-Policy"))
 	})
 
 	t.Run("dashboard redirects during setup", func(t *testing.T) {
@@ -120,6 +122,9 @@ func TestRoutes(t *testing.T) {
 		require.Equal(t, "OK\n", w.Body.String())
 		require.Equal(t, "text/plain; charset=utf-8", w.Header().Get("Content-Type"))
 		require.Equal(t, "watchdog", repo.received)
+		assert.Equal(t, "no-referrer", w.Header().Get("Referrer-Policy"))
+		assert.Equal(t, "default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'", w.Header().Get("Content-Security-Policy"))
+		assert.Equal(t, "no-store", w.Header().Get("Cache-Control"))
 	})
 
 	t.Run("GET ping accepts curl default method", func(t *testing.T) {

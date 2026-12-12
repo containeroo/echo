@@ -19,11 +19,14 @@ func newAuthentication(ctx context.Context, cfg cli.Flags, infrastructure *Infra
 	if err != nil {
 		return nil, fmt.Errorf("resolve authentication settings: %w", err)
 	}
+
 	settings.Logger = logger
+
 	identity, err := auth.New(ctx, settings, infrastructure.store)
 	if err != nil {
 		return nil, fmt.Errorf("configure browser authentication: %w", err)
 	}
+
 	return identity, nil
 }
 
@@ -45,6 +48,7 @@ func authenticationConfig(cfg cli.Flags) (auth.Config, error) {
 	}
 
 	cidrs := slices.Clone(cfg.Proxy.TrustedCIDRs)
+
 	overrides := cfg.Proxy.DeploymentOverrides(cfg.Overrides)
 	if overrides.TrustedCIDRs == nil {
 		overrides.TrustedCIDRs = &cidrs

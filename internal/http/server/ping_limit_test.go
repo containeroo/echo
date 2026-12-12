@@ -52,3 +52,9 @@ func TestPingLimiterConcurrency(t *testing.T) {
 	close(release)
 	<-done
 }
+
+func TestPingLimiterDisabled(t *testing.T) {
+	t.Parallel()
+	handler := http.NewServeMux()
+	assert.Same(t, handler, newPingLimiter(0, 0).wrap(handler))
+}

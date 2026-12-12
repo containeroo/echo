@@ -78,7 +78,13 @@ func MoveSignalReceivers(groups group.Repository, signals signal.ReceiverQueries
 }
 
 // moveReceiverChoices checks destination manager access before loading group-owned receiver metadata.
-func moveReceiverChoices(ctx context.Context, groups group.Repository, signals signal.ReceiverQueries, scope group.Scope, destination string) ([]signal.ReceiverMetadata, error) {
+func moveReceiverChoices(
+	ctx context.Context,
+	groups group.Repository,
+	signals signal.ReceiverQueries,
+	scope group.Scope,
+	destination string,
+) ([]signal.ReceiverMetadata, error) {
 	if destination == scope.GroupID {
 		return nil, group.ErrForbidden
 	}

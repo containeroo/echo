@@ -6,7 +6,39 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	httpkitresponse "github.com/containeroo/httpkit/response"
+	"github.com/prometheus/client_golang/prometheus"
 )
+
+// ordinaryPingPattern is the method-independent ServeMux pattern for ordinary pings.
+const ordinaryPingPattern = "/ping/{id}"
+
+// httpMetricHandles holds prebound collectors for one successful HTTP request series.
+type httpMetricHandles struct {
+	// requests counts completed successful requests.
+	requests prometheus.Counter
+	// duration measures elapsed request processing time.
+	duration prometheus.Observer
+}
+
+// observe records a request without resolving vector labels again.
+func (m httpMetricHandles) observe(seconds float64) {
+	m.requests.Inc()
+	m.duration.Observe(seconds)
+}
+
+// bindPingSuccessMetrics resolves the fixed successful ping series before serving traffic.
+func (r *Registry) bindPingSuccessMetrics() map[string]httpMetricHandles {
+	metrics := make(map[string]httpMetricHandles, 2)
+	for _, method := range []string{http.MethodGet, http.MethodPost} {
+		metrics[method] = httpMetricHandles{
+			requests: r.httpRequests.WithLabelValues(method, ordinaryPingPattern, "200"),
+			duration: r.httpDuration.WithLabelValues(method, ordinaryPingPattern),
+		}
+	}
+	return metrics
+}
 
 // InstrumentHTTP records request counts and latency using bounded route labels.
 func (r *Registry) InstrumentHTTP(next http.Handler) http.Handler {
@@ -14,57 +46,45 @@ func (r *Registry) InstrumentHTTP(next http.Handler) http.Handler {
 		return next
 	}
 
+	pingMetrics := r.bindPingSuccessMetrics()
+
 	return http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
 		started := time.Now()
-		response := &statusWriter{ResponseWriter: w}
+		response, ok := w.(*httpkitresponse.RequestWriter)
+		if !ok {
+			response = httpkitresponse.NewRequestWriter(w, request)
+		}
 
 		next.ServeHTTP(response, request)
 
-		status := response.status
+		status := response.Status
 		if status == 0 {
 			status = http.StatusOK
 		}
 
-		// ServeMux versions can report a concrete path for automatic slash redirects.
-		// Never use those paths as metric labels.
-		pattern := request.Pattern
-		if status == http.StatusTemporaryRedirect {
-			pattern = ""
+		if status == http.StatusOK && request.Pattern == ordinaryPingPattern {
+			if handles, ok := pingMetrics[request.Method]; ok {
+				handles.observe(time.Since(started).Seconds())
+				return
+			}
 		}
 
-		method, route := requestLabels(request.Method, pattern)
-		r.httpRequests.WithLabelValues(method, route, strconv.Itoa(status)).Inc()
-		r.httpDuration.WithLabelValues(method, route).Observe(time.Since(started).Seconds())
+		r.recordHTTP(request, status, started)
 	})
 }
 
-// statusWriter captures the response code and preserves ResponseController support.
-type statusWriter struct {
-	// ResponseWriter forwards response operations to the underlying transport.
-	http.ResponseWriter
-	// status records the first final HTTP status code.
-	status int
-}
-
-// Unwrap returns the underlying writer to http.ResponseController.
-func (w *statusWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
-
-// WriteHeader records the final status, including a protocol switch that ends HTTP handling.
-func (w *statusWriter) WriteHeader(status int) {
-	if w.status == 0 && (status >= http.StatusOK || status == http.StatusSwitchingProtocols) {
-		w.status = status
+// recordHTTP resolves labels for errors and routes outside the ordinary successful ping path.
+func (r *Registry) recordHTTP(request *http.Request, status int, started time.Time) {
+	// ServeMux versions can report a concrete path for automatic slash redirects.
+	// Never use those paths as metric labels.
+	pattern := request.Pattern
+	if status == http.StatusTemporaryRedirect {
+		pattern = ""
 	}
 
-	w.ResponseWriter.WriteHeader(status)
-}
-
-// Write records the implicit HTTP 200 status when writing the body.
-func (w *statusWriter) Write(data []byte) (int, error) {
-	if w.status == 0 {
-		w.WriteHeader(http.StatusOK)
-	}
-
-	return w.ResponseWriter.Write(data)
+	method, route := requestLabels(request.Method, pattern)
+	r.httpRequests.WithLabelValues(method, route, strconv.Itoa(status)).Inc()
+	r.httpDuration.WithLabelValues(method, route).Observe(time.Since(started).Seconds())
 }
 
 // requestLabels returns bounded labels and never uses a raw request path.

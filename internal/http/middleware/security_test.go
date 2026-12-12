@@ -93,3 +93,33 @@ func TestSecurityHeaders(t *testing.T) {
 	assert.Equal(t, "no-store", w.Header().Get("Cache-Control"))
 	assert.Contains(t, w.Header().Get("Content-Security-Policy"), "frame-ancestors 'none'")
 }
+
+func TestMachineSecurityHeaders(t *testing.T) {
+	t.Parallel()
+
+	handler := SecurityHeaders()(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNotFound)
+	}))
+
+	t.Run("ping responses prohibit browser resources and referrer disclosure", func(t *testing.T) {
+		t.Parallel()
+
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/ping/private-id", nil))
+		assert.Equal(t, http.StatusNotFound, w.Code)
+		assert.Equal(t, "default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'", w.Header().Get("Content-Security-Policy"))
+		assert.Equal(t, "no-referrer", w.Header().Get("Referrer-Policy"))
+		assert.Equal(t, "no-store", w.Header().Get("Cache-Control"))
+		assert.Equal(t, "nosniff", w.Header().Get("X-Content-Type-Options"))
+		assert.Equal(t, "DENY", w.Header().Get("X-Frame-Options"))
+	})
+
+	t.Run("similar browser paths keep the browser policy", func(t *testing.T) {
+		t.Parallel()
+
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/ping-settings", nil))
+		assert.Contains(t, w.Header().Get("Content-Security-Policy"), "script-src 'self'")
+		assert.Equal(t, "same-origin", w.Header().Get("Referrer-Policy"))
+	})
+}
