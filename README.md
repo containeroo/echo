@@ -23,6 +23,10 @@ Echo succeeds [Heartbeats](https://github.com/containeroo/heartbeats) with durab
 - PostgreSQL persistence, high availability and Prometheus metrics.
 - Declarative group, secret, receiver and signal configuration from a YAML directory.
 
+## Capabilities
+
+In a local benchmark, Echo processed approximately **8,300 pings per second** with one million healthy signals and 32 concurrent clients. The three-minute run used PostgreSQL 19 with tuned WAL settings on macOS ARM64. Results depend on hardware, database settings and workload; they are not a production capacity guarantee. See the [benchmark documentation](docs/content/reference/development.md#ping-throughput-benchmark) for details and instructions.
+
 ## Getting started
 
 Run the published Docker image with an existing PostgreSQL database. For a complete stack including PostgreSQL, see the [Docker Compose example](deploy/docker-compose.yaml). For Kubernetes, see [deployment manifests](deploy/kubernetes/).
