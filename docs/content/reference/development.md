@@ -117,7 +117,8 @@ To isolate contention between the scheduler and an in-flight ping, run `go test 
 | `BENCH_WAL_COMPRESSION`    | Empty (server default) | `off`, `on`, `pglz`, `lz4` or `zstd` (if supported by the image)     |
 | `BENCH_MAX_WAL_SIZE`       | Empty (server default) | PostgreSQL `max_wal_size`, e.g. `4GB`                                |
 | `BENCH_CHECKPOINT_TIMEOUT` | Empty (server default) | PostgreSQL `checkpoint_timeout`, e.g. `15min`                        |
-| `BENCH_OUTPUT`             | Empty                  | Optional JSON result file (written only after verification succeeds) |
+| `BENCH_RESULTS_DIR`        | `test/benchmark/results` | Directory for local JSON reports                                   |
+| `BENCH_OUTPUT`             | Generated unique name  | JSON report filename (written only after verification succeeds)      |
 
 The Go load generator uses the same Tinyflags and AppKit flag setup as Echo. Run `go run ./test/benchmark/cmd/benchmark --help` to inspect its standalone options. The Makefile and `test/benchmark/run.sh` supply the required URLs and seeded IDs automatically. The comparison command is available at `go run ./test/benchmark/cmd/compare --help`. Both commands share the verified report schema, while measurement and comparison are separate packages.
 
@@ -133,6 +134,8 @@ make benchmark-ping BENCH_SIGNALS=100000 BENCH_CONCURRENCY=32 BENCH_DURATION=60s
 make benchmark-ping BENCH_SIGNALS=100000 BENCH_CONCURRENCY=32 BENCH_DURATION=60s BENCH_OUTPUT=optimized.json
 make benchmark-compare BASELINE=baseline.json CANDIDATE=optimized.json
 ```
+
+Each successful run saves a JSON report in `test/benchmark/results/` by default, using a unique filename unless `BENCH_OUTPUT` names one. The comparison target looks for both filenames in the same directory. Set `BENCH_RESULTS_DIR` on benchmark and comparison commands to use another directory. Reports are ignored by Git. A successful run using an existing `BENCH_OUTPUT` replaces that report.
 
 The JSON report includes the source revision (with a dirty marker), workload, committed counts, measured throughput, millisecond latency buckets, storage/WAL growth, sampled Docker usage and available counter deltas. The comparison rejects different workload settings, unverified reports and unsupported schema versions. It does not establish identical hardware, Docker resource limits or PostgreSQL image digests; keep these constant yourself. Compare repeated runs instead of relying on one noisy measurement. A failed benchmark does not overwrite an existing output file; use a new filename or remove the old result before rerunning. Do not compare the new measured-only storage figures directly with older warmup-inclusive figures.
 

@@ -226,6 +226,7 @@ BENCH_POSTGRES_IMAGE ?= postgres:19
 BENCH_WAL_COMPRESSION ?=
 BENCH_MAX_WAL_SIZE ?=
 BENCH_CHECKPOINT_TIMEOUT ?=
+BENCH_RESULTS_DIR ?= test/benchmark/results
 BENCH_OUTPUT ?=
 BENCH_OUTAGE_SIGNALS ?= 10000
 BENCH_EXPECTED_BATCH_SIZE ?= 0
@@ -251,6 +252,7 @@ benchmark-ping benchmark-scheduler:
 		BENCH_WAL_COMPRESSION="$(BENCH_WAL_COMPRESSION)" \
 		BENCH_MAX_WAL_SIZE="$(BENCH_MAX_WAL_SIZE)" \
 		BENCH_CHECKPOINT_TIMEOUT="$(BENCH_CHECKPOINT_TIMEOUT)" \
+		BENCH_RESULTS_DIR="$(BENCH_RESULTS_DIR)" \
 		BENCH_OUTPUT="$(BENCH_OUTPUT)" \
 		BENCH_OUTAGE_SIGNALS="$(BENCH_OUTAGE)" \
 		BENCH_EXPECTED_BATCH_SIZE="$(BENCH_EXPECTED_BATCH_SIZE)" \
@@ -258,7 +260,7 @@ benchmark-ping benchmark-scheduler:
 
 .PHONY: benchmark-compare
 benchmark-compare: ## Compare two verified benchmark JSON reports.
-	go run ./test/benchmark/cmd/compare --baseline "$(BASELINE)" --candidate "$(CANDIDATE)"
+	go run ./test/benchmark/cmd/compare --baseline "$(BENCH_RESULTS_DIR)/$(BASELINE)" --candidate "$(BENCH_RESULTS_DIR)/$(CANDIDATE)"
 
 ##@ Assets
 

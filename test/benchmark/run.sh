@@ -39,8 +39,14 @@ validate_config() {
 
 validate_config
 
+results_dir=${BENCH_RESULTS_DIR:-test/benchmark/results}
+case "${BENCH_OUTPUT:-}" in
+  .|..|*/*) printf 'BENCH_OUTPUT must be a filename within %s\n' "$results_dir" >&2; exit 2 ;;
+esac
+mkdir -p "$results_dir"
 workdir=$(mktemp -d "${TMPDIR:-/tmp}/echo-benchmark.XXXXXXXX")
 name=${workdir##*/}
+output=${BENCH_OUTPUT:-$name.json}
 postgres="$name-postgres"
 apps=""
 image="echo-benchmark:$name"
@@ -210,17 +216,13 @@ run_benchmark() {
     revision="$revision-dirty"
   fi
   printf 'Echo: %s | Management: %s\n' "$bases" "$metrics_urls"
-  set --
-  if [ -n "${BENCH_OUTPUT:-}" ]; then
-    set -- --output "$BENCH_OUTPUT"
-  fi
   "$workdir/load" --url "$bases" --metrics-url "$metrics_urls" --ids "$workdir/ids" \
     --concurrency "$concurrency" --duration "$duration" --warmup "$warmup" \
     --echo-container "$containers" \
     --postgres-container "$postgres" --postgres-image "$postgres_image" \
     --database-connections "$db_connections" \
     --outage-signals "$outage_signals" --expected-batch-size "$expected_batch_size" \
-    --revision "$revision" "$@"
+    --revision "$revision" --output "$results_dir/$output"
 }
 
 build_images
