@@ -24,6 +24,7 @@ on:
       - "test/playwright/**"
       - "test/reliability.sh"
       - "test/benchmark/**"
+      - "test/integration/**"
       - "test/hookglass.yaml"
       - "Dockerfile"
       - ".github/workflows/tests.yml"

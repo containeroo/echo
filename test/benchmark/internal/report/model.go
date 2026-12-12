@@ -34,6 +34,12 @@ type Report struct {
 	SchemaVersion int `json:"schema_version"`
 	// Revision identifies the checked-out Echo source revision, if available.
 	Revision string `json:"revision"`
+	// Topology identifies the deployment layout when reported by the fixture.
+	Topology string `json:"topology,omitempty"`
+	// ProcessCount, CPUsPerProcess and MemoryPerProcess describe the application resource budget.
+	ProcessCount     int    `json:"process_count,omitempty"`
+	CPUsPerProcess   string `json:"cpus_per_process,omitempty"`
+	MemoryPerProcess string `json:"memory_per_process,omitempty"`
 	// Workload records comparable settings.
 	Workload Workload `json:"workload"`
 	// ElapsedSeconds includes the final request drain.

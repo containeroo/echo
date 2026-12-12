@@ -25,7 +25,7 @@ flowchart TB
 
         Management[Management listener :8081] --> Probes[Health, readiness and optional metrics]
 
-        subgraph Worker[Elected background worker]
+        subgraph Worker[Background components]
             Scheduler[Schedule monitoring]
             Delivery[Notification worker pool]
             Maintenance[Maintenance]
@@ -37,7 +37,8 @@ flowchart TB
 
     DB -.->|LISTEN / NOTIFY| Scheduler
     DB -.->|LISTEN / NOTIFY| Delivery
-    DB -.->|Advisory lock| Worker
+    DB -.->|Scheduler advisory lock| Scheduler
+    DB -.->|Maintenance advisory lock| Maintenance
     Scheduler -->|State transitions| DB
     Delivery <-->|Queue and delivery results| DB
     Maintenance -->|Prune and vacuum| DB
@@ -49,7 +50,7 @@ flowchart TB
 
 The application listener uses a single `http.ServeMux` for browser, API and ping routes. Protected browser routes select a precomposed access policy (authenticated, administrator, group-scoped, global, or all groups) that always authenticates before authorization and scope resolution. JSON API routes compose their own bearer/session authentication with group read, group write, or instance authorization; they do not reuse browser access policies. Browser routes also refresh setup state and enforce same-origin writes. HTTP instrumentation reads the matched route pattern from the request rather than resolving the route a second time.
 
-Ping routes use their own signal credential rather than a browser or API principal. The management listener is separate and has no application route prefix. The diagram shows one replica; all replicas serve HTTP requests, but only the replica holding the PostgreSQL worker advisory lock runs the background workers. The ports shown are defaults.
+Ping routes use their own signal credential rather than a browser or API principal. The management listener is separate and has no application route prefix. The diagram shows one all-in-one replica. The scheduler is elected; dispatchers can run on multiple replicas and maintenance uses its own lock. The ports shown are defaults.
 
 ## Packages
 
@@ -96,9 +97,9 @@ flowchart TB
     G -->|Cancellation| H
 ```
 
-Schedule deadlines are considered for signals not already alerting; runtime deadlines are considered for every unfinished run with a limit. When there is no pending deadline the timer case is disabled. PostgreSQL maintains a generated schedule deadline from the existing cadence and grace period. A partial index covers eligible unpaused, non-alerting signals. Overdue selection uses separate indexed branches for schedule, hard execution, warning and timed-pause deadlines, deduplicates signal IDs and locks them in ID order. The next-deadline query takes the earliest eligible entry from each branch; the scheduler and lag metric share this query. Signal and execution triggers notify the scheduler when a row introduces an eligible deadline or moves its earliest deadline earlier. Postponed, unchanged and removed deadlines do not notify: the existing timer can fire early and reread durable state safely. Resumption always notifies because it can expose suspended execution deadlines. Execution triggers compare running deadlines without querying the parent signal, so an earlier deadline on a paused run may conservatively notify. The leader subscribes before reading deadlines and coalesces committed notifications. A worker callback that returns also wakes the leadership listener, allowing it to release the advisory lock without waiting for another notification. A storage error triggers a short backoff before another cycle. Pings and deadline processing use the same signal row lock, so an overdue completion cannot overwrite an already expired execution. Each scheduler transaction locks at most 100 distinct signals. Candidate searches take bounded batches from each deadline type and deduplicate them before locking in ID order. A signal may have multiple due executions, which are processed together under its lock. After each commit the scheduler reads the next deadline; if work is still overdue its timer fires immediately, without relying on another notification.
+Schedule deadlines are considered for signals not already alerting; runtime deadlines are considered for every unfinished run with a limit. A periodic fallback check runs every 30 seconds even when no deadline is pending. PostgreSQL maintains a generated schedule deadline from the existing cadence and grace period. A partial index covers eligible unpaused, non-alerting signals. Overdue selection uses separate indexed branches for schedule, hard execution, warning and timed-pause deadlines, deduplicates signal IDs and locks them in ID order. The next-deadline query takes the earliest eligible entry from each branch; the scheduler and lag metric share this query. Signal and execution triggers notify the scheduler when a row introduces an eligible deadline or moves its earliest deadline earlier. Postponed, unchanged and removed deadlines do not notify: the existing timer can fire early and reread durable state safely. Resumption always notifies because it can expose suspended execution deadlines. Execution triggers compare running deadlines without querying the parent signal, so an earlier deadline on a paused run may conservatively notify. The leader subscribes before reading deadlines and coalesces committed notifications. A worker callback that returns also wakes the leadership listener, allowing it to release the advisory lock without waiting for another notification. A storage error triggers a short backoff before another cycle. Pings and deadline processing use the same signal row lock, so an overdue completion cannot overwrite an already expired execution. Each scheduler transaction locks at most 100 distinct signals. Candidate searches take bounded batches from each deadline type and deduplicate them before locking in ID order. A signal may have multiple due executions, which are processed together under its lock. After each commit the scheduler reads the next deadline; if work is still overdue its timer fires immediately, without relying on another notification.
 
-The elected worker wakes on PostgreSQL notifications or deadlines. The configurable delivery pool fans out notifications to independent loops; persistent leases serialize unfinished events per signal/receiver pair. The signal worker orchestrates claim, send and acknowledgement. PostgreSQL owns the claim transaction, credential resolution and token-fenced completion. Network sends run outside database transactions. Failed notifications are recorded and retried according to the configured budget; storage errors trigger worker error backoff. Expired leases are recoverable without polling.
+Each dispatcher wakes on PostgreSQL notifications or deadlines, with a 30-second fallback check. The configurable delivery pool fans out notifications to independent loops; persistent leases serialize unfinished events per signal/receiver pair. The signal worker orchestrates claim, send and acknowledgement. PostgreSQL owns the claim transaction, credential resolution and token-fenced completion. Network sends run outside database transactions. Failed notifications are recorded and retried according to the configured budget; storage errors trigger worker error backoff. Expired leases are recoverable by any dispatcher.
 
 ### Notification delivery and retries
 

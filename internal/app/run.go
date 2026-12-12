@@ -7,17 +7,15 @@ import (
 	"io"
 	"io/fs"
 
-	appkithttpserver "github.com/containeroo/appkit/httpserver"
 	appkitlogging "github.com/containeroo/appkit/logging"
 	"github.com/containeroo/httpkit/grace"
 	"github.com/containeroo/tinyflags"
 
 	"github.com/containeroo/echo/internal/bootstrap"
 	"github.com/containeroo/echo/internal/cli"
-	httpserver "github.com/containeroo/echo/internal/http/server"
 )
 
-// Run parses flags, initializes the application, and serves both listeners.
+// Run parses flags, initializes the application, and serves the selected components.
 func Run(ctx context.Context, args []string, assets fs.FS, version string, stdout, stderr io.Writer) error {
 	flags, err := cli.Parse(args, version)
 	if err != nil {
@@ -57,46 +55,20 @@ func Run(ctx context.Context, args []string, assets fs.FS, version string, stdou
 	}
 	defer infrastructure.Close()
 
-	configurationWorker, err := infrastructure.StartConfiguration(ctx, flags.ConfigDirectory, logger.With("component", "configuration"))
+	serverConfig, configurationWorker, err := bootstrap.PrepareHTTP(ctx, flags, infrastructure, assets, logger, version)
 	if err != nil {
-		setupLogger.Error("initialize resource configuration",
-			"event", "configuration_init_failed",
+		setupLogger.Error("initialize HTTP",
+			"event", "http_setup_failed",
 			"error", err,
 		)
 		return err
 	}
 	defer configurationWorker.Close()
 
-	application, err := bootstrap.NewApplication(ctx, flags, infrastructure, logger)
-	if err != nil {
-		setupLogger.Error("initialize application",
-			"event", "application_init_failed",
-			"error", err,
-		)
-		return err
-	}
-
-	serverConfig, err := bootstrap.NewHTTPConfig(assets, flags, infrastructure, application, logger, version)
-	if err != nil {
-		setupLogger.Error("configure HTTP adapter",
-			"event", "http_setup_failed",
-			"error", err,
-		)
-		return err
-	}
-	handlers := httpserver.New(serverConfig)
-
-	workers := infrastructure.RunWorker(ctx, logger)
+	workers := infrastructure.RunComponents(ctx, flags.Roles, logger)
 	defer workers.Close()
 
-	if err := appkithttpserver.Run(
-		ctx,
-		flags.Server.ListenAddress,
-		flags.Server.ManagementListenAddress,
-		handlers,
-		logger.With("server", "application"),
-		logger.With("server", "management"),
-	); err != nil {
+	if err := bootstrap.RunHTTP(ctx, flags.Server, serverConfig, logger); err != nil {
 		setupLogger.Error("run server error",
 			"event", "server_run_failed",
 			"error", err,

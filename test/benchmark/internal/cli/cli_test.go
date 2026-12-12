@@ -96,6 +96,24 @@ func benchmarkArgs() []string {
 
 func TestReplicaFlags(t *testing.T) {
 	t.Parallel()
+	t.Run("parses non-ingestion observers", func(t *testing.T) {
+		t.Parallel()
+		args := append(benchmarkArgs(), "--observer-metrics-url=http://worker/metrics", "--topology=split", "--process-count=2")
+		config, err := Parse(args, "dev")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(config.Observers) != 1 || config.Observers[0].MetricsURL != "http://worker/metrics" || config.Topology != "split" || config.ProcessCount != 2 {
+			t.Fatalf("unexpected observer settings: %+v", config)
+		}
+	})
+	t.Run("rejects unmatched observer containers", func(t *testing.T) {
+		t.Parallel()
+		args := append(benchmarkArgs(), "--observer-containers=worker")
+		if _, err := Parse(args, "dev"); err == nil {
+			t.Fatal("expected unmatched observer error")
+		}
+	})
 	t.Run("preserves matched listener order", func(t *testing.T) {
 		t.Parallel()
 		args := []string{

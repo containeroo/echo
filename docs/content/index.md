@@ -11,7 +11,7 @@ Echo is a self-hosted dead man's switch for scheduled jobs, scripts, backups and
 3. Send a ping after a successful job, or append `/fail` to report a failure immediately.
 4. Echo records transitions and notifies the configured receivers.
 
-Echo uses PostgreSQL for durable schedules, history, notification delivery and authentication. Multiple replicas share the database; one elected worker handles monitoring and deliveries.
+Echo uses PostgreSQL for durable schedules, history, notification delivery and authentication. Multiple replicas share the database; one elected scheduler handles monitoring, and dispatchers share notification delivery.
 
 ## Features
 

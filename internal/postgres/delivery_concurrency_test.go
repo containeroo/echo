@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -17,6 +18,55 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+func TestIndependentDispatchers(t *testing.T) {
+	t.Parallel()
+	s := testStore(t)
+	ctx, cancel := context.WithTimeout(scoped(t, "admin", createGroup(t, s, "Independent dispatchers")), 10*time.Second)
+	defer cancel()
+	slow := createReceiver(t, s, ctx, signal.Receiver{Name: "Slow", Kind: signal.ReceiverWebhook})
+	fast := createReceiver(t, s, ctx, signal.Receiver{Name: "Fast", Kind: signal.ReceiverWebhook})
+	first := createSignal(t, s, ctx, signal.Record{Title: "First", ExpectedEvery: time.Hour, Receivers: []string{slow.ID}})
+	second := createSignal(t, s, ctx, signal.Record{Title: "Second", ExpectedEvery: time.Hour, Receivers: []string{fast.ID}})
+	require.NoError(t, s.Fail(ctx, first.ID, ""))
+	slowStarted, fastStarted, release := make(chan struct{}), make(chan struct{}), make(chan struct{})
+	var once sync.Once
+	defer once.Do(func() { close(release) })
+	send := func(ctx context.Context, receiver signal.Receiver, _ signal.Event) error {
+		if receiver.ID == slow.ID {
+			close(slowStarted)
+			select {
+			case <-release:
+			case <-ctx.Done():
+				return ctx.Err()
+			}
+		} else {
+			close(fastStarted)
+		}
+		return nil
+	}
+	done := make(chan struct{}, 2)
+	start := func() {
+		go func() { signal.RunDispatcher(ctx, s, s, send, slog.Default(), 1); done <- struct{}{} }()
+	}
+	start()
+	select {
+	case <-slowStarted:
+	case <-ctx.Done():
+		t.Fatal("first dispatcher did not start slow delivery")
+	}
+	require.NoError(t, s.Fail(ctx, second.ID, ""))
+	start()
+	select {
+	case <-fastStarted:
+	case <-ctx.Done():
+		t.Fatal("second dispatcher did not start independent delivery")
+	}
+	once.Do(func() { close(release) })
+	cancel()
+	<-done
+	<-done
+}
 
 func TestConcurrentDeliveries(t *testing.T) {
 	t.Parallel()

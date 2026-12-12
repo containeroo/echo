@@ -47,6 +47,10 @@ type Config struct {
 	PingRateLimit int
 	// PingConcurrency bounds concurrent ping requests for this instance; zero disables it.
 	PingConcurrency int
+	// DisableServer omits browser and REST API routes.
+	DisableServer bool
+	// DisableIngestion omits ping and execution report routes.
+	DisableIngestion bool
 
 	// Authentication boundary.
 	// Identity handles Appkit local, OIDC, or trusted-proxy authentication.

@@ -92,6 +92,27 @@ func TestOutageReport(t *testing.T) {
 	}
 }
 
+func TestTopologyBudgetComparison(t *testing.T) {
+	t.Parallel()
+	baseline := verifiedFixture(100)
+	baseline.Topology, baseline.ProcessCount = "combined", 3
+	baseline.CPUsPerProcess, baseline.MemoryPerProcess = "1", "512m"
+	candidate := baseline
+	candidate.Topology = "split"
+	var output bytes.Buffer
+	if err := Compare(&output, baseline, candidate); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(output.String(), "Layouts: combined") || strings.Contains(output.String(), "Resource budgets differ") {
+		t.Fatal(output.String())
+	}
+	output.Reset()
+	candidate.CPUsPerProcess = "2"
+	if err := Compare(&output, baseline, candidate); err != nil || !strings.Contains(output.String(), "Resource budgets differ") {
+		t.Fatalf("expected resource warning: %s, %v", output.String(), err)
+	}
+}
+
 func TestPostgresReportComparison(t *testing.T) {
 	t.Parallel()
 	baseline := verifiedFixture(100)

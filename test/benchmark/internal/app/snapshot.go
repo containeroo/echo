@@ -14,6 +14,8 @@ import (
 type measurementSnapshot struct {
 	// metrics holds process-local counter values.
 	metrics []map[string]float64
+	// observers holds non-ingestion process counters in configured order.
+	observers []map[string]float64
 	// runs counts persisted successful executions in the isolated database.
 	runs int64
 	// storage holds the absolute database allocation and WAL position when Docker is enabled.
@@ -31,6 +33,13 @@ func takeSnapshot(ctx context.Context, client *http.Client, config benchconfig.C
 			return measurementSnapshot{}, err
 		}
 		snapshot.metrics = append(snapshot.metrics, values)
+	}
+	for _, observer := range config.Observers {
+		values, err := metrics.Scrape(ctx, client, observer.MetricsURL)
+		if err != nil {
+			return measurementSnapshot{}, err
+		}
+		snapshot.observers = append(snapshot.observers, values)
 	}
 	if config.Database.Container != "" {
 		var err error

@@ -3,6 +3,7 @@ package cli
 
 import (
 	"errors"
+	"slices"
 	"strings"
 
 	appkitconfig "github.com/containeroo/appkit/config"
@@ -33,6 +34,10 @@ func Parse(args []string, version string) (config benchconfig.Config, err error)
 	tf.Validate(func() error {
 		var err error
 		config.Replicas, err = endpoints.replicas()
+		if err != nil {
+			return err
+		}
+		config.Observers, err = endpoints.observers()
 		if err != nil {
 			return err
 		}
@@ -108,6 +113,12 @@ func registerDiagnosticsFlags(tf *tinyflags.FlagSet, config *benchconfig.Config,
 	).Section(sectionDiagnostics)
 	tf.StringVar(&config.Database.Image, "postgres-image", "", "PostgreSQL image (metadata)").Section(sectionDiagnostics)
 	tf.StringVar(&config.Revision, "revision", "", "Echo source revision (metadata)").Section(sectionDiagnostics)
+	tf.StringVar(&config.Topology, "topology", "", "Deployment layout (metadata)").Section(sectionDiagnostics)
+	tf.IntVar(&config.ProcessCount, "process-count", 0, "Total Echo processes (metadata)").Section(sectionDiagnostics)
+	tf.StringVar(&config.CPUsPerProcess, "cpus-per-process", "", "Docker CPU limit per Echo process (metadata)").Section(sectionDiagnostics)
+	tf.StringVar(&config.MemoryPerProcess, "memory-per-process", "", "Docker memory limit per Echo process (metadata)").Section(sectionDiagnostics)
+	tf.StringVar(&endpoints.observerMetrics, "observer-metrics-url", "", "Comma-separated metrics URLs for non-ingestion processes").Section(sectionDiagnostics)
+	tf.StringVar(&endpoints.observerContainers, "observer-containers", "", "Matching Docker containers for non-ingestion processes").Section(sectionDiagnostics)
 }
 
 // connectionFlags holds the external comma-separated input until parsing finishes.
@@ -118,6 +129,31 @@ type connectionFlags struct {
 	metricsURLs string
 	// containers lists optional corresponding Docker container names.
 	containers string
+	// observerMetrics and observerContainers identify non-ingestion processes.
+	observerMetrics, observerContainers string
+}
+
+// observers converts optional non-ingestion diagnostic endpoints into matched records.
+func (f connectionFlags) observers() ([]benchconfig.Observer, error) {
+	if f.observerMetrics == "" {
+		if f.observerContainers != "" {
+			return nil, errors.New("observer containers require matching metrics endpoints")
+		}
+		return nil, nil
+	}
+	metrics := strings.Split(f.observerMetrics, ",")
+	containers := make([]string, len(metrics))
+	if f.observerContainers != "" {
+		containers = strings.Split(f.observerContainers, ",")
+		if len(containers) != len(metrics) {
+			return nil, errors.New("observer containers require matching metrics endpoints")
+		}
+	}
+	observers := make([]benchconfig.Observer, len(metrics))
+	for i := range metrics {
+		observers[i] = benchconfig.Observer{MetricsURL: metrics[i], Container: containers[i]}
+	}
+	return observers, nil
 }
 
 // replicas converts positional CLI lists into matched replica configurations once.
@@ -127,10 +163,8 @@ func (f connectionFlags) replicas() ([]benchconfig.Replica, error) {
 	containers := make([]string, len(urls))
 	if f.containers != "" {
 		containers = strings.Split(f.containers, ",")
-		for _, container := range containers {
-			if container == "" {
-				return nil, errors.New("replica endpoints must be distinct and nonempty")
-			}
+		if slices.Contains(containers, "") {
+			return nil, errors.New("replica endpoints must be distinct and nonempty")
 		}
 	}
 	if len(urls) != len(metrics) || len(urls) != len(containers) {

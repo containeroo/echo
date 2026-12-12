@@ -1,0 +1,29 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: echo-server
+  namespace: echo
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: echo
+    app.kubernetes.io/component: server
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: echo-ingestion
+  namespace: echo
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: echo
+    app.kubernetes.io/component: ingestion
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

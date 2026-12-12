@@ -49,4 +49,4 @@ if [ "${1:-}" = "--coverage" ]; then
   exit
 fi
 
-go test -race -count=1 -parallel=4 -timeout=5m ./internal/signal ./internal/postgres ./internal/notification
+go test -race -count=1 -parallel=4 -timeout=5m ./test/integration/... ./internal/signal ./internal/postgres ./internal/notification

@@ -32,6 +32,9 @@ func verifiedReport(
 	if err != nil {
 		return benchreport.Report{}, err
 	}
+	if err := mergeObserverCounters(before.observers, after.observers, counters, config.Database.Container != ""); err != nil {
+		return benchreport.Report{}, err
+	}
 	if config.Database.Container != "" && after.runs-before.runs != committed {
 		return benchreport.Report{}, fmt.Errorf(
 			"database recorded %d successful runs for %d acknowledgements",
@@ -55,6 +58,29 @@ func verifiedReport(
 		}
 	}
 	return report, nil
+}
+
+// mergeObserverCounters adds non-ingestion diagnostics without treating them as acknowledged pings.
+func mergeObserverCounters(before, after []map[string]float64, counters map[string]float64, diagnostics bool) error {
+	for i, first := range before {
+		last := after[i]
+		if last[metrics.ReportCounter] != first[metrics.ReportCounter] {
+			return fmt.Errorf("observer %d unexpectedly committed ping reports", i+1)
+		}
+		deltas, err := metrics.Deltas(first, last)
+		if err != nil {
+			return err
+		}
+		if diagnostics {
+			if err := metrics.RequireDiagnostics(deltas); err != nil {
+				return err
+			}
+		}
+		for key, delta := range deltas {
+			counters[key] += delta
+		}
+	}
+	return nil
 }
 
 // verifyReplicaCounters checks each listener independently before combining diagnostic deltas.
@@ -108,6 +134,10 @@ func newReport(
 		SchemaVersion:           benchreport.SchemaVersion,
 		ReplicaAcknowledgements: measured.Replicas,
 		Revision:                config.Revision,
+		Topology:                config.Topology,
+		ProcessCount:            config.ProcessCount,
+		CPUsPerProcess:          config.CPUsPerProcess,
+		MemoryPerProcess:        config.MemoryPerProcess,
 		Workload: benchreport.Workload{
 			Signals:             signals,
 			OutageSignals:       config.Outage.Signals,

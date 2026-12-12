@@ -25,6 +25,10 @@ const (
 	deliveryContentionDelay = 100 * time.Millisecond
 	// workerErrorRetryDelay sets the delay after a failed worker cycle.
 	workerErrorRetryDelay = 5 * time.Second
+	// deliveryFallbackInterval bounds delays if a queue notification is missed.
+	deliveryFallbackInterval = 30 * time.Second
+	// schedulerFallbackInterval bounds delays if a scheduler wake-up is missed.
+	schedulerFallbackInterval = 30 * time.Second
 )
 
 // DeliveryResult describes a committed delivery attempt, including a scheduled retry.
@@ -61,6 +65,44 @@ type Queue interface {
 	DeliveryQueue
 }
 
+// DeliverySubscriber starts an independent dispatcher wake-up session.
+type DeliverySubscriber interface {
+	// WithDeliveryNotifications subscribes before starting the dispatcher callback.
+	WithDeliveryNotifications(context.Context, func(context.Context, <-chan struct{})) error
+}
+
+// RunSchedulerWorker elects one scheduler and rereads durable deadlines after each election.
+func RunSchedulerWorker(ctx context.Context, q Queue, logger *slog.Logger, observer SchedulerObserver) {
+	for ctx.Err() == nil {
+		err := q.WithWorkerLeadership(ctx, func(leader context.Context, schedule, _ <-chan struct{}) {
+			runScheduler(leader, q, logger, schedule, observer)
+		})
+		if ctx.Err() != nil {
+			return
+		}
+		if err != nil {
+			logger.Error("scheduler leadership session failed", "event", "scheduler_leadership_failed", "error_kind", security.ErrorKind(err))
+		}
+		waitUntil(ctx, nil, time.Now().Add(leaderRetryDelay+rand.N(leaderRetryJitter)))
+	}
+}
+
+// RunDispatcher reconnects its notification session and drains durable delivery work independently.
+func RunDispatcher(ctx context.Context, subscriber DeliverySubscriber, q Queue, send func(context.Context, Receiver, Event) error, logger *slog.Logger, workers int) {
+	for ctx.Err() == nil {
+		err := subscriber.WithDeliveryNotifications(ctx, func(session context.Context, wake <-chan struct{}) {
+			runDeliveryWorkers(session, q, send, logger, wake, workers)
+		})
+		if ctx.Err() != nil {
+			return
+		}
+		if err != nil {
+			logger.Error("dispatcher session failed", "event", "dispatcher_session_failed", "error_kind", security.ErrorKind(err))
+		}
+		waitUntil(ctx, nil, time.Now().Add(leaderRetryDelay+rand.N(leaderRetryJitter)))
+	}
+}
+
 // RunWorkers competes for leadership until shutdown and resumes durable work after each election.
 func RunWorkers(ctx context.Context, q Queue, send func(context.Context, Receiver, Event) error, logger *slog.Logger, deliveryWorkers int, observer SchedulerObserver) {
 	for ctx.Err() == nil {
@@ -85,6 +127,11 @@ func RunWorkers(ctx context.Context, q Queue, send func(context.Context, Receive
 
 // runScheduled drains ready work before waiting for a committed change or the earliest deadline.
 func runScheduled(ctx context.Context, wake <-chan struct{}, logger *slog.Logger, cycle func() (time.Time, error), onWake func(SchedulerWake)) {
+	runScheduledWithFallback(ctx, wake, logger, cycle, onWake, 0)
+}
+
+// runScheduledWithFallback optionally rereads durable work after a bounded idle period.
+func runScheduledWithFallback(ctx context.Context, wake <-chan struct{}, logger *slog.Logger, cycle func() (time.Time, error), onWake func(SchedulerWake), fallback time.Duration) {
 	for ctx.Err() == nil {
 		deadline, err := cycle()
 		if ctx.Err() != nil {
@@ -102,7 +149,7 @@ func runScheduled(ctx context.Context, wake <-chan struct{}, logger *slog.Logger
 			}
 			continue
 		}
-		reason := waitUntil(ctx, wake, deadline)
+		reason := waitUntilWithFallback(ctx, wake, deadline, fallback)
 		if reason != WakeCanceled && onWake != nil {
 			onWake(reason)
 		}
@@ -111,11 +158,22 @@ func runScheduled(ctx context.Context, wake <-chan struct{}, logger *slog.Logger
 
 // waitUntil blocks until the next persisted deadline or cancellation.
 func waitUntil(ctx context.Context, wake <-chan struct{}, deadline time.Time) SchedulerWake {
+	return waitUntilWithFallback(ctx, wake, deadline, 0)
+}
+
+// waitUntilWithFallback distinguishes periodic checks from actual deadlines.
+func waitUntilWithFallback(ctx context.Context, wake <-chan struct{}, deadline time.Time, fallback time.Duration) SchedulerWake {
 	var due <-chan time.Time // a nil channel disables the timer case when there is no pending deadline
 	if !deadline.IsZero() {
 		timer := time.NewTimer(time.Until(deadline))
 		defer timer.Stop()
 		due = timer.C
+	}
+	var check <-chan time.Time
+	if fallback > 0 {
+		timer := time.NewTimer(fallback)
+		defer timer.Stop()
+		check = timer.C
 	}
 
 	select {
@@ -125,6 +183,8 @@ func waitUntil(ctx context.Context, wake <-chan struct{}, deadline time.Time) Sc
 		return WakeNotification
 	case <-due:
 		return WakeDeadline
+	case <-check:
+		return WakeFallback
 	}
 }
 
@@ -236,11 +296,15 @@ func runDeliveryWorkers(
 		})
 	}
 	defer workers.Wait()
+	fallback := time.NewTicker(deliveryFallbackInterval)
+	defer fallback.Stop()
 
 	for {
 		select {
 		case <-ctx.Done():
 			return
+		case <-fallback.C:
+			broadcastDeliveryWake(channels)
 		case _, ok := <-wake:
 			if !ok {
 				wake = nil

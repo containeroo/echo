@@ -45,6 +45,44 @@ func TestWorkerLeadership(t *testing.T) {
 	})
 }
 
+func TestIndependentDeliverySubscriptions(t *testing.T) {
+	t.Parallel()
+	s := testStore(t)
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	ready := make(chan (<-chan struct{}), 2)
+	done := make(chan error, 2)
+	for range 2 {
+		go func() {
+			done <- s.WithDeliveryNotifications(ctx, func(worker context.Context, wake <-chan struct{}) {
+				ready <- wake
+				<-worker.Done()
+			})
+		}()
+	}
+	var wakes [2]<-chan struct{}
+	for i := range wakes {
+		select {
+		case wakes[i] = <-ready:
+		case <-ctx.Done():
+			t.Fatal("dispatcher did not subscribe")
+		}
+	}
+	_, err := s.db.Exec(ctx, `SELECT pg_notify('echo_delivery', '')`)
+	require.NoError(t, err)
+	for _, wake := range wakes {
+		select {
+		case <-wake:
+		case <-ctx.Done():
+			t.Fatal("dispatcher did not receive wake-up")
+		}
+	}
+	cancel()
+	for range 2 {
+		require.ErrorIs(t, <-done, context.Canceled)
+	}
+}
+
 // testWorkerLeadership exercises notification wakeups during a leadership session.
 func testWorkerLeadership(t *testing.T, s *Store) {
 	id := createGroup(t, s, "Leadership")

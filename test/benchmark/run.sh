@@ -8,6 +8,7 @@ duration=${BENCH_DURATION:-30s}
 warmup=${BENCH_WARMUP:-5s}
 db_connections=${BENCH_DB_CONNECTIONS:-32}
 replicas=${BENCH_REPLICAS:-1}
+layout=${BENCH_LAYOUT:-combined}
 postgres_image=${BENCH_POSTGRES_IMAGE:-postgres:19}
 outage_signals=${BENCH_OUTAGE_SIGNALS:-0}
 expected_batch_size=${BENCH_EXPECTED_BATCH_SIZE:-0}
@@ -30,6 +31,11 @@ validate_config() {
   positive_integer BENCH_DB_CONNECTIONS "$db_connections" 4 90
 
   positive_integer BENCH_REPLICAS "$replicas" 1 16
+  case "$layout" in
+    combined) ;;
+    split) if [ "$replicas" -lt 3 ]; then printf 'split layout requires at least three Echo processes\n' >&2; exit 2; fi ;;
+    *) printf 'BENCH_LAYOUT must be combined or split\n' >&2; exit 2 ;;
+  esac
   if [ $((db_connections % replicas)) -ne 0 ] || [ $((db_connections / replicas)) -lt 4 ]; then
     printf 'The total pool budget must divide evenly with at least four connections per replica\n' >&2
     exit 2
@@ -114,17 +120,29 @@ start_replicas() {
   bases=""
   metrics_urls=""
   containers=""
+  observer_metrics=""
+  observer_containers=""
   replica=1
   while [ "$replica" -le "$replicas" ]; do
     app="$name-app-$replica"
     apps="${apps:+$apps }$app"
-    docker run --detach --name "$app" --network "$name" \
+    role=server,ingestion,scheduler,dispatcher,maintenance
+    if [ "$layout" = split ]; then
+      role=ingestion
+      if [ "$replica" -eq $((replicas - 1)) ]; then role=server; fi
+      if [ "$replica" -eq "$replicas" ]; then role=scheduler,dispatcher,maintenance; fi
+    fi
+    set --
+    if [ -n "${BENCH_CPUS:-}" ]; then set -- "$@" --cpus "$BENCH_CPUS"; fi
+    if [ -n "${BENCH_MEMORY:-}" ]; then set -- "$@" --memory "$BENCH_MEMORY"; fi
+    docker run --detach --name "$app" --network "$name" "$@" \
       --publish 127.0.0.1::8080 --publish 127.0.0.1::8081 \
       --env ECHO__DATABASE_URL='postgres://postgres:test@postgres:5432/postgres?sslmode=disable' \
       --env ECHO__DATABASE_MAX_CONNS="$pool_per_replica" \
       --env ECHO__SETUP_TOKEN="$setup_token" \
       --env ECHO__RECEIVER_ENCRYPTION_KEY="$encryption_key" \
       --env ECHO__METRICS=true \
+      --env ECHO__ROLES="$role" \
       "$image" >/dev/null
     app_address=$(docker port "$app" 8080/tcp)
     management_address=$(docker port "$app" 8081/tcp)
@@ -141,9 +159,14 @@ start_replicas() {
       sleep 1
     done
 
-    bases="${bases:+$bases,}$base"
-    metrics_urls="${metrics_urls:+$metrics_urls,}$management/metrics"
-    containers="${containers:+$containers,}$app"
+    if [ "$role" = server ] || [ "$role" = scheduler,dispatcher,maintenance ]; then
+      observer_metrics="${observer_metrics:+$observer_metrics,}$management/metrics"
+      observer_containers="${observer_containers:+$observer_containers,}$app"
+    else
+      bases="${bases:+$bases,}$base"
+      metrics_urls="${metrics_urls:+$metrics_urls,}$management/metrics"
+      containers="${containers:+$containers,}$app"
+    fi
     replica=$((replica + 1))
   done
 }
@@ -216,13 +239,19 @@ run_benchmark() {
     revision="$revision-dirty"
   fi
   printf 'Echo: %s | Management: %s\n' "$bases" "$metrics_urls"
+  set --
+  if [ -n "$observer_metrics" ]; then
+    set -- --observer-metrics-url "$observer_metrics" --observer-containers "$observer_containers"
+  fi
   "$workdir/load" --url "$bases" --metrics-url "$metrics_urls" --ids "$workdir/ids" \
     --concurrency "$concurrency" --duration "$duration" --warmup "$warmup" \
     --echo-container "$containers" \
     --postgres-container "$postgres" --postgres-image "$postgres_image" \
     --database-connections "$db_connections" \
     --outage-signals "$outage_signals" --expected-batch-size "$expected_batch_size" \
-    --revision "$revision" --output "$results_dir/$output"
+    --revision "$revision" --topology "$layout" --process-count "$replicas" \
+    --cpus-per-process "${BENCH_CPUS:-}" --memory-per-process "${BENCH_MEMORY:-}" \
+    --output "$results_dir/$output" "$@"
 }
 
 build_images

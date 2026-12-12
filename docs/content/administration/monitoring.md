@@ -20,7 +20,7 @@ Echo owns a private Prometheus registry, including Go runtime and process collec
 | `echo_signal_reports_total`            | Counter   | Accepted committed reports (`kind`: `start`, `ping`, `fail`, `heartbeat` or `progress`), including repeated explicit failures |
 | `echo_notification_attempts_total`     | Counter   | Completed sender calls (`kind`, `source`, `outcome`)                                                                          |
 | `echo_notification_duration_seconds`   | Histogram | Sender call latency (`kind`, `source`)                                                                                        |
-| `echo_worker_leader`                   | Gauge     | 1 during this replica's elected worker session, otherwise 0                                                                   |
+| `echo_worker_leader`                   | Gauge     | 1 while this replica holds scheduler leadership, otherwise 0                                                                   |
 | `echo_signals`                         | Gauge     | Total persisted signals                                                                                                       |
 | `echo_alerting`                        | Gauge     | Signals in the persisted alerting state                                                                                       |
 | `echo_pending_deliveries`              | Gauge     | All queued deliveries, including active leases and delayed retries                                                            |
@@ -45,12 +45,12 @@ Echo owns a private Prometheus registry, including Go runtime and process collec
 | `echo_db_pool_canceled_acquires_total`           | Counter   | Canceled acquisitions                                                                         |
 | `echo_scheduler_cycles_total`                    | Counter   | Completed scheduler cycles (`outcome`: `success`, `error`)                                    |
 | `echo_scheduler_cycle_duration_seconds`          | Histogram | Scheduler cycle time, excluding sleep                                                         |
-| `echo_scheduler_wakeups_total`                   | Counter   | Consumed wakeups (`reason`: `notification`, `deadline`, `retry`)                              |
+| `echo_scheduler_wakeups_total`                   | Counter   | Consumed wakeups (`reason`: `notification`, `deadline`, `retry`, `fallback`)                              |
 | `echo_scheduler_process_duration_seconds`        | Histogram | Deadline processing transaction duration                                                      |
 | `echo_scheduler_deadline_query_duration_seconds` | Histogram | Next-deadline lookup duration                                                                 |
 | `echo_scheduler_processed_signals_total`         | Counter   | Signals processed in committed scheduler transactions (including runtime and pause deadlines) |
 
-Pool statistics come from a single local pgxpool snapshot without acquiring a connection. The dedicated PostgreSQL leadership/LISTEN session is outside this pool. Scheduler metrics are process-local and exclude notification delivery and scrape-only queries. Notifications are coalesced before consumption; the initial scheduler cycle is not a wakeup. Failed cycles are counted, but rolled-back deadline processing does not increase the processed signal counter. A signal can be processed again for a subsequent deadline.
+Pool statistics come from a single local pgxpool snapshot without acquiring a connection. Dedicated PostgreSQL scheduler and dispatcher LISTEN sessions are outside this pool. Scheduler metrics are process-local and exclude notification delivery and scrape-only queries. Notifications are coalesced before consumption; the initial scheduler cycle is not a wakeup. Failed cycles are counted, but rolled-back deadline processing does not increase the processed signal counter. A signal can be processed again for a subsequent deadline.
 
 ```promql
 sum(rate(echo_db_pool_empty_acquires_total[5m])) / sum(rate(echo_db_pool_acquires_total[5m]))

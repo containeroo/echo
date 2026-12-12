@@ -19,12 +19,20 @@ func Compare(output io.Writer, baseline, candidate benchreport.Report) error {
 	}
 	_, _ = fmt.Fprintf(
 		output,
-		"Baseline: %s (%d replicas) | Candidate: %s (%d replicas)\n",
+		"Baseline: %s (%d ingestion listeners) | Candidate: %s (%d ingestion listeners)\n",
 		baseline.Revision,
 		max(1, len(baseline.ReplicaAcknowledgements)),
 		candidate.Revision,
 		max(1, len(candidate.ReplicaAcknowledgements)),
 	)
+	if baseline.Topology != "" || candidate.Topology != "" {
+		_, _ = fmt.Fprintf(output, "Layouts: %s (%d processes, CPU %s, memory %s per process) | %s (%d processes, CPU %s, memory %s per process)\n",
+			baseline.Topology, baseline.ProcessCount, baseline.CPUsPerProcess, baseline.MemoryPerProcess,
+			candidate.Topology, candidate.ProcessCount, candidate.CPUsPerProcess, candidate.MemoryPerProcess)
+		if baseline.ProcessCount != candidate.ProcessCount || baseline.CPUsPerProcess != candidate.CPUsPerProcess || baseline.MemoryPerProcess != candidate.MemoryPerProcess || baseline.CPUsPerProcess == "" || baseline.MemoryPerProcess == "" {
+			_, _ = fmt.Fprintln(output, "Resource budgets differ or are unspecified; compare with care.")
+		}
+	}
 	_, _ = fmt.Fprintf(output, "%-58s %14s %14s %12s\n", "Metric", "Baseline", "Candidate", "Change")
 	compareValue(output, "Pings/sec", baseline.PingsPerSecond, candidate.PingsPerSecond)
 	for _, key := range []string{"p50", "p95", "p99"} {

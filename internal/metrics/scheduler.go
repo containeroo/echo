@@ -36,7 +36,7 @@ func newSchedulerMetrics(registry *prometheus.Registry) *schedulerMetrics {
 	for _, outcome := range []string{"success", "error"} {
 		m.cycles.WithLabelValues(outcome)
 	}
-	for _, reason := range []signal.SchedulerWake{signal.WakeNotification, signal.WakeDeadline, signal.WakeRetry} {
+	for _, reason := range []signal.SchedulerWake{signal.WakeNotification, signal.WakeDeadline, signal.WakeRetry, signal.WakeFallback} {
 		m.wakes.WithLabelValues(string(reason))
 	}
 	registry.MustRegister(m.cycles, m.duration, m.wakes, m.processing, m.deadline, m.processed)
@@ -70,7 +70,7 @@ func (r *Registry) RecordSchedulerWake(reason signal.SchedulerWake) {
 		return
 	}
 	switch reason {
-	case signal.WakeNotification, signal.WakeDeadline, signal.WakeRetry:
+	case signal.WakeNotification, signal.WakeDeadline, signal.WakeRetry, signal.WakeFallback:
 		r.scheduler.wakes.WithLabelValues(string(reason)).Inc()
 	}
 }

@@ -33,16 +33,18 @@ func (b browserRegistrar) Handle(pattern string, handler http.Handler) {
 func newApplication(config Config) http.Handler {
 	mux := http.NewServeMux()
 
-	mux.Handle("GET /theme.css", http.HandlerFunc(config.Pages.ThemeStylesheet))
-	mux.Handle("GET /static/icons/{name}", http.HandlerFunc(config.Pages.CatalogIcon))
-	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServer(http.FS(config.Static))))
-
-	registerBrowserRoutes(mux, config)
-	registerPingRoutes(mux, config)
-
-	if config.Tokens != nil {
-		registerAPIRoutes(mux, config)
-		mux.Handle("GET /api/openapi.yaml", apiAuthentication(config)(endpoint.OpenAPI(config.Pages)))
+	if !config.DisableServer {
+		mux.Handle("GET /theme.css", http.HandlerFunc(config.Pages.ThemeStylesheet))
+		mux.Handle("GET /static/icons/{name}", http.HandlerFunc(config.Pages.CatalogIcon))
+		mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServer(http.FS(config.Static))))
+		registerBrowserRoutes(mux, config)
+		if config.Tokens != nil {
+			registerAPIRoutes(mux, config)
+			mux.Handle("GET /api/openapi.yaml", apiAuthentication(config)(endpoint.OpenAPI(config.Pages)))
+		}
+	}
+	if !config.DisableIngestion {
+		registerPingRoutes(mux, config)
 	}
 
 	middlewares := []httpkitmiddleware.Middleware{

@@ -21,6 +21,42 @@ import (
 func TestRunBenchmark(t *testing.T) {
 	t.Parallel()
 
+	t.Run("non-ingestion diagnostics are included without counting them as acknowledgements", func(t *testing.T) {
+		t.Parallel()
+		var committed atomic.Int64
+		mux := http.NewServeMux()
+		mux.HandleFunc("/ping/", func(w http.ResponseWriter, _ *http.Request) {
+			committed.Add(1)
+			_, _ = fmt.Fprint(w, "OK\n")
+		})
+		mux.HandleFunc("/metrics", func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = fmt.Fprintf(w, "%s %d\n", metrics.ReportCounter, committed.Load())
+		})
+		server := httptest.NewServer(mux)
+		defer server.Close()
+		var scrapes atomic.Int64
+		observer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = fmt.Fprintf(w, "%s 0\necho_scheduler_processed_signals_total %d\n", metrics.ReportCounter, scrapes.Add(1)-1)
+		}))
+		defer observer.Close()
+		config := fixtureOptions(t, server.URL)
+		config.Workload.Warmup = 0
+		config.Observers = []benchconfig.Observer{{MetricsURL: observer.URL}}
+		config.Topology = "split"
+		config.ProcessCount = 2
+		config.OutputFile = filepath.Join(t.TempDir(), "result.json")
+		if err := RunBenchmark(t.Context(), config, io.Discard); err != nil {
+			t.Fatal(err)
+		}
+		report, err := benchreport.Read(config.OutputFile)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if report.Counters["echo_scheduler_processed_signals_total"] != 1 || report.Committed != committed.Load() || report.Topology != "split" || report.ProcessCount != 2 {
+			t.Fatalf("unexpected observer report: %+v", report)
+		}
+	})
+
 	t.Run("committed reports match acknowledgements", func(t *testing.T) {
 		t.Parallel()
 		var committed atomic.Int64

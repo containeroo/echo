@@ -59,7 +59,7 @@ GOLANGCI_LINT := bin/golangci-lint
 
 BINARY ?= echo
 COMMAND ?= ./cmd/echo
-GO_PACKAGES := ./cmd/... ./internal/... ./docs/... ./icons/... ./templates/... ./web/... ./test/benchmark/...
+GO_PACKAGES := ./cmd/... ./internal/... ./docs/... ./icons/... ./templates/... ./web/... ./test/benchmark/... ./test/integration/...
 BUILD_VERSION ?= dev
 LDFLAGS ?= -s -w -X main.Version=$(BUILD_VERSION)
 RUN_ARGS ?= "--config-directory=./deploy/configuration/"
@@ -221,6 +221,9 @@ BENCH_CONCURRENCY ?= 64
 BENCH_DURATION ?= 30s
 BENCH_WARMUP ?= 5s
 BENCH_REPLICAS ?= 1
+BENCH_LAYOUT ?= combined
+BENCH_CPUS ?=
+BENCH_MEMORY ?=
 BENCH_DB_CONNECTIONS ?= 32
 BENCH_POSTGRES_IMAGE ?= postgres:19
 BENCH_WAL_COMPRESSION ?=
@@ -247,6 +250,9 @@ benchmark-ping benchmark-scheduler:
 		BENCH_DURATION="$(BENCH_DURATION)" \
 		BENCH_WARMUP="$(BENCH_WARMUP)" \
 		BENCH_REPLICAS="$(BENCH_REPLICAS)" \
+		BENCH_LAYOUT="$(BENCH_LAYOUT)" \
+		BENCH_CPUS="$(BENCH_CPUS)" \
+		BENCH_MEMORY="$(BENCH_MEMORY)" \
 		BENCH_DB_CONNECTIONS="$(BENCH_DB_CONNECTIONS)" \
 		BENCH_POSTGRES_IMAGE="$(BENCH_POSTGRES_IMAGE)" \
 		BENCH_WAL_COMPRESSION="$(BENCH_WAL_COMPRESSION)" \

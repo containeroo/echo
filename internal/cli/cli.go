@@ -64,6 +64,8 @@ type Flags struct {
 	PingRateLimit int
 	// PingConcurrency limits in-flight ping requests per process; zero disables it.
 	PingConcurrency int
+	// Roles selects the components started by this process.
+	Roles []string
 	// Database selects the PostgreSQL database.
 	Database appkitconfig.Postgres
 	// ThemeDirectory overlays embedded palettes with deployment-specific YAML files.
@@ -136,6 +138,7 @@ func registerServerFlags(tf *tinyflags.FlagSet, flags *Flags) func() {
 
 	tf.BoolVar(&flags.Metrics, "metrics", false, "Expose Prometheus metrics on the management listener").
 		Section(appkitconfig.SectionServer)
+	registerRoleFlags(tf, &flags.Roles)
 	tf.IntVar(&flags.PingRateLimit, "ping-rate-limit", 0, "Per-instance ping requests per second (0 disables rate limiting)").
 		Section(appkitconfig.SectionServer).
 		Validate(tinyflags.Between(0, 1000000))

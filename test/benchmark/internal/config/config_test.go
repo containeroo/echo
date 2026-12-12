@@ -70,5 +70,18 @@ func TestValidate(t *testing.T) {
 		if err := config.Validate(); err == nil {
 			t.Fatal("expected duplicate metrics endpoint error")
 		}
+		config.Replicas[1].MetricsURL = "mb"
+		config.Observers = []Observer{{MetricsURL: "mc", Container: "cc"}}
+		config.ProcessCount = 3
+		if err := config.Validate(); err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(config.ContainerNames(), []string{"ca", "cb", "cc"}) {
+			t.Fatal("observer missing from Docker diagnostics")
+		}
+		config.Observers[0].MetricsURL = "ma"
+		if err := config.Validate(); err == nil {
+			t.Fatal("expected duplicate observer metrics endpoint error")
+		}
 	})
 }

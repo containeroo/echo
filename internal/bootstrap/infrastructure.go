@@ -2,15 +2,17 @@ package bootstrap
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
+	"sync/atomic"
 
 	"github.com/containeroo/echo/internal/cli"
 	"github.com/containeroo/echo/internal/icon"
 	"github.com/containeroo/echo/internal/metrics"
 	"github.com/containeroo/echo/internal/notification"
 	"github.com/containeroo/echo/internal/postgres"
-	"github.com/containeroo/echo/internal/signal"
 	presets "github.com/containeroo/echo/templates"
 )
 
@@ -28,18 +30,41 @@ type Infrastructure struct {
 	deliveryWorkers int
 	// notifications delivers both queued events and manual receiver tests.
 	notifications *notification.Sender
+	// dispatcherEnabled requires a live notification subscription for readiness.
+	dispatcherEnabled bool
+	// dispatcherReady reports an active dispatcher notification session.
+	dispatcherReady atomic.Bool
+}
+
+// Ready checks PostgreSQL and, when enabled, the dispatcher notification session.
+func (i *Infrastructure) Ready(ctx context.Context) error {
+	if err := i.store.PingDatabase(ctx); err != nil {
+		return err
+	}
+	if i.dispatcherEnabled && !i.dispatcherReady.Load() {
+		return errors.New("dispatcher notification session unavailable")
+	}
+	return nil
 }
 
 // NewInfrastructure opens and migrates the configured PostgreSQL database.
 func NewInfrastructure(ctx context.Context, cfg cli.Flags, logger *slog.Logger, version string) (*Infrastructure, error) {
-	catalog, err := icon.Load(cfg.IconDirectory)
+	serverRole := slices.Contains(cfg.Roles, cli.RoleServer)
+	iconDirectory := ""
+	if serverRole {
+		iconDirectory = cfg.IconDirectory
+	}
+	catalog, err := icon.Load(iconDirectory)
 	if err != nil {
 		return nil, fmt.Errorf("load receiver icons: %w", err)
 	}
 
-	notificationPresets, err := loadNotificationPresets(cfg.TemplateDirectories)
-	if err != nil {
-		return nil, err
+	var notificationPresets presets.Catalog
+	if serverRole {
+		notificationPresets, err = loadNotificationPresets(cfg.TemplateDirectories)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	store, err := postgres.Open(
@@ -65,55 +90,15 @@ func NewInfrastructure(ctx context.Context, cfg cli.Flags, logger *slog.Logger, 
 	registry.RegisterPool(store.PoolStats)
 
 	return &Infrastructure{
-		deliveryWorkers: cfg.DeliveryWorkers,
-		store:           store,
-		icons:           catalog,
-		presets:         notificationPresets,
-		metrics:         registry,
-		notifications:   sender,
+		deliveryWorkers:   cfg.DeliveryWorkers,
+		dispatcherEnabled: slices.Contains(cfg.Roles, cli.RoleDispatcher),
+		store:             store,
+		icons:             catalog,
+		presets:           notificationPresets,
+		metrics:           registry,
+		notifications:     sender,
 	}, nil
 }
 
 // Close releases the infrastructure's database connections.
 func (i *Infrastructure) Close() { i.store.Close() }
-
-// Workers owns the background signal and notification loops.
-type Workers struct {
-	// cancel requests that the worker goroutines stop.
-	cancel context.CancelFunc
-	// done closes when all worker goroutines have stopped.
-	done <-chan struct{}
-}
-
-// Close cancels the loops and waits for their database work to finish; nil is a no-op.
-func (w *Workers) Close() {
-	if w == nil {
-		return
-	}
-
-	w.cancel()
-	<-w.done
-}
-
-// RunWorker starts monitoring and notification delivery under the application context.
-func (i *Infrastructure) RunWorker(ctx context.Context, logger *slog.Logger) *Workers {
-	workerCtx, cancel := context.WithCancel(ctx)
-	done := make(chan struct{})
-
-	go func() {
-		defer close(done)
-		signal.RunWorkers(
-			workerCtx,
-			i.metrics.InstrumentQueue(i.store),
-			i.metrics.InstrumentSender(i.notifications.Send),
-			logger,
-			i.deliveryWorkers,
-			i.metrics.SchedulerObserver(),
-		)
-	}()
-
-	return &Workers{
-		cancel: cancel,
-		done:   done,
-	}
-}

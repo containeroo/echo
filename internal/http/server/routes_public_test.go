@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -10,6 +11,19 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+func TestIngestionOnlyRoutes(t *testing.T) {
+	t.Parallel()
+	repo := &recorder{}
+	handler := newApplication(Config{DisableServer: true, Logger: slog.Default(), Signals: repo})
+	w := httptest.NewRecorder()
+	handler.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/ping/watchdog", nil))
+	require.Equal(t, http.StatusOK, w.Code)
+	assert.Equal(t, "watchdog", repo.received)
+	w = httptest.NewRecorder()
+	handler.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/", nil))
+	assert.Equal(t, http.StatusNotFound, w.Code)
+}
 
 func TestFailureRoutes(t *testing.T) {
 	t.Parallel()

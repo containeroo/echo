@@ -87,3 +87,46 @@ func listenWorkerNotifications(ctx, leader context.Context, conn *pgx.Conn, sche
 		}
 	}
 }
+
+// WithDeliveryNotifications subscribes one dispatcher to committed queue changes without taking leadership.
+func (s *Store) WithDeliveryNotifications(ctx context.Context, run func(context.Context, <-chan struct{})) error {
+	conn, err := pgx.ConnectConfig(ctx, s.db.Config().ConnConfig)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		closeCtx, cancel := context.WithTimeout(context.Background(), connectionCloseTimeout)
+		defer cancel()
+		_ = conn.Close(closeCtx)
+	}()
+	if _, err := conn.Exec(ctx, `LISTEN echo_delivery`); err != nil {
+		return err
+	}
+	worker, cancel := context.WithCancel(ctx)
+	wake := make(chan struct{}, 1)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		defer cancel()
+		run(worker, wake)
+	}()
+	defer func() {
+		cancel()
+		<-done
+	}()
+	for {
+		if _, err := conn.WaitForNotification(worker); err != nil {
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			if worker.Err() != nil {
+				return nil
+			}
+			return err
+		}
+		select {
+		case wake <- struct{}{}:
+		default:
+		}
+	}
+}

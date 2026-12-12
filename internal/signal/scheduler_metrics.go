@@ -16,6 +16,8 @@ const (
 	WakeDeadline SchedulerWake = "deadline"
 	// WakeRetry identifies an elapsed storage-error backoff.
 	WakeRetry SchedulerWake = "retry"
+	// WakeFallback identifies a periodic check for missed wakeups.
+	WakeFallback SchedulerWake = "fallback"
 	// WakeCanceled identifies cancellation and is not counted as a wakeup.
 	WakeCanceled SchedulerWake = "canceled"
 )
@@ -32,13 +34,13 @@ type SchedulerObserver interface {
 func runScheduler(ctx context.Context, q Queue, logger *slog.Logger, wake <-chan struct{}, observer SchedulerObserver) {
 	cycle := func() (time.Time, error) { return scheduleCycle(ctx, q) }
 	if observer == nil {
-		runScheduled(ctx, wake, logger, cycle, nil)
+		runScheduledWithFallback(ctx, wake, logger, cycle, nil, schedulerFallbackInterval)
 		return
 	}
-	runScheduled(ctx, wake, logger, func() (time.Time, error) {
+	runScheduledWithFallback(ctx, wake, logger, func() (time.Time, error) {
 		start := time.Now()
 		deadline, err := cycle()
 		observer.RecordSchedulerCycle(time.Since(start), err)
 		return deadline, err
-	}, observer.RecordSchedulerWake)
+	}, observer.RecordSchedulerWake, schedulerFallbackInterval)
 }

@@ -32,6 +32,14 @@ type Replica struct {
 	Container string
 }
 
+// Observer identifies a non-ingestion Echo process included in diagnostics.
+type Observer struct {
+	// MetricsURL identifies its management metrics endpoint.
+	MetricsURL string
+	// Container identifies its optional Docker container.
+	Container string
+}
+
 // Workload controls the closed-loop HTTP load generator.
 type Workload struct {
 	// IDsFile contains one permanent signal UUID per line.
@@ -66,6 +74,8 @@ type Outage struct {
 type Config struct {
 	// Replicas identifies instances in listener order.
 	Replicas []Replica
+	// Observers include server and worker processes that do not receive benchmark pings.
+	Observers []Observer
 	// Workload controls request generation.
 	Workload Workload
 	// Database describes the optional database fixture.
@@ -76,12 +86,21 @@ type Config struct {
 	OutputFile string
 	// Revision identifies the source revision and dirty status.
 	Revision string
+	// Topology identifies the measured deployment layout.
+	Topology string
+	// ProcessCount, CPUsPerProcess and MemoryPerProcess record fixture resource budgets.
+	ProcessCount     int
+	CPUsPerProcess   string
+	MemoryPerProcess string
 }
 
 // Validate checks required endpoints and workload bounds.
 func (c Config) Validate() error {
 	if len(c.Replicas) == 0 || c.Workload.IDsFile == "" {
 		return errors.New("application URL, metrics URL and signal ID file are required")
+	}
+	if c.ProcessCount != 0 && c.ProcessCount != len(c.Replicas)+len(c.Observers) {
+		return errors.New("process count must match ingestion and observer processes")
 	}
 	if err := c.validateReplicas(); err != nil {
 		return err
@@ -120,6 +139,24 @@ func (c Config) validateReplicas() error {
 		}
 		containers[replica.Container] = true
 	}
+	return c.validateObservers(metrics, containers)
+}
+
+// validateObservers checks independent diagnostics against the already registered listeners.
+func (c Config) validateObservers(metrics, containers map[string]bool) error {
+	for _, observer := range c.Observers {
+		if observer.MetricsURL == "" || metrics[observer.MetricsURL] {
+			return errors.New("metrics endpoints must be distinct and nonempty")
+		}
+		metrics[observer.MetricsURL] = true
+		if (observer.Container == "") != (c.Database.Container == "") {
+			return errors.New("both Docker container names are required for resource diagnostics")
+		}
+		if observer.Container != "" && containers[observer.Container] {
+			return errors.New("replica endpoints must be distinct and nonempty")
+		}
+		containers[observer.Container] = true
+	}
 	return nil
 }
 
@@ -154,6 +191,9 @@ func (c Config) ContainerNames() []string {
 	names := make([]string, len(c.Replicas))
 	for i, replica := range c.Replicas {
 		names[i] = replica.Container
+	}
+	for _, observer := range c.Observers {
+		names = append(names, observer.Container)
 	}
 	return names
 }

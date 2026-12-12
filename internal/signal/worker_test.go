@@ -148,6 +148,28 @@ func TestRunScheduled(t *testing.T) {
 	})
 }
 
+func TestSchedulerFallbackWake(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		var cycles atomic.Int32
+		var wakes []SchedulerWake
+		go runScheduledWithFallback(ctx, nil, slog.Default(), func() (time.Time, error) {
+			cycles.Add(1)
+			return time.Time{}, nil
+		}, func(reason SchedulerWake) { wakes = append(wakes, reason) }, 30*time.Second)
+		synctest.Wait()
+		require.Equal(t, int32(1), cycles.Load())
+		time.Sleep(30 * time.Second)
+		synctest.Wait()
+		require.Equal(t, int32(2), cycles.Load())
+		assert.Equal(t, []SchedulerWake{WakeFallback}, wakes)
+		cancel()
+		synctest.Wait()
+	})
+}
+
 // idleWorkerQueue records idle probes without sharing mutable state between delivery workers.
 type idleWorkerQueue struct {
 	Queue
@@ -188,7 +210,7 @@ func TestDeliveryWorkers(t *testing.T) {
 
 			time.Sleep(time.Hour)
 			synctest.Wait()
-			require.Equal(t, int32(8), q.calls.Load())
+			require.Equal(t, int32(8+4*int(time.Hour/deliveryFallbackInterval)), q.calls.Load())
 
 			cancel()
 			<-done

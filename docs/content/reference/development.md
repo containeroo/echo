@@ -106,21 +106,39 @@ Keep Docker's CPU and memory allocation fixed. Compare committed throughput and 
 
 To isolate contention between the scheduler and an in-flight ping, run `go test -v ./internal/postgres -run '^TestSchedulerDuringInFlightPing$' -count=1` with `ECHO_TEST_DATABASE_URL` pointing at a test database. It holds a ping immediately before commit, observes whether other deadlines have committed while the scheduler waits, then releases the ping and checks the unrelated signals.
 
-| Variable                   | Default                | Purpose                                                              |
-| -------------------------- | ---------------------- | -------------------------------------------------------------------- |
-| `BENCH_SIGNALS`            | `10000`                | Number of healthy signals, 1–1000000                                 |
-| `BENCH_CONCURRENCY`        | `64`                   | Concurrent HTTP clients, 1–4096                                      |
-| `BENCH_DURATION`           | `30s`                  | Measured admission window, Go duration                               |
-| `BENCH_WARMUP`             | `5s`                   | Unmeasured warmup, Go duration (0s disables)                         |
-| `BENCH_DB_CONNECTIONS`     | `32`                   | Echo database pool limit, 4–90                                       |
-| `BENCH_POSTGRES_IMAGE`     | `postgres:19`          | PostgreSQL image used for the disposable database                    |
-| `BENCH_WAL_COMPRESSION`    | Empty (server default) | `off`, `on`, `pglz`, `lz4` or `zstd` (if supported by the image)     |
-| `BENCH_MAX_WAL_SIZE`       | Empty (server default) | PostgreSQL `max_wal_size`, e.g. `4GB`                                |
-| `BENCH_CHECKPOINT_TIMEOUT` | Empty (server default) | PostgreSQL `checkpoint_timeout`, e.g. `15min`                        |
-| `BENCH_RESULTS_DIR`        | `test/benchmark/results` | Directory for local JSON reports                                   |
-| `BENCH_OUTPUT`             | Generated unique name  | JSON report filename (written only after verification succeeds)      |
+| Variable                   | Default                  | Purpose                                                          |
+| -------------------------- | ------------------------ | ---------------------------------------------------------------- |
+| `BENCH_SIGNALS`            | `10000`                  | Number of healthy signals, 1–1000000                             |
+| `BENCH_CONCURRENCY`        | `64`                     | Concurrent HTTP clients, 1–4096                                  |
+| `BENCH_REPLICAS`           | `1`                      | Total Echo processes, 1–16                                       |
+| `BENCH_LAYOUT`             | `combined`               | `combined` or `split` runtime-role layout                        |
+| `BENCH_CPUS`               | Empty                    | Docker CPU limit per Echo process                                |
+| `BENCH_MEMORY`             | Empty                    | Docker memory limit per Echo process                             |
+| `BENCH_DURATION`           | `30s`                    | Measured admission window, Go duration                           |
+| `BENCH_WARMUP`             | `5s`                     | Unmeasured warmup, Go duration (0s disables)                     |
+| `BENCH_DB_CONNECTIONS`     | `32`                     | Echo database pool limit, 4–90                                   |
+| `BENCH_POSTGRES_IMAGE`     | `postgres:19`            | PostgreSQL image used for the disposable database                |
+| `BENCH_WAL_COMPRESSION`    | Empty (server default)   | `off`, `on`, `pglz`, `lz4` or `zstd` (if supported by the image) |
+| `BENCH_MAX_WAL_SIZE`       | Empty (server default)   | PostgreSQL `max_wal_size`, e.g. `4GB`                            |
+| `BENCH_CHECKPOINT_TIMEOUT` | Empty (server default)   | PostgreSQL `checkpoint_timeout`, e.g. `15min`                    |
+| `BENCH_RESULTS_DIR`        | `test/benchmark/results` | Directory for local JSON reports                                 |
+| `BENCH_OUTPUT`             | Generated unique name    | JSON report filename (written only after verification succeeds)  |
 
 The Go load generator uses the same Tinyflags and AppKit flag setup as Echo. Run `go run ./test/benchmark/cmd/benchmark --help` to inspect its standalone options. The Makefile and `test/benchmark/run.sh` supply the required URLs and seeded IDs automatically. The comparison command is available at `go run ./test/benchmark/cmd/compare --help`. Both commands share the verified report schema, while measurement and comparison are separate packages.
+
+### Compare combined and split roles
+
+Use the same process count, per-process Docker limits, database pool budget and workload for both runs. In `combined` mode every process runs all roles. `split` requires at least three processes: the first processes run ingestion, the penultimate process runs server, and the last runs scheduler, dispatcher and maintenance. The benchmark drives only ingestion listeners, but scrapes diagnostics and samples resources for every process. It rejects a run if a non-ingestion observer records committed pings. Pool limits are divided equally among all Echo processes; dedicated PostgreSQL listener connections are additional and differ by layout.
+
+```sh
+make benchmark-ping BENCH_LAYOUT=combined BENCH_REPLICAS=3 BENCH_DB_CONNECTIONS=24 \
+  BENCH_CPUS=1 BENCH_MEMORY=512m BENCH_OUTPUT=roles-combined.json
+make benchmark-ping BENCH_LAYOUT=split BENCH_REPLICAS=3 BENCH_DB_CONNECTIONS=24 \
+  BENCH_CPUS=1 BENCH_MEMORY=512m BENCH_OUTPUT=roles-split.json
+make benchmark-compare BASELINE=roles-combined.json CANDIDATE=roles-split.json
+```
+
+The report records the layout, process count and per-process limits. The comparison warns when those budgets differ or are unspecified; it cannot verify Docker host limits, physical hardware or the additional database listener connections. Repeat runs and inspect PostgreSQL utilization before drawing conclusions.
 
 The Go load generator reuses HTTP connections, selects seeded permanent UUIDs uniformly with a fixed pseudorandom seed, stops admitting requests at the phase deadline and drains outstanding requests. It measures successful pings per second using the full measured elapsed time, including drain, and reports p50/p95/p99 successful-response latency (rounded up to milliseconds), error counts and the equivalent daily rate. It checks the increase in `echo_signal_reports_total{kind="ping"}` against the measured HTTP acknowledgements and fails on any request error, missing metrics, or mismatch. The counter is sampled outside the measured interval. Database growth and WAL generation now exclude warmup but include background work and the boundary scrapes. They are reported in bytes and bytes per successful ping. Pool acquisition and scheduler counters are sampled at the boundaries; the differences include the diagnostic queries themselves. Docker statistics are sampled approximately every two seconds during the measured run, reporting mean sampled CPU percentage and peak sampled CPU and memory, not exact peaks or CPU-time integrals. Very short runs may finish before a sample is available. Seeding, image build and startup are excluded from throughput.
 

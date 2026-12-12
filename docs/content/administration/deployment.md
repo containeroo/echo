@@ -2,6 +2,27 @@
 
 Echo requires PostgreSQL. The application and management listeners are independent; only the application listener is mounted below the optional route prefix.
 
+## Runtime roles
+
+By default each Echo process runs every role: `server`, `ingestion`, `scheduler`, `dispatcher` and `maintenance`. Set `--roles` or `ECHO__ROLES` to a comma-separated subset to deploy components separately. For example:
+
+```sh
+./echo --roles=server
+./echo --roles=ingestion
+./echo --roles=scheduler,maintenance
+./echo --roles=dispatcher
+```
+
+Use the same Echo version, database and receiver encryption key for all components. Server processes expose browser and API routes; ingestion processes expose ping and execution-report routes. Route both `/ping` and `/ping/` beneath any configured application prefix to ingestion, and route the remaining application paths to server. A process with both roles serves both route sets. Every process exposes its management listener; worker-only processes do not start an application listener. Readiness checks PostgreSQL and, for dispatcher roles, an active notification subscription. A scheduler standby is ready without holding leadership.
+
+Exactly one scheduler holds the scheduler advisory lock; additional scheduler replicas provide failover. Dispatcher replicas independently claim durable notification work, so their configured delivery-worker counts add together. Delivery remains at least once. Maintenance instances coordinate through their separate database lock. Each dispatcher and scheduler uses a dedicated PostgreSQL listener connection in addition to its connection pool; maintenance uses a dedicated connection while running. Size database connection budgets for all replicas and pools as well as these extra connections.
+
+Every process applies migrations under the existing migration lock at startup. A migration lock does not make mixed application versions compatible: follow the upgrade notes and stop old replicas when required. Declarative configuration is applied and reloaded by server-role processes only; give all such processes the same configuration and template catalogs. An ingestion-only or worker-only process does not apply a configured resource directory. All roles must use consistent database, retention, notification, and encryption settings where relevant.
+
+The existing Kubernetes Deployment runs all roles and supports identical replicas. The [distributed example](https://github.com/containeroo/echo/tree/main/deploy/kubernetes/distributed) provides separate Deployments and application Services. Create the `echo` namespace and shared Secret first, set the same public URL on all Deployments, pin an image version, then apply the example with `kubectl apply -k deploy/kubernetes/distributed`. It is an alternative to the all-in-one Deployment; remove or scale down that Deployment when switching to distributed roles. The separately supplied `httproute-example.yaml` is not included in the kustomization: edit its Gateway parent, hostname and route prefix before applying it.
+
+Worker-only Deployments need no application Service; configure your Prometheus discovery to scrape the management port on selected pods. Configure network policy to permit PostgreSQL access from every role and outbound receiver connections from dispatchers. Adjust resource requests, termination grace periods, disruption budgets and scaling policies for each workload. The example's `ECHO__DATABASE_MAX_CONNS=4` is a per-process pool limit, not a cluster-wide limit; include dedicated scheduler and dispatcher listener connections when sizing PostgreSQL. Increasing replicas cannot increase PostgreSQL capacity. If using an HPA, bound its replica count to fit the database connection budget and use observed queue delay and saturation alongside CPU.
+
 ## PostgreSQL tuning
 
 Echo works with PostgreSQL's default settings and does not modify the database server configuration. For high-throughput deployments, consider the following starting point in `postgresql.conf` or the equivalent settings provided by your database operator or managed service:
@@ -101,9 +122,9 @@ The sample Deployment uses three replicas, ports 8080 and 8081, and management p
 
 ## Multiple replicas
 
-Point every replica at the same PostgreSQL database and schema, with matching public URL and authentication settings (including the OIDC session secret). All replicas serve the dashboard and accept pings. One owns a PostgreSQL session advisory lock and runs the monitoring and delivery workers. Use a direct or session-pooled database connection for this deployment.
+Point every replica at the same PostgreSQL database and schema, with matching public URL and authentication settings (including the OIDC session secret). All replicas serve the dashboard and accept pings. One scheduler owns the PostgreSQL session advisory lock; every dispatcher replica can process notification deliveries. Use a direct or session-pooled database connection for this deployment.
 
-The leader subscribes to PostgreSQL notifications before reading persisted deadlines. A committed change that introduces or advances a deadline wakes the schedule worker; ordinary pings that only postpone deadlines do not. Resuming a paused signal also wakes the scheduler. Enqueuing, removing or rescheduling a notification wakes every delivery worker. Workers sleep until their next deadline when idle. Configure `--delivery-workers` and the database pool size as described in [Operations](operations.md#delivery-concurrency-and-diagnostics). Standbys retry election every 3–5 seconds. After a leader disconnects, its successor reads pending work and reclaims abandoned deliveries when their persisted leases expire. Each webhook attempt for the same event and receiver carries the same `Idempotency-Key`.
+The elected scheduler subscribes to PostgreSQL notifications before reading persisted deadlines. A committed change that introduces or advances a deadline wakes the schedule worker; ordinary pings that only postpone deadlines do not. Resuming a paused signal also wakes the scheduler. Enqueuing, removing or rescheduling a notification wakes every delivery worker. Delivery workers also check the queue every 30 seconds as a fallback. Configure `--delivery-workers` and the database pool size as described in [Operations](operations.md#delivery-concurrency-and-diagnostics). Standbys retry election every 3–5 seconds. After a scheduler disconnects, its successor reads pending deadlines. Dispatchers independently reclaim abandoned deliveries when their persisted leases expire. Each webhook attempt for the same event and receiver carries the same `Idempotency-Key`.
 
 ## Backups and upgrades
 
