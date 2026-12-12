@@ -14,4 +14,4 @@
 
 Review logs without exposing bearer tokens or receiver credentials. Restrict access to logs because ping paths can contain identifiers for unsecured signals.
 
-For external login problems, see [Authentication](authentication.md). For queued notifications, inspect the delivery attempts in [History](history.md); for health and metrics, see [Monitoring and metrics](monitoring.md).
+For external login problems, see [Authentication](authentication.md). For queued notifications, inspect the delivery attempts in [History](../guides/history.md); for health and metrics, see [Monitoring and metrics](monitoring.md).

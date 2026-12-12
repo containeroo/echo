@@ -344,12 +344,12 @@ The dashboard shows elapsed ping time using up to two units (for example `15s ag
 
 ## History and receivers
 
-The signal history records pings and lifecycle transitions independently of receiver notification preferences. Select group or global receivers in the signal editor. See [Receivers](receivers.md) and [Groups and permissions](groups.md).
+The signal history records pings and lifecycle transitions independently of receiver notification preferences. Select group or global receivers in the signal editor. See [Receivers](receiver.md) and [Groups and permissions](groups.md).
 
 ## Signal overview and history
 
 Select a signal name to open its detail page. The overview shows current status, last ping, next expected ping, schedule, grace period, receiver assignments and up to 30 days of measured availability. Click the full ping URL to copy it; if a custom alias is configured, expand **Permanent ping URL** to copy the immutable address. Receiver names link to their entries on the group Receivers page. The daily bars are rolling 24-hour intervals: green means no recorded downtime in the measured portion, red means downtime, and gray means no coverage. Time before monitoring starts or outside retained history is excluded rather than counted as uptime.
 
-The timeline includes monitoring starts, successful reports, explicit failures, missing transitions with reasons, recovery duration and notification delivery details. Repeated failure reports do not create duplicate missing transitions or notifications. See [History and availability](history.md) for timeline filters, pagination and retries, and [Maintenance](maintenance.md) for retention.
+The timeline includes monitoring starts, successful reports, explicit failures, missing transitions with reasons, recovery duration and notification delivery details. Repeated failure reports do not create duplicate missing transitions or notifications. See [History and availability](history.md) for timeline filters, pagination and retries, and [Maintenance](../administration/maintenance.md) for retention.
 
 ![Signal overview showing health, schedule, maximum runtime, ping URLs and availability](/assets/signal-overview.png)

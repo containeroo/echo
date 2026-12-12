@@ -8,7 +8,7 @@ Echo supports three browser authentication modes. Every human identity maps to a
 | `oidc`            | OpenID Connect provider, such as Keycloak     | Centralized single sign-on      |
 | `proxy`           | Verified headers from a trusted reverse proxy | Existing authentication gateway |
 
-Machine clients use [API tokens](api-tokens.md); signal reports use their own optional bearer credentials. Neither requires an interactive identity-provider login.
+Machine clients use [API tokens](../guides/api-tokens.md); signal reports use their own optional bearer credentials. Neither requires an interactive identity-provider login.
 
 ## First administrator and local recovery
 
@@ -83,7 +83,7 @@ The gateway may need separate routing rules for `/ping/...` and bearer-authentic
 
 When automatic registration is disabled (the default), a verified, permitted but unlinked identity requires administrator approval. Review pending sign-ins in **Administration → Users** and approve a new account or link the identity to an existing account. With automatic registration enabled, eligible identities receive ordinary accounts without group memberships or instance administrator access. OIDC identities are scoped by issuer and subject; proxy identities are scoped to the trusted proxy identity namespace. Do not link accounts solely because their display names match.
 
-Assign Echo roles explicitly. Disable accounts that should no longer have access. See [Groups and permissions](groups.md) for the permission matrix and [Configuration](configuration.md#authentication) for flags.
+Assign Echo roles explicitly. Disable accounts that should no longer have access. See [Groups and permissions](../guides/groups.md) for the permission matrix and [Configuration](configuration.md#authentication) for flags.
 
 ### Stable trusted-proxy subjects
 

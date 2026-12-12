@@ -23,11 +23,11 @@ services:
 
 In a local PostgreSQL 19 benchmark with one million healthy interval signals, 32 concurrent requests and a three-minute measurement window, combining these settings reduced measured WAL generation from approximately 28.8 KB to 2.75 KB per successful ping (90.5%), while throughput increased from approximately 7,916 to 8,300 pings per second. These results are workload-specific and are not a production capacity guarantee.
 
-Small deployments generally do not need this tuning. For larger deployments, monitor WAL generation, checkpoint frequency, disk usage and request latency before adjusting settings. See [Development](development.md) for the benchmark tooling and PostgreSQL tuning options.
+Small deployments generally do not need this tuning. For larger deployments, monitor WAL generation, checkpoint frequency, disk usage and request latency before adjusting settings. See [Development](../reference/development.md) for the benchmark tooling and PostgreSQL tuning options.
 
 ## Docker
 
-Use the published `ghcr.io/containeroo/echo` image with an existing PostgreSQL database. See [Getting started](getting-started.md) for the `docker run` command. Images are published for Linux amd64 and arm64; a release must exist before its image can be pulled. Pin a published release tag for production.
+Use the published `ghcr.io/containeroo/echo` image with an existing PostgreSQL database. See [Getting started](../getting-started.md) for the `docker run` command. Images are published for Linux amd64 and arm64; a release must exist before its image can be pulled. Pin a published release tag for production.
 
 ## Docker Compose
 
@@ -63,7 +63,7 @@ Use a URL-safe database password (the generated hexadecimal password is suitable
 docker compose -f docker-compose.yaml up -d
 ```
 
-Open `http://localhost:8080/setup` and use the setup token in `.env` to create the first administrator. Follow [Getting started](getting-started.md#create-the-first-signal) to configure your first signal.
+Open `http://localhost:8080/setup` and use the setup token in `.env` to create the first administrator. Follow [Getting started](../getting-started.md#create-the-first-signal) to configure your first signal.
 
 For production, set `ECHO__PUBLIC_URL` to your HTTPS address and put Echo behind a reverse proxy. The example uses an internal, unencrypted PostgreSQL connection on the private Compose network; configure database TLS if your environment requires it. Set `ECHO_BIND_ADDRESS` and `ECHO_PORT` in `.env` only if you need to change the host binding, and keep the public URL consistent. Set `ECHO_POSTGRES_PORT` to change the host database port if needed; its binding remains loopback-only. Do not expose the database or management listener publicly.
 

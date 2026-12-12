@@ -1,6 +1,6 @@
 # Getting started
 
-Choose [Docker Compose](deployment.md#docker-compose) if you need PostgreSQL as well, or Docker if you already have a database. For Kubernetes, see [Deployment](deployment.md#kubernetes).
+Choose [Docker Compose](administration/deployment.md#docker-compose) if you need PostgreSQL as well, or Docker if you already have a database. For Kubernetes, see [Deployment](administration/deployment.md#kubernetes).
 
 ## Docker
 
@@ -26,7 +26,7 @@ docker run -d --name echo --restart unless-stopped \
 
 The database hostname must resolve from the container. If PostgreSQL runs in another Docker container, attach Echo to its Docker network with `--network <network>`. Adjust the database TLS settings for your deployment. Pin a published release tag instead of `latest` for production.
 
-If you do not already have PostgreSQL, use the [Docker Compose example](deployment.md#docker-compose). For a cluster deployment, see [Kubernetes](deployment.md#kubernetes). Set the public URL to your actual external address when deploying behind a reverse proxy.
+If you do not already have PostgreSQL, use the [Docker Compose example](administration/deployment.md#docker-compose). For a cluster deployment, see [Kubernetes](administration/deployment.md#kubernetes). Set the public URL to your actual external address when deploying behind a reverse proxy.
 
 ## Create the first signal
 
@@ -55,8 +55,8 @@ The signal becomes Missing. Send another successful ping to restore it:
 curl --fail -X POST "$PING_URL"
 ```
 
-Open **History** to inspect the transitions and notification attempts. Notifications are delivered according to the receiver's event preferences. For a real backup script, see [Scheduled job example](signals.md#scheduled-job-example).
+Open **History** to inspect the transitions and notification attempts. Notifications are delivered according to the receiver's event preferences. For a real backup script, see [Scheduled job example](guides/signal.md#scheduled-job-example).
 
 ## Next steps
 
-Read [Signals](signals.md), [Receivers](receivers.md) and [Secrets](secrets.md). For a persistent deployment, follow [Deployment](deployment.md) and back up the database and encryption key.
+Read [Signals](guides/signal.md), [Receivers](guides/receiver.md) and [Secrets](guides/secrets.md). For a persistent deployment, follow [Deployment](administration/deployment.md) and back up the database and encryption key.

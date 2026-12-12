@@ -50,7 +50,7 @@ Migration `006_resource_slugs.sql` assigns scope-local readable identifiers to e
 
 ### Group URL slugs
 
-Migration `005_group_slugs.sql` assigns unique readable slugs to existing groups without changing group UUIDs or relationships. Browser UUID links remain valid. Stop older replicas before upgrading: older binaries cannot create groups after the new required slug column is added. Start all replicas with the new version. No data reset is needed. See [Groups and permissions](groups.md#group-urls).
+Migration `005_group_slugs.sql` assigns unique readable slugs to existing groups without changing group UUIDs or relationships. Browser UUID links remain valid. Stop older replicas before upgrading: older binaries cannot create groups after the new required slug column is added. Start all replicas with the new version. No data reset is needed. See [Groups and permissions](../guides/groups.md#group-urls).
 
 ## Receiver encryption key format
 

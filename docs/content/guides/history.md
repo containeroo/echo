@@ -6,13 +6,13 @@ The History page defaults to significant activity, hiding ordinary pings. Filter
 
 Failed deliveries retry with capped exponential backoff. Exhausted deliveries leave the pending queue; a group manager or instance administrator can retry one if its receiver is still assigned, enabled and accessible. A retry uses the original event and current receiver settings, which may no longer reflect the signal's current state. It starts a new budget without resetting lifetime attempt numbers. Test notifications do not enter operational history. Muting or removing an assignment cancels its pending work and preserves delivery history. An already claimed send may still reach its destination; its late acknowledgement is ignored. Interrupted attempts without a committed acknowledgement do not consume the retry budget. Deleting a signal or group also removes its associated history. Receiver information from previous groups is redacted when viewing a moved signal.
 
-Availability coverage begins when monitoring starts and is limited by retained history. If the beginning of an ongoing outage is no longer retained, its displayed duration is a lower bound. See [Maintenance](maintenance.md) for retention settings.
+Availability coverage begins when monitoring starts and is limited by retained history. If the beginning of an ongoing outage is no longer retained, its displayed duration is a lower bound. See [Maintenance](../administration/maintenance.md) for retention settings.
 
 ![Notification history with delivery-attempt details expanded](/assets/history.png)
 
 ## Availability
 
-Open a signal overview to see up to 30 days of measured availability. The daily bars represent rolling 24-hour intervals: green indicates no recorded downtime in the measured portion, red indicates downtime, and gray indicates no coverage. Time before monitoring starts or outside retained history is excluded. See [Signals](signals.md#signal-overview-and-history) for the overview and [Operations](operations.md) for delivery retry policy.
+Open a signal overview to see up to 30 days of measured availability. The daily bars represent rolling 24-hour intervals: green indicates no recorded downtime in the measured portion, red indicates downtime, and gray indicates no coverage. Time before monitoring starts or outside retained history is excluded. See [Signals](signal.md#signal-overview-and-history) for the overview and [Operations](../administration/operations.md) for delivery retry policy.
 
 ## Resource tables
 

@@ -73,7 +73,7 @@ Group memberships and API tokens remain independently managed in the Web UI. Exi
 
 ## Secrets
 
-Declare deployment bindings, not plaintext credentials. The existing secret subsystem resolves receiver credentials at delivery time. See [Secrets](secrets.md) for binding restrictions.
+Declare deployment bindings, not plaintext credentials. The existing secret subsystem resolves receiver credentials at delivery time. See [Secrets](../guides/secrets.md) for binding restrictions.
 
 ```yaml
 version: 1
@@ -117,7 +117,7 @@ spec:
     channel: C0123456789
 ```
 
-`spec.type` is `webhook` or `email`; it cannot change after creation. Other optional fields are `title`, `description`, `preset`, `icon`, `skip-missing`, `skip-restored`, `settings`, `templates` and `vars`. Custom uploaded icons are not supported in declarative YAML. See [Receivers](receivers.md) and [Notification templates](notification-templates.md).
+`spec.type` is `webhook` or `email`; it cannot change after creation. Other optional fields are `title`, `description`, `preset`, `icon`, `skip-missing`, `skip-restored`, `settings`, `templates` and `vars`. Custom uploaded icons are not supported in declarative YAML. See [Receivers](../guides/receiver.md) and [Notification templates](../guides/notification-templates.md).
 
 ### Preset inheritance and overrides
 

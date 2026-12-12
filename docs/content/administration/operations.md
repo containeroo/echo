@@ -37,11 +37,11 @@ See [Maintenance](maintenance.md) for retention, pruning and database optimizati
 
 ## Resource tables
 
-See [History and availability](history.md#resource-tables) for table pagination.
+See [History and availability](../guides/history.md#resource-tables) for table pagination.
 
 ## Operational history
 
-See [History and availability](history.md) for timeline filters and manual retries.
+See [History and availability](../guides/history.md) for timeline filters and manual retries.
 
 ## Troubleshooting
 

@@ -74,7 +74,7 @@ Signal updates lock the existing scoped row before comparing schedule settings w
 
 ## Lifecycle and delivery
 
-Signals start Waiting or are armed immediately. The scheduler records a Missing transition when a schedule deadline plus grace period expires or an execution exceeds its runtime limit. Explicit failures also mark a signal Missing. Standalone successful pings restore an alerting signal; successful correlated executions must satisfy the recovery rules described in [Signals](signals.md#recovery-after-a-failed-execution). PostgreSQL stores execution outcomes and events and queues notifications for eligible Missing and Restored transitions. Repeated failures while Missing do not create duplicate Missing transitions.
+Signals start Waiting or are armed immediately. The scheduler records a Missing transition when a schedule deadline plus grace period expires or an execution exceeds its runtime limit. Explicit failures also mark a signal Missing. Standalone successful pings restore an alerting signal; successful correlated executions must satisfy the recovery rules described in [Signals](../guides/signal.md#recovery-after-a-failed-execution). PostgreSQL stores execution outcomes and events and queues notifications for eligible Missing and Restored transitions. Repeated failures while Missing do not create duplicate Missing transitions.
 
 ### Standalone ping processing
 
@@ -120,7 +120,7 @@ flowchart TB
     L -->|Retry due| F
 ```
 
-The event and its queued notifications are committed together. The claim and acknowledgement use separate short transactions. Workers process events in order for each signal/receiver pair while unrelated pairs can proceed concurrently. An interrupted send or failed acknowledgement can repeat a notification after its lease expires. The stable delivery ID lets webhook consumers deduplicate attempts. See [Operations](operations.md#delivery-policy) for the retry policy and [History and availability](history.md) for attempt history.
+The event and its queued notifications are committed together. The claim and acknowledgement use separate short transactions. Workers process events in order for each signal/receiver pair while unrelated pairs can proceed concurrently. An interrupted send or failed acknowledgement can repeat a notification after its lease expires. The stable delivery ID lets webhook consumers deduplicate attempts. See [Operations](../administration/operations.md#delivery-policy) for the retry policy and [History and availability](../guides/history.md) for attempt history.
 
 ## Web UI
 

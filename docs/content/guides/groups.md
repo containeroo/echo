@@ -20,7 +20,7 @@ Every signal belongs to one group. Instance administrators create groups and ass
 | Manage global receivers, secrets and instance tokens |   —    |   —    |    —    |      Yes       |
 | Run maintenance                                      |   —    |   —    |    —    |      Yes       |
 
-Personal tokens cannot exceed the owner's current access or token scope. External identity-provider groups only control admission to Echo; they do not map to the permissions in this table. See [Authentication](authentication.md).
+Personal tokens cannot exceed the owner's current access or token scope. External identity-provider groups only control admission to Echo; they do not map to the permissions in this table. See [Authentication](../administration/authentication.md).
 
 ## Group URLs
 

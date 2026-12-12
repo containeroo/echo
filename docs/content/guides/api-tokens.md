@@ -20,4 +20,4 @@ Group tokens are independent machine identities, not user accounts. Their access
 
 Revoke unused or compromised tokens through the same management page. Use a read-only token for monitoring and prefer group tokens over personal tokens for unattended group automation.
 
-Every token management page links to the interactive API reference (`/api/docs`) and the downloadable OpenAPI contract. The example curl command uses the configured public URL and route prefix. Enter the token manually in the reference; Echo never inserts a newly issued credential into an example. See [REST API](api.md) for request examples and operation details. Ping authentication is configured independently on each signal.
+Every token management page links to the interactive API reference (`/api/docs`) and the downloadable OpenAPI contract. The example curl command uses the configured public URL and route prefix. Enter the token manually in the reference; Echo never inserts a newly issued credential into an example. See [REST API](../reference/api.md) for request examples and operation details. Ping authentication is configured independently on each signal.

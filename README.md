@@ -45,7 +45,7 @@ docker run -d --name echo --restart unless-stopped \
   ghcr.io/containeroo/echo:latest
 ```
 
-Keep the encryption key unchanged across restarts and replicas. Echo uses the generated string literally, without Base64 decoding, to protect receiver settings and stored secrets. See [Receiver encryption key](docs/content/configuration.md#receiver-encryption-key) for details.
+Keep the encryption key unchanged across restarts and replicas. Echo uses the generated string literally, without Base64 decoding, to protect receiver settings and stored secrets. See [Receiver encryption key](docs/content/administration/configuration.md#receiver-encryption-key) for details.
 
 The database hostname must resolve from the container. If PostgreSQL runs in another Docker container, attach Echo to its Docker network with `--network <network>`. Adjust the database TLS settings for your deployment. Pin a published release tag instead of `latest` for production.
 

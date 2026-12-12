@@ -19,17 +19,17 @@ Echo uses PostgreSQL for durable schedules, history, notification delivery and a
 - Permanent ping URLs, optional readable aliases and signal bearer authentication.
 - Webhook and SMTP receivers with custom templates, optional signing and per-event notification preferences.
 - Group isolation, global receivers and encrypted reusable secrets.
-- Local authentication, OIDC and trusted-proxy authentication (see [Authentication](authentication.md)).
+- Local authentication, OIDC and trusted-proxy authentication (see [Authentication](administration/authentication.md)).
 - Personal, group and instance API tokens with a versioned JSON API.
 - Separate health, readiness and Prometheus metrics endpoints.
 
 ## Start here
 
 - [Getting started](getting-started.md): run Echo and create your first signal.
-- [Signals](signals.md): scheduling, successful pings and failure reporting.
-- [Deployment](deployment.md): Docker Compose, Kubernetes and multiple replicas.
-- [History and availability](history.md): investigate missed signals and notification attempts.
-- [Authentication](authentication.md): configure local accounts, OIDC or a trusted proxy.
-- [REST API](api.md): manage Echo programmatically.
+- [Signals](guides/signal.md): scheduling, successful pings and failure reporting.
+- [Deployment](administration/deployment.md): Docker Compose, Kubernetes and multiple replicas.
+- [History and availability](guides/history.md): investigate missed signals and notification attempts.
+- [Authentication](administration/authentication.md): configure local accounts, OIDC or a trusted proxy.
+- [REST API](reference/api.md): manage Echo programmatically.
 
-Echo is designed for self-hosting. Review the [configuration](configuration.md) and [authentication](authentication.md) before exposing a deployment to other users.
+Echo is designed for self-hosting. Review the [configuration](administration/configuration.md) and [authentication](administration/authentication.md) before exposing a deployment to other users.
