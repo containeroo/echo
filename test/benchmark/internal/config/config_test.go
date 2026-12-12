@@ -105,3 +105,24 @@ func TestDiagnosticsInterval(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestPlannerDiagnostics(t *testing.T) {
+	t.Parallel()
+	config := Config{Database: Database{HistoryPerSignal: 100, AnalyzeAfterWarmup: true, ExplainSampleRate: 0.001}}
+	if err := config.validateDiagnostics(); err == nil {
+		t.Fatal("expected missing Docker fixture error")
+	}
+	config.Database.Container = "postgres"
+	if err := config.validateDiagnostics(); err != nil {
+		t.Fatal(err)
+	}
+	config.Database.ExplainSampleRate = 2
+	if err := config.validateDiagnostics(); err == nil {
+		t.Fatal("expected invalid sampling rate error")
+	}
+	config.Database.ExplainSampleRate = 0
+	config.Database.HistoryPerSignal = 1001
+	if err := config.validateDiagnostics(); err == nil {
+		t.Fatal("expected invalid history population error")
+	}
+}

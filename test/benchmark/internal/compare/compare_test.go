@@ -231,3 +231,22 @@ func verifiedFixture(successful int64) benchreport.Report {
 		PingsPerSecond: float64(successful),
 	}
 }
+
+func TestPlannerDiagnosticComparison(t *testing.T) {
+	t.Parallel()
+	baseline := verifiedFixture(100)
+	candidate := baseline
+	candidate.Workload.AnalyzeAfterWarmup = true
+	candidate.Workload.ExplainSampleRate = 0.001
+	var output bytes.Buffer
+	if err := Compare(&output, baseline, candidate); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(output.String(), "Post-warmup ANALYZE settings differ") || !strings.Contains(output.String(), "Live plan sampling fractions") {
+		t.Fatal(output.String())
+	}
+	candidate.Workload.HistoryPerSignal = 100
+	if err := Compare(&output, baseline, candidate); err == nil {
+		t.Fatal("expected different seeded populations to be rejected")
+	}
+}

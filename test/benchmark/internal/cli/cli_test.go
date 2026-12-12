@@ -158,3 +158,15 @@ func TestExtendedDiagnosticsFlags(t *testing.T) {
 		t.Fatal("expected Docker fixture validation error")
 	}
 }
+
+func TestPlannerDiagnosticFlags(t *testing.T) {
+	t.Parallel()
+	args := append(benchmarkArgs(), "--echo-container=echo", "--postgres-container=postgres", "--history-per-signal=100", "--analyze-after-warmup=true", "--explain-sample-rate=0.001")
+	config, err := Parse(args, "dev")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if config.Database.HistoryPerSignal != 100 || !config.Database.AnalyzeAfterWarmup || config.Database.ExplainSampleRate != 0.001 {
+		t.Fatalf("unexpected planner settings: %+v", config.Database)
+	}
+}

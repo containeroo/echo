@@ -4,6 +4,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"math"
 	"time"
 )
 
@@ -60,6 +61,12 @@ type Database struct {
 	Connections int
 	// Image records the PostgreSQL image.
 	Image string
+	// HistoryPerSignal records the number of pre-seeded standalone executions per signal.
+	HistoryPerSignal int
+	// AnalyzeAfterWarmup refreshes fixture statistics before the measured phase.
+	AnalyzeAfterWarmup bool
+	// ExplainSampleRate records the server-side plan sampling fraction (zero disables).
+	ExplainSampleRate float64
 }
 
 // Outage controls the optional scheduler outage experiment.
@@ -205,6 +212,16 @@ func (c Config) ContainerNames() []string {
 
 // validateDiagnostics bounds sampling overhead and requires the disposable database fixture.
 func (c Config) validateDiagnostics() error {
+	if c.Database.HistoryPerSignal < 0 || c.Database.HistoryPerSignal > 1000 {
+		return errors.New("history per signal must be between 0 and 1000")
+	}
+	rate := c.Database.ExplainSampleRate
+	if math.IsNaN(rate) || rate < 0 || rate > 1 {
+		return errors.New("explain sample rate must be between 0 and 1")
+	}
+	if c.Database.Container == "" && (c.Database.HistoryPerSignal > 0 || c.Database.AnalyzeAfterWarmup || rate > 0) {
+		return errors.New("history seeding, post-warmup analysis and live plans require a PostgreSQL Docker fixture")
+	}
 	if c.DiagnosticsInterval == 0 {
 		return nil
 	}

@@ -15,7 +15,7 @@ import (
 func Compare(output io.Writer, baseline, candidate benchreport.Report) error {
 	if !compatibleWorkloads(baseline.Workload, candidate.Workload) {
 		return errors.New("benchmark workloads differ (signal count, outage count, concurrency, " +
-			"duration, warmup, PostgreSQL image or platform)")
+			"duration, warmup, seeded history, PostgreSQL image or platform)")
 	}
 	_, _ = fmt.Fprintf(
 		output,
@@ -35,6 +35,7 @@ func Compare(output io.Writer, baseline, candidate benchreport.Report) error {
 	}
 	compareConnectionBudgets(output, baseline.Workload.DatabaseConnections, candidate.Workload.DatabaseConnections)
 	compareDiagnosticMode(output, baseline.Extended, candidate.Extended)
+	comparePlannerDiagnostics(output, baseline.Workload, candidate.Workload)
 	_, _ = fmt.Fprintf(output, "%-58s %14s %14s %12s\n", "Metric", "Baseline", "Candidate", "Change")
 	compareValue(output, "Pings/sec", baseline.PingsPerSecond, candidate.PingsPerSecond)
 	for _, key := range []string{"p50", "p95", "p99"} {
@@ -82,6 +83,11 @@ func compatibleWorkloads(baseline, candidate benchreport.Workload) bool {
 	// Pool limits describe deployment resources and may intentionally differ in scaling experiments.
 	baseline.DatabaseConnections = 0
 	candidate.DatabaseConnections = 0
+	// These are diagnostic interventions, not changes to the generated request workload.
+	baseline.AnalyzeAfterWarmup = false
+	candidate.AnalyzeAfterWarmup = false
+	baseline.ExplainSampleRate = 0
+	candidate.ExplainSampleRate = 0
 
 	return baseline == candidate
 }
@@ -155,4 +161,14 @@ func compareValue(output io.Writer, label string, baseline, candidate float64) {
 		change = fmt.Sprintf("%+.1f%%", (candidate/baseline-1)*100)
 	}
 	_, _ = fmt.Fprintf(output, "%-58s %14.3f %14.3f %12s\n", label, baseline, candidate, change)
+}
+
+// comparePlannerDiagnostics warns when either run changes planner statistics or instruments live queries.
+func comparePlannerDiagnostics(output io.Writer, baseline, candidate benchreport.Workload) {
+	if baseline.AnalyzeAfterWarmup != candidate.AnalyzeAfterWarmup {
+		_, _ = fmt.Fprintln(output, "Post-warmup ANALYZE settings differ; compare as a planner experiment.")
+	}
+	if baseline.ExplainSampleRate > 0 || candidate.ExplainSampleRate > 0 {
+		_, _ = fmt.Fprintf(output, "Live plan sampling fractions: %g vs %g; instrumentation affects throughput.\n", baseline.ExplainSampleRate, candidate.ExplainSampleRate)
+	}
 }

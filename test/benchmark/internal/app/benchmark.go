@@ -11,6 +11,7 @@ import (
 	"github.com/containeroo/echo/test/benchmark/internal/docker"
 	"github.com/containeroo/echo/test/benchmark/internal/load"
 	"github.com/containeroo/echo/test/benchmark/internal/outage"
+	"github.com/containeroo/echo/test/benchmark/internal/postgres"
 	benchreport "github.com/containeroo/echo/test/benchmark/internal/report"
 )
 
@@ -38,6 +39,13 @@ func RunBenchmark(ctx context.Context, config benchconfig.Config, output io.Writ
 	)
 	if err := warmup(ctx, client, urls, config, output); err != nil {
 		return err
+	}
+
+	if config.Database.AnalyzeAfterWarmup {
+		_, _ = fmt.Fprintln(output, "Refreshing PostgreSQL statistics after warmup")
+		if _, err := postgres.Query(ctx, config.Database.Container, "ANALYZE signals; ANALYZE signal_events; ANALYZE signal_runs;"); err != nil {
+			return err
+		}
 	}
 
 	report, err := runMeasurement(ctx, client, urls, config, output)
@@ -126,7 +134,12 @@ func measureWithResources(
 			err:     err,
 		}
 	}()
-	measured := load.Measure(ctx, client, urls, config.Workload.Concurrency, config.Workload.Duration, 2)
+	var measured load.Result
+	if config.DiagnosticsInterval > 0 || config.Database.ExplainSampleRate > 0 {
+		measured = load.MeasureWithTimeline(ctx, client, urls, config.Workload.Concurrency, config.Workload.Duration, 2)
+	} else {
+		measured = load.Measure(ctx, client, urls, config.Workload.Concurrency, config.Workload.Duration, 2)
+	}
 	stop()
 	resources := <-done
 	return measured, resources.samples, resources.err

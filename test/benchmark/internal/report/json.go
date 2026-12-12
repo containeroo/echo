@@ -36,7 +36,7 @@ func (r Report) verified() bool {
 	if r.SchemaVersion != SchemaVersion || r.Successful <= 0 || r.Failed != 0 || r.Committed != r.Successful {
 		return false
 	}
-	if !r.replicasMatchCommitted() {
+	if !r.replicasMatchCommitted() || !r.timelineMatchesSuccessful() {
 		return false
 	}
 	if r.ElapsedSeconds <= 0 || r.PingsPerSecond <= 0 {
@@ -49,6 +49,24 @@ func (r Report) verified() bool {
 		return false
 	}
 	return math.Abs(r.PingsPerSecond-float64(r.Successful)/r.ElapsedSeconds) <= 0.001
+}
+
+// timelineMatchesSuccessful verifies optional completion buckets without requiring them in older reports.
+func (r Report) timelineMatchesSuccessful() bool {
+	if r.SuccessfulPerSecond == nil {
+		return r.MeasurementStartedAt == nil
+	}
+	if r.MeasurementStartedAt == nil || r.MeasurementStartedAt.IsZero() {
+		return false
+	}
+	remaining := r.Successful
+	for _, count := range r.SuccessfulPerSecond {
+		if count < 0 || count > remaining {
+			return false
+		}
+		remaining -= count
+	}
+	return remaining == 0
 }
 
 // replicasMatchCommitted validates per-replica totals when the report includes them.

@@ -17,14 +17,28 @@ func Measure(
 	duration time.Duration,
 	seed uint64,
 ) Result {
+	return measure(ctx, client, urls, concurrency, duration, seed, false)
+}
+
+// MeasureWithTimeline records per-second completions for diagnostic runs.
+func MeasureWithTimeline(ctx context.Context, client *http.Client, urls [][]string, concurrency int, duration time.Duration, seed uint64) Result {
+	return measure(ctx, client, urls, concurrency, duration, seed, true)
+}
+
+// measure runs the workers with optional completion timeline accounting.
+func measure(ctx context.Context, client *http.Client, urls [][]string, concurrency int, duration time.Duration, seed uint64, collectTimeline bool) Result {
 	start := time.Now()
+	var timeline *completionTimeline
+	if collectTimeline {
+		timeline = &completionTimeline{start: start, counts: make(map[int]int64)}
+	}
 	deadline := start.Add(duration)
 	partials := make([]*Result, concurrency)
 
 	var workers sync.WaitGroup
 	for worker := range concurrency {
 		workers.Go(func() {
-			partials[worker] = sendPings(ctx, client, urls, deadline, seed, uint64(worker))
+			partials[worker] = sendPings(ctx, client, urls, deadline, seed, uint64(worker), timeline)
 		})
 	}
 	workers.Wait()
@@ -40,6 +54,10 @@ func Measure(
 			combined.Replicas[i] += count
 		}
 	}
+	if timeline != nil {
+		combined.StartedAt = start
+		combined.SuccessfulPerSecond = timeline.samples(combined.Elapsed)
+	}
 	return combined
 }
 
@@ -51,12 +69,17 @@ func sendPings(
 	deadline time.Time,
 	seed,
 	worker uint64,
+	timeline *completionTimeline,
 ) *Result {
 	rng := rand.New(rand.NewPCG(seed, worker))
 	replica := int(worker % uint64(len(urls)))
 	stats := &Result{
 		Replicas: make([]int64, len(urls)),
 		failures: make(map[string]int64),
+	}
+	var bucket completionBucket
+	if timeline != nil {
+		defer func() { timeline.add(bucket) }()
 	}
 	for ctx.Err() == nil && time.Now().Before(deadline) {
 		start := time.Now()
@@ -69,7 +92,11 @@ func sendPings(
 			continue
 		}
 		stats.Replicas[current]++
-		stats.recordSuccess(time.Since(start))
+		finished := time.Now()
+		stats.recordSuccess(finished.Sub(start))
+		if timeline != nil {
+			bucket.record(timeline, finished)
+		}
 	}
 	return stats
 }

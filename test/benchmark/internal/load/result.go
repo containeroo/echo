@@ -29,6 +29,10 @@ type Result struct {
 	histogram [latencyBuckets]int64
 	// Elapsed includes draining requests admitted before the phase deadline.
 	Elapsed time.Duration
+	// StartedAt records the admission start for optional timeline diagnostics.
+	StartedAt time.Time
+	// SuccessfulPerSecond counts acknowledged completions by elapsed second, including drain.
+	SuccessfulPerSecond []int64
 }
 
 // recordSuccess adds an acknowledged request to the latency histogram.

@@ -14,6 +14,10 @@ outage_signals=${BENCH_OUTAGE_SIGNALS:-0}
 expected_batch_size=${BENCH_EXPECTED_BATCH_SIZE:-0}
 diagnostics=${BENCH_DIAGNOSTICS:-false}
 keep_database=${BENCH_KEEP_DATABASE:-false}
+history_per_signal=${BENCH_HISTORY_PER_SIGNAL:-0}
+analyze_after_warmup=${BENCH_ANALYZE_AFTER_WARMUP:-false}
+explain=${BENCH_EXPLAIN:-false}
+explain_sample_rate=${BENCH_EXPLAIN_SAMPLE_RATE:-0.001}
 
 # Bound fixture size and concurrency before allocating Docker resources.
 positive_integer() {
@@ -26,6 +30,21 @@ positive_integer() {
   fi
 }
 validate_config() {
+  case "$analyze_after_warmup" in
+    true|false) ;;
+    *) printf 'BENCH_ANALYZE_AFTER_WARMUP must be true or false\n' >&2; exit 2 ;;
+  esac
+  case "$explain" in
+    true|false) ;;
+    *) printf 'BENCH_EXPLAIN must be true or false\n' >&2; exit 2 ;;
+  esac
+  if [ "$explain" = true ]; then
+    if ! awk -v rate="$explain_sample_rate" 'BEGIN { exit !(rate ~ /^[0-9]+([.][0-9]+)?$/ && rate > 0 && rate <= 1) }'; then
+      printf 'BENCH_EXPLAIN_SAMPLE_RATE must be a decimal greater than zero and at most one\n' >&2
+      exit 2
+    fi
+  fi
+  positive_integer BENCH_HISTORY_PER_SIGNAL "$history_per_signal" 0 1000
   case "$keep_database" in
     true|false) ;;
     *) printf 'BENCH_KEEP_DATABASE must be true or false\n' >&2; exit 2 ;;
@@ -37,6 +56,10 @@ validate_config() {
   positive_integer BENCH_EXPECTED_BATCH_SIZE "$expected_batch_size" 0 1000000
   positive_integer BENCH_OUTAGE_SIGNALS "$outage_signals" 0 1000000
   positive_integer BENCH_SIGNALS "$signals" 1 1000000
+  if ! awk -v signals="$signals" -v history="$history_per_signal" 'BEGIN { exit !(signals * history <= 10000000) }'; then
+    printf 'Seeded execution history is limited to 10000000 rows (plus matching events)\n' >&2
+    exit 2
+  fi
   positive_integer BENCH_CONCURRENCY "$concurrency" 1 4096
   positive_integer BENCH_DB_CONNECTIONS "$db_connections" 4 90
 
@@ -76,6 +99,16 @@ cleanup() {
     docker logs --tail 20 "$postgres" >&2 || true
   fi
   for app in $apps; do docker rm -fv "$app" >/dev/null 2>&1 || true; done
+  if [ "$explain" = true ]; then
+    # Preserve sampled execution plans even when a diagnostic run fails.
+    if docker logs --timestamps "$postgres" > "$workdir/postgres.log" 2>&1 &&
+      mv "$workdir/postgres.log" "$results_dir/$output.postgres.log"; then
+      printf '\nPostgreSQL execution plans: %s\n' "$results_dir/$output.postgres.log"
+    else
+      printf 'Unable to collect PostgreSQL execution plans\n' >&2
+      if [ "$status" -eq 0 ]; then status=1; fi
+    fi
+  fi
   if [ "$status" -eq 0 ] && [ "$keep_database" = true ]; then
     # Leave only the database running for offline query-plan inspection.
     docker network disconnect "$name" "$postgres" >/dev/null 2>&1 || true
@@ -117,9 +150,21 @@ start_postgres() {
   if [ -n "${BENCH_CHECKPOINT_TIMEOUT:-}" ]; then
     set -- "$@" -c "checkpoint_timeout=$BENCH_CHECKPOINT_TIMEOUT"
   fi
-  if [ "$diagnostics" = true ]; then
-    set -- "$@" -c shared_preload_libraries=pg_stat_statements
+  libraries=""
+  if [ "$diagnostics" = true ]; then libraries=pg_stat_statements; fi
+  if [ "$explain" = true ]; then
+    libraries="${libraries:+$libraries,}auto_explain"
+    # Sample the actual application statements, including their buffer usage, without parameter values.
+    set -- "$@" \
+      -c auto_explain.log_min_duration=0 \
+      -c auto_explain.log_analyze=on \
+      -c auto_explain.log_buffers=on \
+      -c auto_explain.log_timing=off \
+      -c "auto_explain.sample_rate=$explain_sample_rate" \
+      -c auto_explain.log_parameter_max_length=0 \
+      -c log_autovacuum_min_duration=0
   fi
+  if [ -n "$libraries" ]; then set -- "$@" -c "shared_preload_libraries=$libraries"; fi
   cgroup_namespace=""
   if [ "$diagnostics" = true ]; then cgroup_namespace=--cgroupns=private; fi
   docker run --detach --name "$postgres" --network "$name" --network-alias postgres ${cgroup_namespace:+"$cgroup_namespace"} \
@@ -215,14 +260,24 @@ WITH owner AS (
     RETURNING id
 )
 SELECT id FROM seeded;
-ANALYZE signals;
-ANALYZE signal_events;
-ANALYZE signal_runs;
 SQL
   if [ "$(wc -l < "$workdir/ids" | tr -d '[:space:]')" -ne "$signals" ]; then
     printf 'Seed returned an unexpected number of signal IDs\n' >&2
     exit 1
   fi
+}
+
+seed_history() {
+  if [ "$history_per_signal" -gt 0 ]; then
+    printf 'Seeding %s completed executions and matching ping events per signal\n' "$history_per_signal"
+    docker exec -i "$postgres" psql -X -q -v ON_ERROR_STOP=1 \
+      -v history_per_signal="$history_per_signal" -U postgres -d postgres \
+      < test/benchmark/seed-history.sql
+  fi
+
+  # Refresh statistics only after the complete fixture is present.
+  docker exec "$postgres" psql -X -q -v ON_ERROR_STOP=1 -U postgres -d postgres \
+    -c 'ANALYZE signals; ANALYZE signal_events; ANALYZE signal_runs;'
 }
 
 seed_outage_signals() {
@@ -276,11 +331,13 @@ run_benchmark() {
   if [ "$diagnostics" = true ]; then
     set -- "$@" --diagnostics-interval "${BENCH_DIAGNOSTICS_INTERVAL:-1s}"
   fi
+  if [ "$analyze_after_warmup" = true ]; then set -- "$@" --analyze-after-warmup=true; fi
+  if [ "$explain" = true ]; then set -- "$@" --explain-sample-rate "$explain_sample_rate"; fi
   "$workdir/load" --url "$bases" --metrics-url "$metrics_urls" --ids "$workdir/ids" \
     --concurrency "$concurrency" --duration "$duration" --warmup "$warmup" \
     --echo-container "$containers" \
     --postgres-container "$postgres" --postgres-image "$postgres_image" \
-    --database-connections "$db_connections" \
+    --database-connections "$db_connections" --history-per-signal "$history_per_signal" \
     --outage-signals "$outage_signals" --expected-batch-size "$expected_batch_size" \
     --revision "$revision" --topology "$layout" --process-count "$replicas" \
     --cpus-per-process "${BENCH_CPUS:-}" --memory-per-process "${BENCH_MEMORY:-}" \
@@ -292,6 +349,7 @@ start_postgres
 create_diagnostics_extension
 start_replicas
 seed_signals
+seed_history
 seed_outage_signals
 wait_for_leader
 run_benchmark

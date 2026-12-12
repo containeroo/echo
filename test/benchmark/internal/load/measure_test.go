@@ -25,7 +25,7 @@ func TestMeasure(t *testing.T) {
 		client := &http.Client{Transport: transport}
 		finished := make(chan *Result, 1)
 		go func() {
-			measured := Measure(ctx, client, [][]string{{"http://localhost/ping/test"}}, concurrency, time.Minute, 1)
+			measured := MeasureWithTimeline(ctx, client, [][]string{{"http://localhost/ping/test"}}, concurrency, time.Minute, 1)
 			finished <- &measured
 		}()
 
@@ -57,6 +57,13 @@ func TestMeasure(t *testing.T) {
 			var samples int64
 			for _, count := range got.histogram {
 				samples += count
+			}
+			var timelineTotal int64
+			for _, count := range got.SuccessfulPerSecond {
+				timelineTotal += count
+			}
+			if timelineTotal != concurrency || got.StartedAt.IsZero() {
+				t.Fatalf("timeline does not match acknowledged requests: %d", timelineTotal)
 			}
 			if samples != concurrency {
 				t.Fatalf("expected %d latency samples, got %d", concurrency, samples)

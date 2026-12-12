@@ -112,6 +112,9 @@ func registerDiagnosticsFlags(tf *tinyflags.FlagSet, config *benchconfig.Config,
 		0,
 		"Total database pool limit across replicas (metadata)",
 	).Section(sectionDiagnostics)
+	tf.IntVar(&config.Database.HistoryPerSignal, "history-per-signal", 0, "Pre-seeded completed runs per signal (metadata)").Section(sectionWorkload)
+	tf.BoolVar(&config.Database.AnalyzeAfterWarmup, "analyze-after-warmup", false, "Analyze fixture tables after warmup").Section(sectionDiagnostics)
+	tf.Float64Var(&config.Database.ExplainSampleRate, "explain-sample-rate", 0, "Server-side plan sampling fraction (metadata)").Section(sectionDiagnostics)
 	tf.StringVar(&config.Database.Image, "postgres-image", "", "PostgreSQL image (metadata)").Section(sectionDiagnostics)
 	tf.StringVar(&config.Revision, "revision", "", "Echo source revision (metadata)").Section(sectionDiagnostics)
 	tf.StringVar(&config.Topology, "topology", "", "Deployment layout (metadata)").Section(sectionDiagnostics)

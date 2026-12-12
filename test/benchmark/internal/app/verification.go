@@ -130,7 +130,7 @@ func newReport(
 	committed int64,
 	counters map[string]float64,
 ) benchreport.Report {
-	return benchreport.Report{
+	report := benchreport.Report{
 		SchemaVersion:           benchreport.SchemaVersion,
 		ReplicaAcknowledgements: measured.Replicas,
 		Revision:                config.Revision,
@@ -145,6 +145,9 @@ func newReport(
 			Duration:            config.Workload.Duration,
 			Warmup:              config.Workload.Warmup,
 			DatabaseConnections: config.Database.Connections,
+			HistoryPerSignal:    config.Database.HistoryPerSignal,
+			AnalyzeAfterWarmup:  config.Database.AnalyzeAfterWarmup,
+			ExplainSampleRate:   config.Database.ExplainSampleRate,
 			PostgresImage:       config.Database.Image,
 			Platform:            runtime.GOOS + "/" + runtime.GOARCH,
 		},
@@ -160,4 +163,10 @@ func newReport(
 		},
 		Counters: counters,
 	}
+	if measured.SuccessfulPerSecond != nil {
+		started := measured.StartedAt.UTC()
+		report.MeasurementStartedAt = &started
+		report.SuccessfulPerSecond = measured.SuccessfulPerSecond
+	}
+	return report
 }

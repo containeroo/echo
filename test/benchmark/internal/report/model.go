@@ -22,6 +22,12 @@ type Workload struct {
 	Warmup time.Duration `json:"warmup_ns"`
 	// DatabaseConnections is the total configured application pool budget, or zero if unspecified.
 	DatabaseConnections int `json:"database_connections"`
+	// HistoryPerSignal records the pre-seeded execution population per signal.
+	HistoryPerSignal int `json:"history_per_signal,omitempty"`
+	// AnalyzeAfterWarmup indicates whether fixture statistics were refreshed before measurement.
+	AnalyzeAfterWarmup bool `json:"analyze_after_warmup,omitempty"`
+	// ExplainSampleRate records the fraction of statements sampled by auto_explain.
+	ExplainSampleRate float64 `json:"explain_sample_rate,omitempty"`
 	// PostgresImage identifies the PostgreSQL image used by the fixture.
 	PostgresImage string `json:"postgres_image"`
 	// Platform identifies the load generator OS and architecture.
@@ -44,6 +50,10 @@ type Report struct {
 	Workload Workload `json:"workload"`
 	// ElapsedSeconds includes the final request drain.
 	ElapsedSeconds float64 `json:"elapsed_seconds"`
+	// MeasurementStartedAt anchors optional per-second acknowledgement counts to UTC.
+	MeasurementStartedAt *time.Time `json:"measurement_started_at,omitempty"`
+	// SuccessfulPerSecond counts completed successful requests in consecutive one-second buckets, including drain.
+	SuccessfulPerSecond []int64 `json:"successful_per_second,omitempty"`
 	// Successful is the number of acknowledged pings.
 	Successful int64 `json:"successful"`
 	// Failed is the number of unsuccessful requests.
