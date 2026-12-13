@@ -46,6 +46,24 @@ func TestMaintenanceCycle(t *testing.T) {
 		assert.LessOrEqual(t, delay, requestPollInterval)
 	})
 
+	t.Run("count retention can run before general housekeeping", func(t *testing.T) {
+		t.Parallel()
+
+		pingDeadline := time.Now().Add(-time.Second)
+		calls := 0
+		store := maintenanceStore{
+			status: func(context.Context) (Status, error) {
+				return Status{Next: time.Now().Add(time.Hour), NextPing: &pingDeadline}, nil
+			},
+			run: func(context.Context) error {
+				calls++
+				return nil
+			},
+		}
+		assert.Zero(t, maintenanceCycle(t.Context(), store, slog.Default()))
+		assert.Equal(t, 1, calls)
+	})
+
 	t.Run("completed run reads another deadline immediately", func(t *testing.T) {
 		t.Parallel()
 

@@ -67,6 +67,10 @@ type Database struct {
 	PingHistoryLimit int
 	// HistoryPerSignal records the number of pre-seeded ordinary pings per signal.
 	HistoryPerSignal int
+	// ExpiredHistoryPerSignal seeds ordinary pings older than the history retention period.
+	ExpiredHistoryPerSignal int
+	// EventAgeIndex records the global event timestamp index selected by the fixture.
+	EventAgeIndex string
 	// AnalyzeAfterWarmup refreshes fixture statistics before the measured phase.
 	AnalyzeAfterWarmup bool
 	// ExplainSampleRate records the server-side plan sampling fraction (zero disables).
@@ -222,6 +226,9 @@ func (c Config) ContainerNames() []string {
 
 // validateFixture checks history and query-plan settings for the disposable database.
 func (d Database) validateFixture() error {
+	if err := d.validateEventIndexExperiment(); err != nil {
+		return err
+	}
 	if d.PingHistoryLimit < 0 || d.PingHistoryLimit > 1000000 {
 		return errors.New("ping history limit must be between 0 and 1000000")
 	}
@@ -237,6 +244,23 @@ func (d Database) validateFixture() error {
 	}
 	if d.Container == "" && (d.HistoryPerSignal > 0 || d.AnalyzeAfterWarmup || rate > 0) {
 		return errors.New("history seeding, post-warmup analysis and live plans require a PostgreSQL Docker fixture")
+	}
+	return nil
+}
+
+// validateEventIndexExperiment isolates expired history cleanup from count-based pruning.
+func (d Database) validateEventIndexExperiment() error {
+	if d.EventAgeIndex != "" && d.EventAgeIndex != "btree" && d.EventAgeIndex != "brin" {
+		return errors.New("event age index must be btree or brin")
+	}
+	if d.ExpiredHistoryPerSignal < 0 || d.ExpiredHistoryPerSignal > 1000 {
+		return errors.New("expired history per signal must be between 0 and 1000")
+	}
+	if d.ExpiredHistoryPerSignal > 0 && d.PingHistoryLimit > 0 {
+		return errors.New("expired history experiments require count retention to be disabled")
+	}
+	if d.Container == "" && (d.EventAgeIndex == "brin" || d.ExpiredHistoryPerSignal > 0) {
+		return errors.New("event index experiments require the disposable PostgreSQL fixture")
 	}
 	return nil
 }

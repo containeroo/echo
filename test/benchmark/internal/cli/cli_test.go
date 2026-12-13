@@ -182,3 +182,15 @@ func TestProfilingFlags(t *testing.T) {
 		t.Fatalf("unexpected profiling flags")
 	}
 }
+
+func TestEventIndexFlags(t *testing.T) {
+	t.Parallel()
+	args := append(benchmarkArgs(), "--echo-container=echo", "--postgres-container=postgres", "--event-age-index=brin", "--expired-history-per-signal=100")
+	config, err := Parse(args, "dev")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if config.Database.EventAgeIndex != "brin" || config.Database.ExpiredHistoryPerSignal != 100 {
+		t.Fatalf("unexpected history index settings: %+v", config.Database)
+	}
+}

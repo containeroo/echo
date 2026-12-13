@@ -263,3 +263,46 @@ func TestProfilingWarning(t *testing.T) {
 		t.Fatal(output.String())
 	}
 }
+
+func TestEventIndexComparison(t *testing.T) {
+	t.Parallel()
+	baseline, candidate := verifiedFixture(100), verifiedFixture(100)
+	baseline.Workload.EventAgeIndex = "btree"
+	candidate.Workload.EventAgeIndex = "brin"
+	baseline.Workload.ExpiredHistoryPerSignal = 100
+	candidate.Workload.ExpiredHistoryPerSignal = 100
+	initial, remaining, complete := int64(1000), int64(200), int64(0)
+	baseline.PingHistory = &benchreport.PingHistoryChange{
+		Before: benchreport.PingHistoryCounts{Expired: &initial},
+		After:  benchreport.PingHistoryCounts{Expired: &remaining},
+	}
+	candidate.PingHistory = &benchreport.PingHistoryChange{
+		Before: benchreport.PingHistoryCounts{Expired: &initial},
+		After:  benchreport.PingHistoryCounts{Expired: &complete},
+	}
+	baseline.Postgres = &benchreport.PostgresDiagnostics{Tables: map[string]benchreport.PostgresTableDiagnostics{
+		"public.signal_events": {
+			Before: benchreport.TableSnapshot{Indexes: map[string]int64{"signal_events_retention": 8192}},
+			After:  benchreport.TableSnapshot{Indexes: map[string]int64{"signal_events_retention": 16384}},
+		},
+	}}
+	candidate.Postgres = &benchreport.PostgresDiagnostics{Tables: map[string]benchreport.PostgresTableDiagnostics{
+		"public.signal_events": {
+			Before: benchreport.TableSnapshot{Indexes: map[string]int64{"signal_events_retention_brin": 8192}},
+			After:  benchreport.TableSnapshot{Indexes: map[string]int64{"signal_events_retention_brin": 8192}},
+		},
+	}}
+	var output bytes.Buffer
+	if err := Compare(&output, baseline, candidate); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(output.String(), "Event age index layouts: btree vs brin") ||
+		!strings.Contains(output.String(), "Event age index growth bytes/ping") ||
+		!strings.Contains(output.String(), "Expired pings remaining") {
+		t.Fatal(output.String())
+	}
+	candidate.Workload.ExpiredHistoryPerSignal++
+	if err := Compare(&output, baseline, candidate); err == nil {
+		t.Fatal("expected mismatched expired populations to be rejected")
+	}
+}

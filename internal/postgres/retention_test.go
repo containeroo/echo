@@ -7,6 +7,7 @@ import (
 
 	"github.com/containeroo/echo/internal/maintenance"
 	"github.com/containeroo/echo/internal/signal"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -117,7 +118,8 @@ INSERT INTO signal_events (signal_id, kind, occurred_at) VALUES ($1, 'failure', 
 	conn, err := s.db.Acquire(ctx)
 	require.NoError(t, err)
 	defer conn.Release()
-	step := s.pingHistoryStep(ctx, conn.Conn(), 5)
+	var deleted bool
+	step := s.pingHistoryStep(ctx, conn.Conn(), 5, &deleted)
 	for {
 		more, err := step()
 		require.NoError(t, err)
@@ -130,6 +132,7 @@ INSERT INTO signal_events (signal_id, kind, occurred_at) VALUES ($1, 'failure', 
 SELECT count(*) FILTER (WHERE kind = 'ping'), count(*) FILTER (WHERE kind = 'failure')
 FROM signal_events WHERE signal_id = $1
 `, m.ID).Scan(&pings, &failures))
+	assert.True(t, deleted)
 	assert.Equal(t, 5, pings)
 	assert.Equal(t, 1, failures)
 }
@@ -207,15 +210,29 @@ ORDER BY occurred_at, id LIMIT 1 FOR UPDATE
 func TestRetentionBudgetVisitsEveryCategory(t *testing.T) {
 	t.Parallel()
 	var visits []int
+	var general, pings retentionWork
 	steps := []retentionStep{
-		func() (bool, error) { visits = append(visits, 1); return true, nil },
-		func() (bool, error) { visits = append(visits, 2); return true, nil },
-		func() (bool, error) { visits = append(visits, 3); return false, nil },
+		general.track(func() (bool, error) { visits = append(visits, 1); return true, nil }),
+		general.track(func() (bool, error) { visits = append(visits, 2); return true, nil }),
+		pings.track(func() (bool, error) { visits = append(visits, 3); return false, nil }),
 	}
-	more, err := runRetentionSteps(t.Context(), steps, time.Now().Add(-time.Second))
-	require.NoError(t, err)
-	assert.True(t, more)
+	require.NoError(t, runRetentionSteps(t.Context(), steps, time.Now().Add(-time.Second)))
+	assert.Equal(t, 2, general.remaining)
+	assert.Zero(t, pings.remaining)
 	assert.Equal(t, []int{1, 2, 3}, visits)
+}
+
+func TestRetentionDeferredCategory(t *testing.T) {
+	t.Parallel()
+
+	var general, pings retentionWork
+	steps := []retentionStep{
+		general.track(func() (bool, error) { return false, nil }),
+		pings.track(func() (bool, error) { return false, &pgconn.PgError{Code: "55P03"} }),
+	}
+	require.NoError(t, runRetentionSteps(t.Context(), steps, time.Now().Add(time.Second)))
+	assert.Zero(t, general.remaining)
+	assert.Equal(t, 1, pings.remaining)
 }
 
 func TestPingRetentionBatchBound(t *testing.T) {

@@ -36,6 +36,7 @@ func comparePostgres(output io.Writer, baseline, candidate benchreport.Report) {
 	compareWALPerPing(output, baseline, candidate)
 	compareSignalStorage(output, baseline, candidate)
 	compareScheduleIndex(output, baseline, candidate)
+	compareEventIndexStorage(output, baseline, candidate)
 	for _, name := range slices.Sorted(maps.Keys(first.Tables)) {
 		initial := first.Tables[name]
 		final, ok := last.Tables[name]

@@ -38,6 +38,7 @@ func Compare(output io.Writer, baseline, candidate benchreport.Report) error {
 	compareProfiling(output, baseline.Profile, candidate.Profile)
 	comparePlannerDiagnostics(output, baseline.Workload, candidate.Workload)
 	compareHistoryModels(output, baseline.Workload, candidate.Workload)
+	compareEventAgeIndex(output, baseline.Workload, candidate.Workload)
 	compareIngestion(output, baseline, candidate)
 	_, _ = fmt.Fprintf(output, "%-58s %14s %14s %12s\n", "Metric", "Baseline", "Candidate", "Change")
 	compareValue(output, "Pings/sec", baseline.PingsPerSecond, candidate.PingsPerSecond)
@@ -73,6 +74,7 @@ func Compare(output io.Writer, baseline, candidate benchreport.Report) error {
 			candidate.Outage.PeakLagSeconds,
 		)
 	}
+	compareExpiredHistory(output, baseline, candidate)
 	compareDerived(output, baseline, candidate)
 	compareResources(output, baseline, candidate)
 	compareIntegratedCPU(output, baseline, candidate)
@@ -93,6 +95,7 @@ func compatibleWorkloads(baseline, candidate benchreport.Workload) bool {
 	candidate.ExplainSampleRate = 0
 
 	baseline.HistoryModel, candidate.HistoryModel = "", ""
+	baseline.EventAgeIndex, candidate.EventAgeIndex = "", ""
 	baseline.PingHistoryLimit, candidate.PingHistoryLimit = 0, 0
 	return baseline == candidate
 }

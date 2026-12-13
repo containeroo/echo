@@ -63,6 +63,9 @@ func verifiedReport(
 			return benchreport.Report{}, err
 		}
 	}
+	if !report.ExpiredHistoryMatchesPruned() {
+		return benchreport.Report{}, errors.New("expired history pruning does not match retained expired pings")
+	}
 	return report, nil
 }
 
@@ -161,19 +164,21 @@ func newReport(
 		CPUsPerProcess:          config.CPUsPerProcess,
 		MemoryPerProcess:        config.MemoryPerProcess,
 		Workload: benchreport.Workload{
-			Signals:             signals,
-			OutageSignals:       config.Outage.Signals,
-			Concurrency:         config.Workload.Concurrency,
-			Duration:            config.Workload.Duration,
-			Warmup:              config.Workload.Warmup,
-			DatabaseConnections: config.Database.Connections,
-			HistoryPerSignal:    config.Database.HistoryPerSignal,
-			PingHistoryLimit:    config.Database.PingHistoryLimit,
-			HistoryModel:        "events-only",
-			AnalyzeAfterWarmup:  config.Database.AnalyzeAfterWarmup,
-			ExplainSampleRate:   config.Database.ExplainSampleRate,
-			PostgresImage:       config.Database.Image,
-			Platform:            runtime.GOOS + "/" + runtime.GOARCH,
+			Signals:                 signals,
+			OutageSignals:           config.Outage.Signals,
+			Concurrency:             config.Workload.Concurrency,
+			Duration:                config.Workload.Duration,
+			Warmup:                  config.Workload.Warmup,
+			DatabaseConnections:     config.Database.Connections,
+			HistoryPerSignal:        config.Database.HistoryPerSignal,
+			ExpiredHistoryPerSignal: config.Database.ExpiredHistoryPerSignal,
+			EventAgeIndex:           config.Database.EventAgeIndex,
+			PingHistoryLimit:        config.Database.PingHistoryLimit,
+			HistoryModel:            "events-only",
+			AnalyzeAfterWarmup:      config.Database.AnalyzeAfterWarmup,
+			ExplainSampleRate:       config.Database.ExplainSampleRate,
+			PostgresImage:           config.Database.Image,
+			Platform:                runtime.GOOS + "/" + runtime.GOARCH,
 		},
 		ElapsedSeconds: measured.Elapsed.Seconds(),
 		Successful:     measured.Successful,

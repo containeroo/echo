@@ -122,6 +122,8 @@ func registerDiagnosticsFlags(tf *tinyflags.FlagSet, config *benchconfig.Config,
 	tf.IntVar(&config.Ingestion.Workers, "ingestion-workers", defaults.Workers, "Fixture ingestion workers (metadata)").Section(sectionDiagnostics)
 	tf.IntVar(&config.Ingestion.QueueSize, "ingestion-queue-size", defaults.QueueSize, "Fixture ingestion queue capacity (metadata)").Section(sectionDiagnostics)
 	tf.IntVar(&config.Database.HistoryPerSignal, "history-per-signal", 0, "Pre-seeded ordinary pings per signal (metadata)").Section(sectionWorkload)
+	tf.IntVar(&config.Database.ExpiredHistoryPerSignal, "expired-history-per-signal", 0, "Pre-seeded expired pings per signal for age-retention experiments").Section(sectionWorkload)
+	tf.StringVar(&config.Database.EventAgeIndex, "event-age-index", "", "Fixture global event timestamp index (btree or brin, metadata)").Section(sectionDiagnostics)
 	tf.IntVar(&config.Database.PingHistoryLimit, "ping-history-limit", 0, "Fixture ping count limit (metadata; zero disables maintenance)").Section(sectionWorkload)
 	tf.BoolVar(&config.Database.AnalyzeAfterWarmup, "analyze-after-warmup", false, "Analyze fixture tables after warmup").Section(sectionDiagnostics)
 	tf.Float64Var(&config.Database.ExplainSampleRate, "explain-sample-rate", 0, "Server-side plan sampling fraction (metadata)").Section(sectionDiagnostics)

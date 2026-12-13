@@ -25,3 +25,34 @@ func TestPingHistoryMatchesCommitted(t *testing.T) {
 		}
 	})
 }
+
+func TestExpiredHistoryMatchesPruned(t *testing.T) {
+	t.Parallel()
+	before, after := int64(1000), int64(200)
+	r := Report{
+		Workload:  Workload{Signals: 10, ExpiredHistoryPerSignal: 100},
+		Committed: 50,
+		PingHistory: &PingHistoryChange{
+			Before: PingHistoryCounts{Retained: 1100, Expired: &before},
+			After:  PingHistoryCounts{Retained: 350, Pruned: 800, Expired: &after},
+		},
+	}
+	if !r.ExpiredHistoryMatchesPruned() || !r.pingHistoryMatchesCommitted() {
+		t.Fatal("valid partial age-retention drain rejected")
+	}
+	// Overall accounting can match even if the worker removes a recent ping instead of an expired one.
+	after++
+	if r.ExpiredHistoryMatchesPruned() {
+		t.Fatal("wrong expired population accepted")
+	}
+	after--
+	r.PingHistory.After.Expired = nil
+	if r.ExpiredHistoryMatchesPruned() {
+		t.Fatal("missing expired count accepted")
+	}
+	r.PingHistory.After.Expired = &after
+	r.Workload.PingHistoryLimit = 100
+	if r.ExpiredHistoryMatchesPruned() {
+		t.Fatal("mixed retention experiment accepted")
+	}
+}

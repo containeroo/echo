@@ -13,6 +13,10 @@ Back up PostgreSQL and the original encryption key separately. Store deployment 
 
 Databases created with the earlier development migrations (`001_initial.sql` through `009_notification_context.sql`) are not automatically upgraded to this baseline. Echo rejects the old migration history at startup. Use a fresh database for disposable development data, or plan and validate a manual migration if existing data must be retained. Never delete a populated production database or edit its migration records simply to bypass this check. Back up and review migration changes before deploying a new release.
 
+### Adaptive ping retention
+
+Migration `022_adaptive_ping_retention.sql` adds a separate persisted count-retention deadline and backoff interval. It does not delete or rewrite signal history. On startup the enabled count-retention schedule is initialized within one minute; subsequent restarts preserve its saved deadline. Stop older maintenance replicas before upgrading, since they do not honor the independent schedule.
+
 ### Lazy scheduler checks
 
 Migration `021_lazy_schedule_checks.sql` adds and backfills `signal_state.next_check_at`, replaces the exact schedule deadline index, and sets the runtime heap fillfactor to 80. Existing exact deadlines, signal states, execution limits and history are preserved. The scheduler consumes conservative checks and always evaluates the actual failure deadline before recording an outage. Stop older replicas before upgrading; the migration performs a runtime-table update and index rebuild atomically and requires sufficient disk space. The fillfactor applies to new page allocation and does not rewrite existing pages by itself.

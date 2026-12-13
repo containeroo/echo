@@ -51,14 +51,35 @@ func (r Report) verified() bool {
 	return math.Abs(r.PingsPerSecond-float64(r.Successful)/r.ElapsedSeconds) <= 0.001
 }
 
-// pingHistoryMatchesCommitted verifies the optional durable history accounting.
+// pingHistoryMatchesCommitted verifies durable history and optional age-pruning accounting.
 func (r Report) pingHistoryMatchesCommitted() bool {
+	if !r.ExpiredHistoryMatchesPruned() {
+		return false
+	}
 	if r.PingHistory == nil {
 		return true
 	}
 	before, after := r.PingHistory.Before, r.PingHistory.After
 	return before.Retained >= 0 && before.Pruned >= 0 && after.Retained >= 0 &&
 		after.Pruned >= before.Pruned && after.Total()-before.Total() == r.Committed
+}
+
+// ExpiredHistoryMatchesPruned verifies exact age-retention accounting without requiring a complete drain.
+func (r Report) ExpiredHistoryMatchesPruned() bool {
+	if r.Workload.ExpiredHistoryPerSignal == 0 {
+		return true
+	}
+	if r.PingHistory == nil || r.Workload.PingHistoryLimit != 0 {
+		return false
+	}
+	before, after := r.PingHistory.Before, r.PingHistory.After
+	if before.Expired == nil || after.Expired == nil {
+		return false
+	}
+	expected := int64(r.Workload.Signals) * int64(r.Workload.ExpiredHistoryPerSignal)
+	return expected > 0 && *before.Expired == expected && before.Pruned == 0 &&
+		*after.Expired >= 0 && *after.Expired <= *before.Expired &&
+		*before.Expired-*after.Expired == after.Pruned-before.Pruned
 }
 
 // timelineMatchesSuccessful verifies optional completion buckets without requiring them in older reports.

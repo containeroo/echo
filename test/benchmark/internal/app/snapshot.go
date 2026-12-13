@@ -43,7 +43,7 @@ func takeSnapshot(ctx context.Context, client *http.Client, config benchconfig.C
 	}
 	if config.Database.Container != "" {
 		var err error
-		snapshot.pings, err = postgres.PingHistorySnapshot(ctx, config.Database.Container)
+		snapshot.pings, err = postgres.PingHistorySnapshot(ctx, config.Database.Container, config.Database.ExpiredHistoryPerSignal > 0)
 		if err != nil {
 			return measurementSnapshot{}, err
 		}

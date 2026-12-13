@@ -15,6 +15,8 @@ expected_batch_size=${BENCH_EXPECTED_BATCH_SIZE:-0}
 diagnostics=${BENCH_DIAGNOSTICS:-false}
 keep_database=${BENCH_KEEP_DATABASE:-false}
 history_per_signal=${BENCH_HISTORY_PER_SIGNAL:-0}
+expired_history_per_signal=${BENCH_EXPIRED_HISTORY_PER_SIGNAL:-0}
+event_age_index=${BENCH_EVENT_AGE_INDEX:-btree}
 ping_history_limit=${BENCH_PING_HISTORY_LIMIT:-0}
 analyze_after_warmup=${BENCH_ANALYZE_AFTER_WARMUP:-false}
 explain=${BENCH_EXPLAIN:-false}
@@ -61,6 +63,14 @@ validate_config() {
   fi
   positive_integer BENCH_PING_HISTORY_LIMIT "$ping_history_limit" 0 1000000
   positive_integer BENCH_HISTORY_PER_SIGNAL "$history_per_signal" 0 1000
+  positive_integer BENCH_EXPIRED_HISTORY_PER_SIGNAL "$expired_history_per_signal" 0 1000
+  case "$event_age_index" in
+    btree|brin) ;;
+    *) printf 'BENCH_EVENT_AGE_INDEX must be btree or brin\n' >&2; exit 2 ;;
+  esac
+  if [ "$expired_history_per_signal" -gt 0 ] && [ "$ping_history_limit" -gt 0 ]; then
+    printf 'Expired-history fixtures require BENCH_PING_HISTORY_LIMIT=0 to isolate age pruning\n' >&2; exit 2
+  fi
   case "$keep_database" in
     true|false) ;;
     *) printf 'BENCH_KEEP_DATABASE must be true or false\n' >&2; exit 2 ;;
@@ -72,7 +82,7 @@ validate_config() {
   positive_integer BENCH_EXPECTED_BATCH_SIZE "$expected_batch_size" 0 1000000
   positive_integer BENCH_OUTAGE_SIGNALS "$outage_signals" 0 1000000
   positive_integer BENCH_SIGNALS "$signals" 1 1000000
-  if ! awk -v signals="$signals" -v history="$history_per_signal" 'BEGIN { exit !(signals * history <= 10000000) }'; then
+  if ! awk -v signals="$signals" -v history="$history_per_signal" -v expired="$expired_history_per_signal" 'BEGIN { exit !(signals * (history + expired) <= 10000000) }'; then
     printf 'Seeded ping history is limited to 10000000 rows\n' >&2
     exit 2
   fi
@@ -328,12 +338,31 @@ SQL
   fi
 }
 
+# Change only the disposable database, never the production schema.
+configure_event_age_index() {
+  if [ "$event_age_index" = brin ]; then
+    printf 'Testing BRIN instead of the global event age B-tree\n'
+    docker exec -i "$postgres" psql -X -q -v ON_ERROR_STOP=1 -U postgres -d postgres \
+      < test/benchmark/event-age-brin.sql
+  fi
+}
+
+# Seed old events first to approximate chronological physical insertion, then recent events.
+seed_history_population() {
+  if [ "$1" -eq 0 ]; then return; fi
+  printf 'Seeding %s ordinary ping events per signal (%s days old)\n' "$1" "$2"
+  docker exec -i "$postgres" psql -X -q -v ON_ERROR_STOP=1 \
+    -v history_per_signal="$1" -v history_age_days="$2" -U postgres -d postgres \
+    < test/benchmark/seed-history.sql
+}
+
 seed_history() {
-  if [ "$history_per_signal" -gt 0 ]; then
-    printf 'Seeding %s ordinary ping events per signal\n' "$history_per_signal"
-    docker exec -i "$postgres" psql -X -q -v ON_ERROR_STOP=1 \
-      -v history_per_signal="$history_per_signal" -U postgres -d postgres \
-      < test/benchmark/seed-history.sql
+  seed_history_population "$expired_history_per_signal" 31
+  seed_history_population "$history_per_signal" 0
+  if [ "$event_age_index" = brin ]; then
+    # Start with summarized seeded ranges, as a BRIN build on existing history would.
+    docker exec "$postgres" psql -X -q -v ON_ERROR_STOP=1 -U postgres -d postgres \
+      -c "SELECT brin_summarize_new_values('signal_events_retention_brin'::regclass)"
   fi
 
   # Refresh statistics only after the complete fixture is present.
@@ -404,6 +433,7 @@ run_benchmark() {
     --postgres-container "$postgres" --postgres-image "$postgres_image" \
     --database-connections "$db_connections" --history-per-signal "$history_per_signal" \
     --ping-history-limit "$ping_history_limit" \
+    --expired-history-per-signal "$expired_history_per_signal" --event-age-index "$event_age_index" \
     --ingestion-batch-size "$ingestion_batch_size" --ingestion-batch-delay "$ingestion_batch_delay" \
     --ingestion-workers "$ingestion_workers" --ingestion-queue-size "$ingestion_queue_size" \
     --outage-signals "$outage_signals" --expected-batch-size "$expected_batch_size" \
@@ -416,6 +446,7 @@ build_images
 start_postgres
 create_diagnostics_extension
 start_replicas
+configure_event_age_index
 seed_signals
 seed_history
 seed_outage_signals

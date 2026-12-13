@@ -15,15 +15,24 @@ const (
 	maintenanceFailureInterval = time.Minute
 	// maintenanceFinishTimeout bounds persisting a housekeeping result after cancellation.
 	maintenanceFinishTimeout = 3 * time.Second
+	// pingRetentionMinDelay keeps productive or unfinished sweeps responsive.
+	pingRetentionMinDelay = time.Second
+	// pingRetentionMaxDelay bounds idle count-retention polling.
+	pingRetentionMaxDelay = time.Minute
 )
 
 // rescheduleMaintenance applies shorter configured intervals without postponing due or running work.
 func (s *Store) rescheduleMaintenance(ctx context.Context) error {
 	_, err := s.db.Exec(ctx, `
 UPDATE maintenance_status
-SET next_run = least(next_run, now() + $1::bigint * interval '1 microsecond')
+SET next_run = least(next_run, now() + $1::bigint * interval '1 microsecond'),
+    next_ping_run = CASE
+        WHEN NOT $2::boolean THEN NULL
+        ELSE coalesce(next_ping_run, least(next_run, now() + interval '1 minute'))
+    END,
+    ping_delay_seconds = CASE WHEN $2::boolean THEN ping_delay_seconds ELSE 60 END
 WHERE singleton AND state <> 'running'
-`, s.maintenancePolicy.Interval.Microseconds())
+`, s.maintenancePolicy.Interval.Microseconds(), s.maintenancePolicy.PingHistoryLimit > 0)
 	return err
 }
 
@@ -34,6 +43,7 @@ func (s *Store) MaintenanceStatus(ctx context.Context) (maintenance.Status, erro
 SELECT
     state,
     next_run,
+    CASE WHEN $1::boolean THEN coalesce(next_ping_run, next_run) END,
     started_at,
     finished_at,
     deleted_events,
@@ -42,9 +52,10 @@ SELECT
     pruned_ping_events
 FROM maintenance_status
 WHERE singleton
-`).Scan(
+`, s.maintenancePolicy.PingHistoryLimit > 0).Scan(
 		&status.State,
 		&status.Next,
+		&status.NextPing,
 		&status.Started,
 		&status.Finished,
 		&status.Events,
@@ -61,9 +72,10 @@ func (s *Store) RequestMaintenance(ctx context.Context) error {
 	_, err := s.db.Exec(ctx, `
 UPDATE maintenance_status
 SET requested = true, next_run = least(next_run, now()),
+    next_ping_run = CASE WHEN $1::boolean THEN least(next_ping_run, now()) END,
     state = CASE WHEN state = 'running' THEN state ELSE 'scheduled' END
 WHERE singleton AND NOT requested
-`)
+`, s.maintenancePolicy.PingHistoryLimit > 0)
 	return err
 }
 
@@ -98,7 +110,39 @@ SELECT pg_try_advisory_lock($1::int, 'maintenance_status'::regclass::oid::int)
 		return maintenance.ErrBusy
 	}
 
-	tag, err := conn.Exec(ctx, `
+	due, err := s.claimMaintenance(ctx, conn)
+	if err != nil || (!due.general && !due.pings) {
+		return err
+	}
+
+	started := time.Now()
+	result, workErr := s.pruneHistory(ctx, conn, started, due)
+
+	// Persist the final housekeeping state even if shutdown canceled the original work.
+	finish, cancel := context.WithTimeout(context.WithoutCancel(ctx), maintenanceFinishTimeout)
+	defer cancel()
+
+	err = s.finishMaintenance(finish, conn, due, result, workErr)
+	err = errors.Join(workErr, err)
+	s.observeMaintenanceCycle(started, result.generalMore || result.pingMore, err)
+	return err
+}
+
+// maintenanceDue identifies the schedules claimed by one cooperative pass.
+type maintenanceDue struct {
+	// general selects age-based retention and expired sessions.
+	general bool
+	// pings selects ordinary ping count retention.
+	pings bool
+	// pingDelay is the previous persisted count-retention backoff.
+	pingDelay time.Duration
+}
+
+// claimMaintenance marks due work running while retaining its deadlines for crash recovery.
+func (s *Store) claimMaintenance(ctx context.Context, conn *pgx.Conn) (maintenanceDue, error) {
+	var due maintenanceDue
+	var seconds int
+	err := conn.QueryRow(ctx, `
 UPDATE maintenance_status
 SET state = 'running',
     requested = false,
@@ -107,44 +151,59 @@ SET state = 'running',
     deleted_events = 0,
     deleted_sessions = 0,
     deleted_deliveries = 0
-WHERE singleton
-  AND next_run <= now()
-`)
-	if err != nil {
-		return err
+WHERE singleton AND (
+    next_run <= now()
+    OR ($1::boolean AND coalesce(next_ping_run, next_run) <= now())
+)
+RETURNING next_run <= now(),
+    $1::boolean AND coalesce(next_ping_run, next_run) <= now(),
+    ping_delay_seconds
+`, s.maintenancePolicy.PingHistoryLimit > 0).Scan(&due.general, &due.pings, &seconds)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return maintenanceDue{}, nil
 	}
+	due.pingDelay = time.Duration(seconds) * time.Second
+	return due, err
+}
 
-	if tag.RowsAffected() == 0 {
-		return nil
+// nextPingRetentionDelay backs off after empty sweeps and promptly revisits productive ones.
+func nextPingRetentionDelay(previous time.Duration, more, deleted bool) time.Duration {
+	if more || deleted {
+		return pingRetentionMinDelay
 	}
+	return min(pingRetentionMaxDelay, max(pingRetentionMinDelay, previous*2))
+}
 
-	started := time.Now()
-	more, workErr := s.pruneHistory(ctx, conn, started)
-	state, delay := maintenance.Completed, s.maintenancePolicy.Interval
-	if more {
-		delay = time.Second
+// finishMaintenance independently advances only the schedules serviced by this pass.
+func (s *Store) finishMaintenance(ctx context.Context, conn *pgx.Conn, due maintenanceDue, result retentionResult, workErr error) error {
+	state, generalDelay := maintenance.Completed, s.maintenancePolicy.Interval
+	if result.generalMore {
+		generalDelay = time.Second
 	}
+	pingDelay := nextPingRetentionDelay(due.pingDelay, result.pingMore, result.pingDeleted)
 	if workErr != nil {
-		state, delay = maintenance.Failed, maintenanceFailureInterval
+		state, generalDelay, pingDelay = maintenance.Failed, maintenanceFailureInterval, maintenanceFailureInterval
 	}
 
-	// Persist the final housekeeping state even if shutdown canceled the original work.
-	finish, cancel := context.WithTimeout(context.WithoutCancel(ctx), maintenanceFinishTimeout)
-	defer cancel()
-
-	_, err = conn.Exec(finish, `
+	_, err := conn.Exec(ctx, `
 UPDATE maintenance_status
 SET state = $1,
     finished_at = now(),
     next_run = CASE
         WHEN requested THEN now()
-        ELSE now() + $2::bigint * interval '1 microsecond'
-    END
+        WHEN $2::boolean THEN now() + $3::bigint * interval '1 microsecond'
+        ELSE next_run
+    END,
+    next_ping_run = CASE
+        WHEN NOT $4::boolean THEN NULL
+        WHEN requested THEN now()
+        WHEN $5::boolean THEN now() + $6::integer * interval '1 second'
+        ELSE next_ping_run
+    END,
+    ping_delay_seconds = CASE WHEN $5::boolean THEN $6::integer ELSE ping_delay_seconds END
 WHERE singleton
-`, state, delay.Microseconds())
-	result := errors.Join(workErr, err)
-	s.observeMaintenanceCycle(started, more, result)
-	return result
+`, state, due.general, generalDelay.Microseconds(), s.maintenancePolicy.PingHistoryLimit > 0, due.pings, int(pingDelay/time.Second))
+	return err
 }
 
 // SetMaintenanceObserver configures housekeeping instrumentation before starting workers.

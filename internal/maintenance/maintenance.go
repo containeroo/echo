@@ -23,8 +23,10 @@ var ErrBusy = errors.New("database maintenance is already running")
 type Status struct {
 	// State identifies whether housekeeping is scheduled, running, completed, or failed.
 	State State
-	// Next is the persisted deadline for the next scheduled housekeeping run.
+	// Next is the persisted deadline for general housekeeping.
 	Next time.Time
+	// NextPing is the next count-retention deadline, or nil when disabled.
+	NextPing *time.Time
 	// Started is the timestamp of the most recent housekeeping start.
 	Started *time.Time
 	// Finished is the timestamp of the most recent housekeeping completion.
@@ -83,7 +85,11 @@ func maintenanceCycle(ctx context.Context, store Store, logger *slog.Logger) tim
 	if err != nil {
 		return maintenanceRetryDelay(ctx, logger, "read maintenance deadline", err)
 	}
-	delay := time.Until(status.Next)
+	next := status.Next
+	if status.NextPing != nil && status.NextPing.Before(next) {
+		next = *status.NextPing
+	}
+	delay := time.Until(next)
 	if delay > 0 {
 		return min(delay, requestPollInterval)
 	}

@@ -126,3 +126,43 @@ func TestPlannerDiagnostics(t *testing.T) {
 		t.Fatal("expected invalid history population error")
 	}
 }
+
+func TestEventIndexExperiment(t *testing.T) {
+	t.Parallel()
+	t.Run("valid fixture variants", func(t *testing.T) {
+		t.Parallel()
+		d := Database{Container: "postgres", EventAgeIndex: "brin", ExpiredHistoryPerSignal: 100}
+		if err := d.validateFixture(); err != nil {
+			t.Fatal(err)
+		}
+		d.EventAgeIndex = "btree"
+		if err := d.validateFixture(); err != nil {
+			t.Fatal(err)
+		}
+	})
+	t.Run("reject unknown index", func(t *testing.T) {
+		t.Parallel()
+		d := Database{Container: "postgres", EventAgeIndex: "hash"}
+		if err := d.validateFixture(); err == nil {
+			t.Fatal("expected invalid index error")
+		}
+	})
+	t.Run("isolate age and count retention", func(t *testing.T) {
+		t.Parallel()
+		d := Database{Container: "postgres", ExpiredHistoryPerSignal: 100, PingHistoryLimit: 100}
+		if err := d.validateFixture(); err == nil {
+			t.Fatal("expected conflicting retention policy error")
+		}
+	})
+	t.Run("require disposable database", func(t *testing.T) {
+		t.Parallel()
+		d := Database{EventAgeIndex: "brin"}
+		if err := d.validateFixture(); err == nil {
+			t.Fatal("expected missing database error")
+		}
+		d = Database{ExpiredHistoryPerSignal: 100}
+		if err := d.validateFixture(); err == nil {
+			t.Fatal("expected missing database error")
+		}
+	})
+}

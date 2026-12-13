@@ -81,7 +81,10 @@ func Query(ctx context.Context, container, query string) ([]byte, error) {
 }
 
 // PingHistorySnapshot reads retained and pruned ping counts from one MVCC snapshot.
-func PingHistorySnapshot(ctx context.Context, container string) (benchreport.PingHistoryCounts, error) {
+func PingHistorySnapshot(ctx context.Context, container string, includeExpired bool) (benchreport.PingHistoryCounts, error) {
+	if includeExpired {
+		return expiredPingHistorySnapshot(ctx, container)
+	}
 	raw, err := Query(ctx, container, `
 SELECT (SELECT count(*) FROM signal_events WHERE kind = 'ping'), pruned_ping_events
 FROM maintenance_status WHERE singleton
@@ -93,5 +96,29 @@ FROM maintenance_status WHERE singleton
 	if _, err := fmt.Sscan(string(raw), &counts.Retained, &counts.Pruned); err != nil {
 		return benchreport.PingHistoryCounts{}, fmt.Errorf("decode ping history snapshot: %w", err)
 	}
+	return counts, nil
+}
+
+// expiredPingHistorySnapshot measures age-retention progress with consistent exact counts.
+func expiredPingHistorySnapshot(ctx context.Context, container string) (benchreport.PingHistoryCounts, error) {
+	raw, err := Query(ctx, container, `
+SELECT h.retained, m.pruned_ping_events, h.expired
+FROM maintenance_status m
+CROSS JOIN (
+    SELECT count(*) AS retained,
+           count(*) FILTER (WHERE occurred_at < now() - interval '720 hours') AS expired
+    FROM signal_events WHERE kind = 'ping'
+) h
+WHERE m.singleton
+`)
+	if err != nil {
+		return benchreport.PingHistoryCounts{}, err
+	}
+	var counts benchreport.PingHistoryCounts
+	var expired int64
+	if _, err := fmt.Sscan(string(raw), &counts.Retained, &counts.Pruned, &expired); err != nil {
+		return benchreport.PingHistoryCounts{}, fmt.Errorf("decode expired ping history snapshot: %w", err)
+	}
+	counts.Expired = &expired
 	return counts, nil
 }

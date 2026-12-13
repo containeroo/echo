@@ -78,6 +78,9 @@ func runMeasurement(
 	if err != nil {
 		return benchreport.Report{}, err
 	}
+	if err := requestExpiredHistoryPruning(ctx, config, len(urls[0]), before.pings); err != nil {
+		return benchreport.Report{}, err
+	}
 	outageSettings := outage.Settings{
 		Signals:           config.Outage.Signals,
 		ExpectedBatchSize: config.Outage.ExpectedBatchSize,

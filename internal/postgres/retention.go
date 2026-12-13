@@ -110,8 +110,59 @@ const retentionBatchDelay = 2 * time.Millisecond
 // retentionStep performs one bounded batch and reports whether its category has more work.
 type retentionStep func() (bool, error)
 
-// pruneHistory advances availability coverage and rotates between independent retention categories.
-func (s *Store) pruneHistory(ctx context.Context, conn *pgx.Conn, now time.Time) (bool, error) {
+// retentionResult reports pending work separately for the two maintenance schedules.
+type retentionResult struct {
+	// generalMore indicates unfinished age-based or session pruning.
+	generalMore bool
+	// pingMore indicates unfinished count retention.
+	pingMore bool
+	// pingDeleted records any committed count-retention deletions in this pass.
+	pingDeleted bool
+}
+
+// retentionWork tracks categories that have not completed their bounded work.
+type retentionWork struct {
+	// remaining counts categories still requiring another turn or retry.
+	remaining int
+}
+
+// track marks a category complete only after a successful final step.
+func (w *retentionWork) track(step retentionStep) retentionStep {
+	w.remaining++
+	return func() (bool, error) {
+		more, err := step()
+		if !more && err == nil {
+			w.remaining--
+		}
+		return more, err
+	}
+}
+
+// pruneHistory shares a cooperative work budget between the independently due schedules.
+func (s *Store) pruneHistory(ctx context.Context, conn *pgx.Conn, now time.Time, due maintenanceDue) (retentionResult, error) {
+	var general, pings retentionWork
+	var result retentionResult
+	var steps []retentionStep
+	if due.general {
+		generalSteps, err := s.generalRetentionSteps(ctx, conn, now)
+		if err != nil {
+			return retentionResult{generalMore: true, pingMore: due.pings}, err
+		}
+		for _, step := range generalSteps {
+			steps = append(steps, general.track(step))
+		}
+	}
+	if due.pings {
+		steps = append(steps, pings.track(s.pingHistoryStep(ctx, conn, s.maintenancePolicy.PingHistoryLimit, &result.pingDeleted)))
+	}
+	err := runRetentionSteps(ctx, steps, now.Add(retentionWorkBudget))
+	result.generalMore = general.remaining > 0
+	result.pingMore = pings.remaining > 0
+	return result, err
+}
+
+// generalRetentionSteps advances availability coverage and prepares age-based cleanup.
+func (s *Store) generalRetentionSteps(ctx context.Context, conn *pgx.Conn, now time.Time) ([]retentionStep, error) {
 	cutoff := now.Add(-s.maintenancePolicy.HistoryRetention)
 	// A global monotonic floor avoids updating and locking every signal on each pass.
 	if _, err := conn.Exec(ctx, `
@@ -119,50 +170,44 @@ UPDATE maintenance_status
 SET history_floor = greatest(history_floor, $1)
 WHERE singleton
 `, cutoff); err != nil {
-		return false, err
+		return nil, err
 	}
-	steps := []retentionStep{
+	return []retentionStep{
 		s.historyStep(ctx, conn, now.Add(-s.maintenancePolicy.NotificationRetention), pruneDeliveriesSQL, countPrunedDeliveriesSQL, maintenance.Deliveries),
 		s.historyStep(ctx, conn, cutoff, pruneEventsSQL, countPrunedEventsSQL, maintenance.Events),
 		s.historyStep(ctx, conn, cutoff, pruneRunsSQL, "", maintenance.Runs),
 		s.historyStep(ctx, conn, cutoff, prunePausesSQL, "", maintenance.Pauses),
 		s.sessionHistoryStep(ctx, conn, now.UnixNano()),
-	}
-	if s.maintenancePolicy.PingHistoryLimit > 0 {
-		steps = append(steps, s.pingHistoryStep(ctx, conn, s.maintenancePolicy.PingHistoryLimit))
-	}
-	return runRetentionSteps(ctx, steps, now.Add(retentionWorkBudget))
+	}, nil
 }
 
 // runRetentionSteps yields between batches and gives every category a turn before repeating.
-func runRetentionSteps(ctx context.Context, steps []retentionStep, deadline time.Time) (bool, error) {
+func runRetentionSteps(ctx context.Context, steps []retentionStep, deadline time.Time) error {
 	// Even when the first round exceeds the budget, every category gets one turn.
 	firstRound := len(steps)
-	var deferred bool
 	var failures error
 	for len(steps) > 0 {
 		if err := ctx.Err(); err != nil {
-			return true, errors.Join(failures, err)
+			return errors.Join(failures, err)
 		}
 		if firstRound <= 0 && time.Now().After(deadline) {
-			return true, failures
+			return failures
 		}
 		step := steps[0]
 		steps = steps[1:]
 		firstRound--
 		more, err := step()
 		if err != nil {
-			deferred = true
 			failures = errors.Join(failures, retentionFailure(err))
 		}
 		if err == nil && more {
 			steps = append(steps, step)
 		}
 		if !waitRetentionBatch(ctx) {
-			return true, errors.Join(failures, ctx.Err())
+			return errors.Join(failures, ctx.Err())
 		}
 	}
-	return deferred, failures
+	return failures
 }
 
 // retentionFailure leaves transient contention for a later pass without marking cleanup failed.
@@ -206,13 +251,14 @@ func (s *Store) historyStep(ctx context.Context, conn *pgx.Conn, cutoff time.Tim
 }
 
 // pingHistoryStep visits one signal page at a time and persists progress across worker restarts.
-func (s *Store) pingHistoryStep(ctx context.Context, conn *pgx.Conn, limit int) retentionStep {
+func (s *Store) pingHistoryStep(ctx context.Context, conn *pgx.Conn, limit int, removed *bool) retentionStep {
 	var deleted bool
 	return func() (bool, error) {
 		started := time.Now()
 		count, end, err := prunePingHistoryBatch(ctx, conn, limit)
 		s.observeRetentionBatch(maintenance.Pings, started, count, err)
 		deleted = deleted || count > 0
+		*removed = *removed || count > 0
 		// Finish the sweep before starting another. Remaining excess is visited on the next pass.
 		if end && deleted && err == nil {
 			deleted = false
@@ -227,7 +273,7 @@ func prunePingHistoryBatch(ctx context.Context, conn *pgx.Conn, limit int) (int6
 	var count int64
 	var next *string
 	err := pgx.BeginFunc(ctx, conn, func(tx pgx.Tx) error {
-		// Compute the latest pending cron event per signal once, rather than checking every candidate ping.
+		// Compute each signal's count boundary once and share the batch quota across eligible signals.
 		return tx.QueryRow(ctx, `
 WITH page AS MATERIALIZED (
     SELECT id

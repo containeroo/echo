@@ -28,6 +28,10 @@ type Workload struct {
 	HistoryModel string `json:"history_model,omitempty"`
 	// HistoryPerSignal records the pre-seeded ordinary ping population per signal.
 	HistoryPerSignal int `json:"history_per_signal,omitempty"`
+	// ExpiredHistoryPerSignal records the seeded expired ping population per signal.
+	ExpiredHistoryPerSignal int `json:"expired_history_per_signal,omitempty"`
+	// EventAgeIndex identifies the fixture's global timestamp index; old reports omit it.
+	EventAgeIndex string `json:"event_age_index,omitempty"`
 	// AnalyzeAfterWarmup indicates whether fixture statistics were refreshed before measurement.
 	AnalyzeAfterWarmup bool `json:"analyze_after_warmup,omitempty"`
 	// ExplainSampleRate records the fraction of statements sampled by auto_explain.
@@ -108,6 +112,8 @@ type PingHistoryCounts struct {
 	Retained int64 `json:"retained"`
 	// Pruned counts events removed by maintenance since schema upgrade.
 	Pruned int64 `json:"pruned"`
+	// Expired counts retained ordinary pings past the age cutoff in age-retention experiments.
+	Expired *int64 `json:"expired,omitempty"`
 }
 
 // Total returns the number of recorded pings accounted for by both counts.
