@@ -29,6 +29,8 @@ output=${output:-$name.json}
 postgres="$name-postgres"
 apps=""
 image="echo-benchmark:$name"
+client_image="echo-benchmark-client:$name"
+client_container="$name-client"
 
 profile_token=""
 profile_url=""

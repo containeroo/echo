@@ -10,6 +10,10 @@ cleanup() {
     for app in $apps; do docker logs --tail 40 "$app" >&2 || true; done
     docker logs --tail 20 "$postgres" >&2 || true
   fi
+  if [ "$client_location" = docker ]; then
+    docker rm -fv "$client_container" >/dev/null 2>&1 || true
+    docker image rm "$client_image" >/dev/null 2>&1 || true
+  fi
   for app in $apps; do docker rm -fv "$app" >/dev/null 2>&1 || true; done
   if [ "$explain" = true ]; then
     # Preserve sampled execution plans even when a diagnostic run fails.
@@ -51,6 +55,9 @@ build_images() {
     docker build --tag "$image" --build-arg ECHO_COMMAND=echo-profile .
     profile_token=$(openssl rand -hex 32)
   fi
+  if [ "$client_location" = docker ]; then
+    docker build --file test/benchmark/Dockerfile.client --tag "$client_image" .
+  fi
   docker network create "$name" >/dev/null
 }
 
@@ -63,7 +70,10 @@ start_postgres() {
   if [ -n "$checkpoint_timeout" ]; then set -- "$@" -c "checkpoint_timeout=$checkpoint_timeout"; fi
 
   libraries=""
-  if [ "$diagnostics" = true ]; then libraries=pg_stat_statements; fi
+  if [ "$diagnostics" = true ]; then
+    libraries=pg_stat_statements
+    set -- "$@" -c track_wal_io_timing=on
+  fi
   if [ "$explain" = true ]; then
     libraries="${libraries:+$libraries,}auto_explain"
     # Sample the actual application statements, including their buffer usage, without parameter values.

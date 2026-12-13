@@ -34,6 +34,7 @@ func comparePostgres(output io.Writer, baseline, candidate benchreport.Report) {
 	}
 	comparePostgresRatio(output, metrics.WALFullPageImages.Label, first.Counters, last.Counters, metrics.WALFullPageImages)
 	compareWALPerPing(output, baseline, candidate)
+	compareWALTimings(output, first.Counters, last.Counters)
 	compareSignalStorage(output, baseline, candidate)
 	compareScheduleIndex(output, baseline, candidate)
 	compareEventIndexStorage(output, baseline, candidate)

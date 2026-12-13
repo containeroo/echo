@@ -34,8 +34,14 @@ func TestReportComparison(t *testing.T) {
 		t.Fatal(output.String())
 	}
 	candidate.Workload.Concurrency++
-	if err := Compare(&output, read, candidate); err == nil {
-		t.Fatal("expected workload mismatch")
+	candidate.Workload.Platform = "linux/arm64"
+	candidate.Workload.ClientLocation = "docker"
+	output.Reset()
+	if err := Compare(&output, read, candidate); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(output.String(), "Concurrency differs") || !strings.Contains(output.String(), "Load client location or platform differs") {
+		t.Fatal(output.String())
 	}
 	baseline.Committed--
 	if err := benchreport.Write(path, baseline); err != nil {
@@ -173,7 +179,7 @@ func TestConnectionBudgetComparison(t *testing.T) {
 		baseline.Workload.DatabaseConnections = 8
 		candidate := baseline
 		candidate.Workload.DatabaseConnections = 24
-		candidate.Workload.Concurrency++
+		candidate.Workload.Signals++
 
 		var output bytes.Buffer
 		if err := Compare(&output, baseline, candidate); err == nil || !strings.Contains(err.Error(), "benchmark workloads differ") {

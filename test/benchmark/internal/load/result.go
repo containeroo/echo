@@ -19,6 +19,8 @@ const (
 
 // Result accumulates outcomes and successful request latency without retaining individual samples.
 type Result struct {
+	// Client contains diagnostics from the process executing the HTTP workload.
+	Client *ClientStats
 	// Replicas counts HTTP acknowledgements per application listener.
 	Replicas []int64
 	// Successful counts complete HTTP 200 OK responses with Echo's acknowledgement body.
@@ -106,6 +108,7 @@ func (r *Result) Print(output io.Writer) {
 	_, _ = fmt.Fprintf(output, "Successful pings:   %d\n", r.Successful)
 	_, _ = fmt.Fprintf(output, "Failed requests:    %d\n", r.Failed())
 	r.PrintFailures(output)
+	r.Client.Print(output, r.Elapsed)
 	_, _ = fmt.Fprintf(output, "Successful pings/s: %.1f\n", rate)
 	_, _ = fmt.Fprintf(output, "Pings/day equivalent: %.0f\n", rate*secondsPerDay)
 	_, _ = fmt.Fprintf(

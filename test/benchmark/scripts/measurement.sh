@@ -6,9 +6,13 @@
 run_benchmark() {
   # The load generator captures diagnostics around the measured phase, excluding warmup.
   printf 'Echo: %s | Management: %s\n' "$bases" "$metrics_urls"
+  printf 'Load generator location: %s\n' "$client_location"
   set --
+  if [ "$client_location" = docker ]; then
+    set -- --client-network "$name" --client-image "$client_image" --client-container "$client_container"
+  fi
   if [ -n "$observer_metrics" ]; then
-    set -- --observer-metrics-url "$observer_metrics" --observer-containers "$observer_containers"
+    set -- "$@" --observer-metrics-url "$observer_metrics" --observer-containers "$observer_containers"
   fi
   if [ "$diagnostics" = true ]; then
     set -- "$@" --diagnostics-interval "$diagnostics_interval"

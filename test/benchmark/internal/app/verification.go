@@ -157,6 +157,7 @@ func newReport(
 ) benchreport.Report {
 	report := benchreport.Report{
 		SchemaVersion:           benchreport.SchemaVersion,
+		Client:                  measured.Client,
 		ReplicaAcknowledgements: measured.Replicas,
 		Revision:                config.Revision,
 		Topology:                config.Topology,
@@ -179,6 +180,7 @@ func newReport(
 			ExplainSampleRate:       config.Database.ExplainSampleRate,
 			PostgresImage:           config.Database.Image,
 			Platform:                runtime.GOOS + "/" + runtime.GOARCH,
+			ClientLocation:          "host",
 		},
 		ElapsedSeconds: measured.Elapsed.Seconds(),
 		Successful:     measured.Successful,
@@ -191,6 +193,12 @@ func newReport(
 			"p99": measured.PercentileMillis(99),
 		},
 		Counters: counters,
+	}
+	if config.Workload.ClientNetwork != "" {
+		report.Workload.ClientLocation = "docker"
+	}
+	if measured.Client != nil {
+		report.Workload.Platform = measured.Client.Platform
 	}
 	if config.Ingestion.Size > 0 {
 		report.Ingestion = &benchreport.IngestionSettings{

@@ -27,6 +27,9 @@ func MeasureWithTimeline(ctx context.Context, client *http.Client, urls [][]stri
 
 // measure runs the workers with optional completion timeline accounting.
 func measure(ctx context.Context, client *http.Client, urls [][]string, concurrency int, duration time.Duration, seed uint64, collectTimeline bool) Result {
+	var connections connectionCounts
+	ctx = connections.trace(ctx)
+	before := readProcessUsage()
 	start := time.Now()
 	var timeline *completionTimeline
 	if collectTimeline {
@@ -47,6 +50,7 @@ func measure(ctx context.Context, client *http.Client, urls [][]string, concurre
 		Replicas: make([]int64, len(urls)),
 		failures: make(map[string]int64),
 		Elapsed:  time.Since(start),
+		Client:   connections.clientStats(before),
 	}
 	for _, partial := range partials {
 		combined.merge(partial)

@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"net/http"
 
 	benchconfig "github.com/containeroo/echo/test/benchmark/internal/config"
 	"github.com/containeroo/echo/test/benchmark/internal/load"
@@ -11,15 +10,15 @@ import (
 )
 
 // measureWithProfile overlaps optional runtime sampling with measured HTTP traffic only.
-func measureWithProfile(ctx context.Context, client *http.Client, urls [][]string, config benchconfig.Config) (load.Result, map[string]benchreport.ResourceUsage, *benchreport.Profile, error) {
+func measureWithProfile(ctx context.Context, session load.Session, config benchconfig.Config) (load.Result, map[string]benchreport.ResourceUsage, *benchreport.Profile, error) {
 	if config.Profiling.Mode == "" {
-		measured, resources, err := measureWithResources(ctx, client, urls, config)
+		measured, resources, err := measureWithResources(ctx, session, config)
 		return measured, resources, nil, err
 	}
 	captureCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	capture := profile.Start(captureCtx, config.Profiling, config.OutputFile)
-	measured, resources, err := measureWithResources(ctx, client, urls, config)
+	measured, resources, err := measureWithResources(ctx, session, config)
 	// Never let unfinished profiling extend the admission window or overlap final verification.
 	cancel()
 	result := <-capture

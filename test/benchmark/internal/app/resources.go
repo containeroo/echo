@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"net/http"
 
 	benchconfig "github.com/containeroo/echo/test/benchmark/internal/config"
 	"github.com/containeroo/echo/test/benchmark/internal/docker"
@@ -21,8 +20,7 @@ type resourceResult struct {
 // measureWithResources samples Docker separately from the HTTP load and stops it after the final drain.
 func measureWithResources(
 	ctx context.Context,
-	client *http.Client,
-	urls [][]string,
+	session load.Session,
 	config benchconfig.Config,
 ) (load.Result, map[string]benchreport.ResourceUsage, error) {
 	sampleCtx, stop := context.WithCancel(ctx)
@@ -38,16 +36,17 @@ func measureWithResources(
 			err:     err,
 		}
 	}()
-	measured := measureLoad(ctx, client, urls, config)
+	measured, err := measureLoad(ctx, session, config)
 	stop()
 	resources := <-done
+	if err != nil {
+		return measured, resources.samples, err
+	}
 	return measured, resources.samples, resources.err
 }
 
 // measureLoad enables completion timeline accounting only for diagnostic runs.
-func measureLoad(ctx context.Context, client *http.Client, urls [][]string, config benchconfig.Config) load.Result {
-	if config.DiagnosticsInterval > 0 || config.Database.ExplainSampleRate > 0 {
-		return load.MeasureWithTimeline(ctx, client, urls, config.Workload.Concurrency, config.Workload.Duration, 2)
-	}
-	return load.Measure(ctx, client, urls, config.Workload.Concurrency, config.Workload.Duration, 2)
+func measureLoad(ctx context.Context, session load.Session, config benchconfig.Config) (load.Result, error) {
+	timeline := config.DiagnosticsInterval > 0 || config.Database.ExplainSampleRate > 0
+	return session.Measure(ctx, config.Workload.Duration, 2, timeline)
 }

@@ -130,6 +130,8 @@ contains "$test_dir/trace" 'btree'
 contains "$test_dir/trace" 'mock-revision'
 excludes "$test_dir/trace" 'CREATE INDEX signal_events_retention_brin'
 excludes "$test_dir/stdout" '[Round'
+excludes "$test_dir/trace" '--client-network'
+excludes "$test_dir/trace" 'Dockerfile.client'
 
 # Split roles, scheduler fixture, count retention and optional diagnostics reach the load generator.
 run 0 BENCH_LAYOUT=split BENCH_REPLICAS=3 BENCH_DB_CONNECTIONS=12 BENCH_OUTAGE_SIGNALS=5 \
@@ -171,6 +173,23 @@ contains "$test_dir/trace" 'http://127.0.0.1:10060'
 old_line=$(grep -n 'history_age_days=31' "$test_dir/trace" | cut -d: -f1)
 new_line=$(grep -n 'history_age_days=0' "$test_dir/trace" | cut -d: -f1)
 [ "$old_line" -lt "$new_line" ] || fail 'expired history must precede recent history'
+
+# Docker-native load mode forwards its network and image while retaining host-side observers.
+run 0 BENCH_CLIENT_LOCATION=docker BENCH_LAYOUT=split BENCH_REPLICAS=3 BENCH_DB_CONNECTIONS=12 BENCH_DIAGNOSTICS=true
+contains "$test_dir/trace" 'docker build --file test/benchmark/Dockerfile.client'
+contains "$test_dir/trace" '--client-network'
+contains "$test_dir/trace" '--client-image'
+contains "$test_dir/trace" '--client-container'
+contains "$test_dir/trace" '--observer-metrics-url'
+contains "$test_dir/trace" 'track_wal_io_timing=on'
+contains "$test_dir/trace" 'docker image rm echo-benchmark-client:'
+contains "$test_dir/stdout" 'Load generator location: docker'
+run 7 BENCH_CLIENT_LOCATION=docker MOCK_LOAD_EXIT=7
+contains "$test_dir/trace" 'docker image rm echo-benchmark-client:'
+contains "$test_dir/trace" 'docker rm -fv echo-benchmark.'
+run 2 BENCH_CLIENT_LOCATION=invalid
+contains "$test_dir/stdout" 'BENCH_CLIENT_LOCATION must be host or docker'
+[ ! -s "$test_dir/trace" ] || fail 'invalid client location started fixture'
 
 # Invalid options fail before building anything or allocating Docker resources.
 run 2 BENCH_ROUND=7/6

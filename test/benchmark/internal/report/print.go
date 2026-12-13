@@ -94,6 +94,7 @@ func (p PostgresDiagnostics) print(output io.Writer) {
 		_, _ = fmt.Fprintf(output, "  %s: %.3f\n", key, p.Counters[key])
 	}
 	printAverage(output, p.Counters, metrics.WALFullPageImages.Label, metrics.WALFullPageImages)
+	printWALTimings(output, p.Counters)
 	_, _ = fmt.Fprintln(output, "PostgreSQL table activity (row estimates and allocation at boundaries):")
 	for _, name := range slices.Sorted(maps.Keys(p.Tables)) {
 		table := p.Tables[name]

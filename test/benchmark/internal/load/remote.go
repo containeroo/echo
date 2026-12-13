@@ -1,0 +1,102 @@
+package load
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"time"
+)
+
+// remoteSession controls a persistent native load process through Docker's attached streams.
+type remoteSession struct {
+	// command owns the attached Docker process.
+	command *exec.Cmd
+	// input closes the worker's command stream on shutdown.
+	input io.WriteCloser
+	// encoder sends phase requests.
+	encoder *json.Encoder
+	// decoder reads drained phase results.
+	decoder *json.Decoder
+	// replicas is the expected listener count.
+	replicas int
+}
+
+// OpenDockerSession starts the worker on the fixture network without publishing ports or mounting the Docker socket.
+func OpenDockerSession(ctx context.Context, network, image, container string, urls [][]string, concurrency int) (Session, error) {
+	command := exec.CommandContext(ctx, "docker", "run", "--rm", "--interactive", "--name", container, "--network", network, "--ulimit", "nofile=65536:65536", image)
+	command.Stderr = os.Stderr
+	session, err := startRemote(command, urls, concurrency)
+	if err != nil {
+		return nil, fmt.Errorf("Docker load client: %w", err)
+	}
+	return session, nil
+}
+
+// startRemote initializes the protocol and waits for the worker to accept the targets.
+func startRemote(command *exec.Cmd, urls [][]string, concurrency int) (*remoteSession, error) {
+	input, err := command.StdinPipe()
+	if err != nil {
+		return nil, err
+	}
+	output, err := command.StdoutPipe()
+	if err != nil {
+		_ = input.Close()
+		return nil, err
+	}
+	if err := command.Start(); err != nil {
+		_ = input.Close()
+		_ = output.Close()
+		return nil, err
+	}
+	session := &remoteSession{command: command, input: input, encoder: json.NewEncoder(input), decoder: json.NewDecoder(output), replicas: len(urls)}
+	if err := session.initialize(urls, concurrency); err != nil {
+		_ = command.Process.Kill()
+		_ = session.Close()
+		return nil, err
+	}
+	return session, nil
+}
+
+// initialize transfers targets before the first timed phase.
+func (s *remoteSession) initialize(urls [][]string, concurrency int) error {
+	if err := s.encoder.Encode(sessionRequest{URLs: urls, Concurrency: concurrency}); err != nil {
+		return err
+	}
+	var ready bool
+	if err := s.decoder.Decode(&ready); err != nil {
+		return err
+	}
+	if !ready {
+		return errors.New("load worker did not initialize")
+	}
+	return nil
+}
+
+// Measure requests one phase; the remote clock defines the measured duration, excluding Docker startup and JSON transfer.
+func (s *remoteSession) Measure(ctx context.Context, duration time.Duration, seed uint64, timeline bool) (Result, error) {
+	if err := ctx.Err(); err != nil {
+		return Result{}, err
+	}
+	if err := s.encoder.Encode(phaseRequest{Duration: duration, Seed: seed, Timeline: timeline}); err != nil {
+		return Result{}, err
+	}
+	var response phaseResponse
+	if err := s.decoder.Decode(&response); err != nil {
+		return Result{}, fmt.Errorf("read load phase: %w", err)
+	}
+	if len(response.Replicas) != s.replicas || response.Elapsed <= 0 {
+		return Result{}, errors.New("invalid load phase result")
+	}
+	response.Result.failures = response.Failures
+	response.Result.histogram = response.Histogram
+	return response.Result, nil
+}
+
+// Close ends the attached stream and waits for the worker to exit.
+func (s *remoteSession) Close() error {
+	return errors.Join(s.input.Close(), s.command.Wait())
+}

@@ -3,6 +3,8 @@ package report
 import (
 	"math"
 	"time"
+
+	"github.com/containeroo/echo/test/benchmark/internal/load"
 )
 
 // SchemaVersion identifies the supported JSON report schema.
@@ -10,6 +12,8 @@ const SchemaVersion = 1
 
 // Workload records load and database environment settings, including the deployment pool budget.
 type Workload struct {
+	// ClientLocation identifies host or Docker load generation; older reports omit it.
+	ClientLocation string `json:"client_location,omitempty"`
 	// Signals is the number of seeded signal targets.
 	Signals int `json:"signals"`
 	// OutageSignals counts additional non-pinging signals made overdue.
@@ -56,6 +60,8 @@ type IngestionSettings struct {
 
 // Report stores a completed, verified benchmark and its diagnostics.
 type Report struct {
+	// Client records measured load-worker resources and HTTP connection observations.
+	Client *load.ClientStats `json:"client,omitempty"`
 	// SchemaVersion identifies the JSON contract.
 	SchemaVersion int `json:"schema_version"`
 	// Revision identifies the checked-out Echo source revision, if available.

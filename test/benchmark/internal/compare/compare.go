@@ -11,10 +11,11 @@ import (
 // Compare prints measured values and relative changes for comparable successful runs.
 func Compare(output io.Writer, baseline, candidate benchreport.Report) error {
 	if !compatibleWorkloads(baseline.Workload, candidate.Workload) {
-		return errors.New("benchmark workloads differ (signal count, outage count, concurrency, " +
-			"duration, warmup, seeded history, PostgreSQL image or platform)")
+		return errors.New("benchmark workloads differ (signal count, outage count, " +
+			"duration, warmup, seeded history or PostgreSQL image)")
 	}
 	compareDeployment(output, baseline, candidate)
+	compareClientEnvironment(output, baseline.Workload, candidate.Workload)
 	compareConnectionBudgets(output, baseline.Workload.DatabaseConnections, candidate.Workload.DatabaseConnections)
 	compareDiagnosticMode(output, baseline.Extended, candidate.Extended)
 	compareProfiling(output, baseline.Profile, candidate.Profile)
@@ -33,6 +34,7 @@ func Compare(output io.Writer, baseline, candidate benchreport.Report) error {
 	compareDerived(output, baseline, candidate)
 	compareResources(output, baseline, candidate)
 	compareIntegratedCPU(output, baseline, candidate)
+	compareLoadClient(output, baseline, candidate)
 	compareCounters(output, baseline, candidate)
 	compareNewFallbackCounters(output, baseline, candidate)
 	comparePostgres(output, baseline, candidate)

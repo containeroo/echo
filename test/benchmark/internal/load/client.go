@@ -47,13 +47,13 @@ func ping(ctx context.Context, client *http.Client, url string) string {
 
 	response, err := client.Do(request)
 	if err != nil {
-		return "transport error"
+		return "transport: " + transportError(err)
 	}
 	defer response.Body.Close() // nolint:errcheck
 
 	body, err := io.ReadAll(io.LimitReader(response.Body, maxAcknowledgementBytes))
 	if err != nil {
-		return "response read error"
+		return "response read: " + transportError(err)
 	}
 
 	if response.StatusCode != http.StatusOK {

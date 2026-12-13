@@ -11,6 +11,10 @@ import (
 // compatibleWorkloads reports whether both runs used the same load and database environment.
 func compatibleWorkloads(baseline, candidate benchreport.Workload) bool {
 	// Pool limits describe deployment resources and may intentionally differ in scaling experiments.
+	// Concurrency and client placement can intentionally differ in scaling experiments.
+	baseline.Concurrency, candidate.Concurrency = 0, 0
+	baseline.Platform, candidate.Platform = "", ""
+	baseline.ClientLocation, candidate.ClientLocation = "", ""
 	baseline.DatabaseConnections = 0
 	candidate.DatabaseConnections = 0
 	// These are diagnostic interventions, not changes to the generated request workload.

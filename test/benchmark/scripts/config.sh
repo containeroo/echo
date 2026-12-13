@@ -7,6 +7,7 @@ signals=${BENCH_SIGNALS:-10000}
 concurrency=${BENCH_CONCURRENCY:-64}
 duration=${BENCH_DURATION:-30s}
 warmup=${BENCH_WARMUP:-5s}
+client_location=${BENCH_CLIENT_LOCATION:-host}
 outage_signals=${BENCH_OUTAGE_SIGNALS:-0}
 expected_batch_size=${BENCH_EXPECTED_BATCH_SIZE:-0}
 
@@ -69,6 +70,10 @@ boolean() {
 
 # Check workload settings before allocating resources.
 validate_workload() {
+  case "$client_location" in
+    host|docker) ;;
+    *) printf 'BENCH_CLIENT_LOCATION must be host or docker\n' >&2; exit 2 ;;
+  esac
   bounded_integer BENCH_EXPECTED_BATCH_SIZE "$expected_batch_size" 0 1000000
   bounded_integer BENCH_OUTAGE_SIGNALS "$outage_signals" 0 1000000
   bounded_integer BENCH_SIGNALS "$signals" 1 1000000

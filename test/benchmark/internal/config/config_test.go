@@ -166,3 +166,31 @@ func TestEventIndexExperiment(t *testing.T) {
 		}
 	})
 }
+
+func TestClientConfiguration(t *testing.T) {
+	t.Parallel()
+	t.Run("host defaults", func(t *testing.T) {
+		t.Parallel()
+		if err := (Config{}).validateClient(); err != nil {
+			t.Fatal(err)
+		}
+	})
+	t.Run("incomplete remote settings", func(t *testing.T) {
+		t.Parallel()
+		c := Config{Workload: Workload{ClientNetwork: "fixture"}}
+		if err := c.validateClient(); err == nil {
+			t.Fatal("expected incomplete client error")
+		}
+	})
+	t.Run("requires database fixture", func(t *testing.T) {
+		t.Parallel()
+		c := Config{Workload: Workload{ClientNetwork: "fixture", ClientImage: "worker:fixture", ClientContainer: "fixture-client"}}
+		if err := c.validateClient(); err == nil {
+			t.Fatal("expected missing database error")
+		}
+		c.Database.Container = "fixture-postgres"
+		if err := c.validateClient(); err != nil {
+			t.Fatal(err)
+		}
+	})
+}

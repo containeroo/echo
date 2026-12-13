@@ -45,6 +45,12 @@ type Observer struct {
 
 // Workload controls the closed-loop HTTP load generator.
 type Workload struct {
+	// ClientNetwork selects the Docker fixture network; empty runs on the host.
+	ClientNetwork string
+	// ClientImage identifies the disposable native worker image.
+	ClientImage string
+	// ClientContainer names the disposable worker for cleanup.
+	ClientContainer string
 	// IDsFile contains one permanent signal UUID per line.
 	IDsFile string
 	// Concurrency bounds the number of simultaneous requests.
@@ -286,6 +292,9 @@ func (c Config) validateDiagnostics() error {
 
 // validateOptions checks independent diagnostic and outage settings.
 func (c Config) validateOptions() error {
+	if err := c.validateClient(); err != nil {
+		return err
+	}
 	if err := c.validateDiagnostics(); err != nil {
 		return err
 	}
@@ -293,4 +302,16 @@ func (c Config) validateOptions() error {
 		return err
 	}
 	return c.Profiling.Validate(c.Workload.Duration, c.OutputFile)
+}
+
+// validateClient requires an isolated Docker fixture and complete remote client configuration.
+func (c Config) validateClient() error {
+	w := c.Workload
+	if w.ClientNetwork == "" && w.ClientImage == "" && w.ClientContainer == "" {
+		return nil
+	}
+	if w.ClientNetwork == "" || w.ClientImage == "" || w.ClientContainer == "" || c.Database.Container == "" {
+		return errors.New("Docker client requires a fixture network, image, container and PostgreSQL container")
+	}
+	return nil
 }

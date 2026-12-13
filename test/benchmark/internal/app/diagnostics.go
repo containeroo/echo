@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"io"
-	"net/http"
 
 	benchconfig "github.com/containeroo/echo/test/benchmark/internal/config"
 	"github.com/containeroo/echo/test/benchmark/internal/diagnostics"
@@ -29,34 +28,33 @@ type measurement struct {
 // measureWithDiagnostics coordinates the load, outage and optional diagnostic lifecycles.
 func measureWithDiagnostics(
 	ctx context.Context,
-	client *http.Client,
-	urls [][]string,
+	session load.Session,
 	config benchconfig.Config,
 	settings outage.Settings,
 	output io.Writer,
 ) (measurement, error) {
-	session, err := diagnostics.Start(ctx, config.Database.Container, config.DiagnosticsInterval)
+	diagnosticSession, err := diagnostics.Start(ctx, config.Database.Container, config.DiagnosticsInterval)
 	if err != nil {
 		return measurement{}, err
 	}
-	defer session.Close()
+	defer diagnosticSession.Close()
 
 	outageCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	observationDone := outage.Start(outageCtx, settings, output)
-	measured, resources, capture, err := measureWithProfile(ctx, client, urls, config)
+	measured, resources, capture, err := measureWithProfile(ctx, session, config)
 	if err != nil || ctx.Err() != nil {
 		cancel()
 	}
-	extended, diagnosticErr := session.Finish(ctx)
+	extended, diagnosticErr := diagnosticSession.Finish(ctx)
 	observation := <-observationDone
 	if observation.Err != nil && err == nil {
 		return measurement{}, observation.Err
 	}
-	measured.Print(output)
 	if err != nil {
 		return measurement{}, err
 	}
+	measured.Print(output)
 	if diagnosticErr != nil {
 		return measurement{}, diagnosticErr
 	}

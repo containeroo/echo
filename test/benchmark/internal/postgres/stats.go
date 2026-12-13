@@ -14,15 +14,24 @@ import (
 // postgresSnapshotSQL captures cumulative statistics and physical sizes without scanning user rows.
 // Optional statistics introduced after PostgreSQL 17 are omitted rather than reported as zero.
 const postgresSnapshotSQL = `
+WITH wal_io AS (
+    SELECT sum(writes) AS writes, sum(write_time) AS write_time,
+           sum(fsyncs) AS fsyncs, sum(fsync_time) AS fsync_time,
+           string_agg(backend_type || ':' || context || ':' || coalesce(stats_reset::text, ''),
+                      ',' ORDER BY backend_type, context) AS resets
+    FROM pg_stat_io WHERE object = 'wal'
+)
 SELECT jsonb_build_object(
     'settings', (SELECT jsonb_object_agg(name, setting || coalesce(unit, ''))
         FROM pg_settings WHERE name IN (
             'server_version', 'block_size', 'wal_compression', 'max_wal_size', 'min_wal_size',
             'checkpoint_timeout', 'checkpoint_completion_target', 'shared_buffers',
-            'fsync', 'full_page_writes', 'synchronous_commit', 'autovacuum', 'track_counts'
+            'fsync', 'full_page_writes', 'synchronous_commit', 'autovacuum', 'track_counts',
+            'track_wal_io_timing', 'wal_sync_method'
         )),
     'resets', jsonb_build_object(
         'wal', w.stats_reset,
+        'wal_io', coalesce(i.resets, ''),
         'checkpointer', c.stats_reset,
         'database', (SELECT stats_reset FROM pg_stat_database WHERE datname = current_database())
     ),
@@ -32,6 +41,12 @@ SELECT jsonb_build_object(
         'wal_bytes', w.wal_bytes,
         'wal_fpi_bytes', to_jsonb(w)->'wal_fpi_bytes',
         'wal_buffers_full', w.wal_buffers_full,
+        'wal_writes', coalesce(to_jsonb(w)->'wal_write', to_jsonb(i)->'writes'),
+        'wal_syncs', coalesce(to_jsonb(w)->'wal_sync', to_jsonb(i)->'fsyncs'),
+        'wal_write_ms', CASE WHEN current_setting('track_wal_io_timing') = 'on'
+            THEN coalesce(to_jsonb(w)->'wal_write_time', to_jsonb(i)->'write_time') END,
+        'wal_sync_ms', CASE WHEN current_setting('track_wal_io_timing') = 'on'
+            THEN coalesce(to_jsonb(w)->'wal_sync_time', to_jsonb(i)->'fsync_time') END,
         'checkpoints_timed', c.num_timed,
         'checkpoints_requested', c.num_requested,
         'checkpoints_completed', to_jsonb(c)->'num_done',
@@ -63,7 +78,7 @@ SELECT jsonb_build_object(
                 FROM pg_stat_user_indexes i WHERE i.relid = t.relid)
         )), '{}'::jsonb) FROM pg_stat_user_tables t)
 )
-FROM pg_stat_wal w CROSS JOIN pg_stat_checkpointer c`
+FROM pg_stat_wal w CROSS JOIN pg_stat_checkpointer c CROSS JOIN wal_io i`
 
 // Snapshot holds absolute PostgreSQL observations at one measurement boundary.
 type Snapshot struct {

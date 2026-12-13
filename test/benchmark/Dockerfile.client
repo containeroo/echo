@@ -1,0 +1,16 @@
+# syntax=docker/dockerfile:1.29
+FROM --platform=$BUILDPLATFORM golang:1.27 AS build
+WORKDIR /workspace
+ARG TARGETOS
+ARG TARGETARCH
+COPY go.mod go.sum ./
+COPY test/benchmark/internal/load/ test/benchmark/internal/load/
+COPY test/benchmark/cmd/load/ test/benchmark/cmd/load/
+RUN --mount=type=cache,target=/root/.cache/go-build \
+  CGO_ENABLED=0 GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH:-$(go env GOARCH)} \
+  go build -ldflags='-s -w' -o /load ./test/benchmark/cmd/load
+
+FROM scratch
+COPY --from=build /load /load
+USER 65532:65532
+ENTRYPOINT ["/load"]
