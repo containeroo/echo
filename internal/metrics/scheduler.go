@@ -31,7 +31,7 @@ func newSchedulerMetrics(registry *prometheus.Registry) *schedulerMetrics {
 		wakes:      prometheus.NewCounterVec(prometheus.CounterOpts{Name: "echo_scheduler_wakeups_total", Help: "Consumed scheduler wakeups by reason."}, []string{"reason"}),
 		processing: prometheus.NewHistogram(prometheus.HistogramOpts{Name: "echo_scheduler_process_duration_seconds", Help: "Deadline processing transaction duration."}),
 		deadline:   prometheus.NewHistogram(prometheus.HistogramOpts{Name: "echo_scheduler_deadline_query_duration_seconds", Help: "Next deadline query duration."}),
-		processed:  prometheus.NewCounter(prometheus.CounterOpts{Name: "echo_scheduler_processed_signals_total", Help: "Signals processed by committed scheduler transactions, including pause and runtime deadlines."}),
+		processed:  prometheus.NewCounter(prometheus.CounterOpts{Name: "echo_scheduler_processed_signals_total", Help: "Signals processed by committed scheduler transactions, including early schedule checks, pause and runtime deadlines."}),
 	}
 	for _, outcome := range []string{"success", "error"} {
 		m.cycles.WithLabelValues(outcome)

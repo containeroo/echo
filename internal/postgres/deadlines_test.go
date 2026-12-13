@@ -65,9 +65,13 @@ SELECT bool_and(schedule_deadline IS NOT DISTINCT FROM ((`+signalExpected+`) + (
 FROM signals JOIN signal_state USING (id)
 `).Scan(&matches))
 		assert.True(t, matches)
-		var deadline time.Time
-		require.NoError(t, tx.QueryRow(ctx, `SELECT schedule_deadline FROM signal_state WHERE id = $1`, interval.ID).Scan(&deadline))
+		var deadline, check time.Time
+		require.NoError(t, tx.QueryRow(ctx, `SELECT schedule_deadline, next_check_at FROM signal_state WHERE id = $1`, interval.ID).Scan(&deadline, &check))
 		assert.True(t, deadline.Equal(anchor.Add(25*time.Hour)))
+		assert.True(t, check.Equal(deadline))
+		require.NoError(t, tx.QueryRow(ctx, `SELECT schedule_deadline, next_check_at FROM signal_state WHERE id = $1`, cron.ID).Scan(&deadline, &check))
+		assert.True(t, deadline.Equal(anchor.Add(49*time.Hour)))
+		assert.True(t, check.Equal(deadline))
 		require.NoError(t, tx.Commit(ctx))
 	})
 

@@ -35,6 +35,7 @@ func comparePostgres(output io.Writer, baseline, candidate benchreport.Report) {
 	comparePostgresRatio(output, metrics.WALFullPageImages.Label, first.Counters, last.Counters, metrics.WALFullPageImages)
 	compareWALPerPing(output, baseline, candidate)
 	compareSignalStorage(output, baseline, candidate)
+	compareScheduleIndex(output, baseline, candidate)
 	for _, name := range slices.Sorted(maps.Keys(first.Tables)) {
 		initial := first.Tables[name]
 		final, ok := last.Tables[name]
@@ -42,6 +43,7 @@ func comparePostgres(output io.Writer, baseline, candidate benchreport.Report) {
 			continue
 		}
 		comparePostgresRatio(output, name+" "+metrics.HOTUpdates.Label, initial.Counters, final.Counters, metrics.HOTUpdates)
+		comparePostgresRatio(output, name+" "+metrics.NewPageUpdates.Label, initial.Counters, final.Counters, metrics.NewPageUpdates)
 		baselineGrowth := initial.After.IndexBytes - initial.Before.IndexBytes
 		candidateGrowth := final.After.IndexBytes - final.Before.IndexBytes
 		compareValue(
@@ -148,4 +150,30 @@ func compareSignalStorage(output io.Writer, baseline, candidate benchreport.Repo
 	if hasState {
 		_, _ = fmt.Fprintf(output, "%-58s %14s %14.3f %12s\n", "signal_state updates/ping", "n/a", last.runtimeUpdates/after, "n/a")
 	}
+}
+
+// scheduleIndexGrowth measures the allocated growth of the active runtime schedule index.
+func scheduleIndexGrowth(tables map[string]benchreport.PostgresTableDiagnostics) (int64, bool) {
+	state, ok := tables["public.signal_state"]
+	if !ok {
+		return 0, false
+	}
+	for _, name := range []string{"signal_state_next_check", "signal_state_schedule_deadline"} {
+		before, hadIndex := state.Before.Indexes[name]
+		after, hasIndex := state.After.Indexes[name]
+		if hadIndex && hasIndex {
+			return after - before, true
+		}
+	}
+	return 0, false
+}
+
+// compareScheduleIndex reports scheduler index growth across exact and conservative check layouts.
+func compareScheduleIndex(output io.Writer, baseline, candidate benchreport.Report) {
+	before, ok := scheduleIndexGrowth(baseline.Postgres.Tables)
+	after, exists := scheduleIndexGrowth(candidate.Postgres.Tables)
+	if !ok || !exists || baseline.Successful == 0 || candidate.Successful == 0 {
+		return
+	}
+	compareValue(output, "schedule index growth bytes/ping", float64(before)/float64(baseline.Successful), float64(after)/float64(candidate.Successful))
 }

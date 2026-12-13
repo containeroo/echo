@@ -56,7 +56,7 @@ type SchedulerStore interface {
 	WithSchedulerLeadership(context.Context, func(context.Context, <-chan struct{})) error
 	// MarkMissing commits one batch of due monitoring changes.
 	MarkMissing(context.Context) (int, error)
-	// NextSignalDeadline returns the next monitored deadline.
+	// NextSignalDeadline returns the next schedule check or monitored execution/pause deadline.
 	NextSignalDeadline(context.Context) (time.Time, error)
 }
 

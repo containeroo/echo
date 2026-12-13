@@ -36,7 +36,7 @@ SELECT
     queue.inflight,
     queue.expired,
     queue.age,
-    greatest(0, extract(epoch FROM statement_timestamp() - (`+nextSignalDeadlineSQL+`)))::float8,
+    greatest(0, extract(epoch FROM statement_timestamp() - (`+nextOverdueSignalDeadlineSQL+`)))::float8,
     outcomes.delivered,
     outcomes.exhausted,
     outcomes.cancelled

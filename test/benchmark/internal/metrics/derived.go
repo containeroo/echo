@@ -49,6 +49,13 @@ var (
 		Denominator: "wal_bytes",
 		Scale:       100,
 	}
+	// NewPageUpdates measures the proportion of updates whose new tuple resides on another heap page.
+	NewPageUpdates = Derived{
+		Label:       "New-page updates (%)",
+		Numerator:   "n_tup_newpage_upd",
+		Denominator: "n_tup_upd",
+		Scale:       100,
+	}
 	// HOTUpdates measures the proportion of updates that did not require index maintenance.
 	HOTUpdates = Derived{
 		Label:       "HOT updates (%)",

@@ -107,5 +107,15 @@ WHERE id IN (SELECT id FROM signals WHERE group_id = $1)
 	}
 	require.NoError(t, s.db.QueryRow(ctx, "SELECT count(*) FROM signals JOIN signal_state USING (id) WHERE group_id=$1 AND alerting AND id<>$2", groupID, busy).Scan(&missing))
 	require.Equal(t, 19, missing)
+	// The ping postponed its exact deadline while the scheduler waited for its lock.
+	// The consumed early check must advance, rather than scheduling the same row forever.
+	check, exact := readScheduleCheck(t, s, ctx, busy)
+	require.NotNil(t, check)
+	require.NotNil(t, exact)
+	assert.True(t, check.Equal(*exact))
+	assert.True(t, check.After(time.Now()))
+	processed, err := s.MarkMissing(ctx)
+	require.NoError(t, err)
+	assert.Zero(t, processed)
 	t.Logf("all unrelated deadlines committed after %s including the controlled lock hold", time.Since(start))
 }

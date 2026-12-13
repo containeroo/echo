@@ -91,6 +91,8 @@ VALUES ($1, $2, 'Backup', 'backup', $3)`
 	listener.expectWake(t, false, insert, id, groupID, time.Hour.Nanoseconds())
 	listener.expectWake(t, true, ping, id, now)
 	listener.expectWake(t, false, ping, id, now.Add(time.Minute))
+	// Even a shorter exact deadline needs no wake when the retained check is earlier.
+	listener.expectWake(t, false, ping, id, now.Add(30*time.Second))
 	listener.expectWake(t, false, ping, id, now.Add(time.Minute))
 	listener.expectWake(t, false, `UPDATE signals SET title = 'Renamed' WHERE id = $1`, id)
 	listener.expectWake(t, true, `UPDATE signals SET expected_every_ns = $2 WHERE id = $1`, id, (30 * time.Minute).Nanoseconds())

@@ -15,8 +15,8 @@ const dueSignalsSQL = `
 SELECT s.id FROM signals s
 JOIN (
     (SELECT id FROM signal_state
-     WHERE NOT alerting AND pause_mode = '' AND schedule_deadline IS NOT NULL AND schedule_deadline <= $1
-     ORDER BY schedule_deadline, id LIMIT $2)
+     WHERE next_check_at <= $1
+     ORDER BY next_check_at, id LIMIT $2)
     UNION
     (SELECT r.signal_id FROM signal_runs r JOIN signal_state s ON s.id = r.signal_id
      WHERE r.outcome = 'running' AND s.pause_mode = '' AND ` + runFailureDeadline + ` <= $1
@@ -34,13 +34,29 @@ LIMIT $2
 FOR UPDATE OF s
 `
 
-// nextSignalDeadlineSQL finds the first eligible entry of each deadline index for the scheduler and lag metric.
+// nextSignalDeadlineSQL finds the next conservative schedule check or exact execution/pause deadline.
 const nextSignalDeadlineSQL = `
 SELECT min(deadline) FROM (
-    (SELECT schedule_deadline AS deadline FROM signal_state
-     WHERE NOT alerting AND pause_mode = '' AND schedule_deadline IS NOT NULL
-     ORDER BY schedule_deadline LIMIT 1)
+    (SELECT next_check_at AS deadline FROM signal_state
+     WHERE next_check_at IS NOT NULL
+     ORDER BY next_check_at LIMIT 1)
     UNION ALL
+` + executionAndPauseDeadlinesSQL + `
+) deadlines
+`
+
+// nextOverdueSignalDeadlineSQL measures real overdue work rather than early schedule checks.
+const nextOverdueSignalDeadlineSQL = `
+SELECT min(deadline) FROM (
+    (SELECT min(schedule_deadline) AS deadline FROM signal_state
+     WHERE next_check_at <= statement_timestamp())
+    UNION ALL
+` + executionAndPauseDeadlinesSQL + `
+) deadlines
+`
+
+// executionAndPauseDeadlinesSQL finds the earliest eligible non-schedule deadlines.
+const executionAndPauseDeadlinesSQL = `
     (SELECT ` + runFailureDeadline + ` AS deadline FROM signal_runs r JOIN signal_state s ON s.id = r.signal_id
      WHERE r.outcome = 'running' AND s.pause_mode = '' AND ` + runFailureDeadline + ` IS NOT NULL
      ORDER BY deadline LIMIT 1)
@@ -51,33 +67,24 @@ SELECT min(deadline) FROM (
     UNION ALL
     (SELECT pause_until AS deadline FROM signal_state WHERE pause_mode = 'timed' AND pause_until IS NOT NULL
      ORDER BY pause_until LIMIT 1)
-) deadlines
+`
+
+// refreshScheduleChecksSQL advances consumed checks after processing exact deadlines under the parent locks.
+const refreshScheduleChecksSQL = `
+UPDATE signal_state
+SET next_check_at = schedule_deadline
+WHERE id = ANY($1::text[])
+  AND next_check_at <= $2
+  AND next_check_at IS DISTINCT FROM schedule_deadline
 `
 
 // MarkMissing processes one bounded batch of due signals and returns its committed candidate count.
 func (s *Store) MarkMissing(ctx context.Context) (int, error) {
 	var processed int
 	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, dueSignalsSQL, time.Now(), deadlineBatchSize)
-		if err != nil {
-			return err
-		}
-		ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
-		if err != nil {
-			return err
-		}
-		// A report may have postponed a candidate while we waited for its lock.
-		for _, id := range ids {
-			state, err := readReportState(ctx, tx, id)
-			if err != nil {
-				return err
-			}
-			if err := processDeadlines(ctx, tx, &state, time.Now().Truncate(time.Microsecond)); err != nil {
-				return err
-			}
-		}
-		processed = len(ids)
-		return nil
+		count, err := processDeadlineBatch(ctx, tx, time.Now().Truncate(time.Microsecond))
+		processed = count
+		return err
 	})
 	if err != nil {
 		return 0, err
@@ -85,7 +92,40 @@ func (s *Store) MarkMissing(ctx context.Context) (int, error) {
 	return processed, nil
 }
 
-// NextSignalDeadline returns the earliest pending schedule or execution deadline.
+// processDeadlineBatch locks candidates, evaluates exact deadlines and refreshes consumed checks.
+func processDeadlineBatch(ctx context.Context, tx pgx.Tx, cutoff time.Time) (int, error) {
+	rows, err := tx.Query(ctx, dueSignalsSQL, cutoff, deadlineBatchSize)
+	if err != nil {
+		return 0, err
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return 0, err
+	}
+	if len(ids) == 0 {
+		return 0, nil
+	}
+
+	// A report may have postponed a candidate while we waited for its lock.
+	for _, id := range ids {
+		state, err := readReportState(ctx, tx, id)
+		if err != nil {
+			return 0, err
+		}
+		if err := processDeadlines(ctx, tx, &state, time.Now().Truncate(time.Microsecond)); err != nil {
+			return 0, err
+		}
+	}
+
+	// Only refresh checks consumed by this batch. New deadlines remain eligible
+	// for the next cycle if they elapsed while the transaction held its locks.
+	if _, err := tx.Exec(ctx, refreshScheduleChecksSQL, ids, cutoff); err != nil {
+		return 0, err
+	}
+	return len(ids), nil
+}
+
+// NextSignalDeadline returns the earliest pending schedule check or execution/pause deadline.
 func (s *Store) NextSignalDeadline(ctx context.Context) (time.Time, error) {
 	return s.nextDeadline(ctx, nextSignalDeadlineSQL)
 }

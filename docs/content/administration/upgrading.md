@@ -13,6 +13,10 @@ Back up PostgreSQL and the original encryption key separately. Store deployment 
 
 Databases created with the earlier development migrations (`001_initial.sql` through `009_notification_context.sql`) are not automatically upgraded to this baseline. Echo rejects the old migration history at startup. Use a fresh database for disposable development data, or plan and validate a manual migration if existing data must be retained. Never delete a populated production database or edit its migration records simply to bypass this check. Back up and review migration changes before deploying a new release.
 
+### Lazy scheduler checks
+
+Migration `021_lazy_schedule_checks.sql` adds and backfills `signal_state.next_check_at`, replaces the exact schedule deadline index, and sets the runtime heap fillfactor to 80. Existing exact deadlines, signal states, execution limits and history are preserved. The scheduler consumes conservative checks and always evaluates the actual failure deadline before recording an outage. Stop older replicas before upgrading; the migration performs a runtime-table update and index rebuild atomically and requires sufficient disk space. The fillfactor applies to new page allocation and does not rewrite existing pages by itself.
+
 ### Signal configuration and runtime state
 
 Migration `020_signal_state.sql` moves mutable monitoring state into a one-to-one `signal_state` table. It copies existing timestamps, outage and pause state before installing triggers, preserves signal identifiers and history, then drops the moved columns from `signals`. Stop all old Echo processes before running this migration; older binaries cannot use the new schema. The migration runs atomically and requires sufficient space for the copied state and new indexes. No application compatibility view or duplicate runtime-state writes are maintained. The schedule interval and grace period remain authoritative in `signals`; a database trigger maintains their derived inputs for the generated runtime deadline. For disposable development databases, initializing a fresh database also works.

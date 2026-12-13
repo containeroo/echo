@@ -43,3 +43,35 @@ func TestSignalStorageComparison(t *testing.T) {
 	}
 	t.Fatal(output.String())
 }
+
+func TestScheduleIndexComparison(t *testing.T) {
+	t.Parallel()
+	baseline := verifiedFixture(100)
+	baseline.Postgres = &benchreport.PostgresDiagnostics{Tables: map[string]benchreport.PostgresTableDiagnostics{
+		"public.signal_state": {
+			Before: benchreport.TableSnapshot{Indexes: map[string]int64{"signal_state_schedule_deadline": 1000}},
+			After:  benchreport.TableSnapshot{Indexes: map[string]int64{"signal_state_schedule_deadline": 2000}},
+		},
+	}}
+	candidate := verifiedFixture(200)
+	candidate.Postgres = &benchreport.PostgresDiagnostics{Tables: map[string]benchreport.PostgresTableDiagnostics{
+		"public.signal_state": {
+			Before: benchreport.TableSnapshot{Indexes: map[string]int64{"signal_state_next_check": 1000}},
+			After:  benchreport.TableSnapshot{Indexes: map[string]int64{"signal_state_next_check": 1200}},
+		},
+	}}
+	var output bytes.Buffer
+	compareScheduleIndex(&output, baseline, candidate)
+	fields := strings.Fields(output.String())
+	if len(fields) < 3 || strings.Join(fields[len(fields)-3:], " ") != "10.000 1.000 -90.0%" {
+		t.Fatal(output.String())
+	}
+
+	// Missing per-index observations must not appear as a measured zero.
+	candidate.Postgres.Tables = nil
+	output.Reset()
+	compareScheduleIndex(&output, baseline, candidate)
+	if output.Len() != 0 {
+		t.Fatal(output.String())
+	}
+}
