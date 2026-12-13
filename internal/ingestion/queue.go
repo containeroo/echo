@@ -39,6 +39,10 @@ type Result struct {
 // The input slice is borrowed for the call and must not be retained or modified.
 type Processor func(context.Context, []Ping) Result
 
+// StreamingProcessor can acknowledge individual requests after their durable result is known.
+// It must call complete synchronously, at most once per index, and return all final outcomes.
+type StreamingProcessor func(context.Context, []Ping, func(int, error)) Result
+
 // Observer records bounded queue and processing metrics without request identity.
 type Observer interface {
 	// ObserveQueueWait records how long a request waited before processing.
@@ -64,7 +68,7 @@ type Queue struct {
 	// config bounds collection and concurrency.
 	config Config
 	// process persists a complete batch.
-	process Processor
+	process StreamingProcessor
 	// observer is optional instrumentation.
 	observer Observer
 	// pending contains admitted requests not yet collected by a worker.
@@ -83,6 +87,16 @@ type Queue struct {
 
 // New starts an explicitly enabled batcher; the owner must close it before closing storage.
 func New(config Config, process Processor, observer Observer) (*Queue, error) {
+	if process == nil {
+		return nil, errors.New("enabled ingestion configuration and processor are required")
+	}
+	return NewStreaming(config, func(ctx context.Context, pings []Ping, _ func(int, error)) Result {
+		return process(ctx, pings)
+	}, observer)
+}
+
+// NewStreaming starts a queue whose processor may publish committed outcomes independently.
+func NewStreaming(config Config, process StreamingProcessor, observer Observer) (*Queue, error) {
 	if err := config.Validate(); err != nil {
 		return nil, err
 	}
@@ -218,7 +232,15 @@ func (q *Queue) execute(ctx context.Context, batch []request, pings []Ping) {
 			q.observer.ObserveQueueWait(started.Sub(req.queuedAt))
 		}
 	}
-	result := q.processBatch(ctx, pings)
+	completed := make([]bool, len(batch))
+	complete := func(index int, err error) {
+		if index < 0 || index >= len(batch) || completed[index] {
+			return
+		}
+		completed[index] = true
+		batch[index].result <- err
+	}
+	result := q.processBatch(ctx, pings, complete)
 	failures := 0
 	for _, err := range result.Errors {
 		if err != nil {
@@ -228,19 +250,19 @@ func (q *Queue) execute(ctx context.Context, batch []request, pings []Ping) {
 	if q.observer != nil {
 		q.observer.ObserveBatch(len(batch), result.Committed, result.Fallback, failures, time.Since(started))
 	}
-	for i, req := range batch {
-		req.result <- result.Errors[i]
+	for i, err := range result.Errors {
+		complete(i, err)
 	}
 }
 
 // processBatch prevents canceled shutdown work from reaching storage and bounds each processing attempt.
-func (q *Queue) processBatch(ctx context.Context, pings []Ping) Result {
+func (q *Queue) processBatch(ctx context.Context, pings []Ping, complete func(int, error)) Result {
 	if err := ctx.Err(); err != nil {
 		return failedResult(len(pings), err)
 	}
 	batchCtx, cancel := context.WithTimeout(ctx, batchTimeout)
 	defer cancel()
-	result := q.process(batchCtx, pings)
+	result := q.process(batchCtx, pings, complete)
 	if len(result.Errors) != len(pings) {
 		return failedResult(len(pings), errors.New("invalid ingestion processor result"))
 	}

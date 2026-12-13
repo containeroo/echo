@@ -11,6 +11,7 @@ import (
 	"github.com/containeroo/echo/internal/security"
 	"github.com/containeroo/echo/internal/signal"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // EnablePingBatching starts the optional ordinary-ping queue before the store is shared with HTTP handlers.
@@ -24,7 +25,7 @@ func (s *Store) EnablePingBatching(config ingestion.Config, observer ingestion.O
 	if s.pingQueue != nil {
 		return errors.New("ping batching already enabled")
 	}
-	queue, err := ingestion.New(config, s.processPingBatch, observer)
+	queue, err := ingestion.NewStreaming(config, s.processPingBatchStreaming, observer)
 	if err != nil {
 		return err
 	}
@@ -54,26 +55,62 @@ type pingBatch struct {
 
 // processPingBatch commits independent ordinary successes together and handles complex reports separately.
 func (s *Store) processPingBatch(ctx context.Context, requests []ingestion.Ping) ingestion.Result {
+	return s.processPingBatchStreaming(ctx, requests, func(int, error) {})
+}
+
+// processPingBatchStreaming publishes committed fast-path results before potentially slow fallbacks.
+func (s *Store) processPingBatchStreaming(ctx context.Context, requests []ingestion.Ping, complete func(int, error)) ingestion.Result {
 	batch := pingBatch{
 		requests: requests,
 		result:   ingestion.Result{Errors: make([]error, len(requests))},
 	}
-	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error { return batch.persist(ctx, tx) })
+	tx, err := s.db.Begin(ctx)
 	if err != nil {
-		// A commit error can be ambiguous. Never retry the batch automatically.
-		for i := range batch.result.Errors {
-			batch.result.Errors[i] = err
+		return failedPingBatch(batch.result, err)
+	}
+	if err := batch.persist(ctx, tx); err != nil {
+		// Only retry a failed statement after a confirmed rollback. A commit error
+		// can be ambiguous and must never trigger an automatic retry.
+		var databaseError *pgconn.PgError
+		if rollbackErr := tx.Rollback(ctx); rollbackErr != nil || ctx.Err() != nil || !errors.As(err, &databaseError) {
+			return failedPingBatch(batch.result, err)
 		}
-		return batch.result
+		result := ingestion.Result{Errors: make([]error, len(requests)), Fallback: len(requests)}
+		for i, ping := range requests {
+			result.Errors[i] = s.ReportExecution(ctx, ping.Address, ping.Token, signal.RunReport{Action: signal.RunSuccess})
+			complete(i, result.Errors[i])
+		}
+		return result
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return failedPingBatch(batch.result, err)
 	}
 	batch.result.Committed = batch.committed
 	batch.result.Fallback = len(batch.fallback)
+	deferred := make([]bool, len(requests))
+	for _, i := range batch.fallback {
+		deferred[i] = true
+	}
+	for i, err := range batch.result.Errors {
+		if !deferred[i] {
+			complete(i, err)
+		}
+	}
 	slices.Sort(batch.fallback)
 	for _, i := range batch.fallback {
 		ping := requests[i]
 		batch.result.Errors[i] = s.ReportExecution(ctx, ping.Address, ping.Token, signal.RunReport{Action: signal.RunSuccess})
+		complete(i, batch.result.Errors[i])
 	}
 	return batch.result
+}
+
+// failedPingBatch does not acknowledge any request after an uncertain transaction.
+func failedPingBatch(result ingestion.Result, err error) ingestion.Result {
+	for i := range result.Errors {
+		result.Errors[i] = err
+	}
+	return result
 }
 
 // persist resolves and locks the targets before checking execution eligibility and writing ordinary successes in bulk.
@@ -133,7 +170,7 @@ WHERE id = ANY($1::text[]::uuid[])
 	return states, rows.Err()
 }
 
-// lockBatchSignals serializes batch reports with configuration, lifecycle and receiver mutations, reusing the caller's scratch addresses.
+// lockBatchSignals skips contended signals so they cannot stall unrelated batch requests.
 func lockBatchSignals(ctx context.Context, tx pgx.Tx, addresses []string) ([]string, error) {
 	ids := addresses[:0]
 	var aliases []string
@@ -150,7 +187,7 @@ SELECT id
 FROM signals
 WHERE id = ANY($1::text[]::uuid[]) OR ping_alias = ANY($2::text[])
 ORDER BY id
-FOR UPDATE
+FOR UPDATE SKIP LOCKED
 `, ids, aliases)
 	if err != nil {
 		return nil, err
@@ -180,7 +217,8 @@ func (b *pingBatch) candidates(states map[string]*pingState) []pingCandidate {
 	for i, ping := range b.requests {
 		state := states[ping.Address]
 		if state == nil {
-			b.result.Errors[i] = signal.ErrUnknown
+			// A missing snapshot may be a locked signal; the ordinary path resolves it safely.
+			b.fallback = append(b.fallback, i)
 			continue
 		}
 		if !security.Matches(state.digest, ping.Token) {

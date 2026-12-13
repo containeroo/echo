@@ -1,7 +1,6 @@
 package postgres
 
 import (
-	"context"
 	"strings"
 	"testing"
 	"time"
@@ -11,22 +10,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
-
-func signalIDMigrationSnapshot(t *testing.T, s *Store, ctx context.Context) string {
-	t.Helper()
-	var snapshot string
-	require.NoError(t, s.db.QueryRow(ctx, `
-SELECT jsonb_build_array(
-    (SELECT jsonb_agg(to_jsonb(s) ORDER BY id) FROM signals s),
-    (SELECT jsonb_agg(to_jsonb(st) ORDER BY id) FROM signal_state st),
-    (SELECT jsonb_agg(to_jsonb(e) ORDER BY id) FROM signal_events e),
-    (SELECT jsonb_agg(to_jsonb(r) ORDER BY signal_id, receiver_id) FROM signal_receivers r),
-    (SELECT jsonb_agg(to_jsonb(r) ORDER BY id) FROM signal_runs r),
-    (SELECT jsonb_agg(to_jsonb(p) ORDER BY id) FROM signal_pauses p)
-)::text
-`).Scan(&snapshot))
-	return snapshot
-}
 
 func TestNativeSignalAddressResolution(t *testing.T) {
 	t.Parallel()
@@ -49,7 +32,7 @@ func TestNativeSignalAddressResolution(t *testing.T) {
 	assert.ErrorIs(t, result.Errors[2], signal.ErrUnknown)
 	assert.ErrorIs(t, result.Errors[3], signal.ErrUnknown)
 	assert.Equal(t, 2, result.Committed)
-	assert.Zero(t, result.Fallback)
+	assert.Equal(t, 2, result.Fallback)
 	_, err := s.Signal(ctx, "not-a-uuid")
 	assert.ErrorIs(t, err, signal.ErrUnknown)
 	_, err = s.Availability(ctx, "not-a-uuid")

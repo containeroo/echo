@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
@@ -31,7 +32,7 @@ func TestPingBatch(t *testing.T) {
 		assert.ErrorIs(t, result.Errors[2], signal.ErrUnauthorized)
 		assert.ErrorIs(t, result.Errors[3], signal.ErrUnknown)
 		assert.Equal(t, 2, result.Committed)
-		assert.Zero(t, result.Fallback)
+		assert.Equal(t, 1, result.Fallback)
 		assertBatchHistory(t, s, ctx, a.ID, 1)
 		assertBatchHistory(t, s, ctx, b.ID, 1)
 		assertBatchHistory(t, s, ctx, c.ID, 0)
@@ -125,7 +126,7 @@ func TestPingBatch(t *testing.T) {
 				for _, err := range result.Errors {
 					require.NoError(t, err)
 				}
-				assert.Equal(t, 2, result.Committed)
+				assert.Equal(t, 2, result.Committed+result.Fallback)
 			case <-ctx.Done():
 				t.Fatal(ctx.Err())
 			}
@@ -254,4 +255,63 @@ func assertPingHistory(t *testing.T, s *Store, ctx context.Context, id string, w
 	require.NoError(t, s.db.QueryRow(ctx, `SELECT count(*) FROM signal_events WHERE signal_id=$1 AND kind='ping'`, id).Scan(&events))
 	assert.Equal(t, wantRuns, runs)
 	assert.Equal(t, want, events)
+}
+
+func TestPingBatchIsolatesRolledBackStatement(t *testing.T) {
+	t.Parallel()
+	s := testStore(t)
+	ctx := scoped(t, "admin", createGroup(t, s, "Batch rollback isolation"))
+	bad := createSignal(t, s, ctx, signal.Record{Title: "Rejected", ExpectedEvery: time.Hour})
+	good := createSignal(t, s, ctx, signal.Record{Title: "Accepted", ExpectedEvery: time.Hour})
+	_, err := s.db.Exec(ctx, fmt.Sprintf(`ALTER TABLE signal_events ADD CONSTRAINT reject_one_ping CHECK (kind <> 'ping' OR signal_id <> '%s'::uuid)`, bad.ID))
+	require.NoError(t, err)
+	result := s.processPingBatch(ctx, []ingestion.Ping{{Address: bad.ID}, {Address: good.ID}})
+	require.Error(t, result.Errors[0])
+	require.NoError(t, result.Errors[1])
+	assert.Equal(t, 2, result.Fallback)
+	assertBatchHistory(t, s, ctx, bad.ID, 0)
+	assertBatchHistory(t, s, ctx, good.ID, 1)
+}
+
+func TestPingBatchAcknowledgesUncontendedSignal(t *testing.T) {
+	t.Parallel()
+	s := testStore(t)
+	ctx, cancel := context.WithTimeout(scoped(t, "admin", createGroup(t, s, "Batch isolation")), 10*time.Second)
+	defer cancel()
+	locked := createSignal(t, s, ctx, signal.Record{Title: "Locked", ExpectedEvery: time.Hour})
+	free := createSignal(t, s, ctx, signal.Record{Title: "Free", ExpectedEvery: time.Hour})
+	tx, err := s.db.Begin(ctx)
+	require.NoError(t, err)
+	defer func() { _ = tx.Rollback(context.Background()) }()
+	_, err = tx.Exec(ctx, `SELECT id FROM signals WHERE id = $1 FOR UPDATE`, locked.ID)
+	require.NoError(t, err)
+
+	config := ingestion.DefaultConfig()
+	config.Size, config.Workers, config.Delay = 2, 1, 100*time.Millisecond
+	require.NoError(t, s.EnablePingBatching(config, nil))
+	t.Cleanup(s.pingQueue.Close)
+	lockedResult := make(chan error, 1)
+	freeResult := make(chan error, 1)
+	go func() { lockedResult <- s.Ping(ctx, locked.ID, "") }()
+	go func() { freeResult <- s.Ping(ctx, free.ID, "") }()
+	select {
+	case err := <-freeResult:
+		require.NoError(t, err)
+	case <-ctx.Done():
+		t.Fatal("uncontended ping waited for the locked signal")
+	}
+	assertBatchHistory(t, s, ctx, free.ID, 1)
+	select {
+	case err := <-lockedResult:
+		t.Fatalf("locked ping completed before its transaction: %v", err)
+	default:
+	}
+	require.NoError(t, tx.Commit(ctx))
+	select {
+	case err := <-lockedResult:
+		require.NoError(t, err)
+	case <-ctx.Done():
+		t.Fatal("contended ping did not complete after release")
+	}
+	assertBatchHistory(t, s, ctx, locked.ID, 1)
 }
