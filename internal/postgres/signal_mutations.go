@@ -27,7 +27,7 @@ func (s *Store) MoveSignal(ctx context.Context, actor, source, destination, id s
 		}
 		_, err := tx.Exec(ctx, `
 INSERT INTO signal_receivers (signal_id, receiver_id)
-SELECT $1, unnest($2::text[])
+SELECT $1::text::uuid, unnest($2::text[])
 ON CONFLICT DO NOTHING
 `, id, receivers)
 		return err
@@ -96,9 +96,9 @@ func lockSignal(ctx context.Context, tx pgx.Tx, groupID, id string) error {
 	err := tx.QueryRow(ctx, `
 SELECT id
 FROM signals
-WHERE id = $1 AND group_id = $2
+WHERE id = $1::text::uuid AND group_id = $2
 FOR UPDATE
-`, id, groupID).Scan(&found)
+`, signalIDParameter(id), groupID).Scan(&found)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return signal.ErrUnknown
 	}

@@ -211,7 +211,7 @@ SET next_run = now() + interval '1 hour', ping_cursor = 'saved-cursor', pruned_p
 WHERE singleton
 RETURNING next_run
 `).Scan(&previous))
-	require.NoError(t, s.Migrate(ctx, slog.Default()))
+	require.NoError(t, s.migrate(ctx, slog.Default(), migrationsThrough(t, 22)))
 	s.maintenancePolicy.Interval = time.Hour
 	require.NoError(t, s.rescheduleMaintenance(ctx))
 	status, err := s.MaintenanceStatus(ctx)

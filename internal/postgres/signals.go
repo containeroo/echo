@@ -411,10 +411,9 @@ JOIN signal_state st ON st.id = m.id
 JOIN groups g ON g.id = m.group_id
 ` + where
 	if id != "" {
-		query += `
-AND CASE WHEN $4::boolean THEN m.slug = $3 ELSE m.id = $3 END
-`
-		args = append(args, id, browser)
+		predicate, target := signalLookup(id, browser)
+		query += predicate
+		args = append(args, target)
 	}
 	query += `
 ORDER BY g.name, m.title, m.id
@@ -680,12 +679,12 @@ FROM signal_events e
 JOIN signals m ON m.id = e.signal_id
 JOIN groups g ON g.id = m.group_id
 ` + where + `
-AND ($3 = '' OR m.id = $3)
+AND ($3::boolean OR m.id = $4::text::uuid)
 AND e.kind IN ('ping', 'missing', 'restored', 'runtime_warning')
 ORDER BY e.id DESC
-LIMIT $4
+LIMIT $5
 `
-	rows, err := s.db.Query(ctx, query, append(args, id, historyEventLimit)...)
+	rows, err := s.db.Query(ctx, query, append(args, id == "", signalIDParameter(id), historyEventLimit)...)
 	if err != nil {
 		return nil, err
 	}

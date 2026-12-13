@@ -33,8 +33,8 @@ func unmanagedSignal(ctx context.Context, tx pgx.Tx, groupID, id string) error {
 SELECT config_key IS NOT NULL
 FROM signals
 WHERE group_id = $1
-  AND id = $2
-`, groupID, id)
+  AND id = $2::text::uuid
+`, groupID, signalIDParameter(id))
 }
 
 // unmanagedReceiver checks the receiver's actual owner scope.

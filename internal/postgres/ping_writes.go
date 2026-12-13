@@ -51,7 +51,7 @@ SET last_ping = ping.occurred_at,
     missing_since = NULL,
     last_failure_at = NULL,
     failure_reason = ''
-FROM unnest($1::text[], $2::timestamptz[], $3::timestamptz[])
+FROM unnest($1::text[]::uuid[], $2::timestamptz[], $3::timestamptz[])
     AS ping(signal_id, occurred_at, cron_due)
 WHERE s.id = ping.signal_id
 `
@@ -60,7 +60,7 @@ WHERE s.id = ping.signal_id
 const insertBatchPingSQL = `
 INSERT INTO signal_events (signal_id, kind, occurred_at)
 SELECT ping.signal_id, 'ping', ping.occurred_at
-FROM unnest($1::text[], $2::timestamptz[]) AS ping(signal_id, occurred_at)
+FROM unnest($1::text[]::uuid[], $2::timestamptz[]) AS ping(signal_id, occurred_at)
 `
 
 // persist pipelines two set-based statements and verifies that every intended report was written.

@@ -38,13 +38,14 @@ func eventAgeIndexSize(snapshot benchreport.TableSnapshot) (int64, bool) {
 	return 0, false
 }
 
-// compareEventIndexStorage compares only the age index, separately from other history indexes.
+// compareEventIndexStorage compares age and per-signal history index allocation independently.
 func compareEventIndexStorage(output io.Writer, baseline, candidate benchreport.Report) {
 	first, ok := baseline.Postgres.Tables["public.signal_events"]
 	last, exists := candidate.Postgres.Tables["public.signal_events"]
 	if !ok || !exists {
 		return
 	}
+	comparePerSignalHistoryIndex(output, baseline, candidate, first, last)
 	beforeStart, hadStart := eventAgeIndexSize(first.Before)
 	beforeEnd, hadEnd := eventAgeIndexSize(first.After)
 	afterStart, hasStart := eventAgeIndexSize(last.Before)
@@ -54,4 +55,19 @@ func compareEventIndexStorage(output io.Writer, baseline, candidate benchreport.
 	}
 	compareValue(output, "Event age index end bytes", float64(beforeEnd), float64(afterEnd))
 	compareValue(output, "Event age index growth bytes/ping", float64(beforeEnd-beforeStart)/float64(baseline.Successful), float64(afterEnd-afterStart)/float64(candidate.Successful))
+}
+
+// comparePerSignalHistoryIndex measures the index most affected by native signal identifiers.
+func comparePerSignalHistoryIndex(output io.Writer, baseline, candidate benchreport.Report, first, last benchreport.PostgresTableDiagnostics) {
+	const name = "signal_events_signal_id_occurred_at_idx"
+	beforeStart, hadStart := first.Before.Indexes[name]
+	beforeEnd, hadEnd := first.After.Indexes[name]
+	afterStart, hasStart := last.Before.Indexes[name]
+	afterEnd, hasEnd := last.After.Indexes[name]
+	if !hadStart || !hadEnd || !hasStart || !hasEnd {
+		return
+	}
+	compareValue(output, "Per-signal history index end bytes", float64(beforeEnd), float64(afterEnd))
+	compareValue(output, "Per-signal history index growth bytes/ping", float64(beforeEnd-beforeStart)/float64(baseline.Successful), float64(afterEnd-afterStart)/float64(candidate.Successful))
+	compareValue(output, "Event heap growth bytes/ping", float64(first.After.HeapBytes-first.Before.HeapBytes)/float64(baseline.Successful), float64(last.After.HeapBytes-last.Before.HeapBytes)/float64(candidate.Successful))
 }

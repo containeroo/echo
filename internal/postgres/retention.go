@@ -278,7 +278,9 @@ func prunePingHistoryBatch(ctx context.Context, conn *pgx.Conn, limit int) (int6
 WITH page AS MATERIALIZED (
     SELECT id
     FROM signals
-    WHERE id > (SELECT ping_cursor FROM maintenance_status WHERE singleton)
+    WHERE id >= coalesce((SELECT nullif(ping_cursor, '')::uuid FROM maintenance_status WHERE singleton),
+                         '00000000-0000-0000-0000-000000000000'::uuid)
+      AND id IS DISTINCT FROM (SELECT nullif(ping_cursor, '')::uuid FROM maintenance_status WHERE singleton)
     ORDER BY id
     LIMIT $1
 ), boundaries AS MATERIALIZED (
@@ -306,7 +308,7 @@ WITH page AS MATERIALIZED (
 ), removed AS (
     DELETE FROM signal_events e USING candidates c WHERE e.id = c.id RETURNING e.id
 ), progress AS (
-    SELECT (SELECT count(*) FROM removed) AS deleted, (SELECT max(id) FROM page) AS next
+    SELECT (SELECT count(*) FROM removed) AS deleted, (SELECT id::text FROM page ORDER BY id DESC LIMIT 1) AS next
 )
 UPDATE maintenance_status m
 SET deleted_events = m.deleted_events + p.deleted,

@@ -21,7 +21,7 @@ WHERE signal_id = $1
 
 	if _, err := tx.Exec(ctx, `
 INSERT INTO signal_receivers (signal_id, receiver_id, enabled)
-SELECT $1, requested.id, NOT (requested.id = ANY(coalesce($3::text[], '{}'::text[])))
+SELECT $1::text::uuid, requested.id, NOT (requested.id = ANY(coalesce($3::text[], '{}'::text[])))
 FROM (SELECT DISTINCT unnest($2::text[]) AS id) requested
 ON CONFLICT (signal_id, receiver_id) DO UPDATE SET enabled = EXCLUDED.enabled
 WHERE signal_receivers.enabled IS DISTINCT FROM EXCLUDED.enabled

@@ -59,9 +59,9 @@ func loadReportState(ctx context.Context, tx pgx.Tx, address string, aliases boo
 	err := tx.QueryRow(ctx, `
 SELECT id
 FROM signals
-WHERE id = $1 OR ($2 AND ping_alias = $1)
+WHERE id = $1::text::uuid OR ($2 AND ping_alias = $3)
 FOR UPDATE
-`, address, aliases).Scan(&id)
+`, signalIDParameter(address), aliases, address).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return reportState{}, signal.ErrUnknown
 	}

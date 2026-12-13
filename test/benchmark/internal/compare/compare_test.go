@@ -282,14 +282,14 @@ func TestEventIndexComparison(t *testing.T) {
 	}
 	baseline.Postgres = &benchreport.PostgresDiagnostics{Tables: map[string]benchreport.PostgresTableDiagnostics{
 		"public.signal_events": {
-			Before: benchreport.TableSnapshot{Indexes: map[string]int64{"signal_events_retention": 8192}},
-			After:  benchreport.TableSnapshot{Indexes: map[string]int64{"signal_events_retention": 16384}},
+			Before: benchreport.TableSnapshot{Indexes: map[string]int64{"signal_events_retention": 8192, "signal_events_signal_id_occurred_at_idx": 16384}},
+			After:  benchreport.TableSnapshot{Indexes: map[string]int64{"signal_events_retention": 16384, "signal_events_signal_id_occurred_at_idx": 32768}},
 		},
 	}}
 	candidate.Postgres = &benchreport.PostgresDiagnostics{Tables: map[string]benchreport.PostgresTableDiagnostics{
 		"public.signal_events": {
-			Before: benchreport.TableSnapshot{Indexes: map[string]int64{"signal_events_retention_brin": 8192}},
-			After:  benchreport.TableSnapshot{Indexes: map[string]int64{"signal_events_retention_brin": 8192}},
+			Before: benchreport.TableSnapshot{Indexes: map[string]int64{"signal_events_retention_brin": 8192, "signal_events_signal_id_occurred_at_idx": 16384}},
+			After:  benchreport.TableSnapshot{Indexes: map[string]int64{"signal_events_retention_brin": 8192, "signal_events_signal_id_occurred_at_idx": 16384}},
 		},
 	}}
 	var output bytes.Buffer
@@ -298,6 +298,8 @@ func TestEventIndexComparison(t *testing.T) {
 	}
 	if !strings.Contains(output.String(), "Event age index layouts: btree vs brin") ||
 		!strings.Contains(output.String(), "Event age index growth bytes/ping") ||
+		!strings.Contains(output.String(), "Per-signal history index growth bytes/ping") ||
+		!strings.Contains(output.String(), "Event heap growth bytes/ping") ||
 		!strings.Contains(output.String(), "Expired pings remaining") {
 		t.Fatal(output.String())
 	}

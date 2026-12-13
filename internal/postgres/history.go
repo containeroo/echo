@@ -45,7 +45,8 @@ func (s *Store) History(ctx context.Context, q signal.HistoryQuery) (signal.Hist
 	// Use (timestamp, source, ID) as a total ordering: IDs from the two event tables can overlap.
 	query := historyTimelineSQLPrefix + where + historyTimelineSQLSuffix
 	rows, err := s.db.Query(ctx, query, append(args,
-		q.SignalID,
+		q.SignalID == "",
+		signalIDParameter(q.SignalID),
 		q.Search,
 		before,
 		q.Before.Source,
@@ -105,7 +106,7 @@ func (s *Store) Availability(ctx context.Context, id string) (signal.Availabilit
 	query := availabilitySQLPrefix + where + availabilitySQLSuffix
 	var result signal.Availability
 	err = s.db.QueryRow(ctx, query, append(args,
-		id,
+		signalIDParameter(id),
 		min(availabilityWindow, s.maintenancePolicy.HistoryRetention).Microseconds(),
 		availabilityBucketCount,
 	)...).Scan(
@@ -264,7 +265,7 @@ WITH visible AS (
 
 // historyTimelineSQLSuffix computes the scoped timeline page.
 const historyTimelineSQLSuffix = `
-    AND ($3 = '' OR m.id = $3)
+    AND ($3::boolean OR m.id = $4::text::uuid)
 ), timeline AS (
     SELECT
         e.occurred_at AS at,
@@ -290,10 +291,10 @@ const historyTimelineSQLSuffix = `
         false AS show_attempts
     FROM signal_events e
     JOIN visible m ON m.id = e.signal_id
-    WHERE $8 = 'all'
-        OR ($8 = 'significant' AND e.kind <> 'ping')
-        OR ($8 = 'ping' AND e.kind = 'ping')
-        OR ($8 = 'lifecycle' AND e.kind <> 'ping')
+    WHERE $9 = 'all'
+        OR ($9 = 'significant' AND e.kind <> 'ping')
+        OR ($9 = 'ping' AND e.kind = 'ping')
+        OR ($9 = 'lifecycle' AND e.kind <> 'ping')
     UNION ALL
     SELECT
         h.updated_at,
@@ -346,20 +347,20 @@ const historyTimelineSQLSuffix = `
     JOIN visible m ON m.id = e.signal_id
     LEFT JOIN deliveries d ON d.event_id = h.event_id
         AND d.receiver_id = h.receiver_id
-    WHERE $8 IN ('all', 'significant', 'notification')
+    WHERE $9 IN ('all', 'significant', 'notification')
 ), page AS (
     SELECT *
     FROM timeline t
     WHERE (
-        $4 = ''
+        $5 = ''
         OR strpos(
             lower(concat_ws(' ', title, group_name, kind, reason, failure_message, execution_summary, receiver, trigger_kind, status)),
-            lower($4)
+            lower($5)
         ) > 0
     )
-        AND ($5::timestamptz IS NULL OR (t.at, t.source, t.id) < ($5, $6, $7))
+        AND ($6::timestamptz IS NULL OR (t.at, t.source, t.id) < ($6, $7, $8))
     ORDER BY at DESC, source DESC, id DESC
-    LIMIT $9
+    LIMIT $10
 )
 SELECT
     at,
@@ -399,7 +400,7 @@ SELECT
                 FROM delivery_attempts
                 WHERE delivery_id = page.id
                 ORDER BY number DESC
-                LIMIT $10
+                LIMIT $11
             ) a
         ), '[]'::jsonb)
         ELSE '[]'::jsonb
@@ -437,7 +438,7 @@ WITH coverage AS (
 
 // availabilitySQLSuffix computes the scoped availability aggregates.
 const availabilitySQLSuffix = `
-    AND m.id = $3
+    AND m.id = $3::text::uuid
 ), outages AS (
     SELECT
         greatest(e.outage_start, c.since) AS outage_from,

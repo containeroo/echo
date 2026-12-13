@@ -110,7 +110,7 @@ func loadBatchStates(ctx context.Context, tx pgx.Tx, requests []ingestion.Ping) 
 	// Only read the canonical IDs actually locked, using a fresh statement snapshot.
 	rows, err := tx.Query(ctx, `SELECT `+pingStateColumns+`
 FROM signals JOIN signal_state USING (id)
-WHERE id = ANY($1::text[])
+WHERE id = ANY($1::text[]::uuid[])
 `, locked)
 	if err != nil {
 		return nil, err
@@ -133,15 +133,25 @@ WHERE id = ANY($1::text[])
 	return states, rows.Err()
 }
 
-// lockBatchSignals serializes batch reports with configuration, lifecycle and receiver mutations.
+// lockBatchSignals serializes batch reports with configuration, lifecycle and receiver mutations, reusing the caller's scratch addresses.
 func lockBatchSignals(ctx context.Context, tx pgx.Tx, addresses []string) ([]string, error) {
+	ids := addresses[:0]
+	var aliases []string
+	for _, address := range addresses {
+		// Aliases are at most 32 bytes, so they cannot overlap a canonical UUID.
+		if isSignalID(address) {
+			ids = append(ids, address)
+			continue
+		}
+		aliases = append(aliases, address)
+	}
 	rows, err := tx.Query(ctx, `
 SELECT id
 FROM signals
-WHERE id = ANY($1::text[]) OR ping_alias = ANY($1::text[])
+WHERE id = ANY($1::text[]::uuid[]) OR ping_alias = ANY($2::text[])
 ORDER BY id
 FOR UPDATE
-`, addresses)
+`, ids, aliases)
 	if err != nil {
 		return nil, err
 	}
@@ -216,7 +226,7 @@ SELECT NOT EXISTS (
     ORDER BY id DESC
     LIMIT 1
 ), true)
-FROM unnest($1::text[]) WITH ORDINALITY AS candidate(id, ordinal)
+FROM unnest($1::text[]::uuid[]) WITH ORDINALITY AS candidate(id, ordinal)
 ORDER BY candidate.ordinal
 `
 

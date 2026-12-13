@@ -41,9 +41,9 @@ func (s *Store) ExecutionHistory(ctx context.Context, id, window string) (signal
 		err := tx.QueryRow(ctx, `
 SELECT id
 FROM signals
-WHERE id = $1
+WHERE id = $1::text::uuid
   AND group_id = $2
-`, id, scope.GroupID).Scan(&found)
+`, signalIDParameter(id), scope.GroupID).Scan(&found)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return signal.ErrUnknown
 		}

@@ -73,7 +73,7 @@ const executionAndPauseDeadlinesSQL = `
 const refreshScheduleChecksSQL = `
 UPDATE signal_state
 SET next_check_at = schedule_deadline
-WHERE id = ANY($1::text[])
+WHERE id = ANY($1::text[]::uuid[])
   AND next_check_at <= $2
   AND next_check_at IS DISTINCT FROM schedule_deadline
 `

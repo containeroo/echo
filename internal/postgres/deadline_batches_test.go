@@ -76,7 +76,7 @@ WHERE id IN (SELECT id FROM signals WHERE group_id = $1)
 `, groupID)
 	require.NoError(t, err)
 	var busy string
-	require.NoError(t, s.db.QueryRow(ctx, "SELECT min(id) FROM signals WHERE group_id=$1", groupID).Scan(&busy))
+	require.NoError(t, s.db.QueryRow(ctx, "SELECT id FROM signals WHERE group_id=$1 ORDER BY id LIMIT 1", groupID).Scan(&busy))
 
 	// Hold a real ping transaction just before commit so the scheduler still sees its old deadline.
 	tx, err := s.db.Begin(ctx)

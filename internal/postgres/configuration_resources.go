@@ -184,6 +184,9 @@ WHERE id = $1
 
 // signal reconciles desired settings while preserving operational state and muted assignments.
 func (r configurationReconciler) signal(ctx context.Context, v configuration.Signal) error {
+	if v.AdoptID != "" && !isSignalID(v.AdoptID) {
+		return &configurationConflict{"adopt-id must identify an unmanaged resource in the declared scope"}
+	}
 	groupID := r.groups[v.Group]
 	current, err := resolveManaged(ctx, r.tx,
 		`

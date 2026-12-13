@@ -6,7 +6,7 @@ SELECT id AS probe FROM signals ORDER BY id LIMIT 1 \gset
 SELECT count(*) AS runs, count(DISTINCT signal_id) AS signals FROM signal_runs;
 SELECT relname, n_live_tup, n_dead_tup, last_analyze, last_autoanalyze
 FROM pg_stat_user_tables WHERE relname = 'signal_runs';
-PREPARE eligibility_old(text) AS
+PREPARE eligibility_old(uuid) AS
 SELECT NOT EXISTS (
     SELECT 1
     FROM signal_runs
@@ -18,7 +18,7 @@ SELECT NOT EXISTS (
     WHERE signal_id = $1 AND run_id IS NULL
     ORDER BY id DESC LIMIT 1
 ), true);
-PREPARE eligibility_new(text) AS
+PREPARE eligibility_new(uuid) AS
 SELECT NOT EXISTS (
     SELECT 1
     FROM signal_runs

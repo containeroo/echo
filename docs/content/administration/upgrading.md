@@ -13,6 +13,10 @@ Back up PostgreSQL and the original encryption key separately. Store deployment 
 
 Databases created with the earlier development migrations (`001_initial.sql` through `009_notification_context.sql`) are not automatically upgraded to this baseline. Echo rejects the old migration history at startup. Use a fresh database for disposable development data, or plan and validate a manual migration if existing data must be retained. Never delete a populated production database or edit its migration records simply to bypass this check. Back up and review migration changes before deploying a new release.
 
+### Native signal UUIDs
+
+Migration `023_native_signal_ids.sql` changes `signals.id`, `signal_state.id` and the signal foreign keys in events, executions, pauses and receiver assignments from text to native PostgreSQL UUIDs. Existing canonical lowercase UUID strings, public ping URLs, aliases, browser slugs and history are preserved. Noncanonical identifiers are rejected rather than normalized or silently reassigned. The migration rebuilds affected relations and indexes inside the migration transaction; stop every old Echo process and allow sufficient free database and WAL space before applying it. The bounded ping retention scan restarts from the beginning; counters and retention schedules remain unchanged. Group, receiver, secret and API token identifiers retain their existing types. A fresh development database is also supported.
+
 ### Adaptive ping retention
 
 Migration `022_adaptive_ping_retention.sql` adds a separate persisted count-retention deadline and backoff interval. It does not delete or rewrite signal history. On startup the enabled count-retention schedule is initialized within one minute; subsequent restarts preserve its saved deadline. Stop older maintenance replicas before upgrading, since they do not honor the independent schedule.
