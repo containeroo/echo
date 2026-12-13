@@ -72,7 +72,7 @@ test("Keycloak OIDC enforces state, group claims, account permissions and sessio
       expect((await callback).status()).toBe(403);
       await expect(
         externalPage.getByText(
-          "OIDC authentication failed or administrator group missing.",
+          "OIDC sign-in failed. Please try again or contact your administrator.",
         ),
       ).toBeVisible();
       expect(
@@ -140,4 +140,39 @@ test("Keycloak OIDC enforces state, group claims, account permissions and sessio
   } finally {
     await member.close();
   }
+});
+
+test.describe("manual approval", () => {
+  test.use({ registration: false });
+
+  test("explains when a verified identity needs account approval", async ({
+    page,
+    browser,
+    stack,
+  }) => {
+    await setupRecovery(page, stack);
+    const member = await browser.newContext();
+    try {
+      const externalPage = await member.newPage();
+      const callback = externalPage.waitForResponse((response) =>
+        response.url().startsWith(`${stack.origin}/auth/callback?`),
+      );
+      await login(externalPage, stack, "oidc-member");
+      expect((await callback).status()).toBe(403);
+      await expect(
+        externalPage.getByText(
+          "Your account is not enabled for sign-in. Ask an administrator to approve or link your account, or check whether it is enabled.",
+        ),
+      ).toBeVisible();
+      expect(
+        (await member.request.get(`${stack.origin}/api/v1/groups`)).status(),
+      ).toBe(401);
+      await page.goto(`${stack.origin}/admin/users`);
+      await expect(
+        page.locator('[data-management-table="pending"]'),
+      ).toBeVisible();
+    } finally {
+      await member.close();
+    }
+  });
 });
