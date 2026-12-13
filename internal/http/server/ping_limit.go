@@ -44,8 +44,11 @@ func (l *pingLimiter) admitRate(now time.Time) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
-	l.tokens = min(l.rate, l.tokens+now.Sub(l.last).Seconds()*l.rate)
-	l.last = now
+	// Requests may reach the lock in a different order than their timestamps.
+	if now.After(l.last) {
+		l.tokens = min(l.rate, l.tokens+now.Sub(l.last).Seconds()*l.rate)
+		l.last = now
+	}
 
 	if l.tokens < 1 {
 		return false

@@ -19,6 +19,16 @@ func TestPingLimiterRate(t *testing.T) {
 	assert.True(t, l.admitRate(now.Add(500*time.Millisecond)))
 }
 
+func TestPingLimiterOutOfOrderTimestamps(t *testing.T) {
+	l := newPingLimiter(2, 0)
+	now := l.last
+	require.True(t, l.admitRate(now))
+	require.True(t, l.admitRate(now))
+	require.True(t, l.admitRate(now.Add(time.Second)))
+	require.True(t, l.admitRate(now.Add(500*time.Millisecond)))
+	assert.False(t, l.admitRate(now.Add(time.Second)))
+}
+
 func TestPingLimiterRateResponse(t *testing.T) {
 	l := newPingLimiter(1, 0)
 	h := l.wrap(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }))
