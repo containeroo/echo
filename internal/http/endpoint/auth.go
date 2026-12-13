@@ -103,12 +103,20 @@ func OIDCCallback(identity *auth.Service, pages *Pages) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if err := identity.CompleteOIDC(w, r); err != nil {
 			// CompleteOIDC owns failure diagnostics; do not log the provider error again.
-			pages.Problem(r, w, http.StatusForbidden, "OIDC authentication failed or administrator group missing.")
+			pages.Problem(r, w, http.StatusForbidden, oidcFailureMessage(err))
 			return
 		}
 
 		pages.redirect(w, r, "/")
 	}
+}
+
+// oidcFailureMessage provides actionable guidance only after the identity was verified.
+func oidcFailureMessage(err error) string {
+	if errors.Is(err, auth.ErrExternalAccountUnavailable) {
+		return "Your account is not enabled for sign-in. Ask an administrator to approve or link your account, or check whether it is enabled."
+	}
+	return "OIDC sign-in failed. Please try again or contact your administrator."
 }
 
 // Logout revokes the current browser session.

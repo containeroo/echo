@@ -481,6 +481,7 @@ func TestAuthenticateProxyDiagnostics(t *testing.T) {
 		_, err := service.Authenticate(request)
 
 		require.ErrorIs(t, err, appkitauth.ErrForbidden)
+		require.ErrorIs(t, err, ErrExternalAccountUnavailable)
 		assert.Contains(t, logs.String(), `"level":"DEBUG"`)
 		assert.Contains(t, logs.String(), `"auth_mode":"proxy"`)
 		assert.Contains(t, logs.String(), `"event":"external_authorization_rejected"`)

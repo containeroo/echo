@@ -3,12 +3,17 @@ package auth
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	appkitauth "github.com/containeroo/appkit/auth"
 	"github.com/containeroo/appkit/auth/provisioning"
 
 	"github.com/containeroo/echo/internal/accounts"
 )
+
+// ErrExternalAccountUnavailable indicates that a verified identity has no enabled account.
+// It retains the forbidden classification for callers that handle all denials alike.
+var ErrExternalAccountUnavailable = fmt.Errorf("external account unavailable: %w", appkitauth.ErrForbidden)
 
 // resolveExternal binds the verified subject to an enabled local account.
 func (s *Service) resolveExternal(ctx context.Context, identity appkitauth.ExternalIdentity) (User, error) {
@@ -52,7 +57,7 @@ func (s *Service) lookupAccount(ctx context.Context, id provisioning.Identity, r
 			"reason", "no_enabled_account_mapping",
 		)
 
-		return User{}, appkitauth.ErrForbidden
+		return User{}, ErrExternalAccountUnavailable
 	}
 	if err != nil {
 		return User{}, err
