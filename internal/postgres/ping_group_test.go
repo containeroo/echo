@@ -125,7 +125,7 @@ func TestPingBatchGroupsPreserveLifecycle(t *testing.T) {
 		ingestion.FallbackLifecycle: 4,
 		ingestion.FallbackExecution: 2,
 	}, result.FallbackReasons)
-	assert.Equal(t, []string{"missing", "restored"}, failureEventKinds(t, s, ctx, missing.ID))
+	assert.Equal(t, []string{"missing", "restored", "ping"}, failureEventKinds(t, s, ctx, missing.ID))
 	assertBatchHistory(t, s, ctx, missing.ID, 1)
 	assertBatchHistory(t, s, ctx, paused.ID, 2)
 	assertPingHistory(t, s, ctx, running.ID, 2, 1)
