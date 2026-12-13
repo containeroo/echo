@@ -44,7 +44,7 @@ func RunBenchmark(ctx context.Context, config benchconfig.Config, output io.Writ
 
 	if config.Database.AnalyzeAfterWarmup {
 		_, _ = fmt.Fprintln(output, "Refreshing PostgreSQL statistics after warmup")
-		if _, err := postgres.Query(ctx, config.Database.Container, "ANALYZE signals; ANALYZE signal_events; ANALYZE signal_runs;"); err != nil {
+		if _, err := postgres.Query(ctx, config.Database.Container, "ANALYZE signals; ANALYZE signal_state; ANALYZE signal_events; ANALYZE signal_runs;"); err != nil {
 			return err
 		}
 	}

@@ -308,15 +308,19 @@ seed_signals() {
   # No receivers are assigned; the scheduler still sees all active deadlines.
   printf 'Seeding %s signals (database pool: %s, PostgreSQL: %s)\n' "$signals" "$db_connections" "$postgres_image"
   docker exec -i "$postgres" psql -X -qAt -v ON_ERROR_STOP=1 -v signals="$signals" -U postgres -d postgres > "$workdir/ids" <<'SQL'
+BEGIN;
 WITH owner AS (
     INSERT INTO groups (name, slug) VALUES ('Benchmark', 'benchmark') RETURNING id
 ), seeded AS (
-    INSERT INTO signals (group_id, title, slug, expected_every_ns, grace_period_ns, last_ping)
-    SELECT owner.id, 'Benchmark ' || n, 'benchmark-' || n, 86400000000000, 3600000000000, now()
+    INSERT INTO signals (group_id, title, slug, expected_every_ns, grace_period_ns)
+    SELECT owner.id, 'Benchmark ' || n, 'benchmark-' || n, 86400000000000, 3600000000000
     FROM owner CROSS JOIN generate_series(1, :signals::integer) AS n
     RETURNING id
 )
 SELECT id FROM seeded;
+UPDATE signal_state SET last_ping = now()
+WHERE id IN (SELECT s.id FROM signals s JOIN groups g ON g.id = s.group_id WHERE g.slug = 'benchmark');
+COMMIT;
 SQL
   if [ "$(wc -l < "$workdir/ids" | tr -d '[:space:]')" -ne "$signals" ]; then
     printf 'Seed returned an unexpected number of signal IDs\n' >&2
@@ -334,7 +338,7 @@ seed_history() {
 
   # Refresh statistics only after the complete fixture is present.
   docker exec "$postgres" psql -X -q -v ON_ERROR_STOP=1 -U postgres -d postgres \
-    -c 'ANALYZE signals; ANALYZE signal_events; ANALYZE signal_runs;'
+    -c 'ANALYZE signals; ANALYZE signal_state; ANALYZE signal_events; ANALYZE signal_runs;'
 }
 
 seed_outage_signals() {
@@ -348,7 +352,7 @@ WITH owner AS (
 INSERT INTO signals (group_id, title, slug, expected_every_ns, grace_period_ns)
 SELECT owner.id, 'Outage ' || n, 'outage-' || n, 86400000000000, 3600000000000
 FROM owner CROSS JOIN generate_series(1, :signals::integer) AS n;
-ANALYZE signals;
+ANALYZE signals; ANALYZE signal_state;
 SQL
   fi
 }

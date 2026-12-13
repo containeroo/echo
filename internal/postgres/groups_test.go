@@ -376,7 +376,7 @@ func TestMoveSignal(t *testing.T) {
 		_, err = s.db.Exec(
 			t.Context(),
 			`
-UPDATE signals
+UPDATE signal_state
 SET last_ping = now() - interval '2 hours'
 WHERE id = $1
 `,

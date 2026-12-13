@@ -60,7 +60,7 @@ func TestRetentionPreservesActiveHistory(t *testing.T) {
 	ctx := scoped(t, "admin", createGroup(t, s, "Active history"))
 	m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour})
 	_, err := s.db.Exec(ctx, `
-UPDATE signals SET history_since = now() - interval '40 days' WHERE id = $1
+UPDATE signal_state SET history_since = now() - interval '40 days' WHERE id = $1
 `, m.ID)
 	require.NoError(t, err)
 	_, err = s.db.Exec(ctx, `
@@ -249,7 +249,7 @@ func TestPingRetentionPreservesSnapshottedNotification(t *testing.T) {
 	t.Parallel()
 	s := testStore(t)
 	ctx := scoped(t, "admin", createGroup(t, s, "Cron retention"))
-	m := createSignal(t, s, ctx, signal.Record{Title: "Backup", Cron: "0 * * * *", Timezone: "UTC"})
+	m := createSignal(t, s, ctx, signal.Record{Title: "Backup", Schedule: signal.Schedule{Cron: "0 * * * *", Timezone: "UTC"}})
 	r := createReceiver(t, s, ctx, signal.Receiver{Name: "Ops", Kind: "webhook"})
 	_, err := s.db.Exec(ctx, `
 INSERT INTO signal_events (signal_id, kind, occurred_at)

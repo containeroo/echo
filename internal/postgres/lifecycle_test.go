@@ -206,7 +206,7 @@ func TestFailureLifecycle(t *testing.T) {
 			ctx,
 			`
 SELECT cron_due
-FROM signals
+FROM signal_state
 WHERE id = $1
 `,
 			m.ID,
@@ -371,7 +371,7 @@ func TestReceiverNotificationFiltering(t *testing.T) {
 		_, err = s.db.Exec(
 			ctx,
 			`
-UPDATE signals
+UPDATE signal_state
 SET last_ping = now() - interval '2 minutes'
 WHERE id = $1
 `,
@@ -682,7 +682,7 @@ func queueSecretDelivery(
 	_, err := s.db.Exec(
 		t.Context(),
 		`
-UPDATE signals
+UPDATE signal_state
 SET last_ping = now() - interval '2 minutes'
 WHERE id = $1
 `,
@@ -735,7 +735,7 @@ func TestPingLifecycle(t *testing.T) {
 		_, err = s.db.Exec(
 			ctx,
 			`
-UPDATE signals
+UPDATE signal_state
 SET last_ping = now() - interval '2 minutes'
 WHERE id = $1
 `,
@@ -783,7 +783,7 @@ WHERE id = $1
 				ctx,
 				`
 SELECT cron_due, last_ping
-FROM signals
+FROM signal_state
 WHERE id = $1
 `,
 				m.ID,
@@ -810,7 +810,7 @@ WHERE id = $1
 		_, err := s.db.Exec(
 			ctx,
 			`
-UPDATE signals
+UPDATE signal_state
 SET cron_due = now() - interval '2 minutes'
 WHERE id = $1
 `,

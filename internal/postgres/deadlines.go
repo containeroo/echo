@@ -14,19 +14,19 @@ const deadlineBatchSize = 100
 const dueSignalsSQL = `
 SELECT s.id FROM signals s
 JOIN (
-    (SELECT id FROM signals
+    (SELECT id FROM signal_state
      WHERE NOT alerting AND pause_mode = '' AND schedule_deadline IS NOT NULL AND schedule_deadline <= $1
      ORDER BY schedule_deadline, id LIMIT $2)
     UNION
-    (SELECT r.signal_id FROM signal_runs r JOIN signals s ON s.id = r.signal_id
+    (SELECT r.signal_id FROM signal_runs r JOIN signal_state s ON s.id = r.signal_id
      WHERE r.outcome = 'running' AND s.pause_mode = '' AND ` + runFailureDeadline + ` <= $1
      ORDER BY ` + runFailureDeadline + `, r.signal_id LIMIT $2)
     UNION
-    (SELECT r.signal_id FROM signal_runs r JOIN signals s ON s.id = r.signal_id
+    (SELECT r.signal_id FROM signal_runs r JOIN signal_state s ON s.id = r.signal_id
      WHERE r.outcome = 'running' AND r.warned_at IS NULL AND s.pause_mode = '' AND r.warning_deadline <= $1
      ORDER BY r.warning_deadline, r.signal_id LIMIT $2)
     UNION
-    (SELECT id FROM signals WHERE pause_mode = 'timed' AND pause_until <= $1
+    (SELECT id FROM signal_state WHERE pause_mode = 'timed' AND pause_until <= $1
      ORDER BY pause_until LIMIT $2)
 ) due ON due.id = s.id
 ORDER BY s.id
@@ -37,19 +37,19 @@ FOR UPDATE OF s
 // nextSignalDeadlineSQL finds the first eligible entry of each deadline index for the scheduler and lag metric.
 const nextSignalDeadlineSQL = `
 SELECT min(deadline) FROM (
-    (SELECT schedule_deadline AS deadline FROM signals
+    (SELECT schedule_deadline AS deadline FROM signal_state
      WHERE NOT alerting AND pause_mode = '' AND schedule_deadline IS NOT NULL
      ORDER BY schedule_deadline LIMIT 1)
     UNION ALL
-    (SELECT ` + runFailureDeadline + ` AS deadline FROM signal_runs r JOIN signals s ON s.id = r.signal_id
+    (SELECT ` + runFailureDeadline + ` AS deadline FROM signal_runs r JOIN signal_state s ON s.id = r.signal_id
      WHERE r.outcome = 'running' AND s.pause_mode = '' AND ` + runFailureDeadline + ` IS NOT NULL
      ORDER BY deadline LIMIT 1)
     UNION ALL
-    (SELECT r.warning_deadline AS deadline FROM signal_runs r JOIN signals s ON s.id = r.signal_id
+    (SELECT r.warning_deadline AS deadline FROM signal_runs r JOIN signal_state s ON s.id = r.signal_id
      WHERE r.outcome = 'running' AND r.warned_at IS NULL AND s.pause_mode = '' AND r.warning_deadline IS NOT NULL
      ORDER BY deadline LIMIT 1)
     UNION ALL
-    (SELECT pause_until AS deadline FROM signals WHERE pause_mode = 'timed' AND pause_until IS NOT NULL
+    (SELECT pause_until AS deadline FROM signal_state WHERE pause_mode = 'timed' AND pause_until IS NOT NULL
      ORDER BY pause_until LIMIT 1)
 ) deadlines
 `
@@ -68,7 +68,7 @@ func (s *Store) MarkMissing(ctx context.Context) (int, error) {
 		}
 		// A report may have postponed a candidate while we waited for its lock.
 		for _, id := range ids {
-			state, err := loadReportState(ctx, tx, id, false)
+			state, err := readReportState(ctx, tx, id)
 			if err != nil {
 				return err
 			}

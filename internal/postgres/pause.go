@@ -54,7 +54,7 @@ func (s *Store) changePause(
 			return err
 		}
 
-		state, err := loadReportState(ctx, tx, id, false)
+		state, err := readReportState(ctx, tx, id)
 		if err != nil {
 			return err
 		}
@@ -82,7 +82,7 @@ func pauseSignal(
 		until = &at
 	}
 	if _, err := tx.Exec(ctx, `
-UPDATE signals SET pause_mode = $2, paused_at = $3, pause_until = $4,
+UPDATE signal_state SET pause_mode = $2, paused_at = $3, pause_until = $4,
     alerting = false, missing_since = NULL, last_failure_at = NULL, failure_reason = ''
 WHERE id = $1
 `, state.id, request.Mode, now, until); err != nil {
@@ -166,7 +166,7 @@ func restartPausedSchedule(ctx context.Context, tx pgx.Tx, state *reportState, a
 		return err
 	}
 	_, err = tx.Exec(ctx, `
-UPDATE signals SET pause_mode = '', paused_at = NULL, pause_until = NULL,
+UPDATE signal_state SET pause_mode = '', paused_at = NULL, pause_until = NULL,
     schedule_anchor = CASE WHEN armed_at IS NOT NULL OR last_ping IS NOT NULL THEN $2::timestamptz END,
     cron_due = CASE WHEN armed_at IS NOT NULL OR last_ping IS NOT NULL THEN $3::timestamptz END
 WHERE id = $1
@@ -184,7 +184,7 @@ func recordPausedCompletion(
 ) error {
 	if report.Action == signal.RunFailure {
 		if _, err := tx.Exec(ctx, `
-UPDATE signals
+UPDATE signal_state
 SET armed_at = coalesce(armed_at, $2)
 WHERE id = $1
 `, state.id, now); err != nil {
@@ -199,7 +199,7 @@ WHERE id = $1
 		})
 	}
 	if _, err := tx.Exec(ctx, `
-UPDATE signals
+UPDATE signal_state
 SET last_ping = $2
 WHERE id = $1
 `, state.id, now); err != nil {

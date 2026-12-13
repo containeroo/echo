@@ -302,7 +302,7 @@ func readMutationSchedule(t *testing.T, s *Store, ctx context.Context, id string
 	var due, baseline *time.Time
 	require.NoError(t, s.db.QueryRow(ctx, `
 SELECT cron_due, coalesce(schedule_anchor, last_ping, armed_at)
-FROM signals WHERE id = $1
+FROM signal_state WHERE id = $1
 `, id).Scan(&due, &baseline))
 	return due, baseline
 }
@@ -312,7 +312,7 @@ func setMutationCronDue(t *testing.T, s *Store, ctx context.Context, id string) 
 	t.Helper()
 
 	due := time.Date(2030, time.January, 1, 12, 0, 0, 0, time.UTC)
-	_, err := s.db.Exec(ctx, `UPDATE signals SET cron_due = $2 WHERE id = $1`, id, due)
+	_, err := s.db.Exec(ctx, `UPDATE signal_state SET cron_due = $2 WHERE id = $1`, id, due)
 	require.NoError(t, err)
 	return due
 }

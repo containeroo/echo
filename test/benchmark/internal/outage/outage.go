@@ -35,8 +35,8 @@ const (
 	// outageAdmissionSQL arms the separate waiting population with a shared, immediately due deadline.
 	outageAdmissionSQL = `
 WITH armed AS (
-    UPDATE signals SET last_ping = statement_timestamp() - interval '25 hours'
-    WHERE group_id = (SELECT id FROM groups WHERE slug = 'benchmark-outage')
+    UPDATE signal_state SET last_ping = statement_timestamp() - interval '25 hours'
+    WHERE id IN (SELECT id FROM signals WHERE group_id = (SELECT id FROM groups WHERE slug = 'benchmark-outage'))
       AND last_ping IS NULL AND NOT alerting
     RETURNING id
 )
@@ -45,11 +45,11 @@ SELECT count(*) FROM armed`
 	outageProgressSQL = `
 SELECT count(*) FILTER (WHERE alerting),
        coalesce(greatest(extract(epoch FROM (statement_timestamp() - (min(schedule_deadline) FILTER (WHERE NOT alerting)))), 0), 0)
-FROM signals WHERE group_id = (SELECT id FROM groups WHERE slug = 'benchmark-outage')`
+FROM signals JOIN signal_state USING (id) WHERE group_id = (SELECT id FROM groups WHERE slug = 'benchmark-outage')`
 	// outageVerificationSQL verifies that every outage signal has exactly one missing event and no healthy signal is missing.
 	outageVerificationSQL = `
 SELECT count(*), count(DISTINCT e.signal_id),
-       (SELECT count(*) FROM signals WHERE alerting)
+       (SELECT count(*) FROM signal_state WHERE alerting)
 FROM signal_events e JOIN signals s ON s.id = e.signal_id
 WHERE s.group_id = (SELECT id FROM groups WHERE slug = 'benchmark-outage') AND e.kind = 'missing'`
 )

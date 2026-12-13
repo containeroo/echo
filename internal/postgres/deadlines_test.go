@@ -15,36 +15,25 @@ func TestIndexedScheduleDeadline(t *testing.T) {
 
 	t.Run("migration backfills existing schedules", func(t *testing.T) {
 		t.Parallel()
-		s := testStore(t)
-		ctx := scoped(t, "admin", createGroup(t, s, "Schedules"))
-		m := createSignal(t, s, ctx, signal.Record{
-			Title:         "Backup",
-			ExpectedEvery: time.Hour, GracePeriod: 5 * time.Minute,
-		})
-		waiting := createSignal(t, s, ctx, signal.Record{Title: "Waiting", ExpectedEvery: time.Hour})
-		_, err := s.db.Exec(ctx, `
-DROP TRIGGER signal_schedule_changed ON signals;
-DROP TRIGGER run_schedule_changed ON signal_runs;
-DROP FUNCTION wake_echo_signal_schedule();
-DROP FUNCTION wake_echo_run_schedule();
-CREATE TRIGGER signal_schedule_changed
-AFTER INSERT OR UPDATE OR DELETE ON signals
-FOR EACH ROW EXECUTE FUNCTION wake_echo_worker('echo_schedule');
-CREATE TRIGGER run_schedule_changed
-AFTER INSERT OR UPDATE OR DELETE ON signal_runs
-FOR EACH ROW EXECUTE FUNCTION wake_echo_worker('echo_schedule');
-ALTER TABLE signals DROP COLUMN schedule_deadline;
-DELETE FROM echo_schema_migrations WHERE version IN (15, 16);
-`)
-		require.NoError(t, err)
+		s := testStoreWithMigrations(t, migrationsThrough(t, 14))
+		ctx := t.Context()
+		groupID := createGroup(t, s, "Schedules")
 		anchor := time.Now().Truncate(time.Microsecond)
-		_, err = s.db.Exec(ctx, `UPDATE signals SET last_ping = $2 WHERE id = $1`, m.ID, anchor)
+		_, err := s.db.Exec(ctx, `
+INSERT INTO signals (group_id, title, slug, expected_every_ns, grace_period_ns, last_ping)
+VALUES ($1, 'Backup', 'backup', $2, $3, $4),
+       ($1, 'Waiting', 'waiting', $2, 0, NULL)
+`, groupID, time.Hour.Nanoseconds(), (5 * time.Minute).Nanoseconds(), anchor)
 		require.NoError(t, err)
 		require.NoError(t, s.Migrate(ctx, slog.Default()))
 		require.NoError(t, s.Migrate(ctx, slog.Default()))
 
 		var deadline *time.Time
-		require.NoError(t, s.db.QueryRow(ctx, `SELECT schedule_deadline FROM signals WHERE id = $1`, waiting.ID).Scan(&deadline))
+		require.NoError(t, s.db.QueryRow(ctx, `
+SELECT schedule_deadline
+FROM signals JOIN signal_state USING (id)
+WHERE group_id = $1 AND slug = 'waiting'
+`, groupID).Scan(&deadline))
 		assert.Nil(t, deadline)
 		next, err := s.NextSignalDeadline(ctx)
 		require.NoError(t, err)
@@ -66,18 +55,18 @@ DELETE FROM echo_schema_migrations WHERE version IN (15, 16);
 		require.NoError(t, err)
 		// Cross the spring DST transition with an elapsed 24-hour interval.
 		anchor := time.Date(2026, 3, 28, 12, 0, 0, 0, time.UTC)
-		_, err = tx.Exec(ctx, `UPDATE signals SET armed_at = $2, last_ping = $2, schedule_anchor = $3 WHERE id = $1`, interval.ID, anchor.Add(-time.Hour), anchor)
+		_, err = tx.Exec(ctx, `UPDATE signal_state SET armed_at = $2, last_ping = $2, schedule_anchor = $3 WHERE id = $1`, interval.ID, anchor.Add(-time.Hour), anchor)
 		require.NoError(t, err)
-		_, err = tx.Exec(ctx, `UPDATE signals SET armed_at = $2, cron_due = $3 WHERE id = $1`, cron.ID, anchor, anchor.Add(48*time.Hour))
+		_, err = tx.Exec(ctx, `UPDATE signal_state SET armed_at = $2, cron_due = $3 WHERE id = $1`, cron.ID, anchor, anchor.Add(48*time.Hour))
 		require.NoError(t, err)
 		var matches bool
 		require.NoError(t, tx.QueryRow(ctx, `
 SELECT bool_and(schedule_deadline IS NOT DISTINCT FROM ((`+signalExpected+`) + (grace_period_ns::float8 / 1000) * interval '1 microsecond'))
-FROM signals
+FROM signals JOIN signal_state USING (id)
 `).Scan(&matches))
 		assert.True(t, matches)
 		var deadline time.Time
-		require.NoError(t, tx.QueryRow(ctx, `SELECT schedule_deadline FROM signals WHERE id = $1`, interval.ID).Scan(&deadline))
+		require.NoError(t, tx.QueryRow(ctx, `SELECT schedule_deadline FROM signal_state WHERE id = $1`, interval.ID).Scan(&deadline))
 		assert.True(t, deadline.Equal(anchor.Add(25*time.Hour)))
 		require.NoError(t, tx.Commit(ctx))
 	})
@@ -133,7 +122,7 @@ func TestIndexedDeadlineSelection(t *testing.T) {
 	createSignal(t, s, ctx, signal.Record{Title: "Waiting", ExpectedEvery: time.Hour})
 
 	now := time.Now().Truncate(time.Microsecond)
-	_, err := s.db.Exec(ctx, `UPDATE signals SET schedule_anchor = $2 WHERE id = $1`, m.ID, now.Add(-2*time.Hour))
+	_, err := s.db.Exec(ctx, `UPDATE signal_state SET schedule_anchor = $2 WHERE id = $1`, m.ID, now.Add(-2*time.Hour))
 	require.NoError(t, err)
 	_, err = s.db.Exec(ctx, `UPDATE signal_runs SET started_at = $2, warning_deadline = $3, deadline = $4 WHERE signal_id = $1`, m.ID, now.Add(-2*time.Hour), now.Add(-90*time.Minute), now.Add(-30*time.Minute))
 	require.NoError(t, err)

@@ -115,7 +115,7 @@ func TestDistributedRoles(t *testing.T) {
 	_ = response.Body.Close()
 	require.Equal(t, http.StatusOK, response.StatusCode)
 	var lastPing *time.Time
-	require.NoError(t, db.QueryRow(ctx, `SELECT last_ping FROM signals WHERE id = $1`, signalID).Scan(&lastPing))
+	require.NoError(t, db.QueryRow(ctx, `SELECT last_ping FROM signal_state WHERE id = $1`, signalID).Scan(&lastPing))
 	require.NotNil(t, lastPing)
 	response, err = http.Get("http://" + ingestAddress + "/")
 	require.NoError(t, err)

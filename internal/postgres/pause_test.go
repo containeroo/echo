@@ -97,7 +97,7 @@ func TestSignalPause(t *testing.T) {
 		assert.True(t, next.Equal(*state.PauseUntil))
 		until := time.Now().Add(-time.Minute).Truncate(time.Microsecond)
 		start := until.Add(-time.Hour)
-		_, err = s.db.Exec(ctx, `UPDATE signals SET paused_at = $2, pause_until = $3 WHERE id = $1`, m.ID, start, until)
+		_, err = s.db.Exec(ctx, `UPDATE signal_state SET paused_at = $2, pause_until = $3 WHERE id = $1`, m.ID, start, until)
 		require.NoError(t, err)
 		_, err = s.db.Exec(ctx, `UPDATE signal_pauses SET started_at = $2 WHERE signal_id = $1`, m.ID, start)
 		require.NoError(t, err)
@@ -125,7 +125,7 @@ func TestSignalPause(t *testing.T) {
 		paused := started.Add(time.Minute)
 		_, err := s.db.Exec(ctx, `UPDATE signal_runs SET started_at = $2, deadline = $3 WHERE signal_id = $1`, m.ID, started, deadline)
 		require.NoError(t, err)
-		_, err = s.db.Exec(ctx, `UPDATE signals SET paused_at = $2 WHERE id = $1`, m.ID, paused)
+		_, err = s.db.Exec(ctx, `UPDATE signal_state SET paused_at = $2 WHERE id = $1`, m.ID, paused)
 		require.NoError(t, err)
 		_, err = s.db.Exec(ctx, `UPDATE signal_pauses SET started_at = $2 WHERE signal_id = $1`, m.ID, paused)
 		require.NoError(t, err)
@@ -167,7 +167,7 @@ func TestSignalPause(t *testing.T) {
 			ExpectedEvery:    24 * time.Hour,
 			StartImmediately: true,
 		})
-		_, err := s.db.Exec(ctx, `UPDATE signals SET history_since = now() - interval '2 hours', armed_at = now() - interval '2 hours' WHERE id = $1`, m.ID)
+		_, err := s.db.Exec(ctx, `UPDATE signal_state SET history_since = now() - interval '2 hours', armed_at = now() - interval '2 hours' WHERE id = $1`, m.ID)
 		require.NoError(t, err)
 		_, err = s.db.Exec(ctx, `INSERT INTO signal_pauses (signal_id, started_at, ended_at) VALUES ($1, now() - interval '90 minutes', now() - interval '30 minutes')`, m.ID)
 		require.NoError(t, err)

@@ -43,7 +43,7 @@ func (w *pingWrites) add(id string, schedule signal.Schedule, now time.Time) err
 
 // updateBatchSuccessSQL applies the same state transition as updateSignalSuccessSQL.
 const updateBatchSuccessSQL = `
-UPDATE signals AS s
+UPDATE signal_state AS s
 SET last_ping = ping.occurred_at,
     schedule_anchor = NULL,
     cron_due = ping.cron_due,

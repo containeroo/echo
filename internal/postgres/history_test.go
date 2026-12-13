@@ -163,7 +163,7 @@ FROM generate_series(1, $2::integer)
 		_, err = s.db.Exec(
 			ctx,
 			`
-UPDATE signals
+UPDATE signal_state
 SET history_since = now() - interval '4 hours',
     last_ping = now()
 WHERE id = $1

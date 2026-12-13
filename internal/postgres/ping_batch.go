@@ -99,12 +99,19 @@ func loadBatchStates(ctx context.Context, tx pgx.Tx, requests []ingestion.Ping) 
 	for i, ping := range requests {
 		addresses[i] = ping.Address
 	}
+	locked, err := lockBatchSignals(ctx, tx, addresses)
+	if err != nil {
+		return nil, err
+	}
+	if len(locked) == 0 {
+		return nil, nil
+	}
+	// A preceding report may have changed state while the lock statement waited.
+	// Only read the canonical IDs actually locked, using a fresh statement snapshot.
 	rows, err := tx.Query(ctx, `SELECT `+pingStateColumns+`
-FROM signals
-WHERE id = ANY($1::text[]) OR ping_alias = ANY($1::text[])
-ORDER BY id
-FOR UPDATE
-`, addresses)
+FROM signals JOIN signal_state USING (id)
+WHERE id = ANY($1::text[])
+`, locked)
 	if err != nil {
 		return nil, err
 	}
@@ -124,6 +131,21 @@ FOR UPDATE
 		}
 	}
 	return states, rows.Err()
+}
+
+// lockBatchSignals serializes batch reports with configuration, lifecycle and receiver mutations.
+func lockBatchSignals(ctx context.Context, tx pgx.Tx, addresses []string) ([]string, error) {
+	rows, err := tx.Query(ctx, `
+SELECT id
+FROM signals
+WHERE id = ANY($1::text[]) OR ping_alias = ANY($1::text[])
+ORDER BY id
+FOR UPDATE
+`, addresses)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
 }
 
 // addBatchAddress marks ambiguous addresses so they can use the original resolver.

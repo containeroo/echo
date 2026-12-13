@@ -16,10 +16,15 @@ func TestDeadlineBatches(t *testing.T) {
 	ctx := scoped(t, "admin", groupID)
 	const total = 2*deadlineBatchSize + 3
 	_, err := s.db.Exec(ctx, `
-INSERT INTO signals (group_id, title, slug, expected_every_ns, last_ping)
-SELECT $1, 'Outage ' || n, 'outage-' || n, 3600000000000, now() - interval '2 hours'
+INSERT INTO signals (group_id, title, slug, expected_every_ns)
+SELECT $1, 'Outage ' || n, 'outage-' || n, 3600000000000
 FROM generate_series(1, $2::integer) n
 `, groupID, total)
+	require.NoError(t, err)
+	_, err = s.db.Exec(ctx, `
+UPDATE signal_state SET last_ping = now() - interval '2 hours'
+WHERE id IN (SELECT id FROM signals WHERE group_id = $1)
+`, groupID)
 	require.NoError(t, err)
 
 	var committed int
@@ -29,7 +34,7 @@ FROM generate_series(1, $2::integer) n
 		require.Equal(t, want, processed)
 		committed += want
 		var missing int
-		require.NoError(t, s.db.QueryRow(ctx, `SELECT count(*) FROM signals WHERE group_id = $1 AND alerting`, groupID).Scan(&missing))
+		require.NoError(t, s.db.QueryRow(ctx, `SELECT count(*) FROM signals JOIN signal_state USING (id) WHERE group_id = $1 AND alerting`, groupID).Scan(&missing))
 		assert.Equal(t, committed, missing)
 		if want == deadlineBatchSize {
 			next, err := s.NextSignalDeadline(ctx)
@@ -40,7 +45,7 @@ FROM generate_series(1, $2::integer) n
 	}
 
 	var missing, events, distinctSignals int
-	require.NoError(t, s.db.QueryRow(ctx, `SELECT count(*) FROM signals WHERE group_id = $1 AND alerting`, groupID).Scan(&missing))
+	require.NoError(t, s.db.QueryRow(ctx, `SELECT count(*) FROM signals JOIN signal_state USING (id) WHERE group_id = $1 AND alerting`, groupID).Scan(&missing))
 	require.NoError(t, s.db.QueryRow(ctx, `
 SELECT count(*), count(DISTINCT e.signal_id)
 FROM signal_events e JOIN signals s ON s.id = e.signal_id
@@ -61,9 +66,14 @@ func TestSchedulerDuringInFlightPing(t *testing.T) {
 	ctx := t.Context()
 	groupID := createGroup(t, s, "Concurrent outage")
 	_, err := s.db.Exec(ctx, `
-INSERT INTO signals (group_id, title, slug, expected_every_ns, last_ping)
-SELECT $1, 'Outage ' || n, 'outage-' || n, 3600000000000, now() - interval '2 hours'
+INSERT INTO signals (group_id, title, slug, expected_every_ns)
+SELECT $1, 'Outage ' || n, 'outage-' || n, 3600000000000
 FROM generate_series(1, 20) n`, groupID)
+	require.NoError(t, err)
+	_, err = s.db.Exec(ctx, `
+UPDATE signal_state SET last_ping = now() - interval '2 hours'
+WHERE id IN (SELECT id FROM signals WHERE group_id = $1)
+`, groupID)
 	require.NoError(t, err)
 	var busy string
 	require.NoError(t, s.db.QueryRow(ctx, "SELECT min(id) FROM signals WHERE group_id=$1", groupID).Scan(&busy))
@@ -86,7 +96,7 @@ FROM generate_series(1, 20) n`, groupID)
 	}, 5*time.Second, 10*time.Millisecond)
 
 	var missing int
-	require.NoError(t, s.db.QueryRow(ctx, "SELECT count(*) FROM signals WHERE group_id=$1 AND alerting", groupID).Scan(&missing))
+	require.NoError(t, s.db.QueryRow(ctx, "SELECT count(*) FROM signals JOIN signal_state USING (id) WHERE group_id=$1 AND alerting", groupID).Scan(&missing))
 	t.Logf("%d unrelated signals committed missing while the ping held the lock", missing)
 	require.NoError(t, tx.Commit(ctx))
 	select {
@@ -95,7 +105,7 @@ FROM generate_series(1, 20) n`, groupID)
 	case <-time.After(5 * time.Second):
 		t.Fatal("scheduler did not drain after ping commit")
 	}
-	require.NoError(t, s.db.QueryRow(ctx, "SELECT count(*) FROM signals WHERE group_id=$1 AND alerting AND id<>$2", groupID, busy).Scan(&missing))
+	require.NoError(t, s.db.QueryRow(ctx, "SELECT count(*) FROM signals JOIN signal_state USING (id) WHERE group_id=$1 AND alerting AND id<>$2", groupID, busy).Scan(&missing))
 	require.Equal(t, 19, missing)
 	t.Logf("all unrelated deadlines committed after %s including the controlled lock hold", time.Since(start))
 }

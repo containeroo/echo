@@ -2,9 +2,11 @@ package postgres
 
 import (
 	"context"
+	"io/fs"
 	"log/slog"
 	"os"
 	"testing"
+	"testing/fstest"
 	"time"
 	"uuid"
 
@@ -19,6 +21,12 @@ import (
 
 // testStore migrates an isolated PostgreSQL schema and seeds its administrator.
 func testStore(t *testing.T) *Store {
+	t.Helper()
+	return testStoreWithMigrations(t, migrationFiles)
+}
+
+// testStoreWithMigrations creates an isolated store at a specified schema version.
+func testStoreWithMigrations(t *testing.T, source fs.FS) *Store {
 	t.Helper()
 
 	url := os.Getenv("ECHO_TEST_DATABASE_URL")
@@ -63,9 +71,23 @@ CASCADE
 		signal.DefaultRetryPolicy(),
 	)
 	require.NoError(t, err)
-	require.NoError(t, s.Migrate(ctx, slog.Default()))
+	require.NoError(t, s.migrate(ctx, slog.Default(), source))
 	require.NoError(t, s.CreateInitialAdministrator(ctx, "admin", "hash"))
 	return s
+}
+
+// migrationsThrough returns the real embedded migrations up to the selected version.
+func migrationsThrough(t *testing.T, version int64) fs.FS {
+	t.Helper()
+	migrations, err := loadMigrations(migrationFiles)
+	require.NoError(t, err)
+	source := fstest.MapFS{}
+	for _, m := range migrations {
+		if m.version <= version {
+			source["migrations/"+m.name] = &fstest.MapFile{Data: []byte(m.sql)}
+		}
+	}
+	return source
 }
 
 func createGroup(t *testing.T, s *Store, name string) string {

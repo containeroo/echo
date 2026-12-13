@@ -97,13 +97,15 @@ func persistSignal(ctx context.Context, tx pgx.Tx, groupID string, m signal.Reco
 
 // prepareSignalUpdate locks the scoped signal and decides whether its persisted cron deadline must change.
 func prepareSignalUpdate(ctx context.Context, tx pgx.Tx, groupID string, m *signal.Record, mode signalSaveMode) (bool, error) {
+	if err := lockSignal(ctx, tx, groupID, m.ID); err != nil {
+		return false, err
+	}
 	var scheduleChanged, waiting bool
 	err := tx.QueryRow(ctx, `
 SELECT (expected_every_ns, grace_period_ns, cron, timezone) IS DISTINCT FROM ($3::bigint, $4::bigint, $5::text, $6::text),
        coalesce(schedule_anchor, last_ping, armed_at) IS NULL
-FROM signals
+FROM signals JOIN signal_state USING (id)
 WHERE id = $1 AND group_id = $2
-FOR UPDATE
 `, m.ID, groupID, m.ExpectedEvery.Nanoseconds(), m.GracePeriod.Nanoseconds(), m.Cron, m.Timezone).Scan(&scheduleChanged, &waiting)
 	if err != nil {
 		return false, signalSaveError(err)
@@ -162,125 +164,111 @@ SELECT EXISTS (
 	return nil
 }
 
-// writeSignal generates a server-owned slug on creation and never upserts an arbitrary ID.
+// writeSignal persists static configuration and arming within the same transaction.
 func writeSignal(ctx context.Context, tx pgx.Tx, groupID string, m signal.Record) (id string, baseline *time.Time, secured bool, err error) {
 	if m.Labels == nil {
 		m.Labels = signal.Labels{}
 	}
+	id, secured, err = writeSignalConfiguration(ctx, tx, groupID, m)
+	if err != nil {
+		return "", nil, false, err
+	}
+	// The configuration insert trigger has already created the runtime row.
+	// Arming is explicit and does not overwrite an existing operational choice.
+	baseline, err = signalBaseline(ctx, tx, id, m.StartImmediately)
+	return id, baseline, secured, err
+}
+
+// writeSignalConfiguration chooses insertion or replacement of static settings.
+func writeSignalConfiguration(ctx context.Context, tx pgx.Tx, groupID string, m signal.Record) (string, bool, error) {
 	if m.ID == "" {
-		slug, alias, slugErr := allocateSignalSlugs(ctx, tx, groupID, m)
-		if slugErr != nil {
-			return "", nil, false, slugErr
+		return insertSignalConfiguration(ctx, tx, groupID, m)
+	}
+	return updateSignalConfiguration(ctx, tx, groupID, m)
+}
+
+// signalBaseline optionally arms a signal and reads its current scheduling baseline.
+func signalBaseline(ctx context.Context, tx pgx.Tx, id string, arm bool) (*time.Time, error) {
+	var baseline *time.Time
+	if arm {
+		err := tx.QueryRow(ctx, `
+UPDATE signal_state
+SET armed_at = clock_timestamp()
+WHERE id = $1 AND armed_at IS NULL
+RETURNING coalesce(schedule_anchor, last_ping, armed_at)
+`, id).Scan(&baseline)
+		if !errors.Is(err, pgx.ErrNoRows) {
+			return baseline, err
 		}
-		m.PingAlias = alias
-		err = tx.QueryRow(ctx, `
+	}
+	err := tx.QueryRow(ctx, `
+SELECT coalesce(schedule_anchor, last_ping, armed_at)
+FROM signal_state
+WHERE id = $1
+`, id).Scan(&baseline)
+	return baseline, err
+}
+
+// insertSignalConfiguration creates a signal with a server-owned slug and optional alias.
+func insertSignalConfiguration(ctx context.Context, tx pgx.Tx, groupID string, m signal.Record) (string, bool, error) {
+	slug, alias, err := allocateSignalSlugs(ctx, tx, groupID, m)
+	if err != nil {
+		return "", false, err
+	}
+	var id string
+	var secured bool
+	err = tx.QueryRow(ctx, `
 INSERT INTO signals (
-    group_id,
-    title,
-    expected_every_ns,
-    grace_period_ns,
-    cron,
-    timezone,
-    armed_at,
-    ping_token_hash,
-    ping_alias,
-    description,
-    labels,
-    slug,
-    max_runtime_ns,
-    failure_messages,
-    runtime_warning_ns,
-    heartbeat_timeout_ns,
-    progress_timeout_ns,
+    group_id, title, expected_every_ns, grace_period_ns, cron, timezone,
+    ping_token_hash, ping_alias, description, labels, slug, max_runtime_ns,
+    failure_messages, runtime_warning_ns, heartbeat_timeout_ns, progress_timeout_ns,
     success_summaries
 )
 VALUES (
-    $1,
-    $2,
-    $3,
-    $4,
-    $5,
-    $6,
-    CASE WHEN $7 THEN clock_timestamp() END,
-    CASE WHEN $8 THEN $9::bytea END,
-    nullif($10, ''),
-    $11,
-    coalesce($12::jsonb, '{}'::jsonb),
-    $13,
-    $14,
-    $15,
-    $16,
-    $17,
-    $18,
-    $19
+    $1, $2, $3, $4, $5, $6, CASE WHEN $7 THEN $8::bytea END,
+    nullif($9, ''), $10, coalesce($11::jsonb, '{}'::jsonb), $12, $13,
+    $14, $15, $16, $17, $18
 )
-RETURNING id, coalesce(schedule_anchor, last_ping, armed_at), ping_token_hash IS NOT NULL
+RETURNING id, ping_token_hash IS NOT NULL
 `,
-			groupID,
-			m.Title,
-			m.ExpectedEvery.Nanoseconds(),
-			m.GracePeriod.Nanoseconds(),
-			m.Cron,
-			m.Timezone,
-			m.StartImmediately,
-			m.Secure,
-			m.PingTokenHash,
-			m.PingAlias,
-			m.Description,
-			m.Labels,
-			slug,
-			m.MaxRuntime.Nanoseconds(),
-			m.FailureMessages,
-			m.RuntimeWarning.Nanoseconds(),
-			m.HeartbeatTimeout.Nanoseconds(),
-			m.ProgressTimeout.Nanoseconds(),
-			m.SuccessSummaries,
-		).Scan(&id, &baseline, &secured)
-		return id, baseline, secured, err
-	}
+		groupID, m.Title, m.ExpectedEvery.Nanoseconds(), m.GracePeriod.Nanoseconds(),
+		m.Cron, m.Timezone, m.Secure, m.PingTokenHash, alias, m.Description, m.Labels,
+		slug, m.MaxRuntime.Nanoseconds(), m.FailureMessages, m.RuntimeWarning.Nanoseconds(),
+		m.HeartbeatTimeout.Nanoseconds(), m.ProgressTimeout.Nanoseconds(), m.SuccessSummaries,
+	).Scan(&id, &secured)
+	return id, secured, err
+}
 
-	err = tx.QueryRow(ctx, `
+// updateSignalConfiguration replaces settings without modifying runtime fields.
+func updateSignalConfiguration(ctx context.Context, tx pgx.Tx, groupID string, m signal.Record) (string, bool, error) {
+	var id string
+	var secured bool
+	err := tx.QueryRow(ctx, `
 UPDATE signals
 SET title = $3,
     expected_every_ns = $4,
     grace_period_ns = $5,
     cron = $6,
     timezone = $7,
-    armed_at = coalesce(armed_at, CASE WHEN $8 THEN clock_timestamp() END),
-    ping_token_hash = CASE WHEN $9 THEN coalesce($10::bytea, ping_token_hash) END,
-    ping_alias = nullif($11, ''),
-    description = $12,
-    labels = coalesce($13::jsonb, '{}'::jsonb),
-    max_runtime_ns = $14,
-    failure_messages = $15,
-    runtime_warning_ns = $16,
-    heartbeat_timeout_ns = $17,
-    progress_timeout_ns = $18,
-    success_summaries = $19
+    ping_token_hash = CASE WHEN $8 THEN coalesce($9::bytea, ping_token_hash) END,
+    ping_alias = nullif($10, ''),
+    description = $11,
+    labels = coalesce($12::jsonb, '{}'::jsonb),
+    max_runtime_ns = $13,
+    failure_messages = $14,
+    runtime_warning_ns = $15,
+    heartbeat_timeout_ns = $16,
+    progress_timeout_ns = $17,
+    success_summaries = $18
 WHERE id = $1 AND group_id = $2
-RETURNING id, coalesce(schedule_anchor, last_ping, armed_at), ping_token_hash IS NOT NULL
+RETURNING id, ping_token_hash IS NOT NULL
 `,
-		m.ID,
-		groupID,
-		m.Title,
-		m.ExpectedEvery.Nanoseconds(),
-		m.GracePeriod.Nanoseconds(),
-		m.Cron,
-		m.Timezone,
-		m.StartImmediately,
-		m.Secure,
-		m.PingTokenHash,
-		m.PingAlias,
-		m.Description,
-		m.Labels,
-		m.MaxRuntime.Nanoseconds(),
-		m.FailureMessages,
-		m.RuntimeWarning.Nanoseconds(),
-		m.HeartbeatTimeout.Nanoseconds(),
-		m.ProgressTimeout.Nanoseconds(),
-		m.SuccessSummaries,
-	).Scan(&id, &baseline, &secured)
-	return id, baseline, secured, err
+		m.ID, groupID, m.Title, m.ExpectedEvery.Nanoseconds(), m.GracePeriod.Nanoseconds(),
+		m.Cron, m.Timezone, m.Secure, m.PingTokenHash, m.PingAlias, m.Description, m.Labels,
+		m.MaxRuntime.Nanoseconds(), m.FailureMessages, m.RuntimeWarning.Nanoseconds(),
+		m.HeartbeatTimeout.Nanoseconds(), m.ProgressTimeout.Nanoseconds(), m.SuccessSummaries,
+	).Scan(&id, &secured)
+	return id, secured, err
 }
 
 // signalSaveError maps database conflicts to safe domain errors.
@@ -312,7 +300,7 @@ func updateCronDue(ctx context.Context, tx pgx.Tx, id string, schedule signal.Sc
 		due = &next
 	}
 	_, err := tx.Exec(ctx, `
-UPDATE signals
+UPDATE signal_state
 SET cron_due = $2
 WHERE id = $1
 `, id, due)
@@ -379,11 +367,11 @@ SELECT
     m.labels,
     m.expected_every_ns,
     m.grace_period_ns,
-    m.last_ping,
+    st.last_ping,
     m.cron,
     m.timezone,
     m.ping_token_hash IS NOT NULL,
-    m.alerting,
+    st.alerting,
     m.max_runtime_ns,
     m.failure_messages,
     m.success_summaries,
@@ -391,15 +379,15 @@ SELECT
     m.heartbeat_timeout_ns,
     m.progress_timeout_ns,
     (SELECT count(*) FROM signal_runs r WHERE r.signal_id = m.id AND r.outcome = 'running'
-        AND r.warning_deadline <= now() AND m.pause_mode = '' AND (` + runFailureDeadline + ` IS NULL OR ` + runFailureDeadline + ` > now())),
-    m.pause_mode,
-    m.pause_until,
+        AND r.warning_deadline <= now() AND st.pause_mode = '' AND (` + runFailureDeadline + ` IS NULL OR ` + runFailureDeadline + ` > now())),
+    st.pause_mode,
+    st.pause_until,
     (SELECT count(*) FROM signal_runs r WHERE r.signal_id = m.id AND r.outcome = 'running'),
     (SELECT min(started_at) FROM signal_runs r WHERE r.signal_id = m.id AND r.outcome = 'running'),
     (SELECT (extract(epoch FROM (finished_at - started_at)) * 1000000000)::bigint
      FROM signal_runs r WHERE r.signal_id = m.id AND r.started_at IS NOT NULL AND r.finished_at IS NOT NULL AND r.outcome NOT IN ('timed_out', 'stalled')
      ORDER BY finished_at DESC, id DESC LIMIT 1),
-    m.failure_reason,
+    st.failure_reason,
     coalesce((SELECT ` + runTimeoutReason + ` FROM signal_runs r WHERE r.signal_id = m.id AND r.outcome = 'running' AND ` + runFailureDeadline + ` <= now() ORDER BY ` + runFailureDeadline + `, r.id LIMIT 1), ''),
 ` + signalExpected + `,
     coalesce((
@@ -419,6 +407,7 @@ SELECT
     ` + editable + `,
     m.config_key IS NOT NULL
 FROM signals m
+JOIN signal_state st ON st.id = m.id
 JOIN groups g ON g.id = m.group_id
 ` + where
 	if id != "" {

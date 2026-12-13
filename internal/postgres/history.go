@@ -200,7 +200,7 @@ func lockAssignedReceiver(ctx context.Context, tx pgx.Tx, groupID string, target
 SELECT r.id
 FROM receivers r
 JOIN signal_receivers sr ON sr.receiver_id = r.id
-JOIN signals m ON m.id = sr.signal_id AND m.pause_mode = ''
+JOIN signal_state m ON m.id = sr.signal_id AND m.pause_mode = ''
 WHERE r.id = $1
     AND sr.signal_id = $2 AND sr.enabled
     AND (r.group_id IS NULL OR r.group_id = $3)
@@ -254,10 +254,11 @@ WITH visible AS (
         m.slug,
         m.group_id,
         m.title,
-        m.pause_mode,
+        st.pause_mode,
         g.name AS group_name,
         (u.is_admin OR coalesce(gm.role = 'manager', false)) AS can_manage
     FROM signals m
+    JOIN signal_state st ON st.id = m.id
     JOIN groups g ON g.id = m.group_id
 `
 
@@ -424,12 +425,13 @@ WITH coverage AS (
             WHEN pause_mode <> '' THEN NULL
             WHEN alerting THEN missing_since
             ELSE least(
-                CASE WHEN m.schedule_deadline <= now() THEN m.schedule_deadline END,
+                CASE WHEN st.schedule_deadline <= now() THEN st.schedule_deadline END,
                 (SELECT min(` + runFailureDeadline + `) FROM signal_runs r
                  WHERE r.signal_id = m.id AND r.outcome = 'running' AND ` + runFailureDeadline + ` <= now())
             )
         END AS open_outage
     FROM signals m
+    JOIN signal_state st ON st.id = m.id
     JOIN groups g ON g.id = m.group_id
 `
 

@@ -258,7 +258,7 @@ func TestExecutionLimitSnapshots(t *testing.T) {
 		paused := start.Add(time.Minute)
 		_, err := s.db.Exec(ctx, `UPDATE signal_runs SET started_at = $2, warning_deadline = $3, heartbeat_deadline = $3, progress_deadline = $4 WHERE signal_id = $1`, m.ID, start, start.Add(5*time.Minute), start.Add(10*time.Minute))
 		require.NoError(t, err)
-		_, err = s.db.Exec(ctx, `UPDATE signals SET paused_at = $2 WHERE id = $1`, m.ID, paused)
+		_, err = s.db.Exec(ctx, `UPDATE signal_state SET paused_at = $2 WHERE id = $1`, m.ID, paused)
 		require.NoError(t, err)
 		_, err = s.db.Exec(ctx, `UPDATE signal_pauses SET started_at = $2 WHERE signal_id = $1`, m.ID, paused)
 		require.NoError(t, err)

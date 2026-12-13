@@ -82,42 +82,45 @@ func TestSelectiveSignalWakeups(t *testing.T) {
 	groupID := createGroup(t, s, "Wakeups")
 	listener := newScheduleListener(t, s)
 	const id = "00000000-0000-4000-8000-000000000001"
-	const insert = `INSERT INTO signals (id, group_id, title, slug, expected_every_ns, last_ping)
-VALUES ($1, $2, 'Backup', 'backup', $3, $4)`
-	const ping = `UPDATE signals SET last_ping = $2 WHERE id = $1`
+	const insert = `INSERT INTO signals (id, group_id, title, slug, expected_every_ns)
+VALUES ($1, $2, 'Backup', 'backup', $3)`
+	const ping = `UPDATE signal_state SET last_ping = $2 WHERE id = $1`
 	now := time.Now().Truncate(time.Microsecond)
 
 	// A waiting signal has no timer. Its first successful report must wake an idle leader.
-	listener.expectWake(t, false, insert, id, groupID, time.Hour.Nanoseconds(), nil)
+	listener.expectWake(t, false, insert, id, groupID, time.Hour.Nanoseconds())
 	listener.expectWake(t, true, ping, id, now)
 	listener.expectWake(t, false, ping, id, now.Add(time.Minute))
 	listener.expectWake(t, false, ping, id, now.Add(time.Minute))
 	listener.expectWake(t, false, `UPDATE signals SET title = 'Renamed' WHERE id = $1`, id)
 	listener.expectWake(t, true, `UPDATE signals SET expected_every_ns = $2 WHERE id = $1`, id, (30 * time.Minute).Nanoseconds())
 	listener.expectWake(t, false, `UPDATE signals SET grace_period_ns = $2 WHERE id = $1`, id, time.Minute.Nanoseconds())
-	listener.expectWake(t, false, `UPDATE signals SET alerting = true WHERE id = $1`, id)
-	listener.expectWake(t, true, `UPDATE signals SET alerting = false WHERE id = $1`, id)
+	listener.expectWake(t, false, `UPDATE signal_state SET alerting = true WHERE id = $1`, id)
+	listener.expectWake(t, true, `UPDATE signal_state SET alerting = false WHERE id = $1`, id)
 
 	// An earlier timed pause requires a wake; postponing or removing a deadline does not.
-	listener.expectWake(t, true, `UPDATE signals SET pause_mode = 'timed', paused_at = $2, pause_until = $3 WHERE id = $1`, id, now, now.Add(5*time.Minute))
-	listener.expectWake(t, false, `UPDATE signals SET pause_until = $2 WHERE id = $1`, id, now.Add(10*time.Minute))
-	listener.expectWake(t, true, `UPDATE signals SET pause_until = $2 WHERE id = $1`, id, now.Add(2*time.Minute))
-	listener.expectWake(t, false, `UPDATE signals SET pause_mode = 'manual', pause_until = NULL WHERE id = $1`, id)
+	listener.expectWake(t, true, `UPDATE signal_state SET pause_mode = 'timed', paused_at = $2, pause_until = $3 WHERE id = $1`, id, now, now.Add(5*time.Minute))
+	listener.expectWake(t, false, `UPDATE signal_state SET pause_until = $2 WHERE id = $1`, id, now.Add(10*time.Minute))
+	listener.expectWake(t, true, `UPDATE signal_state SET pause_until = $2 WHERE id = $1`, id, now.Add(2*time.Minute))
+	listener.expectWake(t, false, `UPDATE signal_state SET pause_mode = 'manual', pause_until = NULL WHERE id = $1`, id)
 	listener.expectWake(t, false, ping, id, now.Add(2*time.Minute))
-	listener.expectWake(t, true, `UPDATE signals SET pause_mode = '', paused_at = NULL WHERE id = $1`, id)
+	listener.expectWake(t, true, `UPDATE signal_state SET pause_mode = '', paused_at = NULL WHERE id = $1`, id)
 	listener.expectWake(t, false, `DELETE FROM signals WHERE id = $1`, id)
 
 	// Creating a signal with a first report or an explicit start introduces a deadline immediately.
-	listener.expectWake(t, true, insert, id, groupID, time.Hour.Nanoseconds(), now)
+	listener.expectWake(t, false, insert, id, groupID, time.Hour.Nanoseconds())
+	listener.expectWake(t, true, ping, id, now)
 	listener.expectWake(t, false, `DELETE FROM signals WHERE id = $1`, id)
-	listener.expectWake(t, true, `INSERT INTO signals (id, group_id, title, slug, expected_every_ns, armed_at) VALUES ($1, $2, 'Backup', 'backup', $3, $4)`, id, groupID, time.Hour.Nanoseconds(), now)
+	listener.expectWake(t, false, insert, id, groupID, time.Hour.Nanoseconds())
+	listener.expectWake(t, true, `UPDATE signal_state SET armed_at = $2 WHERE id = $1`, id, now)
 
 	// Cron reports often keep the same deadline until the next scheduled occurrence.
-	listener.expectWake(t, false, `UPDATE signals SET cron = '0 * * * *', timezone = 'UTC', expected_every_ns = 0, cron_due = $2 WHERE id = $1`, id, now.Add(time.Hour))
-	listener.expectWake(t, false, `UPDATE signals SET cron_due = $2 WHERE id = $1`, id, now.Add(2*time.Hour))
-	listener.expectWake(t, true, `UPDATE signals SET cron_due = $2 WHERE id = $1`, id, now.Add(30*time.Minute))
-	listener.expectWake(t, false, `UPDATE signals SET pause_mode = 'timed', paused_at = $2, pause_until = $3 WHERE id = $1`, id, now, now.Add(time.Hour))
-	listener.expectWake(t, true, `UPDATE signals SET pause_mode = '', paused_at = NULL, pause_until = NULL WHERE id = $1`, id)
+	listener.expectWake(t, false, `UPDATE signals SET cron = '0 * * * *', timezone = 'UTC', expected_every_ns = 0 WHERE id = $1`, id)
+	listener.expectWake(t, true, `UPDATE signal_state SET cron_due = $2 WHERE id = $1`, id, now.Add(time.Hour))
+	listener.expectWake(t, false, `UPDATE signal_state SET cron_due = $2 WHERE id = $1`, id, now.Add(2*time.Hour))
+	listener.expectWake(t, true, `UPDATE signal_state SET cron_due = $2 WHERE id = $1`, id, now.Add(30*time.Minute))
+	listener.expectWake(t, false, `UPDATE signal_state SET pause_mode = 'timed', paused_at = $2, pause_until = $3 WHERE id = $1`, id, now, now.Add(time.Hour))
+	listener.expectWake(t, true, `UPDATE signal_state SET pause_mode = '', paused_at = NULL, pause_until = NULL WHERE id = $1`, id)
 }
 
 func TestSelectiveExecutionWakeups(t *testing.T) {
@@ -147,8 +150,8 @@ VALUES ($1, $2, 'running', $3, $4)`
 	listener.expectWake(t, true, insert, id, now, now.Add(time.Hour), now.Add(5*time.Minute))
 
 	// A signal with no schedule deadline can still have suspended execution deadlines.
-	listener.expectWake(t, false, `UPDATE signals SET pause_mode = 'manual', paused_at = $2 WHERE id = $1`, id, now)
-	listener.expectWake(t, true, `UPDATE signals SET pause_mode = '', paused_at = NULL WHERE id = $1`, id)
+	listener.expectWake(t, false, `UPDATE signal_state SET pause_mode = 'manual', paused_at = $2 WHERE id = $1`, id, now)
+	listener.expectWake(t, true, `UPDATE signal_state SET pause_mode = '', paused_at = NULL WHERE id = $1`, id)
 	listener.expectWake(t, false, remove, id)
 
 	// A rolled-back earlier deadline must not emit a notification.

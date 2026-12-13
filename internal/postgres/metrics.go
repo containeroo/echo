@@ -12,7 +12,7 @@ func (s *Store) OperationalSnapshot(ctx context.Context) (signal.OperationalSnap
 	err := s.db.QueryRow(ctx, `
 WITH monitoring AS (
     SELECT count(*) AS signals, count(*) FILTER (WHERE alerting) AS alerting
-    FROM signals
+    FROM signal_state
 ), queue AS (
     SELECT
         count(*) AS pending,

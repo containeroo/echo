@@ -55,11 +55,28 @@ id, alerting, expected_every_ns, grace_period_ns, cron, timezone,
 
 // loadReportState locks one signal by permanent ID or, for incoming reports, by its alias.
 func loadReportState(ctx context.Context, tx pgx.Tx, address string, aliases bool) (reportState, error) {
-	return scanReportState(tx.QueryRow(ctx, `SELECT `+reportStateColumns+`
+	var id string
+	err := tx.QueryRow(ctx, `
+SELECT id
 FROM signals
 WHERE id = $1 OR ($2 AND ping_alias = $1)
 FOR UPDATE
-`, address, aliases))
+`, address, aliases).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return reportState{}, signal.ErrUnknown
+	}
+	if err != nil {
+		return reportState{}, err
+	}
+	return readReportState(ctx, tx, id)
+}
+
+// readReportState reads a fresh snapshot after the caller has locked the configuration row.
+func readReportState(ctx context.Context, tx pgx.Tx, id string) (reportState, error) {
+	return scanReportState(tx.QueryRow(ctx, `SELECT `+reportStateColumns+`
+FROM signals JOIN signal_state USING (id)
+WHERE id = $1
+`, id))
 }
 
 // scanReportState decodes a locked lifecycle snapshot.
@@ -193,7 +210,7 @@ VALUES ($1, nullif($2, '')::uuid, $3, $4, 'running', $5, $6, $7, $8, $9)
 		return err
 	}
 	_, err = tx.Exec(ctx, `
-UPDATE signals SET schedule_anchor = $2, cron_due = $3,
+UPDATE signal_state SET schedule_anchor = $2, cron_due = $3,
     armed_at = coalesce(armed_at, $2)
 WHERE id = $1
 `, state.id, now, next)
@@ -259,7 +276,7 @@ func completeStartedRun(ctx context.Context, tx pgx.Tx, state *reportState, star
 	}
 	if state.alerting && state.schedule.StatusDue(state.due, now) != signal.Missing && canRestoreRun(started, state.missingSince, state.lastFailure) {
 		if _, err := tx.Exec(ctx, `
-UPDATE signals SET last_ping = $2, alerting = false, missing_since = NULL, last_failure_at = NULL, failure_reason = '' WHERE id = $1
+UPDATE signal_state SET last_ping = $2, alerting = false, missing_since = NULL, last_failure_at = NULL, failure_reason = '' WHERE id = $1
 `, state.id, now); err != nil {
 			return err
 		}
@@ -273,7 +290,7 @@ UPDATE signals SET last_ping = $2, alerting = false, missing_since = NULL, last_
 		})
 	}
 	if _, err := tx.Exec(ctx, `
-UPDATE signals
+UPDATE signal_state
 SET last_ping = $2
 WHERE id = $1
 `, state.id, now); err != nil {
@@ -311,7 +328,7 @@ func recordScheduleBreach(ctx context.Context, tx pgx.Tx, state *reportState, no
 	}
 	at := state.due.Add(state.schedule.GracePeriod)
 	if _, err := tx.Exec(ctx, `
-UPDATE signals SET alerting = true, missing_since = $2, last_failure_at = $2, failure_reason = 'Ping deadline exceeded' WHERE id = $1
+UPDATE signal_state SET alerting = true, missing_since = $2, last_failure_at = $2, failure_reason = 'Ping deadline exceeded' WHERE id = $1
 `, state.id, at); err != nil {
 		return err
 	}
@@ -371,7 +388,7 @@ SELECT min(finished_at), max(finished_at), coalesce((array_agg(timeout_reason OR
 		state.lastFailure = latest
 	}
 	_, err = tx.Exec(ctx, `
-UPDATE signals
+UPDATE signal_state
 SET last_failure_at = greatest(last_failure_at, $2)
 WHERE id = $1
 `, state.id, latest)

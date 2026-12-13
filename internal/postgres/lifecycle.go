@@ -48,7 +48,7 @@ WITH snapshot AS (
         schedule_timezone = timezone,
         last_ping_at = last_ping,
         next_expected_at = `+signalExpected+`
-    FROM signals
+    FROM signals JOIN signal_state USING (id)
     WHERE signal_events.id = $1 AND signals.id = $2
     RETURNING signal_events.id
 )
@@ -98,7 +98,7 @@ func reportFailure(ctx context.Context, tx pgx.Tx, state *reportState, now time.
 
 // updateSignalSuccessSQL advances a standalone success and clears persisted failure state.
 const updateSignalSuccessSQL = `
-UPDATE signals
+UPDATE signal_state
 SET last_ping = $2,
     schedule_anchor = NULL,
     cron_due = $3,
@@ -184,7 +184,7 @@ type failureTransition struct {
 func failSignal(ctx context.Context, tx pgx.Tx, state *reportState, now time.Time, failure failureTransition) error {
 	if state.alerting {
 		if _, err := tx.Exec(ctx, `
-UPDATE signals
+UPDATE signal_state
 SET last_failure_at = greatest(last_failure_at, $2), failure_reason = $3
 WHERE id = $1
 `, state.id, failure.at, failure.reason); err != nil {
@@ -201,7 +201,7 @@ WHERE id = $1
 
 	// Arm a previously waiting signal to satisfy the persisted lifecycle constraint.
 	_, err := tx.Exec(ctx, `
-UPDATE signals
+UPDATE signal_state
 SET alerting = true,
     missing_since = $3,
     last_failure_at = $3,
