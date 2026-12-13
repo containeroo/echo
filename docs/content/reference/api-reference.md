@@ -5,4 +5,5 @@ Explore the Echo REST API, including available operations, authentication, reque
 For authentication guidance and practical examples, see [REST API](api.md). To execute requests against your own Echo instance, open `/api/docs` after signing in.
 
 ```openapi source="openapi.yaml"
+
 ```

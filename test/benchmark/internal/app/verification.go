@@ -92,17 +92,8 @@ func mergeObserverCounters(before, after []map[string]float64, counters map[stri
 		if last[metrics.ReportCounter] != first[metrics.ReportCounter] {
 			return fmt.Errorf("observer %d unexpectedly committed ping reports", i+1)
 		}
-		deltas, err := metrics.Deltas(first, last)
-		if err != nil {
+		if err := mergeCounterDeltas(counters, first, last, diagnostics); err != nil {
 			return err
-		}
-		if diagnostics {
-			if err := metrics.RequireDiagnostics(deltas); err != nil {
-				return err
-			}
-		}
-		for key, delta := range deltas {
-			counters[key] += delta
 		}
 	}
 	return nil
@@ -129,22 +120,31 @@ func verifyReplicaCounters(
 				acknowledged[i],
 			)
 		}
-		deltas, err := metrics.Deltas(first, last)
-		if err != nil {
+		if err := mergeCounterDeltas(counters, first, last, diagnostics); err != nil {
 			return 0, nil, err
-		}
-		if diagnostics {
-			if err := metrics.RequireDiagnostics(deltas); err != nil {
-				return 0, nil, err
-			}
-		}
-		for key, delta := range deltas {
-			counters[key] += delta
 		}
 		committed += count
 		_, _ = fmt.Fprintf(output, "Replica %d acknowledged and committed %d pings\n", i+1, count)
 	}
 	return committed, counters, nil
+}
+
+// mergeCounterDeltas validates one process's counters before adding its diagnostic deltas.
+func mergeCounterDeltas(counters, before, after map[string]float64, diagnostics bool) error {
+	deltas, err := metrics.Deltas(before, after)
+	if err != nil {
+		return err
+	}
+	if diagnostics {
+		if err := metrics.RequireDiagnostics(deltas); err != nil {
+			return err
+		}
+	}
+
+	for key, delta := range deltas {
+		counters[key] += delta
+	}
+	return nil
 }
 
 // newReport constructs a result only after successful acknowledgements and commits have been verified.
@@ -194,7 +194,10 @@ func newReport(
 	}
 	if config.Ingestion.Size > 0 {
 		report.Ingestion = &benchreport.IngestionSettings{
-			Size: config.Ingestion.Size, Delay: config.Ingestion.Delay, Workers: config.Ingestion.Workers, QueueSize: config.Ingestion.QueueSize,
+			Size:      config.Ingestion.Size,
+			Delay:     config.Ingestion.Delay,
+			Workers:   config.Ingestion.Workers,
+			QueueSize: config.Ingestion.QueueSize,
 		}
 	}
 	if measured.SuccessfulPerSecond != nil {

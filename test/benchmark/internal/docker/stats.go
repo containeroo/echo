@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"os/exec"
 	"strconv"
 	"strings"
 	"time"
@@ -20,8 +19,6 @@ import (
 const (
 	// resourceSampleInterval spaces Docker statistics requests.
 	resourceSampleInterval = 2 * time.Second
-	// CommandTimeout bounds diagnostic Docker commands.
-	CommandTimeout = 15 * time.Second
 )
 
 // Containers identifies the disposable database and application containers.
@@ -40,17 +37,6 @@ type dockerStat struct {
 	CPUPercent string `json:"CPUPerc"`
 	// MemoryUsage is Docker's displayed usage and limit.
 	MemoryUsage string `json:"MemUsage"`
-}
-
-// Output executes one bounded diagnostic command against the disposable fixture.
-func Output(ctx context.Context, args ...string) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(ctx, CommandTimeout)
-	defer cancel()
-	output, err := exec.CommandContext(ctx, "docker", args...).Output()
-	if err != nil {
-		return nil, fmt.Errorf("docker %s diagnostics: %w", args[0], err)
-	}
-	return output, nil
 }
 
 // Sample collects Docker statistics until the measured phase finishes.

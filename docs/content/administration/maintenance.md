@@ -19,7 +19,7 @@ Open **Maintenance** to inspect the schedule and latest pass, or select **Reques
 | `--history-retention`      | `720h`  | Signal event, completed execution and closed pause retention (1h–8760h) |
 | `--ping-history-limit`     | `1000`  | Ping events per signal; `0` disables the count limit                    |
 | `--notification-retention` | `720h`  | Terminal delivery and attempt retention (1h–8760h)                      |
-| `--maintenance-interval`   | `1m`    | Normal housekeeping interval (1m–8760h)                                |
+| `--maintenance-interval`   | `1m`    | Normal housekeeping interval (1m–8760h)                                 |
 
 Flags also accept the corresponding `ECHO__` environment variables. Use the same policy on all replicas. Lowering retention can permanently remove data at the next maintenance pass.
 

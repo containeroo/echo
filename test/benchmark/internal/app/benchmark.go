@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 
 	benchconfig "github.com/containeroo/echo/test/benchmark/internal/config"
-	"github.com/containeroo/echo/test/benchmark/internal/docker"
 	"github.com/containeroo/echo/test/benchmark/internal/load"
 	"github.com/containeroo/echo/test/benchmark/internal/outage"
 	"github.com/containeroo/echo/test/benchmark/internal/postgres"
@@ -112,45 +111,6 @@ func runMeasurement(
 	report.Extended = measurement.extended
 	report.Profile = measurement.profile
 	return report, nil
-}
-
-// resourceResult transfers completed diagnostics from the resource sampler.
-type resourceResult struct {
-	// samples holds aggregated container usage.
-	samples map[string]benchreport.ResourceUsage
-	// err reports a failed diagnostic command.
-	err error
-}
-
-// measureWithResources samples Docker separately from the HTTP load and stops it after the final drain.
-func measureWithResources(
-	ctx context.Context,
-	client *http.Client,
-	urls [][]string,
-	config benchconfig.Config,
-) (load.Result, map[string]benchreport.ResourceUsage, error) {
-	sampleCtx, stop := context.WithCancel(ctx)
-	defer stop()
-	done := make(chan resourceResult, 1)
-	go func() {
-		samples, err := docker.Sample(sampleCtx, docker.Containers{
-			Echo:     config.ContainerNames(),
-			Postgres: config.Database.Container,
-		})
-		done <- resourceResult{
-			samples: samples,
-			err:     err,
-		}
-	}()
-	var measured load.Result
-	if config.DiagnosticsInterval > 0 || config.Database.ExplainSampleRate > 0 {
-		measured = load.MeasureWithTimeline(ctx, client, urls, config.Workload.Concurrency, config.Workload.Duration, 2)
-	} else {
-		measured = load.Measure(ctx, client, urls, config.Workload.Concurrency, config.Workload.Duration, 2)
-	}
-	stop()
-	resources := <-done
-	return measured, resources.samples, resources.err
 }
 
 // warmup primes connections without including those requests in measured throughput.

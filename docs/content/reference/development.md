@@ -127,7 +127,7 @@ To isolate contention between the scheduler and an in-flight ping, run `go test 
 | `BENCH_OUTPUT`             | Generated unique name    | JSON report filename (written only after verification succeeds)  |
 | `BENCH_ROUND`              | Empty                    | Optional suite progress label, e.g. `1/6` (current/total, 1–1000000) |
 
-The Go load generator uses the same Tinyflags and AppKit flag setup as Echo. Run `go run ./test/benchmark/cmd/benchmark --help` to inspect its standalone options. The Makefile and `test/benchmark/run.sh` supply the required URLs and seeded IDs automatically. The comparison command is available at `go run ./test/benchmark/cmd/compare --help`. Both commands share the verified report schema, while measurement and comparison are separate packages.
+The Go load generator uses the same Tinyflags and AppKit flag setup as Echo. Run `go run ./test/benchmark/cmd/benchmark --help` to inspect its standalone options. The Makefile and `test/benchmark/run.sh` supply the required URLs and seeded IDs automatically. The comparison command is available at `go run ./test/benchmark/cmd/compare --help`. Both commands share the verified report schema, while measurement and comparison are separate packages. Benchmark targets and defaults live in `test/benchmark/benchmark.mk`; `run.sh` orchestrates the fixture using `scripts/` for configuration, Docker lifecycle, fixture preparation and measurement. SQL fixtures live in `sql/`, including the optional BRIN experiment shared with the PostgreSQL regression test. Run `make test-benchmark-runner` to exercise the shell orchestration with mocked external commands (no Docker required).
 
 ### Compare combined and split roles
 
@@ -325,19 +325,18 @@ The generated files are:
 
 Review the images before committing them. Each existing image is replaced only after its capture succeeds. Run `make screenshots` before building the documentation if the generated images are missing, and commit the new and updated files in `docs/assets/` together with their documentation references.
 
-## Inspect execution eligibility query plans
+## Inspect a retained benchmark database
 
-Run a normal ping benchmark with `BENCH_KEEP_DATABASE=true` to retain the populated disposable PostgreSQL container after a successful run. Echo containers and the benchmark image are removed as usual. The database is not published on a host port. Copy the printed container name into `PG` and compare both prepared query shapes with generic and custom plans, before and after refreshing statistics. The script intentionally runs `ANALYZE` only after the first comparisons; do not run it on a production database.
+Run a normal benchmark with `BENCH_KEEP_DATABASE=true` to retain the populated disposable PostgreSQL container after a successful run. Echo containers, the benchmark image and the temporary network are removed as usual. Copy the printed container name into `PG` to inspect the database with `psql`; use `BENCH_EXPLAIN=true` to capture plans for the actual workload rather than replaying obsolete query variants.
 
 ```sh
-make benchmark-ping BENCH_REPLICAS=1 BENCH_DB_CONNECTIONS=8 BENCH_CPUS=1 BENCH_MEMORY=512m BENCH_DURATION=60s BENCH_WARMUP=15s BENCH_DIAGNOSTICS=true BENCH_KEEP_DATABASE=true BENCH_OUTPUT=eligibility-baseline.json
+make benchmark-ping BENCH_KEEP_DATABASE=true BENCH_DIAGNOSTICS=true BENCH_OUTPUT=inspection.json
 PG=echo-benchmark.REPLACE-postgres
-docker exec -i "$PG" psql -X -U postgres -d postgres < test/benchmark/eligibility-plan.sql
+docker exec -it "$PG" psql -X -U postgres -d postgres
 docker rm -fv "$PG"
 ```
 
-Compare index names, buffer hits, rows removed by filter and execution time; the candidate should use the existing composite partial index rather than scanning the global primary key in reverse order. This is an optimization hypothesis, not a guaranteed plan. Test long per-signal histories, missing implicit runs and active executions as well as ordinary pings. Retained containers consume disk and memory until explicitly removed.
-
+Retained containers consume disk and memory until explicitly removed.
 
 ## Live query plans and populated database benchmarks
 

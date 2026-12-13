@@ -63,7 +63,7 @@ type Database struct {
 	Connections int
 	// Image records the PostgreSQL image.
 	Image string
-	// PingHistoryLimit enables maintenance with the supplied per-signal count limit; zero disables it.
+	// PingHistoryLimit records the per-signal count limit; zero disables count retention.
 	PingHistoryLimit int
 	// HistoryPerSignal records the number of pre-seeded ordinary pings per signal.
 	HistoryPerSignal int
@@ -109,9 +109,11 @@ type Config struct {
 	Revision string
 	// Topology identifies the measured deployment layout.
 	Topology string
-	// ProcessCount, CPUsPerProcess and MemoryPerProcess record fixture resource budgets.
-	ProcessCount     int
-	CPUsPerProcess   string
+	// ProcessCount records the total number of Echo processes.
+	ProcessCount int
+	// CPUsPerProcess records the Docker CPU limit for each Echo process.
+	CPUsPerProcess string
+	// MemoryPerProcess records the Docker memory limit for each Echo process.
 	MemoryPerProcess string
 }
 

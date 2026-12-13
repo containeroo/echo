@@ -62,9 +62,11 @@ type Report struct {
 	Revision string `json:"revision"`
 	// Topology identifies the deployment layout when reported by the fixture.
 	Topology string `json:"topology,omitempty"`
-	// ProcessCount, CPUsPerProcess and MemoryPerProcess describe the application resource budget.
-	ProcessCount     int    `json:"process_count,omitempty"`
-	CPUsPerProcess   string `json:"cpus_per_process,omitempty"`
+	// ProcessCount records the total number of Echo processes.
+	ProcessCount int `json:"process_count,omitempty"`
+	// CPUsPerProcess records the Docker CPU limit per Echo process.
+	CPUsPerProcess string `json:"cpus_per_process,omitempty"`
+	// MemoryPerProcess records the Docker memory limit per Echo process.
 	MemoryPerProcess string `json:"memory_per_process,omitempty"`
 	// Ingestion records optional per-replica batching; nil denotes synchronous ingestion.
 	Ingestion *IngestionSettings `json:"ingestion,omitempty"`

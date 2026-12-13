@@ -18,7 +18,7 @@ func TestBRINEventAgeRetention(t *testing.T) {
 	r := createReceiver(t, s, ctx, signal.Receiver{Name: "Ops", Kind: "webhook"})
 
 	// Use the actual experimental DDL in this disposable schema.
-	ddl, err := os.ReadFile("../../test/benchmark/event-age-brin.sql")
+	ddl, err := os.ReadFile("../../test/benchmark/sql/event-age-brin.sql")
 	require.NoError(t, err)
 	_, err = s.db.Exec(ctx, string(ddl))
 	require.NoError(t, err)
