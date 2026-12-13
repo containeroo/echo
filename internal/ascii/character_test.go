@@ -56,6 +56,7 @@ func checkCharacterClasses[C character](t *testing.T, c C) {
 	check("IsAlphanumeric", IsAlphanumeric(c), lower+upper+digits)
 	check("IsLowerAlphanumeric", IsLowerAlphanumeric(c), lower+digits)
 	check("IsUpperAlphanumeric", IsUpperAlphanumeric(c), upper+digits)
+	check("IsLowerHexDigit", IsLowerHexDigit(c), digits+"abcdef")
 	check("IsHexDigit", IsHexDigit(c), hex)
 }
 

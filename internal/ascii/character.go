@@ -29,9 +29,14 @@ func IsLowerAlphanumeric[C character](c C) bool { return IsLower(c) || IsDigit(c
 // IsUpperAlphanumeric reports whether c is an uppercase ASCII letter or decimal digit.
 func IsUpperAlphanumeric[C character](c C) bool { return IsUpper(c) || IsDigit(c) }
 
+// IsLowerHexDigit reports whether c is an ASCII decimal digit or lowercase hexadecimal letter.
+func IsLowerHexDigit[C character](c C) bool {
+	return IsDigit(c) || c >= 'a' && c <= 'f'
+}
+
 // IsHexDigit reports whether c is an ASCII hexadecimal digit.
 func IsHexDigit[C character](c C) bool {
-	return IsDigit(c) || c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F'
+	return IsLowerHexDigit(c) || c >= 'A' && c <= 'F'
 }
 
 // All accepts strings containing only matching ASCII bytes or explicitly allowed extra characters; empty strings pass.
