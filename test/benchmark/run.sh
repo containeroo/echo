@@ -38,8 +38,27 @@ trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
+# Capture the source identity before either binary is built. Track the content of
+# untracked files too, because Docker may include them in the build context.
+source_fingerprint() {
+  {
+    git rev-parse HEAD
+    git status --porcelain
+    git diff HEAD --binary
+    git ls-files --others --exclude-standard -z | xargs -0 shasum -a 256
+  } | shasum -a 256
+}
+revision=$(git rev-parse HEAD)
+if [ -n "$(git status --porcelain)" ]; then revision="$revision-dirty"; fi
+source_before=$(source_fingerprint)
+
 round_progress "Starting: $output"
 build_images
+if [ "$source_before" != "$(source_fingerprint)" ]; then
+  printf 'Checkout changed while benchmark binaries were being built; rerun the benchmark
+' >&2
+  exit 1
+fi
 round_progress "Starting PostgreSQL and Echo"
 start_postgres
 create_diagnostics_extension

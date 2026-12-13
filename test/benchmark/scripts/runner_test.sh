@@ -14,6 +14,7 @@ cat > "$test_dir/bin/go" <<'MOCK'
 set -eu
 [ "$1" = build ] && [ "$2" = -o ]
 printf '%s\n' 'build client' >> "$TRACE"
+if [ "${MOCK_SOURCE_CHANGE:-0}" = 1 ]; then touch "$TRACE.changed"; fi
 cat > "$3" <<'LOAD'
 #!/bin/sh
 set -eu
@@ -73,7 +74,8 @@ cat > "$test_dir/bin/git" <<'MOCK'
 #!/bin/sh
 case "$1" in
   rev-parse) printf 'mock-revision\n' ;;
-  status) ;;
+  diff) if [ -e "$TRACE.changed" ]; then printf changed; fi ;;
+  status|ls-files) ;;
   *) exit 1 ;;
 esac
 MOCK
@@ -100,6 +102,7 @@ excludes() {
 run() {
   expected=$1
   shift
+  rm -f "$test_dir/trace.changed"
   : > "$test_dir/trace"
   : > "$test_dir/stdout"
   actual=0
@@ -110,6 +113,11 @@ run() {
   [ -z "$(ls -A "$test_dir/work")" ] || fail 'temporary fixture was not removed'
 }
 
+# A source edit during either build invalidates the result before the fixture starts.
+run 1 MOCK_SOURCE_CHANGE=1
+contains "$test_dir/stdout" 'Checkout changed while benchmark binaries were being built'
+excludes "$test_dir/trace" 'load'
+
 # Default throughput uses one combined application, the B-tree and no history cleanup.
 run 0
 contains "$test_dir/trace" 'ECHO__ROLES=server,ingestion,scheduler,dispatcher,maintenance'
@@ -119,6 +127,7 @@ contains "$test_dir/trace" 'ANALYZE signals; ANALYZE signal_state; ANALYZE signa
 contains "$test_dir/trace" 'docker image rm'
 contains "$test_dir/trace" 'docker network rm'
 contains "$test_dir/trace" 'btree'
+contains "$test_dir/trace" 'mock-revision'
 excludes "$test_dir/trace" 'CREATE INDEX signal_events_retention_brin'
 excludes "$test_dir/stdout" '[Round'
 

@@ -5,10 +5,6 @@
 # Run the measured load and publish its verified report.
 run_benchmark() {
   # The load generator captures diagnostics around the measured phase, excluding warmup.
-  revision=$(git rev-parse HEAD 2>/dev/null || printf unknown)
-  if [ -n "$(git status --porcelain 2>/dev/null)" ]; then
-    revision="$revision-dirty"
-  fi
   printf 'Echo: %s | Management: %s\n' "$bases" "$metrics_urls"
   set --
   if [ -n "$observer_metrics" ]; then
