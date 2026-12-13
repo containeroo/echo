@@ -183,7 +183,7 @@ WHERE version = $1
 		if err == nil {
 			if appliedName != migration.name {
 				return nil, fmt.Errorf(
-					"migration version %d: database records %q, expected %q; use a fresh database or migrate the existing database manually",
+					"migration version %d: database records %q, expected %q; initialize a fresh database",
 					migration.version,
 					appliedName,
 					migration.name,

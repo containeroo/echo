@@ -2,7 +2,6 @@ package postgres
 
 import (
 	"context"
-	"log/slog"
 	"strings"
 	"testing"
 	"time"
@@ -13,82 +12,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestNativeSignalIDMigration(t *testing.T) {
-	t.Parallel()
-	s := testStoreWithMigrations(t, migrationsThrough(t, 22))
-	groupID := createGroup(t, s, "Native identifiers")
-	ctx := scoped(t, "admin", groupID)
-	const id = "abcdef01-2345-6789-abcd-ef0123456789"
-	r := createReceiver(t, s, ctx, signal.Receiver{Name: "Ops", Kind: "webhook"})
-	_, err := s.db.Exec(ctx, `
-INSERT INTO signals (id, group_id, title, slug, ping_alias, expected_every_ns)
-VALUES ($1, $2, 'Backup', 'backup', 'backup', 3600000000000)
-`, id, groupID)
-	require.NoError(t, err)
-	_, err = s.db.Exec(ctx, `UPDATE signal_state SET last_ping = now() WHERE id = $1`, id)
-	require.NoError(t, err)
-	_, err = s.db.Exec(ctx, `INSERT INTO signal_receivers (signal_id, receiver_id, enabled) VALUES ($1, $2, false)`, id, r.ID)
-	require.NoError(t, err)
-	_, err = s.db.Exec(ctx, `INSERT INTO signal_events (signal_id, kind, occurred_at) VALUES ($1, 'ping', now())`, id)
-	require.NoError(t, err)
-	_, err = s.db.Exec(ctx, `
-INSERT INTO signal_runs (signal_id, run_id, started_at, finished_at, outcome)
-VALUES ($1, 'abcdef01-2345-6789-abcd-ef0123456790', now() - interval '1 second', now(), 'success')
-`, id)
-	require.NoError(t, err)
-	_, err = s.db.Exec(ctx, `INSERT INTO signal_pauses (signal_id, started_at, ended_at) VALUES ($1, now() - interval '2 hours', now() - interval '1 hour')`, id)
-	require.NoError(t, err)
-	_, err = s.db.Exec(ctx, `UPDATE maintenance_status SET ping_cursor = $1, pruned_ping_events = 17`, id)
-	require.NoError(t, err)
-
-	// Compare complete rows: UUID JSON representations must match the former strings.
-	before := signalIDMigrationSnapshot(t, s, ctx)
-	require.NoError(t, s.Migrate(ctx, slog.Default()))
-	require.NoError(t, s.Migrate(ctx, slog.Default()))
-	assert.Equal(t, before, signalIDMigrationSnapshot(t, s, ctx))
-	var typed int
-	require.NoError(t, s.db.QueryRow(ctx, `
-SELECT count(*)
-FROM information_schema.columns
-WHERE table_schema = current_schema()
-  AND data_type = 'uuid'
-  AND ((table_name IN ('signals', 'signal_state') AND column_name = 'id')
-    OR (table_name IN ('signal_events', 'signal_receivers', 'signal_runs', 'signal_pauses') AND column_name = 'signal_id'))
-`).Scan(&typed))
-	assert.Equal(t, 6, typed)
-	var cursor string
-	var pruned int64
-	require.NoError(t, s.db.QueryRow(ctx, `SELECT ping_cursor, pruned_ping_events FROM maintenance_status WHERE singleton`).Scan(&cursor, &pruned))
-	assert.Empty(t, cursor)
-	assert.EqualValues(t, 17, pruned)
-
-	// Existing public identifiers, aliases and assignments continue to resolve after migration.
-	record, err := s.Signal(ctx, id)
-	require.NoError(t, err)
-	assert.Equal(t, id, record.ID)
-	assert.Equal(t, "backup", record.PingAlias)
-	assert.Equal(t, []string{r.ID}, record.DisabledReceivers)
-	require.NoError(t, s.Ping(ctx, "backup", ""))
-	require.NoError(t, s.Ping(ctx, id, ""))
-	_, err = s.ExecutionHistory(ctx, id, "24h")
-	require.NoError(t, err)
-	_, err = s.Availability(ctx, id)
-	require.NoError(t, err)
-
-	// Both sides of the one-to-one state relationship retain their original constraints.
-	_, err = s.db.Exec(ctx, `DELETE FROM signal_state WHERE id = $1`, id)
-	require.Error(t, err)
-	require.NoError(t, s.DeleteSignal(ctx, id))
-	var remaining int
-	require.NoError(t, s.db.QueryRow(ctx, `
-SELECT (SELECT count(*) FROM signal_state) + (SELECT count(*) FROM signal_events)
-     + (SELECT count(*) FROM signal_receivers) + (SELECT count(*) FROM signal_runs)
-     + (SELECT count(*) FROM signal_pauses)
-`).Scan(&remaining))
-	assert.Zero(t, remaining)
-}
-
-// signalIDMigrationSnapshot captures complete configuration, runtime and related records without type-dependent decoding.
 func signalIDMigrationSnapshot(t *testing.T, s *Store, ctx context.Context) string {
 	t.Helper()
 	var snapshot string
@@ -103,23 +26,6 @@ SELECT jsonb_build_array(
 )::text
 `).Scan(&snapshot))
 	return snapshot
-}
-
-func TestNativeSignalIDMigrationRejectsNoncanonicalIDs(t *testing.T) {
-	t.Parallel()
-	s := testStoreWithMigrations(t, migrationsThrough(t, 22))
-	ctx := t.Context()
-	groupID := createGroup(t, s, "Noncanonical identifiers")
-	_, err := s.db.Exec(ctx, `
-INSERT INTO signals (id, group_id, title, slug, expected_every_ns)
-VALUES ('noncanonical', $1, 'Backup', 'backup', 3600000000000)
-`, groupID)
-	require.NoError(t, err)
-	require.ErrorContains(t, s.Migrate(ctx, slog.Default()), "canonical lowercase UUID identifiers")
-	var kind, id string
-	require.NoError(t, s.db.QueryRow(ctx, `SELECT pg_typeof(id)::text, id FROM signals`).Scan(&kind, &id))
-	assert.Equal(t, "text", kind)
-	assert.Equal(t, "noncanonical", id)
 }
 
 func TestNativeSignalAddressResolution(t *testing.T) {

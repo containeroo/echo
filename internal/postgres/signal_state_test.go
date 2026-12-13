@@ -2,7 +2,6 @@ package postgres
 
 import (
 	"context"
-	"log/slog"
 	"testing"
 	"time"
 
@@ -72,52 +71,6 @@ FROM signals s JOIN signal_state st ON st.id = s.id
 WHERE s.id = $1
 `, id).Scan(&configuration, &state))
 	return configuration, state
-}
-
-func TestSignalStateMigration(t *testing.T) {
-	t.Parallel()
-	s := testStoreWithMigrations(t, migrationsThrough(t, 19))
-	ctx := t.Context()
-	groupID := createGroup(t, s, "State migration")
-	now := time.Now().Truncate(time.Microsecond)
-	_, err := s.db.Exec(ctx, `
-INSERT INTO signals (group_id, title, slug, expected_every_ns, grace_period_ns, armed_at,
-    last_ping, schedule_anchor, alerting, missing_since, last_failure_at, failure_reason,
-    pause_mode, paused_at, pause_until, cron, timezone, cron_due)
-VALUES
-    ($1, 'Missing', 'missing', 3600000000000, 60000000000, $2, $2, $2, true, $2, $2, 'Failure', '', NULL, NULL, '', '', NULL),
-    ($1, 'Paused cron', 'paused-cron', 0, 60000000000, $2, $2, NULL, false, NULL, NULL, '', 'timed', $2, $3, '0 * * * *', 'UTC', $3),
-    ($1, 'Waiting', 'waiting', 3600000000000, 0, NULL, NULL, NULL, false, NULL, NULL, '', '', NULL, NULL, '', '', NULL)
-`, groupID, now, now.Add(time.Hour))
-	require.NoError(t, err)
-
-	// Compare every moved field, including the generated deadline, before and after migration.
-	const projection = `jsonb_agg(jsonb_build_array(id, armed_at, cron_due, last_ping,
-    schedule_anchor, alerting, history_since, missing_since, last_failure_at,
-    failure_reason, pause_mode, paused_at, pause_until, schedule_deadline) ORDER BY id)::text`
-	var before, after string
-	require.NoError(t, s.db.QueryRow(ctx, `SELECT `+projection+` FROM signals`).Scan(&before))
-	var eventsBefore, eventsAfter int
-	require.NoError(t, s.db.QueryRow(ctx, `SELECT count(*) FROM signal_events`).Scan(&eventsBefore))
-	require.NoError(t, s.Migrate(ctx, slog.Default()))
-	require.NoError(t, s.Migrate(ctx, slog.Default()))
-	require.NoError(t, s.db.QueryRow(ctx, `SELECT `+projection+` FROM signal_state`).Scan(&after))
-	assert.Equal(t, before, after)
-	require.NoError(t, s.db.QueryRow(ctx, `SELECT count(*) FROM signal_events`).Scan(&eventsAfter))
-	assert.Equal(t, eventsBefore, eventsAfter)
-	var consistent bool
-	require.NoError(t, s.db.QueryRow(ctx, `
-SELECT bool_and(expected_every_ns = schedule_every_ns AND grace_period_ns = schedule_grace_ns)
-FROM signals JOIN signal_state USING (id)
-`).Scan(&consistent))
-	assert.True(t, consistent)
-
-	// Parent deletion must cascade through both state and history despite the deferred reverse FK.
-	_, err = s.db.Exec(ctx, `DELETE FROM groups WHERE id = $1`, groupID)
-	require.NoError(t, err)
-	var states int
-	require.NoError(t, s.db.QueryRow(ctx, `SELECT count(*) FROM signal_state`).Scan(&states))
-	assert.Zero(t, states)
 }
 
 func TestPingBatchReadsStateAfterLock(t *testing.T) {

@@ -1,11 +1,9 @@
 package postgres
 
 import (
-	"log/slog"
 	"testing"
 	"time"
 
-	"github.com/containeroo/echo/internal/maintenance"
 	"github.com/containeroo/echo/internal/signal"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -197,31 +195,4 @@ SELECT next_ping_run, ping_delay_seconds FROM maintenance_status WHERE singleton
 `).Scan(&next, &seconds))
 	assert.Nil(t, next)
 	assert.Equal(t, 60, seconds)
-}
-
-func TestAdaptiveRetentionMigration(t *testing.T) {
-	t.Parallel()
-
-	s := testStoreWithMigrations(t, migrationsThrough(t, 21))
-	ctx := t.Context()
-	var previous time.Time
-	require.NoError(t, s.db.QueryRow(ctx, `
-UPDATE maintenance_status
-SET next_run = now() + interval '1 hour', ping_cursor = 'saved-cursor', pruned_ping_events = 17
-WHERE singleton
-RETURNING next_run
-`).Scan(&previous))
-	require.NoError(t, s.migrate(ctx, slog.Default(), migrationsThrough(t, 22)))
-	s.maintenancePolicy.Interval = time.Hour
-	require.NoError(t, s.rescheduleMaintenance(ctx))
-	status, err := s.MaintenanceStatus(ctx)
-	require.NoError(t, err)
-	require.NotNil(t, status.NextPing)
-	assert.Equal(t, previous, status.Next)
-	assert.True(t, status.NextPing.Before(status.Next))
-	assert.EqualValues(t, 17, status.PrunedPings)
-	var cursor string
-	require.NoError(t, s.db.QueryRow(ctx, `SELECT ping_cursor FROM maintenance_status WHERE singleton`).Scan(&cursor))
-	assert.Equal(t, "saved-cursor", cursor)
-	assert.Equal(t, maintenance.DefaultPingHistoryLimit, status.Policy.PingHistoryLimit)
 }

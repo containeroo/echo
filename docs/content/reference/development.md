@@ -364,7 +364,7 @@ In the measured one-million-expired-event experiment, the BRIN candidate reduced
 
 ### Native signal UUID storage
 
-Migration `023_native_signal_ids.sql` reduces the physical size of signal identifiers and their foreign keys without changing public identifiers. Use the default B-tree age index when comparing a textual-ID baseline with the native-ID candidate. Keep fixture history, batch settings, resource budgets and measurement duration identical. Compare the per-signal history index growth, event heap allocation growth, WAL bytes per ping, acknowledged throughput, latency, and complete age/count retention results. Total allocation includes page occupancy and vacuum effects, so do not infer a measured storage saving from the UUID width alone.
+Native UUID signal identifiers reduce the physical size of signal identifiers and their foreign keys. Use the default B-tree age index when comparing a textual-ID baseline with the native-ID candidate. Keep fixture history, batch settings, resource budgets and measurement duration identical. Compare the per-signal history index growth, event heap allocation growth, WAL bytes per ping, acknowledged throughput, latency, and complete age/count retention results. Total allocation includes page occupancy and vacuum effects, so do not infer a measured storage saving from the UUID width alone.
 
 ### Durable ingestion batch experiments
 

@@ -6,7 +6,6 @@ import (
 	"log/slog"
 	"os"
 	"testing"
-	"testing/fstest"
 	"time"
 	"uuid"
 
@@ -77,19 +76,6 @@ CASCADE
 }
 
 // migrationsThrough returns the real embedded migrations up to the selected version.
-func migrationsThrough(t *testing.T, version int64) fs.FS {
-	t.Helper()
-	migrations, err := loadMigrations(migrationFiles)
-	require.NoError(t, err)
-	source := fstest.MapFS{}
-	for _, m := range migrations {
-		if m.version <= version {
-			source["migrations/"+m.name] = &fstest.MapFile{Data: []byte(m.sql)}
-		}
-	}
-	return source
-}
-
 func createGroup(t *testing.T, s *Store, name string) string {
 	t.Helper()
 

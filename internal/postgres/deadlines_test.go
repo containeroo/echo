@@ -1,7 +1,6 @@
 package postgres
 
 import (
-	"log/slog"
 	"testing"
 	"time"
 
@@ -12,33 +11,6 @@ import (
 
 func TestIndexedScheduleDeadline(t *testing.T) {
 	t.Parallel()
-
-	t.Run("migration backfills existing schedules", func(t *testing.T) {
-		t.Parallel()
-		s := testStoreWithMigrations(t, migrationsThrough(t, 14))
-		ctx := t.Context()
-		groupID := createGroup(t, s, "Schedules")
-		anchor := time.Now().Truncate(time.Microsecond)
-		_, err := s.db.Exec(ctx, `
-INSERT INTO signals (group_id, title, slug, expected_every_ns, grace_period_ns, last_ping)
-VALUES ($1, 'Backup', 'backup', $2, $3, $4),
-       ($1, 'Waiting', 'waiting', $2, 0, NULL)
-`, groupID, time.Hour.Nanoseconds(), (5 * time.Minute).Nanoseconds(), anchor)
-		require.NoError(t, err)
-		require.NoError(t, s.Migrate(ctx, slog.Default()))
-		require.NoError(t, s.Migrate(ctx, slog.Default()))
-
-		var deadline *time.Time
-		require.NoError(t, s.db.QueryRow(ctx, `
-SELECT schedule_deadline
-FROM signals JOIN signal_state USING (id)
-WHERE group_id = $1 AND slug = 'waiting'
-`, groupID).Scan(&deadline))
-		assert.Nil(t, deadline)
-		next, err := s.NextSignalDeadline(ctx)
-		require.NoError(t, err)
-		assert.True(t, next.Equal(anchor.Add(65*time.Minute)))
-	})
 
 	t.Run("generated deadline matches previous arithmetic across DST", func(t *testing.T) {
 		t.Parallel()

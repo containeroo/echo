@@ -1,11 +1,9 @@
 package postgres
 
 import (
-	"log/slog"
 	"testing"
 	"time"
 
-	"github.com/containeroo/echo/internal/group"
 	"github.com/containeroo/echo/internal/signal"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -101,38 +99,4 @@ func TestResourceSlugs(t *testing.T) {
 		assert.ErrorIs(t, err, signal.ErrUnknown)
 	})
 
-	t.Run("migration backfills existing resources without changing aliases", func(t *testing.T) {
-		t.Parallel()
-		s := testStore(t)
-		ctx := t.Context()
-		id := createGroup(t, s, "HQ")
-		scope := scoped(t, "admin", id)
-		first := createSignal(t, s, scope, signal.Record{
-			Title:         "Backup",
-			PingAlias:     "old-backup",
-			ExpectedEvery: time.Hour,
-		})
-		second := createSignal(t, s, scope, signal.Record{Title: "Backup", ExpectedEvery: time.Hour})
-		receiver := createReceiver(t, s, scope, signal.Receiver{Name: "Slack", Kind: signal.ReceiverWebhook})
-		_, err := s.db.Exec(ctx, `ALTER TABLE signals DROP COLUMN slug;
-ALTER TABLE receivers DROP COLUMN slug;
-DELETE FROM echo_schema_migrations WHERE version = 6;`)
-		require.NoError(t, err)
-		require.NoError(t, s.Migrate(ctx, slog.Default()))
-		a, err := s.Signal(scope, first.ID)
-		require.NoError(t, err)
-		b, err := s.Signal(scope, second.ID)
-		require.NoError(t, err)
-		assert.ElementsMatch(t, []string{"backup", "backup-2"}, []string{a.Slug, b.Slug})
-		assert.Equal(t, "old-backup", a.PingAlias)
-		assert.Empty(t, b.PingAlias)
-		r, err := s.ReceiverByPath(scope, "slack")
-		require.NoError(t, err)
-		assert.Equal(t, receiver.ID, r.ID)
-		require.NoError(t, s.Migrate(ctx, slog.Default()))
-		require.NoError(t, s.CreateLocalUser(ctx, "viewer", "hash"))
-		require.NoError(t, s.SetMembership(ctx, "admin", id, "viewer", group.Viewer))
-		_, err = s.ReceiverByPath(scoped(t, "viewer", id), "slack")
-		assert.ErrorIs(t, err, group.ErrForbidden)
-	})
 }

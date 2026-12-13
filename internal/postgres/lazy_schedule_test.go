@@ -2,11 +2,9 @@ package postgres
 
 import (
 	"context"
-	"log/slog"
 	"testing"
 	"time"
 
-	"github.com/containeroo/echo/internal/group"
 	"github.com/containeroo/echo/internal/ingestion"
 	"github.com/containeroo/echo/internal/signal"
 	"github.com/stretchr/testify/assert"
@@ -195,49 +193,4 @@ func TestLazyScheduleCheckLifecycle(t *testing.T) {
 	require.NotNil(t, check)
 	require.NotNil(t, exact)
 	assert.True(t, check.Equal(*exact))
-}
-
-func TestLazyScheduleCheckMigration(t *testing.T) {
-	t.Parallel()
-	s := testStoreWithMigrations(t, migrationsThrough(t, 20))
-	ctx := scoped(t, "admin", createGroup(t, s, "Migration"))
-	const activeID = "00000000-0000-4000-8000-000000000001"
-	const waitingID = "00000000-0000-4000-8000-000000000002"
-	const pausedID = "00000000-0000-4000-8000-000000000003"
-	const missingID = "00000000-0000-4000-8000-000000000004"
-	_, err := s.db.Exec(ctx, `
-INSERT INTO signals (id, group_id, title, slug, expected_every_ns)
-VALUES ($1, $5, 'Active', 'active', 3600000000000),
-       ($2, $5, 'Waiting', 'waiting', 3600000000000),
-       ($3, $5, 'Paused', 'paused', 3600000000000),
-       ($4, $5, 'Missing', 'missing', 3600000000000)
-`, activeID, waitingID, pausedID, missingID, group.FromContext(ctx).GroupID)
-	require.NoError(t, err)
-	_, err = s.db.Exec(ctx, `UPDATE signal_state SET armed_at = now() WHERE id IN ($1, $2, $3)`, activeID, pausedID, missingID)
-	require.NoError(t, err)
-	_, err = s.db.Exec(ctx, `UPDATE signal_state SET pause_mode = 'manual', paused_at = now() WHERE id = $1`, pausedID)
-	require.NoError(t, err)
-	_, err = s.db.Exec(ctx, `UPDATE signal_state SET alerting = true, missing_since = now() WHERE id = $1`, missingID)
-	require.NoError(t, err)
-	var before, after int
-	require.NoError(t, s.db.QueryRow(ctx, `SELECT count(*) FROM signal_events`).Scan(&before))
-	require.NoError(t, s.migrate(ctx, slog.Default(), migrationsThrough(t, 21)))
-	require.NoError(t, s.migrate(ctx, slog.Default(), migrationsThrough(t, 21)))
-	require.NoError(t, s.db.QueryRow(ctx, `SELECT count(*) FROM signal_events`).Scan(&after))
-	assert.Equal(t, before, after)
-	check, exact := readScheduleCheck(t, s, ctx, activeID)
-	require.NotNil(t, check)
-	require.NotNil(t, exact)
-	assert.True(t, check.Equal(*exact))
-	for _, id := range []string{waitingID, pausedID, missingID} {
-		check, _ := readScheduleCheck(t, s, ctx, id)
-		assert.Nil(t, check)
-	}
-	var indexExists, oldIndexGone bool
-	require.NoError(t, s.db.QueryRow(ctx, `
-SELECT to_regclass('signal_state_next_check') IS NOT NULL,
-       to_regclass('signal_state_schedule_deadline') IS NULL
-`).Scan(&indexExists, &oldIndexGone))
-	assert.True(t, indexExists)
-	assert.True(t, oldIndexGone)
 }
