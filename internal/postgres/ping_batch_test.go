@@ -38,7 +38,7 @@ func TestPingBatch(t *testing.T) {
 		assertBatchHistory(t, s, ctx, b.ID, 1)
 		assertBatchHistory(t, s, ctx, c.ID, 0)
 	})
-	t.Run("duplicates and active runs use original path", func(t *testing.T) {
+	t.Run("duplicates share writes while active runs use original path", func(t *testing.T) {
 		t.Parallel()
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Batch fallback"))
@@ -50,12 +50,9 @@ func TestPingBatch(t *testing.T) {
 		for _, err := range result.Errors {
 			require.NoError(t, err)
 		}
-		assert.Equal(t, 1, result.Committed)
-		assert.Equal(t, 3, result.Fallback)
-		assert.Equal(t, ingestion.FallbackCounts{
-			ingestion.FallbackDuplicateTarget: 2,
-			ingestion.FallbackExecution:       1,
-		}, result.FallbackReasons)
+		assert.Equal(t, 3, result.Committed)
+		assert.Equal(t, 1, result.Fallback)
+		assert.Equal(t, ingestion.FallbackCounts{ingestion.FallbackExecution: 1}, result.FallbackReasons)
 		assertBatchHistory(t, s, ctx, a.ID, 2)
 		assertPingHistory(t, s, ctx, b.ID, 1, 1)
 		assertBatchHistory(t, s, ctx, c.ID, 1)
@@ -72,9 +69,9 @@ func TestPingBatch(t *testing.T) {
 		b := createSignal(t, s, ctx, signal.Record{Title: "B", ExpectedEvery: time.Hour})
 		_, err := s.db.Exec(ctx, `ALTER TABLE signal_events ADD CONSTRAINT reject_batch_ping CHECK (kind <> 'ping')`)
 		require.NoError(t, err)
-		result := s.processPingBatch(ctx, []ingestion.Ping{{Address: a.ID}, {Address: b.ID}})
+		result := s.processPingBatch(ctx, []ingestion.Ping{{Address: a.ID}, {Address: b.ID}, {Address: a.ID}})
 		assert.Zero(t, result.Committed)
-		assert.Equal(t, ingestion.FallbackCounts{ingestion.FallbackRollback: 2}, result.FallbackReasons)
+		assert.Equal(t, ingestion.FallbackCounts{ingestion.FallbackRollback: 3}, result.FallbackReasons)
 		for _, err := range result.Errors {
 			require.Error(t, err)
 		}

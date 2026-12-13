@@ -17,10 +17,12 @@ func TestPingWrites(t *testing.T) {
 	interval := reportState{id: "interval", schedule: signal.Schedule{ExpectedEvery: time.Hour}}
 	cron := reportState{id: "cron", schedule: signal.Schedule{Cron: "0 8 * * *", Timezone: "Europe/Zurich"}}
 	invalid := reportState{id: "invalid", schedule: signal.Schedule{Cron: "invalid", Timezone: "UTC"}}
-	require.NoError(t, writes.add(interval.id, interval.schedule, now))
-	require.NoError(t, writes.add(cron.id, cron.schedule, now.Add(time.Second)))
-	require.Error(t, writes.add(invalid.id, invalid.schedule, now))
+	require.NoError(t, writes.add(interval.id, interval.schedule, now, 3))
+	require.NoError(t, writes.add(cron.id, cron.schedule, now.Add(time.Second), 1))
+	require.Error(t, writes.add(invalid.id, invalid.schedule, now, 2))
 	assert.Equal(t, []string{"interval", "cron"}, writes.ids)
+	assert.Equal(t, []int32{3, 1}, writes.counts)
+	assert.Equal(t, 4, writes.events)
 	assert.Equal(t, []time.Time{now, now.Add(time.Second)}, writes.timestamps)
 	require.Len(t, writes.cronDue, 2)
 	assert.Nil(t, writes.cronDue[0])
@@ -113,10 +115,10 @@ BEFORE INSERT ON signal_events
 FOR EACH ROW EXECUTE FUNCTION suppress_test_ping();
 `)
 	require.NoError(t, err)
-	result := s.processPingBatch(ctx, []ingestion.Ping{{Address: a.ID}, {Address: b.ID}})
+	result := s.processPingBatch(ctx, []ingestion.Ping{{Address: a.ID}, {Address: b.ID}, {Address: a.ID}})
 	assert.Zero(t, result.Committed)
 	for _, err := range result.Errors {
-		require.ErrorContains(t, err, "batch insert ping events affected 0 rows, expected 2")
+		require.ErrorContains(t, err, "batch insert ping events affected 0 rows, expected 3")
 	}
 	for _, id := range []string{a.ID, b.ID} {
 		state, err := s.Signal(ctx, id)

@@ -23,8 +23,8 @@ type pingState struct {
 	due *time.Time
 	// pauseMode identifies suspended monitoring.
 	pauseMode signal.PauseMode
-	// requests counts the batch's reports addressing this same signal.
-	requests int
+	// candidate is the one-based index of this signal's authenticated group, or zero if absent.
+	candidate int
 }
 
 // pingStateColumns selects only fields required by ordinary reports.

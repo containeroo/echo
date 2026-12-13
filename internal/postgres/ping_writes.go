@@ -10,14 +10,18 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// pingWrites holds aligned columns for independent ordinary pings with unique signal IDs.
+// pingWrites holds aligned columns for ordinary ping groups with unique signal IDs.
 type pingWrites struct {
 	// ids contains the canonical locked signal IDs.
 	ids []string
-	// timestamps contains the report timestamp for each signal update and event.
+	// timestamps contains the shared processing timestamp for each signal and its events.
 	timestamps []time.Time
 	// cronDue contains the next cron occurrence, or nil for interval schedules.
 	cronDue []*time.Time
+	// counts holds the number of authenticated reports for each signal.
+	counts []int32
+	// events counts all intended ping history rows, not just distinct signals.
+	events int
 }
 
 // newPingWrites reserves space for all potential fast-path reports.
@@ -26,11 +30,12 @@ func newPingWrites(capacity int) pingWrites {
 		ids:        make([]string, 0, capacity),
 		timestamps: make([]time.Time, 0, capacity),
 		cronDue:    make([]*time.Time, 0, capacity),
+		counts:     make([]int32, 0, capacity),
 	}
 }
 
-// add calculates the next deadline before appending all three aligned columns.
-func (w *pingWrites) add(id string, schedule signal.Schedule, now time.Time) error {
+// add calculates the next deadline and appends one group of authenticated ordinary reports.
+func (w *pingWrites) add(id string, schedule signal.Schedule, now time.Time, count int) error {
 	nextDue, err := nextCronDue(schedule, now)
 	if err != nil {
 		return err
@@ -38,6 +43,8 @@ func (w *pingWrites) add(id string, schedule signal.Schedule, now time.Time) err
 	w.ids = append(w.ids, id)
 	w.timestamps = append(w.timestamps, now)
 	w.cronDue = append(w.cronDue, nextDue)
+	w.counts = append(w.counts, int32(count))
+	w.events += count
 	return nil
 }
 
@@ -60,7 +67,9 @@ WHERE s.id = ping.signal_id
 const insertBatchPingSQL = `
 INSERT INTO signal_events (signal_id, kind, occurred_at)
 SELECT ping.signal_id, 'ping', ping.occurred_at
-FROM unnest($1::text[]::uuid[], $2::timestamptz[]) AS ping(signal_id, occurred_at)
+FROM unnest($1::text[]::uuid[], $2::timestamptz[], $3::integer[])
+    AS ping(signal_id, occurred_at, reports)
+CROSS JOIN LATERAL generate_series(1, ping.reports)
 `
 
 // persist pipelines two set-based statements and verifies that every intended report was written.
@@ -72,17 +81,25 @@ func (w *pingWrites) persist(ctx context.Context, tx pgx.Tx) error {
 	var batch pgx.Batch
 	// Separate statements let monitoring-start triggers finish before ordinary activity is inserted.
 	batch.Queue(updateBatchSuccessSQL, w.ids, w.timestamps, w.cronDue)
-	batch.Queue(insertBatchPingSQL, w.ids, w.timestamps)
+	batch.Queue(insertBatchPingSQL, w.ids, w.timestamps, w.counts)
 	results := tx.SendBatch(ctx, &batch)
-	for _, operation := range []string{"update signals", "insert ping events"} {
-		tag, err := results.Exec()
-		if err != nil {
-			return errors.Join(err, results.Close())
-		}
-		if tag.RowsAffected() != int64(len(w.ids)) {
-			err := fmt.Errorf("batch %s affected %d rows, expected %d", operation, tag.RowsAffected(), len(w.ids))
-			return errors.Join(err, results.Close())
-		}
+	if err := verifyPingWrite(results, "update signals", len(w.ids)); err != nil {
+		return errors.Join(err, results.Close())
+	}
+	if err := verifyPingWrite(results, "insert ping events", w.events); err != nil {
+		return errors.Join(err, results.Close())
 	}
 	return results.Close()
+}
+
+// verifyPingWrite rejects incomplete state updates or history inserts before commit.
+func verifyPingWrite(results pgx.BatchResults, operation string, expected int) error {
+	tag, err := results.Exec()
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() != int64(expected) {
+		return fmt.Errorf("batch %s affected %d rows, expected %d", operation, tag.RowsAffected(), expected)
+	}
+	return nil
 }

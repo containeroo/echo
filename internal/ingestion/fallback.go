@@ -6,7 +6,7 @@ type FallbackReason uint8
 const (
 	// FallbackTargetUnavailable indicates a skipped lock or an unresolved address.
 	FallbackTargetUnavailable FallbackReason = iota
-	// FallbackDuplicateTarget indicates multiple reports for the same locked signal.
+	// FallbackDuplicateTarget retains the former duplicate fallback label for benchmark comparisons.
 	FallbackDuplicateTarget
 	// FallbackExecution indicates execution correlation or a retained expiry boundary.
 	FallbackExecution

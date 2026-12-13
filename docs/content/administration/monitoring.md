@@ -39,7 +39,7 @@ When durable ping batching is enabled, ingestion roles expose `echo_ingestion_fa
 | Reason | Meaning |
 | --- | --- |
 | `target_unavailable` | No locked snapshot was returned: a contended row was skipped, an address did not resolve, or the mapping changed. |
-| `duplicate_target` | Multiple requests in the batch resolved to the same locked signal. |
+| `duplicate_target` | Former routing reason, retained at zero for comparisons; ordinary duplicate reports now share a runtime update. |
 | `execution` | The execution eligibility check required the full report path. |
 | `lifecycle` | A pause, outage or overdue deadline required the full lifecycle path. |
 | `ambiguous_address` | An inconsistent address mapping required individual resolution. |

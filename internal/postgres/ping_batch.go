@@ -33,12 +33,14 @@ func (s *Store) EnablePingBatching(config ingestion.Config, observer ingestion.O
 	return nil
 }
 
-// pingCandidate associates a request with a locked signal snapshot.
+// pingCandidate groups authenticated requests for one locked signal snapshot.
 type pingCandidate struct {
-	// index identifies the original request and its result slot.
+	// index identifies the first authenticated request and its result slot.
 	index int
 	// state contains the locked signal configuration and lifecycle state.
 	state *pingState
+	// additional holds other authenticated requests for the same signal.
+	additional []int
 }
 
 // pingBatch holds per-request decisions until the shared transaction commits.
@@ -219,15 +221,24 @@ func (b *pingBatch) deferPing(index int, reason ingestion.FallbackReason) {
 	b.fallbackReasons[reason]++
 }
 
-// candidates authenticates under the row lock and defers duplicate targets and ambiguous addresses.
+// deferCandidate routes every authenticated request in a group through the individual path.
+func (b *pingBatch) deferCandidate(candidate pingCandidate, reason ingestion.FallbackReason) {
+	b.deferPing(candidate.index, reason)
+	for _, index := range candidate.additional {
+		b.deferPing(index, reason)
+	}
+}
+
+// candidates authenticates each request and groups eligible addresses by locked signal.
 func (b *pingBatch) candidates(states map[string]*pingState) []pingCandidate {
-	if !countBatchTargets(states, b.requests) {
+	if hasAmbiguousBatchAddress(states, b.requests) {
 		// An inconsistent address mapping must not bypass authentication. Use the individual path.
 		for i := range b.requests {
 			b.deferPing(i, ingestion.FallbackAmbiguousAddress)
 		}
 		return nil
 	}
+
 	candidates := make([]pingCandidate, 0, len(b.requests))
 	for i, ping := range b.requests {
 		state := states[ping.Address]
@@ -240,28 +251,28 @@ func (b *pingBatch) candidates(states map[string]*pingState) []pingCandidate {
 			b.result.Errors[i] = signal.ErrUnauthorized
 			continue
 		}
-		if state.requests > 1 {
-			b.deferPing(i, ingestion.FallbackDuplicateTarget)
+
+		// UUID and alias lookups share the same snapshot. Store its one-based group index
+		// so the common single-report case needs no separate map or index slice.
+		if state.candidate != 0 {
+			candidate := &candidates[state.candidate-1]
+			candidate.additional = append(candidate.additional, i)
 			continue
 		}
 		candidates = append(candidates, pingCandidate{index: i, state: state})
+		state.candidate = len(candidates)
 	}
 	return candidates
 }
 
-// countBatchTargets counts requests per locked signal and detects ambiguous addresses.
-func countBatchTargets(states map[string]*pingState, requests []ingestion.Ping) bool {
+// hasAmbiguousBatchAddress detects conflicting address mappings before routing any requests.
+func hasAmbiguousBatchAddress(states map[string]*pingState, requests []ingestion.Ping) bool {
 	for _, ping := range requests {
-		state, exists := states[ping.Address]
-		if !exists {
-			continue
+		if state, exists := states[ping.Address]; exists && state == nil {
+			return true
 		}
-		if state == nil {
-			return false
-		}
-		state.requests++
 	}
-	return true
+	return false
 }
 
 // batchEligibilitySQL mirrors standaloneEligibilitySQL for a set of locked signals.
@@ -316,22 +327,23 @@ func batchEligibility(ctx context.Context, tx pgx.Tx, candidates []pingCandidate
 func (b *pingBatch) writeSuccesses(ctx context.Context, tx pgx.Tx, candidates []pingCandidate, available []bool) error {
 	writes := newPingWrites(len(candidates))
 	for i, candidate := range candidates {
+		// All ordinary reports for this signal share a logical processing time.
 		now := time.Now().Truncate(time.Microsecond)
 		if !available[i] {
-			b.deferPing(candidate.index, ingestion.FallbackExecution)
+			b.deferCandidate(candidate, ingestion.FallbackExecution)
 			continue
 		}
 		if !ordinarySuccessEligible(candidate.state.alerting, candidate.state.pauseMode, candidate.state.schedule, candidate.state.due, now) {
-			b.deferPing(candidate.index, ingestion.FallbackLifecycle)
+			b.deferCandidate(candidate, ingestion.FallbackLifecycle)
 			continue
 		}
-		if err := writes.add(candidate.state.id, candidate.state.schedule, now); err != nil {
+		if err := writes.add(candidate.state.id, candidate.state.schedule, now, 1+len(candidate.additional)); err != nil {
 			return err
 		}
 	}
 	if err := writes.persist(ctx, tx); err != nil {
 		return err
 	}
-	b.committed = len(writes.ids)
+	b.committed = writes.events
 	return nil
 }
