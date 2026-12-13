@@ -82,7 +82,7 @@ func verifyBatchCounters(counters map[string]float64, committed int64) error {
 	if counters["echo_ingestion_failed_pings_total"] != 0 || counters["echo_ingestion_rejected_pings_total"] != 0 {
 		return errors.New("ingestion batch counters contain failed or rejected pings")
 	}
-	return nil
+	return metrics.VerifyFallbackReasons(counters)
 }
 
 // mergeObserverCounters adds non-ingestion diagnostics without treating them as acknowledged pings.

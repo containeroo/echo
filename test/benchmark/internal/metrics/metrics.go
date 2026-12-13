@@ -14,8 +14,18 @@ import (
 // ReportCounter identifies Echo's committed successful report counter.
 const ReportCounter = `echo_signal_reports_total{kind="ping"}`
 
+// FallbackReasonCounters lists the bounded ingestion routing series.
+var FallbackReasonCounters = [...]string{
+	`echo_ingestion_fallback_reasons_total{reason="target_unavailable"}`,
+	`echo_ingestion_fallback_reasons_total{reason="duplicate_target"}`,
+	`echo_ingestion_fallback_reasons_total{reason="execution"}`,
+	`echo_ingestion_fallback_reasons_total{reason="lifecycle"}`,
+	`echo_ingestion_fallback_reasons_total{reason="ambiguous_address"}`,
+	`echo_ingestion_fallback_reasons_total{reason="rollback"}`,
+}
+
 // DiagnosticCounters lists the fixed process-local counter and histogram series compared across the measured window.
-var DiagnosticCounters = []string{
+var DiagnosticCounters = append([]string{
 	"echo_db_pool_acquires_total",
 	"echo_db_pool_acquire_duration_seconds_total",
 	"echo_db_pool_empty_acquires_total",
@@ -85,7 +95,7 @@ var DiagnosticCounters = []string{
 	`echo_maintenance_batches_total{category="pings",outcome="success"}`,
 	`echo_maintenance_batches_total{category="pings",outcome="deferred"}`,
 	`echo_maintenance_batches_total{category="pings",outcome="error"}`,
-}
+}, FallbackReasonCounters[:]...)
 
 // Scrape reads the committed report counter and diagnostic series outside the admission window.
 func Scrape(ctx context.Context, client *http.Client, url string) (map[string]float64, error) {

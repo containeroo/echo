@@ -34,6 +34,7 @@ func Compare(output io.Writer, baseline, candidate benchreport.Report) error {
 	compareResources(output, baseline, candidate)
 	compareIntegratedCPU(output, baseline, candidate)
 	compareCounters(output, baseline, candidate)
+	compareNewFallbackCounters(output, baseline, candidate)
 	comparePostgres(output, baseline, candidate)
 	return nil
 }

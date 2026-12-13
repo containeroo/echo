@@ -33,6 +33,7 @@ func TestPingBatch(t *testing.T) {
 		assert.ErrorIs(t, result.Errors[3], signal.ErrUnknown)
 		assert.Equal(t, 2, result.Committed)
 		assert.Equal(t, 1, result.Fallback)
+		assert.Equal(t, ingestion.FallbackCounts{ingestion.FallbackTargetUnavailable: 1}, result.FallbackReasons)
 		assertBatchHistory(t, s, ctx, a.ID, 1)
 		assertBatchHistory(t, s, ctx, b.ID, 1)
 		assertBatchHistory(t, s, ctx, c.ID, 0)
@@ -51,6 +52,10 @@ func TestPingBatch(t *testing.T) {
 		}
 		assert.Equal(t, 1, result.Committed)
 		assert.Equal(t, 3, result.Fallback)
+		assert.Equal(t, ingestion.FallbackCounts{
+			ingestion.FallbackDuplicateTarget: 2,
+			ingestion.FallbackExecution:       1,
+		}, result.FallbackReasons)
 		assertBatchHistory(t, s, ctx, a.ID, 2)
 		assertPingHistory(t, s, ctx, b.ID, 1, 1)
 		assertBatchHistory(t, s, ctx, c.ID, 1)
@@ -69,6 +74,7 @@ func TestPingBatch(t *testing.T) {
 		require.NoError(t, err)
 		result := s.processPingBatch(ctx, []ingestion.Ping{{Address: a.ID}, {Address: b.ID}})
 		assert.Zero(t, result.Committed)
+		assert.Equal(t, ingestion.FallbackCounts{ingestion.FallbackRollback: 2}, result.FallbackReasons)
 		for _, err := range result.Errors {
 			require.Error(t, err)
 		}
@@ -185,6 +191,7 @@ WHERE signal_id = $1
 	result := s.processPingBatch(ctx, requests)
 	require.Equal(t, 2, result.Committed)
 	assert.Equal(t, 2, result.Fallback)
+	assert.Equal(t, ingestion.FallbackCounts{ingestion.FallbackExecution: 2}, result.FallbackReasons)
 	for _, err := range result.Errors {
 		require.NoError(t, err)
 	}
@@ -215,7 +222,7 @@ func TestPingBatchConcurrentStart(t *testing.T) {
 	go func() {
 		results <- s.processPingBatch(ctx, []ingestion.Ping{{Address: m.ID}, {Address: other.ID}})
 	}()
-	// The eligibility statement must see a start that commits while signal locking is blocked.
+	// The contended target uses the synchronous path and must see the newly committed start.
 	require.Eventually(t, func() bool {
 		var blocked bool
 		err := s.db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid)))`, pid).Scan(&blocked)
@@ -226,6 +233,7 @@ func TestPingBatchConcurrentStart(t *testing.T) {
 	case result := <-results:
 		assert.Equal(t, 1, result.Committed)
 		assert.Equal(t, 1, result.Fallback)
+		assert.Equal(t, ingestion.FallbackCounts{ingestion.FallbackTargetUnavailable: 1}, result.FallbackReasons)
 		for _, err := range result.Errors {
 			require.NoError(t, err)
 		}
@@ -269,6 +277,7 @@ func TestPingBatchIsolatesRolledBackStatement(t *testing.T) {
 	require.Error(t, result.Errors[0])
 	require.NoError(t, result.Errors[1])
 	assert.Equal(t, 2, result.Fallback)
+	assert.Equal(t, ingestion.FallbackCounts{ingestion.FallbackRollback: 2}, result.FallbackReasons)
 	assertBatchHistory(t, s, ctx, bad.ID, 0)
 	assertBatchHistory(t, s, ctx, good.ID, 1)
 }
@@ -314,4 +323,36 @@ func TestPingBatchAcknowledgesUncontendedSignal(t *testing.T) {
 		t.Fatal("contended ping did not complete after release")
 	}
 	assertBatchHistory(t, s, ctx, locked.ID, 1)
+}
+
+func TestPingBatchLifecycleFallback(t *testing.T) {
+	t.Parallel()
+	s := testStore(t)
+	ctx := scoped(t, "admin", createGroup(t, s, "Batch lifecycle"))
+	missing := createSignal(t, s, ctx, signal.Record{Title: "Missing", ExpectedEvery: time.Hour})
+	healthy := createSignal(t, s, ctx, signal.Record{Title: "Healthy", ExpectedEvery: time.Hour})
+	require.NoError(t, s.Fail(ctx, missing.ID, ""))
+	result := s.processPingBatch(ctx, []ingestion.Ping{{Address: missing.ID}, {Address: healthy.ID}})
+	for _, err := range result.Errors {
+		require.NoError(t, err)
+	}
+	assert.Equal(t, 1, result.Committed)
+	assert.Equal(t, 1, result.Fallback)
+	assert.Equal(t, ingestion.FallbackCounts{ingestion.FallbackLifecycle: 1}, result.FallbackReasons)
+	assertBatchHistory(t, s, ctx, missing.ID, 0)
+	assert.Equal(t, []string{"missing", "restored"}, failureEventKinds(t, s, ctx, missing.ID))
+	assertBatchHistory(t, s, ctx, healthy.ID, 1)
+}
+
+func TestPingBatchAmbiguousFallback(t *testing.T) {
+	t.Parallel()
+	batch := pingBatch{
+		requests: []ingestion.Ping{{Address: "ambiguous"}, {Address: "other"}},
+		result:   ingestion.Result{Errors: make([]error, 2)},
+	}
+	assert.Empty(t, batch.candidates(map[string]*pingState{"ambiguous": nil}))
+	assert.Equal(t, []int{0, 1}, batch.fallback)
+	assert.Equal(t, ingestion.FallbackCounts{ingestion.FallbackAmbiguousAddress: 2}, batch.fallbackReasons)
+	assert.Zero(t, batch.result.Fallback)
+	assert.Zero(t, batch.result.FallbackReasons.Total())
 }

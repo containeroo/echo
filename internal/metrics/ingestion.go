@@ -19,6 +19,8 @@ type ingestionMetrics struct {
 	committed prometheus.Counter
 	// fallback counts pings routed through the synchronous path.
 	fallback prometheus.Counter
+	// fallbackReasons contains prebound counters for the fixed routing reasons.
+	fallbackReasons [ingestion.FallbackReasonCount]prometheus.Counter
 	// failures counts admitted requests that did not complete successfully.
 	failures prometheus.Counter
 	// rejected counts requests refused before admission.
@@ -39,7 +41,14 @@ func (r *Registry) IngestionObserver() ingestion.Observer {
 		failures:  prometheus.NewCounter(prometheus.CounterOpts{Name: "echo_ingestion_failed_pings_total", Help: "Admitted pings that returned a processing error."}),
 		rejected:  prometheus.NewCounter(prometheus.CounterOpts{Name: "echo_ingestion_rejected_pings_total", Help: "Pings refused by the bounded queue."}),
 	}
-	r.registry.MustRegister(m.wait, m.size, m.duration, m.committed, m.fallback, m.failures, m.rejected)
+	reasons := prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "echo_ingestion_fallback_reasons_total",
+		Help: "Admitted pings routed to synchronous processing by initial routing reason.",
+	}, []string{"reason"})
+	for reason := range ingestion.FallbackReasonCount {
+		m.fallbackReasons[reason] = reasons.WithLabelValues(reason.String())
+	}
+	r.registry.MustRegister(m.wait, m.size, m.duration, m.committed, m.fallback, reasons, m.failures, m.rejected)
 	return m
 }
 
@@ -47,11 +56,24 @@ func (r *Registry) IngestionObserver() ingestion.Observer {
 func (m *ingestionMetrics) ObserveQueueWait(wait time.Duration) { m.wait.Observe(wait.Seconds()) }
 
 // ObserveBatch records a completed collection and its individual results.
-func (m *ingestionMetrics) ObserveBatch(size, committed, fallback, failures int, duration time.Duration) {
+func (m *ingestionMetrics) ObserveBatch(size int, result ingestion.Result, duration time.Duration) {
 	m.size.Observe(float64(size))
 	m.duration.Observe(duration.Seconds())
-	m.committed.Add(float64(committed))
-	m.fallback.Add(float64(fallback))
+	m.committed.Add(float64(result.Committed))
+	m.fallback.Add(float64(result.Fallback))
+	if result.Fallback > 0 {
+		for reason, count := range result.FallbackReasons {
+			if count > 0 {
+				m.fallbackReasons[reason].Add(float64(count))
+			}
+		}
+	}
+	failures := 0
+	for _, err := range result.Errors {
+		if err != nil {
+			failures++
+		}
+	}
 	m.failures.Add(float64(failures))
 }
 

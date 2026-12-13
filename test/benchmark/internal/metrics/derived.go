@@ -14,6 +14,20 @@ type Derived struct {
 }
 
 var (
+	// IngestionFallback measures the proportion of collected requests routed to synchronous processing.
+	IngestionFallback = Derived{
+		Label:       "Ingestion fallback (%)",
+		Numerator:   "echo_ingestion_fallback_pings_total",
+		Denominator: "echo_ingestion_batch_size_sum",
+		Scale:       100,
+	}
+	// IngestionBatchDuration measures the average processing time of a collected batch.
+	IngestionBatchDuration = Derived{
+		Label:       "Mean ingestion batch duration (ms)",
+		Numerator:   "echo_ingestion_batch_duration_seconds_sum",
+		Denominator: "echo_ingestion_batch_duration_seconds_count",
+		Scale:       1000,
+	}
 	// PoolAcquisition measures mean database pool acquisition latency.
 	PoolAcquisition = Derived{
 		Label:       "Mean pool acquisition (ms)",

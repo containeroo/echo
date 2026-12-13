@@ -24,3 +24,25 @@ func TestExtendedDiagnosticsComparison(t *testing.T) {
 		t.Fatalf("expected integrated CPU comparison: %s, %v", output.String(), err)
 	}
 }
+
+func TestNewFallbackCounterComparison(t *testing.T) {
+	t.Parallel()
+	baseline := verifiedFixture(100)
+	candidate := baseline
+	key := `echo_ingestion_fallback_reasons_total{reason="target_unavailable"}`
+	candidate.Counters = map[string]float64{key: candidate.ElapsedSeconds * 3}
+	var output bytes.Buffer
+	if err := Compare(&output, baseline, candidate); err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range strings.Split(output.String(), "\n") {
+		if strings.HasPrefix(line, key) {
+			fields := strings.Fields(line)
+			if len(fields) != 5 || fields[2] != "n/a" || fields[3] != "3.000" || fields[4] != "n/a" {
+				t.Fatalf("unexpected reason comparison: %s", line)
+			}
+			return
+		}
+	}
+	t.Fatalf("missing candidate-only reason: %s", output.String())
+}

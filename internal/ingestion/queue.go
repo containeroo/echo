@@ -33,6 +33,8 @@ type Result struct {
 	Committed int
 	// Fallback counts requests sent to the existing synchronous report path.
 	Fallback int
+	// FallbackReasons attributes each synchronous request to its initial routing decision.
+	FallbackReasons FallbackCounts
 }
 
 // Processor persists the requests and returns only after all outcomes are known.
@@ -48,7 +50,7 @@ type Observer interface {
 	// ObserveQueueWait records how long a request waited before processing.
 	ObserveQueueWait(time.Duration)
 	// ObserveBatch records the size, fast-path commits, fallbacks, errors and duration.
-	ObserveBatch(int, int, int, int, time.Duration)
+	ObserveBatch(int, Result, time.Duration)
 	// Reject counts a request refused before admission.
 	Reject()
 }
@@ -241,14 +243,8 @@ func (q *Queue) execute(ctx context.Context, batch []request, pings []Ping) {
 		batch[index].result <- err
 	}
 	result := q.processBatch(ctx, pings, complete)
-	failures := 0
-	for _, err := range result.Errors {
-		if err != nil {
-			failures++
-		}
-	}
 	if q.observer != nil {
-		q.observer.ObserveBatch(len(batch), result.Committed, result.Fallback, failures, time.Since(started))
+		q.observer.ObserveBatch(len(batch), result, time.Since(started))
 	}
 	for i, err := range result.Errors {
 		complete(i, err)

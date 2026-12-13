@@ -49,6 +49,8 @@ type pingBatch struct {
 	result ingestion.Result
 	// fallback identifies requests requiring the original transactional path.
 	fallback []int
+	// fallbackReasons records tentative routing decisions until the shared transaction commits.
+	fallbackReasons ingestion.FallbackCounts
 	// committed is the tentative count of ordinary pings written in the transaction.
 	committed int
 }
@@ -75,7 +77,13 @@ func (s *Store) processPingBatchStreaming(ctx context.Context, requests []ingest
 		if rollbackErr := tx.Rollback(ctx); rollbackErr != nil || ctx.Err() != nil || !errors.As(err, &databaseError) {
 			return failedPingBatch(batch.result, err)
 		}
-		result := ingestion.Result{Errors: make([]error, len(requests)), Fallback: len(requests)}
+		result := ingestion.Result{
+			Errors:   make([]error, len(requests)),
+			Fallback: len(requests),
+			FallbackReasons: ingestion.FallbackCounts{
+				ingestion.FallbackRollback: len(requests),
+			},
+		}
 		for i, ping := range requests {
 			result.Errors[i] = s.ReportExecution(ctx, ping.Address, ping.Token, signal.RunReport{Action: signal.RunSuccess})
 			complete(i, result.Errors[i])
@@ -86,7 +94,8 @@ func (s *Store) processPingBatchStreaming(ctx context.Context, requests []ingest
 		return failedPingBatch(batch.result, err)
 	}
 	batch.result.Committed = batch.committed
-	batch.result.Fallback = len(batch.fallback)
+	batch.result.Fallback = batch.fallbackReasons.Total()
+	batch.result.FallbackReasons = batch.fallbackReasons
 	deferred := make([]bool, len(requests))
 	for _, i := range batch.fallback {
 		deferred[i] = true
@@ -204,12 +213,18 @@ func addBatchAddress(states map[string]*pingState, address string, state *pingSt
 	states[address] = state
 }
 
+// deferPing records one tentative synchronous routing decision for an original request.
+func (b *pingBatch) deferPing(index int, reason ingestion.FallbackReason) {
+	b.fallback = append(b.fallback, index)
+	b.fallbackReasons[reason]++
+}
+
 // candidates authenticates under the row lock and defers duplicate targets and ambiguous addresses.
 func (b *pingBatch) candidates(states map[string]*pingState) []pingCandidate {
 	if !countBatchTargets(states, b.requests) {
 		// An inconsistent address mapping must not bypass authentication. Use the individual path.
 		for i := range b.requests {
-			b.fallback = append(b.fallback, i)
+			b.deferPing(i, ingestion.FallbackAmbiguousAddress)
 		}
 		return nil
 	}
@@ -218,7 +233,7 @@ func (b *pingBatch) candidates(states map[string]*pingState) []pingCandidate {
 		state := states[ping.Address]
 		if state == nil {
 			// A missing snapshot may be a locked signal; the ordinary path resolves it safely.
-			b.fallback = append(b.fallback, i)
+			b.deferPing(i, ingestion.FallbackTargetUnavailable)
 			continue
 		}
 		if !security.Matches(state.digest, ping.Token) {
@@ -226,7 +241,7 @@ func (b *pingBatch) candidates(states map[string]*pingState) []pingCandidate {
 			continue
 		}
 		if state.requests > 1 {
-			b.fallback = append(b.fallback, i)
+			b.deferPing(i, ingestion.FallbackDuplicateTarget)
 			continue
 		}
 		candidates = append(candidates, pingCandidate{index: i, state: state})
@@ -302,8 +317,12 @@ func (b *pingBatch) writeSuccesses(ctx context.Context, tx pgx.Tx, candidates []
 	writes := newPingWrites(len(candidates))
 	for i, candidate := range candidates {
 		now := time.Now().Truncate(time.Microsecond)
-		if !available[i] || !ordinarySuccessEligible(candidate.state.alerting, candidate.state.pauseMode, candidate.state.schedule, candidate.state.due, now) {
-			b.fallback = append(b.fallback, candidate.index)
+		if !available[i] {
+			b.deferPing(candidate.index, ingestion.FallbackExecution)
+			continue
+		}
+		if !ordinarySuccessEligible(candidate.state.alerting, candidate.state.pauseMode, candidate.state.schedule, candidate.state.due, now) {
+			b.deferPing(candidate.index, ingestion.FallbackLifecycle)
 			continue
 		}
 		if err := writes.add(candidate.state.id, candidate.state.schedule, now); err != nil {

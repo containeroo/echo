@@ -32,6 +32,25 @@ Echo owns a private Prometheus registry, including Go runtime and process collec
 | `echo_delivery_outcomes_total`         | Counter   | Committed queued attempts (`status`: `delivered`, `retrying`, `exhausted`)                                                    |
 | `echo_retained_delivery_outcomes`      | Gauge     | Retained terminal delivery records (`status`: `delivered`, `exhausted`, `cancelled`)                                          |
 
+### Ingestion batch diagnostics
+
+When durable ping batching is enabled, ingestion roles expose `echo_ingestion_fallback_pings_total` and `echo_ingestion_fallback_reasons_total{reason}`. The latter attributes each synchronous fallback to exactly one initial routing decision; it is not an error counter. The six bounded reason labels are initialized to zero at startup. No addresses, credentials, signal IDs or error strings appear in labels.
+
+| Reason | Meaning |
+| --- | --- |
+| `target_unavailable` | No locked snapshot was returned: a contended row was skipped, an address did not resolve, or the mapping changed. |
+| `duplicate_target` | Multiple requests in the batch resolved to the same locked signal. |
+| `execution` | The execution eligibility check required the full report path. |
+| `lifecycle` | A pause, outage or overdue deadline required the full lifecycle path. |
+| `ambiguous_address` | An inconsistent address mapping required individual resolution. |
+| `rollback` | A failed batch statement was confirmed rolled back and requests were retried individually. |
+
+A failed or unauthorized synchronous fallback is still counted as a fallback and also as a processing failure. A transaction with an uncertain commit is never retried. The counters are recorded when a batch finishes, including its fallbacks, so scrape-time totals can briefly differ while counters are being updated. A benchmark compares drained measurement boundaries. `target_unavailable` intentionally does not add another lookup to distinguish an unknown address from lock contention; in a fixture with stable known addresses it is a useful contention indicator.
+
+```promql
+sum by (reason) (rate(echo_ingestion_fallback_reasons_total[5m]))
+```
+
 ### Connection pool and scheduler
 
 | Metric                                           | Type      | Meaning                                                                                       |

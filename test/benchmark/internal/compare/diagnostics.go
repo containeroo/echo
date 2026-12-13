@@ -65,6 +65,8 @@ func compareCounters(output io.Writer, baseline, candidate benchreport.Report) {
 // compareDerived prints average latency and contention ratios calculated from matching counters.
 func compareDerived(output io.Writer, baseline, candidate benchreport.Report) {
 	ratios := []metrics.Derived{
+		metrics.IngestionFallback,
+		metrics.IngestionBatchDuration,
 		metrics.SchedulerCycle,
 		metrics.SchedulerDeadline,
 		metrics.PoolAcquisition,
@@ -76,5 +78,24 @@ func compareDerived(output io.Writer, baseline, candidate benchreport.Report) {
 		if ok && exists {
 			compareValue(output, ratio.Label, first, last)
 		}
+	}
+}
+
+// compareNewFallbackCounters displays reason attribution even when one report predates the instrumentation.
+func compareNewFallbackCounters(output io.Writer, baseline, candidate benchreport.Report) {
+	for _, key := range metrics.FallbackReasonCounters {
+		first, before := baseline.Counters[key]
+		last, after := candidate.Counters[key]
+		if before == after {
+			continue
+		}
+		baselineRate, candidateRate := "n/a", "n/a"
+		if before {
+			baselineRate = fmt.Sprintf("%.3f", first/baseline.ElapsedSeconds)
+		}
+		if after {
+			candidateRate = fmt.Sprintf("%.3f", last/candidate.ElapsedSeconds)
+		}
+		_, _ = fmt.Fprintf(output, "%-58s %14s %14s %12s\n", key+" /s", baselineRate, candidateRate, "n/a")
 	}
 }

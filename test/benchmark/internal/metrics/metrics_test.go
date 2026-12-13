@@ -56,3 +56,41 @@ func TestMaintenanceCounterDeltas(t *testing.T) {
 		t.Fatalf("incorrect maintenance delta: %v, %v", deltas, err)
 	}
 }
+
+func TestFallbackReasonCounters(t *testing.T) {
+	t.Parallel()
+	t.Run("older reports without reasons", func(t *testing.T) {
+		t.Parallel()
+		if err := VerifyFallbackReasons(map[string]float64{"echo_ingestion_fallback_pings_total": 3}); err != nil {
+			t.Fatal(err)
+		}
+	})
+	t.Run("complete attribution", func(t *testing.T) {
+		t.Parallel()
+		before, after := make(map[string]float64), make(map[string]float64)
+		for _, key := range FallbackReasonCounters {
+			before[key], after[key] = 10, 10
+		}
+		after[FallbackReasonCounters[0]] += 3
+		after[FallbackReasonCounters[1]] += 2
+		before["echo_ingestion_fallback_pings_total"] = 60
+		after["echo_ingestion_fallback_pings_total"] = 65
+		deltas, err := Deltas(before, after)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := VerifyFallbackReasons(deltas); err != nil {
+			t.Fatal(err)
+		}
+		deltas["echo_ingestion_fallback_pings_total"]++
+		if err := VerifyFallbackReasons(deltas); err == nil {
+			t.Fatal("accepted mismatched fallback counts")
+		}
+	})
+	t.Run("partial attribution", func(t *testing.T) {
+		t.Parallel()
+		if err := VerifyFallbackReasons(map[string]float64{FallbackReasonCounters[0]: 0}); err == nil {
+			t.Fatal("accepted incomplete reason series")
+		}
+	})
+}
