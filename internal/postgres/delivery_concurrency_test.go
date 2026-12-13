@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -456,25 +457,15 @@ func TestSharedReceiverDeliveryOrdering(t *testing.T) {
 
 	other, err := s.ClaimDelivery(ctx)
 	require.NoError(t, err)
-	require.NotNil(t, other)
-	assert.Equal(t, second.ID, other.Event.SignalID)
-	assert.Equal(t, receiver.ID, other.Receiver.ID)
-	result, err := s.CompleteDelivery(ctx, other, nil)
-	require.NoError(t, err)
-	require.True(t, result.Attempted)
+	require.Nil(t, other, "an in-flight receiver is isolated across signals")
 
 	blocked, err := s.ClaimDelivery(ctx)
 	require.NoError(t, err)
 	require.Nil(t, blocked)
-	result, err = s.CompleteDelivery(ctx, claim, errors.New("temporary failure"))
+	result, err := s.CompleteDelivery(ctx, claim, errors.New("temporary failure"))
 	require.NoError(t, err)
 	require.Equal(t, signal.DeliveryRetrying, result.Status)
-	blocked, err = s.ClaimDelivery(ctx)
-	require.NoError(t, err)
-	require.Nil(t, blocked, "a delayed retry must block the same signal's restoration")
-
-	// Another signal can still use this receiver while the first waits for its retry.
-	require.NoError(t, s.Ping(ctx, second.ID, ""))
+	// Another signal can use the receiver while the first waits for its retry.
 	other, err = s.ClaimDelivery(ctx)
 	require.NoError(t, err)
 	require.NotNil(t, other)
@@ -482,6 +473,9 @@ func TestSharedReceiverDeliveryOrdering(t *testing.T) {
 	result, err = s.CompleteDelivery(ctx, other, nil)
 	require.NoError(t, err)
 	require.True(t, result.Attempted)
+	blocked, err = s.ClaimDelivery(ctx)
+	require.NoError(t, err)
+	require.Nil(t, blocked, "a delayed retry must block the same signal's restoration")
 
 	_, err = s.db.Exec(ctx, `UPDATE deliveries SET next_attempt = now() - interval '1 second' WHERE event_id = $1`, claim.EventID)
 	require.NoError(t, err)
@@ -588,4 +582,62 @@ func TestManualRetryWaitsForActiveAssignmentLease(t *testing.T) {
 	result, err = s.CompleteDelivery(ctx, retry, nil)
 	require.NoError(t, err)
 	assert.Equal(t, 2, result.Attempt)
+}
+
+// A slow shared receiver cannot occupy every dispatcher worker, even across replicas.
+func TestReceiverIsolationUnderSaturation(t *testing.T) {
+	t.Parallel()
+	s := testStore(t)
+	ctx, cancel := context.WithTimeout(scoped(t, "admin", createGroup(t, s, "Receiver isolation")), 10*time.Second)
+	defer cancel()
+	slow := createReceiver(t, s, ctx, signal.Receiver{Name: "Slow", Kind: signal.ReceiverWebhook})
+	fast := createReceiver(t, s, ctx, signal.Receiver{Name: "Fast", Kind: signal.ReceiverWebhook})
+	for i := range 6 {
+		record := createSignal(t, s, ctx, signal.Record{Title: fmt.Sprintf("Slow %d", i), ExpectedEvery: time.Hour, Receivers: []string{slow.ID}})
+		require.NoError(t, s.Fail(ctx, record.ID, ""))
+	}
+	record := createSignal(t, s, ctx, signal.Record{Title: "Fast", ExpectedEvery: time.Hour, Receivers: []string{fast.ID}})
+	require.NoError(t, s.Fail(ctx, record.ID, ""))
+
+	slowStarted := make(chan struct{}, 6)
+	fastStarted := make(chan struct{}, 1)
+	release := make(chan struct{})
+	var once sync.Once
+	defer once.Do(func() { close(release) })
+	send := func(ctx context.Context, receiver signal.Receiver, _ signal.Event) error {
+		if receiver.ID == fast.ID {
+			fastStarted <- struct{}{}
+			return nil
+		}
+		slowStarted <- struct{}{}
+		select {
+		case <-release:
+			return nil
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
+	done := make(chan struct{}, 2)
+	for range 2 {
+		go func() { signal.RunDispatcher(ctx, s, s, send, slog.Default(), 2, nil); done <- struct{}{} }()
+	}
+	select {
+	case <-slowStarted:
+	case <-ctx.Done():
+		t.Fatal("slow delivery did not start")
+	}
+	select {
+	case <-fastStarted:
+	case <-ctx.Done():
+		t.Fatal("unrelated receiver was blocked by the saturated receiver")
+	}
+	select {
+	case <-slowStarted:
+		t.Fatal("multiple attempts to the same receiver ran concurrently")
+	default:
+	}
+	cancel()
+	once.Do(func() { close(release) })
+	<-done
+	<-done
 }

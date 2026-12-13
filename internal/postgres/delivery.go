@@ -100,7 +100,8 @@ WHERE `+assignmentDeadline+` <= now()
 ORDER BY d.event_id
 LIMIT 1
 FOR UPDATE OF d SKIP LOCKED
-FOR SHARE OF r, m SKIP LOCKED
+FOR UPDATE OF r SKIP LOCKED
+FOR SHARE OF m SKIP LOCKED
 `).Scan(
 		&claim.EventID,
 		&claim.Recovered,
@@ -169,12 +170,12 @@ NOT EXISTS (
 )
 `
 
-// assignmentDeadline includes active leases for the pair, even when an older event was manually requeued.
+// assignmentDeadline prevents one receiver from occupying multiple workers across replicas.
+// A delayed retry only blocks its own signal/receiver pair via firstForAssignment.
 const assignmentDeadline = `greatest(d.next_attempt, (
     SELECT max(active.lease_expires_at)
     FROM deliveries active
-    JOIN signal_events leased ON leased.id = active.event_id
-    WHERE active.receiver_id = d.receiver_id AND leased.signal_id = e.signal_id
+    WHERE active.receiver_id = d.receiver_id
 ))`
 
 // NextDeliveryDeadline includes lease expiration so abandoned work becomes eligible without polling.
