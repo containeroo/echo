@@ -32,7 +32,7 @@ func TestSignalStorageComparison(t *testing.T) {
 	}}
 	var output bytes.Buffer
 	compareSignalStorage(&output, baseline, candidate)
-	for _, line := range strings.Split(output.String(), "\n") {
+	for line := range strings.SplitSeq(output.String(), "\n") {
 		if strings.HasPrefix(line, "signal storage index growth bytes/ping") {
 			fields := strings.Fields(line)
 			if strings.Join(fields[len(fields)-3:], " ") != "10.000 5.000 -50.0%" {

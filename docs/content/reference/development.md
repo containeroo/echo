@@ -125,6 +125,7 @@ To isolate contention between the scheduler and an in-flight ping, run `go test 
 | `BENCH_DIAGNOSTICS_INTERVAL` | `1s`                   | Backend activity sample interval, 1s–1m                           |
 | `BENCH_RESULTS_DIR`        | `test/benchmark/results` | Directory for local JSON reports                                 |
 | `BENCH_OUTPUT`             | Generated unique name    | JSON report filename (written only after verification succeeds)  |
+| `BENCH_ROUND`              | Empty                    | Optional suite progress label, e.g. `1/6` (current/total, 1–1000000) |
 
 The Go load generator uses the same Tinyflags and AppKit flag setup as Echo. Run `go run ./test/benchmark/cmd/benchmark --help` to inspect its standalone options. The Makefile and `test/benchmark/run.sh` supply the required URLs and seeded IDs automatically. The comparison command is available at `go run ./test/benchmark/cmd/compare --help`. Both commands share the verified report schema, while measurement and comparison are separate packages.
 
@@ -173,6 +174,18 @@ make benchmark-compare BASELINE=baseline.json CANDIDATE=optimized.json
 ```
 
 Each successful run saves a JSON report in `test/benchmark/results/` by default, using a unique filename unless `BENCH_OUTPUT` names one. The comparison target looks for both filenames in the same directory. Set `BENCH_RESULTS_DIR` on benchmark and comparison commands to use another directory. Reports are ignored by Git. A successful run using an existing `BENCH_OUTPUT` replaces that report.
+
+For multi-run suites, pass `BENCH_ROUND` to either benchmark target to print the current round and output filename before setup, at major preparation and measurement stages, and after cleanup. The optional label is display-only; it does not repeat the benchmark, modify JSON reports or affect comparisons. For example, a six-round suite can increment the position in the calling shell:
+
+```sh
+round=0
+for index in btree brin; do
+  for concurrency in 32 64 128; do
+    round=$((round + 1))
+    make benchmark-ping BENCH_ROUND="$round/6" BENCH_EVENT_AGE_INDEX="$index" BENCH_CONCURRENCY="$concurrency" BENCH_OUTPUT="${index}-${concurrency}.json" || break 2
+  done
+done
+```
 
 The JSON report includes the source revision (with a dirty marker), workload, committed counts, measured throughput, millisecond latency buckets, storage/WAL growth, sampled Docker usage and available counter deltas. The comparison rejects different workload settings (excluding the database connection budget), unverified reports and unsupported schema versions. Different or unspecified application pool budgets produce a warning. It does not establish identical hardware, Docker resource limits or PostgreSQL image digests; keep these constant yourself. Compare repeated runs instead of relying on one noisy measurement. A failed benchmark does not overwrite an existing output file; use a new filename or remove the old result before rerunning. Do not compare the new measured-only storage figures directly with older warmup-inclusive figures.
 

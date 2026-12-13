@@ -266,7 +266,7 @@ func TestPingRetentionPreservesSnapshottedNotification(t *testing.T) {
 	t.Parallel()
 	s := testStore(t)
 	ctx := scoped(t, "admin", createGroup(t, s, "Cron retention"))
-	m := createSignal(t, s, ctx, signal.Record{Title: "Backup", Schedule: signal.Schedule{Cron: "0 * * * *", Timezone: "UTC"}})
+	m := createSignal(t, s, ctx, signal.Record{Title: "Backup", Cron: "0 * * * *", Timezone: "UTC"})
 	r := createReceiver(t, s, ctx, signal.Receiver{Name: "Ops", Kind: "webhook"})
 	_, err := s.db.Exec(ctx, `
 INSERT INTO signal_events (signal_id, kind, occurred_at)

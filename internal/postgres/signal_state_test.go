@@ -16,7 +16,7 @@ func TestSignalStateSeparation(t *testing.T) {
 	t.Parallel()
 	s := testStore(t)
 	ctx := scoped(t, "admin", createGroup(t, s, "State separation"))
-	m := signal.Record{Title: "Backup", Schedule: signal.Schedule{ExpectedEvery: time.Hour, GracePeriod: time.Minute}}
+	m := signal.Record{Title: "Backup", ExpectedEvery: time.Hour, GracePeriod: time.Minute}
 	id, err := s.SaveSignal(ctx, m)
 	require.NoError(t, err)
 	m.ID = id
@@ -125,7 +125,7 @@ func TestPingBatchReadsStateAfterLock(t *testing.T) {
 	s := testStore(t)
 	ctx, cancel := context.WithTimeout(scoped(t, "admin", createGroup(t, s, "State visibility")), 20*time.Second)
 	defer cancel()
-	m := createSignal(t, s, ctx, signal.Record{Title: "Backup", Schedule: signal.Schedule{ExpectedEvery: time.Hour}})
+	m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour})
 	require.NoError(t, s.Ping(ctx, m.ID, ""))
 	tx, err := s.db.Begin(ctx)
 	require.NoError(t, err)

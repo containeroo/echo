@@ -27,6 +27,7 @@ ingestion_workers=${BENCH_INGESTION_WORKERS:-4}
 ingestion_queue_size=${BENCH_INGESTION_QUEUE_SIZE:-4096}
 profile_mode=${BENCH_PROFILE:-off}
 profile_duration=${BENCH_PROFILE_DURATION:-20s}
+round=${BENCH_ROUND:-}
 profile_token=""
 profile_url=""
 
@@ -118,6 +119,31 @@ validate_profile() {
   positive_integer BENCH_PROFILE_DURATION "$profile_seconds" 1 "$maximum"
 }
 
+# Validate the optional suite position before allocating fixture resources.
+validate_round() {
+  case "$round" in
+    '') return ;;
+    */*) ;;
+    *) printf 'BENCH_ROUND must have the form current/total (for example 1/6)\n' >&2; exit 2 ;;
+  esac
+  current=${round%/*}
+  total=${round##*/}
+  positive_integer BENCH_ROUND-current "$current" 1 1000000
+  positive_integer BENCH_ROUND-total "$total" 1 1000000
+  if [ "$current" -gt "$total" ]; then
+    printf 'BENCH_ROUND current must not exceed total\n' >&2
+    exit 2
+  fi
+}
+
+# Keep suite progress separate from measurement output and quiet for standalone runs.
+round_progress() {
+  if [ -n "$round" ]; then
+    printf '[Round %s] %s\n' "$round" "$1"
+  fi
+}
+
+validate_round
 validate_config
 validate_profile
 
@@ -168,6 +194,11 @@ cleanup() {
   docker network rm "$name" >/dev/null 2>&1 || true
   docker image rm "$image" >/dev/null 2>&1 || true
   rm -rf "$workdir"
+  if [ "$status" -eq 0 ]; then
+    round_progress "Completed: $output"
+  else
+    round_progress "Failed (exit $status): $output" >&2
+  fi
   exit "$status"
 }
 trap cleanup EXIT
@@ -442,13 +473,17 @@ run_benchmark() {
     --output "$results_dir/$output" "$@"
 }
 
+round_progress "Starting: $output"
 build_images
+round_progress "Starting PostgreSQL and Echo"
 start_postgres
 create_diagnostics_extension
 start_replicas
+round_progress "Preparing benchmark fixture"
 configure_event_age_index
 seed_signals
 seed_history
 seed_outage_signals
 wait_for_leader
+round_progress "Running: $output (warmup $warmup, measurement $duration)"
 run_benchmark
