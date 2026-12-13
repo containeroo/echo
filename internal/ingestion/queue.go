@@ -100,9 +100,12 @@ func New(config Config, process Processor, observer Observer) (*Queue, error) {
 	}
 	var workers sync.WaitGroup
 	for range config.Workers {
-		workers.Go(func() { ; q.run(ctx) })
+		workers.Go(func() { q.run(ctx) })
 	}
-	go func() { workers.Wait(); close(q.done) }()
+	go func() {
+		workers.Wait()
+		close(q.done)
+	}()
 	return q, nil
 }
 
