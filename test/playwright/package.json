@@ -1,0 +1,20 @@
+{
+  "name": "echo-playwright",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "screenshots": "playwright test --project=screenshots",
+    "test:e2e": "playwright test --project=e2e",
+    "test:e2e:ui": "playwright test --project=e2e --ui",
+    "install:browser": "playwright install chromium"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0",
+    "@types/node": "26.6.12",
+    "typescript": "7.0.2"
+  }
+}

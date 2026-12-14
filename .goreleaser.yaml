@@ -4,8 +4,8 @@ version: 2
 before:
   hooks:
     - go mod tidy
-    - npm ci --include=dev
-    - npm run build
+    - npm --prefix web ci --include=dev
+    - npm --prefix web run build
 builds:
   - id: echo
     main: ./cmd/echo

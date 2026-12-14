@@ -3,10 +3,10 @@
 
 # Compile frontend assets on the native build platform.
 FROM --platform=$BUILDPLATFORM node:26 AS frontend
-WORKDIR /workspace
-COPY package.json package-lock.json tsconfig.json ./
+WORKDIR /workspace/web
+COPY web/package.json web/package-lock.json web/tsconfig.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci --include=dev
-COPY web/src/ web/src/
+COPY web/src/ src/
 RUN npm run build
 
 # Build the Echo server binary.

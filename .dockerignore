@@ -2,8 +2,11 @@
 
 .git
 node_modules
+**/node_modules
 web/static/js
 playwright-report
+**/playwright-report
 test-results
+**/test-results
 docs/site
 .envrc

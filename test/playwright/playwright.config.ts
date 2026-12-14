@@ -4,9 +4,10 @@ import { defineConfig, devices } from "@playwright/test";
 const TEST_TIMEOUT_MS = 120_000;
 
 export default defineConfig({
-  testDir: "./test/playwright",
+  testDir: ".",
+  outputDir: "../../test-results",
   timeout: TEST_TIMEOUT_MS,
-  globalSetup: "./test/playwright/global-setup.ts",
+  globalSetup: "./global-setup.ts",
   // Keep CI memory usage bounded while allowing faster local runs.
   workers: process.env.CI ? 2 : 4,
   fullyParallel: true,
