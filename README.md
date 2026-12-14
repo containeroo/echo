@@ -31,7 +31,7 @@ In local PostgreSQL 19 benchmarks, Echo processed approximately **25,300 pings/s
 
 These are individual local measurements with different workloads and settings, not a direct scaling comparison or production capacity guarantee. The highest ingestion and scheduler figures used explicitly tuned settings; see the [benchmark details and commands](docs/content/reference/development.md#example-results).
 
-The default configuration uses 64 pings per batch, a 2ms collection delay, two ingestion workers and up to 256 signals per scheduler transaction. See [Configuration](docs/content/administration/configuration.md) and [Deployment tuning](docs/content/administration/deployment.md#ingestion-tuning) to adjust these settings.
+The default configuration uses 64 pings per batch, a 2ms collection delay, two ingestion workers and up to 256 signals per scheduler transaction. See [Performance](docs/content/reference/performance.md) for benchmark charts and the rationale behind these defaults, and [Deployment tuning](docs/content/administration/deployment.md#ingestion-tuning) to adjust them.
 
 ## Getting started
 

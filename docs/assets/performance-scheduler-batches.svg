@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 294" role="img" aria-labelledby="chart-title chart-desc">
+  <title id="chart-title">Outage processing observed after admission (seconds)</title>
+  <desc id="chart-desc">100,000 overdue signals. Shorter is better. Batch size 256 is highlighted as the balanced default.</desc>
+  <style>
+    text { font-family: system-ui, -apple-system, sans-serif; fill: #253244; font-size: 15px; }
+    .background { fill: #ffffff; }
+    .heading { font-size: 20px; font-weight: 650; }
+    .tick { font-size: 12px; fill: #526175; }
+    .grid { stroke: #cbd5e1; stroke-width: 1; }
+    .bar { fill: #8191a5; }
+    .selected { fill: #027a79; }
+    .value { font-weight: 600; font-variant-numeric: tabular-nums; }
+    @media (prefers-color-scheme: dark) {
+      .background { fill: #111827; }
+      text { fill: #e2e8f0; }
+      .tick { fill: #a9b8ca; }
+      .grid { stroke: #475569; }
+      .bar { fill: #728398; }
+      .selected { fill: #2dd4bf; }
+    }
+  </style>
+  <rect class="background" width="800" height="294" rx="8"/>
+  <text class="heading" x="16" y="29">Outage processing observed after admission (seconds)</text>
+  <line class="grid" x1="228.00" y1="56" x2="228.00" y2="246"/>
+  <text class="tick" x="228.00" y="268" text-anchor="middle">0</text>
+  <line class="grid" x1="349.00" y1="56" x2="349.00" y2="246"/>
+  <text class="tick" x="349.00" y="268" text-anchor="middle">2</text>
+  <line class="grid" x1="470.00" y1="56" x2="470.00" y2="246"/>
+  <text class="tick" x="470.00" y="268" text-anchor="middle">4</text>
+  <line class="grid" x1="591.00" y1="56" x2="591.00" y2="246"/>
+  <text class="tick" x="591.00" y="268" text-anchor="middle">6</text>
+  <line class="grid" x1="712.00" y1="56" x2="712.00" y2="246"/>
+  <text class="tick" x="712.00" y="268" text-anchor="middle">8</text>
+  <text x="16" y="85">Batch size 100</text>
+  <rect class="bar" x="228" y="66" width="446.13" height="27" rx="3"/>
+  <text class="value" x="784" y="85" text-anchor="end">7.374s</text>
+  <text x="16" y="130">Batch size 256</text>
+  <rect class="selected" x="228" y="111" width="334.69" height="27" rx="3"/>
+  <text class="value" x="784" y="130" text-anchor="end">5.532s</text>
+  <text x="16" y="175">Batch size 512</text>
+  <rect class="bar" x="228" y="156" width="306.01" height="27" rx="3"/>
+  <text class="value" x="784" y="175" text-anchor="end">5.058s</text>
+  <text x="16" y="220">Batch size 1024</text>
+  <rect class="bar" x="228" y="201" width="262.51" height="27" rx="3"/>
+  <text class="value" x="784" y="220" text-anchor="end">4.339s</text>
+</svg>

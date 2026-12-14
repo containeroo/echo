@@ -38,6 +38,7 @@ nav:
       - REST API: reference/api.md
       - API reference: reference/api-reference.md
       - Architecture: reference/architecture.md
+      - Performance: reference/performance.md
       - Development: reference/development.md
 
 external_links:
