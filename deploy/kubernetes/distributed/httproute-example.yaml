@@ -1,3 +1,4 @@
+---
 # Edit the Gateway parent, hostname and any application route prefix before applying.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute

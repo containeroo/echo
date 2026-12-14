@@ -25,11 +25,11 @@ Echo succeeds [Heartbeats](https://github.com/containeroo/heartbeats) with durab
 
 ## Capabilities
 
-In a local benchmark, Echo processed approximately **8,300 pings per second** with one million healthy signals and 32 concurrent clients. The three-minute run used PostgreSQL 19 with tuned WAL settings on macOS ARM64. Results depend on hardware, database settings and workload; they are not a production capacity guarantee. See the [benchmark documentation](docs/content/reference/development.md#ping-throughput-benchmark) for details and instructions.
+In separate local benchmarks with optional ping batching, Echo processed about **25,300 pings/sec** with one combined process and **86,500 pings/sec** with four ingestion processes in a split deployment. These 60-second runs used PostgreSQL 19 and different workloads and settings; they are not a direct scaling comparison or a production capacity guarantee. See the [benchmark details and commands](docs/content/reference/development.md#example-results).
 
 ## Getting started
 
-Run the published Docker image with an existing PostgreSQL database. For a complete stack including PostgreSQL, see the [Docker Compose example](deploy/docker-compose.yaml). For Kubernetes, see [deployment manifests](deploy/kubernetes/).
+Run the published Docker image with an existing PostgreSQL database. For a complete stack including PostgreSQL, see the [Docker Compose example](deploy/docker-compose.yaml). For Kubernetes, see the [combined](deploy/kubernetes/combined/) and [distributed](deploy/kubernetes/distributed/) deployment examples.
 
 Echo requires a reachable PostgreSQL database. Replace the example connection URL with your database credentials and hostname (not `localhost` inside the container). Generate the setup token and encryption key once, then keep them securely for subsequent starts.
 

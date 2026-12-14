@@ -1,3 +1,4 @@
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -136,6 +137,7 @@ metadata:
   name: echo-scheduler
   namespace: echo
 spec:
+  # One scheduler is active; the other is a standby.
   replicas: 2
   selector:
     matchLabels:
@@ -264,7 +266,8 @@ metadata:
   name: echo-maintenance
   namespace: echo
 spec:
-  replicas: 1
+  # Multiple replicas provide failover; the database lock permits one active pass.
+  replicas: 2
   selector:
     matchLabels:
       app.kubernetes.io/name: echo

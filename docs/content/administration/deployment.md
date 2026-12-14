@@ -19,7 +19,7 @@ Exactly one scheduler holds the scheduler advisory lock; additional scheduler re
 
 Every process applies migrations under the existing migration lock at startup. A migration lock does not make mixed application versions compatible: follow the upgrade notes and stop old replicas when required. Declarative configuration is applied and reloaded by server-role processes only; give all such processes the same configuration and template catalogs. An ingestion-only or worker-only process does not apply a configured resource directory. All roles must use consistent database, retention, notification, and encryption settings where relevant.
 
-The existing Kubernetes Deployment runs all roles and supports identical replicas. The [distributed example](https://github.com/containeroo/echo/tree/main/deploy/kubernetes/distributed) provides separate Deployments and application Services. Create the `echo` namespace and shared Secret first, set the same public URL on all Deployments, pin an image version, then apply the example with `kubectl apply -k deploy/kubernetes/distributed`. It is an alternative to the all-in-one Deployment; remove or scale down that Deployment when switching to distributed roles. The separately supplied `httproute-example.yaml` is not included in the kustomization: edit its Gateway parent, hostname and route prefix before applying it.
+The [combined example](https://github.com/containeroo/echo/tree/main/deploy/kubernetes/combined) runs all roles in each replica. The [distributed example](https://github.com/containeroo/echo/tree/main/deploy/kubernetes/distributed) provides separate Deployments and application Services. Create the `echo` namespace and shared Secret first, set the same public URL on all Deployments, pin an image version, then apply the example with `kubectl apply -k deploy/kubernetes/distributed`. It is an alternative to the all-in-one Deployment; remove or scale down that Deployment when switching to distributed roles. The distributed example starts two replicas of each role: both server, ingestion, and dispatcher replicas can work concurrently; one scheduler is active and the other stands by, while maintenance replicas coordinate through a database lock. These are availability examples, not a throughput guarantee. The separately supplied `httproute-example.yaml` is not included in the kustomization: edit its Gateway parent, hostname and route prefix before applying it.
 
 Worker-only Deployments need no application Service; configure your Prometheus discovery to scrape the management port on selected pods. Configure network policy to permit PostgreSQL access from every role and outbound receiver connections from dispatchers. Adjust resource requests, termination grace periods, disruption budgets and scaling policies for each workload. The example's `ECHO__DATABASE_MAX_CONNS=4` is a per-process pool limit, not a cluster-wide limit; include dedicated scheduler and dispatcher listener connections when sizing PostgreSQL. Increasing replicas cannot increase PostgreSQL capacity. If using an HPA, bound its replica count to fit the database connection budget and use observed queue delay and saturation alongside CPU.
 
@@ -99,7 +99,7 @@ docker compose -f docker-compose.yaml up -d
 
 ## Kubernetes
 
-The repository includes [deployment examples](https://github.com/containeroo/echo/tree/main/deploy/kubernetes) for a Deployment, Service, Secret and PrometheusRule. Adapt them to your namespace, database, ingress and network policy. The examples do not provision PostgreSQL or ingress.
+The repository includes [combined](https://github.com/containeroo/echo/tree/main/deploy/kubernetes/combined) and [distributed](https://github.com/containeroo/echo/tree/main/deploy/kubernetes/distributed) examples, plus a shared Secret template and optional PrometheusRule in the parent directory. Adapt them to your namespace, database, ingress and network policy. The examples do not provision PostgreSQL or ingress. The Secret and PrometheusRule are not included in either kustomization; configure and apply them separately.
 
 Provide these values in a Kubernetes Secret named `echo` (replace all example values):
 
@@ -115,6 +115,8 @@ stringData:
   ECHO__RECEIVER_ENCRYPTION_KEY: CHANGE_ME
   ECHO__SETUP_TOKEN: CHANGE_ME
 ```
+
+After creating the namespace and Secret, apply the combined example with `kubectl apply -k deploy/kubernetes/combined`. Apply the distributed example instead with `kubectl apply -k deploy/kubernetes/distributed`; do not run both layouts against the same deployment without planning the transition.
 
 Generate the receiver encryption key once with `openssl rand -base64 24` (exactly 32 ASCII bytes) and the setup token separately with `openssl rand -hex 32` (64 hexadecimal characters; minimum 32 bytes until setup is complete). Store the generated 32-character encryption key literally and reuse it across restarts and replicas. See [Receiver encryption key](configuration.md#receiver-encryption-key) for the required format and backup considerations. Do not commit real credentials. Configure database TLS as required by your PostgreSQL deployment.
 

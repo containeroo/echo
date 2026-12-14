@@ -1,3 +1,4 @@
+---
 # Optional: install metrics-server and size PostgreSQL for maxReplicas before applying.
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
