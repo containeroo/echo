@@ -3,7 +3,7 @@ package protocol
 import (
 	"errors"
 
-	"github.com/containeroo/echo/internal/ascii"
+	"github.com/containeroo/echo/pkg/ascii"
 )
 
 const (

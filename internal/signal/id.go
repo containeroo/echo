@@ -1,6 +1,6 @@
 package signal
 
-import "github.com/containeroo/echo/internal/ascii"
+import "github.com/containeroo/echo/pkg/ascii"
 
 // IsCanonicalID reports whether id uses the canonical lowercase UUID form of a signal ID.
 // It checks syntax only; it does not check whether the signal exists.

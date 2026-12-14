@@ -10,7 +10,7 @@ import (
 	"strings"
 
 	"github.com/containeroo/echo/icons"
-	"github.com/containeroo/echo/internal/ascii"
+	"github.com/containeroo/echo/pkg/ascii"
 )
 
 // Custom identifies a receiver-owned uploaded image rather than a catalog entry.

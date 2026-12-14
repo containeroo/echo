@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/containeroo/echo/internal/ascii"
+	"github.com/containeroo/echo/pkg/ascii"
 	"github.com/containeroo/echo/internal/secret"
 )
 

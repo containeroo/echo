@@ -4,7 +4,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/containeroo/echo/internal/ascii"
+	"github.com/containeroo/echo/pkg/ascii"
 )
 
 // MaxSlugLength keeps slugs short and disjoint from 36-character UUIDs.
