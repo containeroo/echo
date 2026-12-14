@@ -311,7 +311,7 @@ func (c Config) validateClient() error {
 		return nil
 	}
 	if w.ClientNetwork == "" || w.ClientImage == "" || w.ClientContainer == "" || c.Database.Container == "" {
-		return errors.New("Docker client requires a fixture network, image, container and PostgreSQL container")
+		return errors.New("docker client requires a fixture network, image, container and PostgreSQL container")
 	}
 	return nil
 }

@@ -96,6 +96,15 @@ func TestIndexedDeadlineSelection(t *testing.T) {
 	warning := createSignal(t, s, ctx, signal.Record{Title: "Warning only", ExpectedEvery: time.Hour, RuntimeWarning: time.Minute})
 	reportRun(t, s, ctx, warning.ID, "", "start", runA)
 	createSignal(t, s, ctx, signal.Record{Title: "Waiting", ExpectedEvery: time.Hour})
+	ordinary := createSignal(t, s, ctx, signal.Record{Title: "Ordinary overdue", ExpectedEvery: time.Hour})
+	healthy := createSignal(t, s, ctx, signal.Record{Title: "Healthy stale check", ExpectedEvery: time.Hour})
+	require.NoError(t, s.Ping(ctx, healthy.ID, ""))
+	timed := createSignal(t, s, ctx, signal.Record{
+		Title:            "Timed pause",
+		ExpectedEvery:    time.Hour,
+		StartImmediately: true,
+	})
+	require.NoError(t, s.PauseSignal(ctx, timed.ID, signal.PauseRequest{Mode: signal.PauseTimed, Duration: time.Hour}))
 
 	now := time.Now().Truncate(time.Microsecond)
 	_, err := s.db.Exec(ctx, `UPDATE signal_state SET schedule_anchor = $2 WHERE id = $1`, m.ID, now.Add(-2*time.Hour))
@@ -106,6 +115,17 @@ func TestIndexedDeadlineSelection(t *testing.T) {
 	require.NoError(t, err)
 	_, err = s.db.Exec(ctx, `UPDATE signal_runs SET started_at = $2, warning_deadline = $3 WHERE signal_id = $1`, warning.ID, now.Add(-2*time.Minute), now.Add(-time.Minute))
 	require.NoError(t, err)
+	_, err = s.db.Exec(ctx, `UPDATE signal_state SET last_ping = $2 WHERE id = $1`, ordinary.ID, now.Add(-2*time.Hour))
+	require.NoError(t, err)
+	_, err = s.db.Exec(ctx, `UPDATE signal_state SET next_check_at = $2 WHERE id = $1`, healthy.ID, now.Add(-time.Minute))
+	require.NoError(t, err)
+
+	until := now.Add(-time.Minute)
+	start := until.Add(-time.Hour)
+	_, err = s.db.Exec(ctx, `UPDATE signal_state SET paused_at = $2, pause_until = $3 WHERE id = $1`, timed.ID, start, until)
+	require.NoError(t, err)
+	_, err = s.db.Exec(ctx, `UPDATE signal_pauses SET started_at = $2 WHERE signal_id = $1`, timed.ID, start)
+	require.NoError(t, err)
 
 	// The earlier paused runtime is excluded; multiple overdue entries for one signal are deduplicated.
 	next, err := s.NextSignalDeadline(ctx)
@@ -113,7 +133,7 @@ func TestIndexedDeadlineSelection(t *testing.T) {
 	assert.True(t, next.Equal(now.Add(-90*time.Minute)))
 	processed, err := s.MarkMissing(ctx)
 	require.NoError(t, err)
-	assert.Equal(t, 2, processed)
+	assert.Equal(t, 5, processed)
 	state, err := s.Signal(ctx, m.ID)
 	require.NoError(t, err)
 	assert.Equal(t, signal.Missing, state.Status)
@@ -125,6 +145,17 @@ func TestIndexedDeadlineSelection(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, signal.Active, state.Status)
 	assert.EqualValues(t, 1, state.SlowCount)
+	assert.Equal(t, []string{"missing"}, failureEventKinds(t, s, ctx, ordinary.ID))
+	assert.Equal(t, []string{"ping"}, failureEventKinds(t, s, ctx, healthy.ID))
+	check, exact := readScheduleCheck(t, s, ctx, healthy.ID)
+	require.NotNil(t, check)
+	require.NotNil(t, exact)
+	assert.True(t, check.Equal(*exact))
+	state, err = s.Signal(ctx, timed.ID)
+	require.NoError(t, err)
+	assert.Equal(t, signal.Active, state.Status)
+	require.NotNil(t, state.NextExpected)
+	assert.True(t, state.NextExpected.Equal(until.Add(time.Hour)))
 	processed, err = s.MarkMissing(ctx)
 	require.NoError(t, err)
 	assert.Zero(t, processed)

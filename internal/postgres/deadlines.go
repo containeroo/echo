@@ -107,14 +107,12 @@ func processDeadlineBatch(ctx context.Context, tx pgx.Tx, cutoff time.Time) (int
 	}
 
 	// A report may have postponed a candidate while we waited for its lock.
-	for _, id := range ids {
-		state, err := readReportState(ctx, tx, id)
-		if err != nil {
-			return 0, err
-		}
-		if err := processDeadlines(ctx, tx, &state, time.Now().Truncate(time.Microsecond)); err != nil {
-			return 0, err
-		}
+	ordinary, err := processOrdinaryDeadlines(ctx, tx, ids)
+	if err != nil {
+		return 0, err
+	}
+	if err := processComplexDeadlines(ctx, tx, ids, ordinary); err != nil {
+		return 0, err
 	}
 
 	// Only refresh checks consumed by this batch. New deadlines remain eligible
@@ -123,6 +121,23 @@ func processDeadlineBatch(ctx context.Context, tx pgx.Tx, cutoff time.Time) (int
 		return 0, err
 	}
 	return len(ids), nil
+}
+
+// processComplexDeadlines retains execution and pause precedence for non-ordinary candidates.
+func processComplexDeadlines(ctx context.Context, tx pgx.Tx, ids []string, ordinary map[string]struct{}) error {
+	for _, id := range ids {
+		if _, handled := ordinary[id]; handled {
+			continue
+		}
+		state, err := readReportState(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if err := processDeadlines(ctx, tx, &state, time.Now().Truncate(time.Microsecond)); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // NextSignalDeadline returns the earliest pending schedule check or execution/pause deadline.

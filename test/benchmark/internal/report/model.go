@@ -209,6 +209,11 @@ type OutageResult struct {
 	PeakLagSeconds float64 `json:"peak_lag_seconds"`
 }
 
+// ProcessingSeconds returns the observed interval after admission returns, including polling overhead.
+func (r OutageResult) ProcessingSeconds() float64 {
+	return r.CompletionSeconds - r.AdmissionSeconds
+}
+
 // verified rejects missing or inconsistent outage measurements.
 func (r *OutageResult) verified(expected int) bool {
 	return r != nil && r.Signals == expected && r.AdmissionSeconds > 0 &&

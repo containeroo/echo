@@ -85,6 +85,9 @@ func TestOutageReport(t *testing.T) {
 	if !strings.Contains(output.String(), "Outage completion observed (s)") || !strings.Contains(output.String(), "-40.0%") {
 		t.Fatal(output.String())
 	}
+	if !strings.Contains(output.String(), "Outage processing observed (s)") || !strings.Contains(output.String(), "-50.0%") {
+		t.Fatal(output.String())
+	}
 	candidate.Workload.OutageSignals++
 	if err := Compare(&output, read, candidate); err == nil {
 		t.Fatal("expected workload mismatch")

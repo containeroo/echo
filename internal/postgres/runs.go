@@ -328,15 +328,17 @@ func recordScheduleBreach(ctx context.Context, tx pgx.Tx, state *reportState, no
 	}
 	at := state.due.Add(state.schedule.GracePeriod)
 	if _, err := tx.Exec(ctx, `
-UPDATE signal_state SET alerting = true, missing_since = $2, last_failure_at = $2, failure_reason = 'Ping deadline exceeded' WHERE id = $1
-`, state.id, at); err != nil {
+UPDATE signal_state
+SET alerting = true, missing_since = $2, last_failure_at = $2, failure_reason = $3
+WHERE id = $1
+`, state.id, at, scheduleBreachReason); err != nil {
 		return err
 	}
 	state.alerting, state.missingSince, state.lastFailure = true, &at, &at
 	return recordEvent(ctx, tx, signal.Event{
 		SignalID: state.id,
 		Kind:     signal.EventMissing,
-		Reason:   "Ping deadline exceeded",
+		Reason:   scheduleBreachReason,
 		At:       at,
 	})
 }

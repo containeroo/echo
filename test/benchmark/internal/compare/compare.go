@@ -81,6 +81,7 @@ func compareStorage(output io.Writer, baseline, candidate benchreport.Report) {
 func compareOutage(output io.Writer, baseline, candidate benchreport.Report) {
 	if baseline.Outage != nil && candidate.Outage != nil {
 		compareValue(output, "Outage admission (s)", baseline.Outage.AdmissionSeconds, candidate.Outage.AdmissionSeconds)
+		compareValue(output, "Outage processing observed (s)", baseline.Outage.ProcessingSeconds(), candidate.Outage.ProcessingSeconds())
 		compareValue(
 			output,
 			"Outage completion observed (s)",

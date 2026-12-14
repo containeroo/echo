@@ -35,7 +35,7 @@ func TestNewFallbackCounterComparison(t *testing.T) {
 	if err := Compare(&output, baseline, candidate); err != nil {
 		t.Fatal(err)
 	}
-	for _, line := range strings.Split(output.String(), "\n") {
+	for line := range strings.SplitSeq(output.String(), "\n") {
 		if strings.HasPrefix(line, key) {
 			fields := strings.Fields(line)
 			if len(fields) != 5 || fields[2] != "n/a" || fields[3] != "3.000" || fields[4] != "n/a" {

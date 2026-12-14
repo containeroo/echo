@@ -23,8 +23,7 @@ func transportError(err error) string {
 	if errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &networkError) && networkError.Timeout()) {
 		return "timeout"
 	}
-	var dnsError *net.DNSError
-	if errors.As(err, &dnsError) {
+	if _, ok := errors.AsType[*net.DNSError](err); ok {
 		return "DNS error"
 	}
 	return "other transport error"

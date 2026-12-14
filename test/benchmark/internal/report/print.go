@@ -15,9 +15,10 @@ func (r Report) PrintDiagnostics(output io.Writer) {
 		_, _ = fmt.Fprintf(
 			output,
 			"Outage: %d signals committed missing | admission %.3fs | "+
-				"completion observed %.3fs after admission started | max sampled outstanding lag %.3fs\n",
+				"processing observed %.3fs after admission | completion observed %.3fs after admission started | max sampled outstanding lag %.3fs\n",
 			r.Outage.Signals,
 			r.Outage.AdmissionSeconds,
+			r.Outage.ProcessingSeconds(),
 			r.Outage.CompletionSeconds,
 			r.Outage.PeakLagSeconds,
 		)

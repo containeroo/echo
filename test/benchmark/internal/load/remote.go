@@ -31,7 +31,7 @@ func OpenDockerSession(ctx context.Context, network, image, container string, ur
 	command.Stderr = os.Stderr
 	session, err := startRemote(command, urls, concurrency)
 	if err != nil {
-		return nil, fmt.Errorf("Docker load client: %w", err)
+		return nil, fmt.Errorf("docker load client: %w", err)
 	}
 	return session, nil
 }
@@ -91,8 +91,8 @@ func (s *remoteSession) Measure(ctx context.Context, duration time.Duration, see
 	if len(response.Replicas) != s.replicas || response.Elapsed <= 0 {
 		return Result{}, errors.New("invalid load phase result")
 	}
-	response.Result.failures = response.Failures
-	response.Result.histogram = response.Histogram
+	response.failures = response.Failures
+	response.histogram = response.Histogram
 	return response.Result, nil
 }
 
