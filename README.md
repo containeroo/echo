@@ -76,4 +76,4 @@ For configuration, authentication, production deployments and API usage, see the
 
 ## License
 
-[Apache License 2.0](LICENSE).
+Echo is source-available under the [PolyForm Shield License 1.0.0](LICENSE). You may self-host and use Echo internally, including for commercial purposes. The license restricts providing competing products or services, including those offered free of charge.
