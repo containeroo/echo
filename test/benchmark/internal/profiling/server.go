@@ -18,11 +18,14 @@ func Start(address string, mode Mode, token string) (*http.Server, error) {
 	if !mode.Valid() || len(token) < 32 {
 		return nil, errors.New("profiling requires a supported mode and a token of at least 32 bytes")
 	}
+
 	listener, err := net.Listen("tcp", address)
 	if err != nil {
 		return nil, err
 	}
+
 	enableSampling(mode)
+
 	server := &http.Server{
 		Addr:              listener.Addr().String(),
 		Handler:           handler(mode, token),
@@ -31,11 +34,13 @@ func Start(address string, mode Mode, token string) (*http.Server, error) {
 		IdleTimeout:       5 * time.Second,
 		MaxHeaderBytes:    8192,
 	}
+
 	go func() {
 		if err := server.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			slog.Error("benchmark profiling listener failed", "error", err)
 		}
 	}()
+
 	return server, nil
 }
 

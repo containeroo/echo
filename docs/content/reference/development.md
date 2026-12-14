@@ -742,7 +742,7 @@ With `BENCH_DIAGNOSTICS=true`, the existing activity sampler also records `exten
 
 ### Go runtime profiling
 
-Use `BENCH_PROFILE=cpu` or `BENCH_PROFILE=allocs` to find application CPU and allocation hotspots. Profiling is disabled by default (`BENCH_PROFILE=off`). The runner builds a separate benchmark-only executable from `cmd/echo-profile` when requested; the normal Echo executable and release images have no profiling listener. The fixture publishes a dedicated authenticated port on host loopback only, uses a random per-run bearer token, and profiles the first ingestion replica. The public application and management listeners are unchanged. Profiles can contain internal implementation details and should be kept private.
+Use `BENCH_PROFILE=cpu` or `BENCH_PROFILE=allocs` to find application CPU and allocation hotspots. Profiling is disabled by default (`BENCH_PROFILE=off`). The runner uses `test/profile/Dockerfile` to build the benchmark-only executable from `test/profile/cmd` when requested. Unprofiled runs use the production Dockerfile; the normal Echo executable and release images have no profiling listener. The fixture publishes a dedicated authenticated port on host loopback only, uses a random per-run bearer token, and profiles the first ingestion replica. The public application and management listeners are unchanged. Profiles can contain internal implementation details and should be kept private.
 
 | Mode     | Capture                                                                                              |
 | -------- | ---------------------------------------------------------------------------------------------------- |

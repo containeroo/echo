@@ -9,9 +9,9 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/containeroo/echo/internal/profiling"
 	"github.com/containeroo/echo/test/benchmark/internal/config"
 	"github.com/containeroo/echo/test/benchmark/internal/report"
+	"github.com/containeroo/echo/test/profile/protocol"
 )
 
 // Result transfers the capture metadata or error to the benchmark coordinator.
@@ -34,16 +34,16 @@ func Start(ctx context.Context, settings config.Profiling, output string) <-chan
 
 // capture exports a bounded binary response using a direct, non-redirecting local HTTP client.
 func capture(ctx context.Context, settings config.Profiling, output string) (*report.Profile, error) {
-	mode := profiling.Mode(settings.Mode)
-	delay := profiling.StartDelay
-	if mode == profiling.Heap {
+	mode := protocol.Mode(settings.Mode)
+	delay := protocol.StartDelay
+	if mode == protocol.Heap {
 		delay += settings.Duration
 	}
 	if err := wait(ctx, delay); err != nil {
 		return nil, err
 	}
 	address := settings.URL + "/profile"
-	if mode != profiling.Heap {
+	if mode != protocol.Heap {
 		address += "?seconds=" + strconv.FormatInt(int64(settings.Duration/time.Second), 10)
 	}
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)

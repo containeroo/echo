@@ -58,7 +58,7 @@ build_images() {
   if [ "$profile_mode" = off ]; then
     docker build --tag "$image" .
   else
-    docker build --tag "$image" --build-arg ECHO_COMMAND=echo-profile .
+    docker build --file test/profile/Dockerfile --tag "$image" .
     profile_token=$(openssl rand -hex 32)
   fi
   if [ "$client_location" = docker ]; then
@@ -142,8 +142,8 @@ start_replicas() {
     if [ -n "$memory" ]; then set -- "$@" --memory "$memory"; fi
     if [ "$profile_mode" != off ] && [ "$replica" -eq 1 ]; then
       set -- "$@" --publish 127.0.0.1::6060 \
-        --env "ECHO_BENCHMARK_PROFILE_MODE=$profile_mode" \
-        --env "ECHO_BENCHMARK_PROFILE_TOKEN=$profile_token"
+        --env "ECHO_PROFILE__MODE=$profile_mode" \
+        --env "ECHO_PROFILE__TOKEN=$profile_token"
     fi
     docker run --detach --name "$app" --network "$name" "$@" \
       --publish 127.0.0.1::8080 --publish 127.0.0.1::8081 \

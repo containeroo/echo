@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/containeroo/echo/internal/profiling"
 	"github.com/containeroo/echo/test/benchmark/internal/config"
+	"github.com/containeroo/echo/test/profile/protocol"
 )
 
 func TestSaveCapture(t *testing.T) {
@@ -23,11 +23,11 @@ func TestSaveCapture(t *testing.T) {
 		t.Parallel()
 		output := filepath.Join(t.TempDir(), "report.json")
 		data := compressedFixture(t)
-		first, size, err := save(context.Background(), output, profiling.CPU, bytes.NewReader(data))
+		first, size, err := save(context.Background(), output, protocol.CPU, bytes.NewReader(data))
 		if err != nil || size != int64(len(data)) {
 			t.Fatalf("save: %s %d %v", first, size, err)
 		}
-		second, _, err := save(context.Background(), output, profiling.CPU, bytes.NewReader(data))
+		second, _, err := save(context.Background(), output, protocol.CPU, bytes.NewReader(data))
 		if err != nil || first == second || !strings.HasSuffix(second, ".pprof") {
 			t.Fatalf("expected unique profile: %s %v", second, err)
 		}
@@ -45,7 +45,7 @@ func TestSaveCapture(t *testing.T) {
 		output := filepath.Join(dir, "report.json")
 		data := compressedFixture(t)
 		for _, body := range [][]byte{nil, []byte("profiling error"), data[:len(data)-4]} {
-			if _, _, err := save(context.Background(), output, profiling.CPU, bytes.NewReader(body)); err == nil {
+			if _, _, err := save(context.Background(), output, protocol.CPU, bytes.NewReader(body)); err == nil {
 				t.Fatal("invalid capture accepted")
 			}
 		}
@@ -57,7 +57,7 @@ func TestSaveCapture(t *testing.T) {
 	t.Run("trace uses its own extension", func(t *testing.T) {
 		t.Parallel()
 		output := filepath.Join(t.TempDir(), "report.json")
-		name, _, err := save(context.Background(), output, profiling.Trace, strings.NewReader("go 1.23 trace\x00\x00\x00sample"))
+		name, _, err := save(context.Background(), output, protocol.Trace, strings.NewReader("go 1.23 trace\x00\x00\x00sample"))
 		if err != nil || !strings.HasSuffix(name, ".trace") {
 			t.Fatalf("unexpected trace: %s %v", name, err)
 		}

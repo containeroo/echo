@@ -60,7 +60,7 @@ GOLANGCI_LINT := bin/golangci-lint
 
 BINARY ?= echo
 COMMAND ?= ./cmd/echo
-GO_PACKAGES := ./cmd/... ./internal/... ./pkg/... ./docs/... ./icons/... ./templates/... ./web/... ./test/benchmark/... ./test/integration/...
+GO_PACKAGES := ./cmd/... ./internal/... ./pkg/... ./docs/... ./icons/... ./templates/... ./web/... ./test/benchmark/... ./test/profile/... ./test/integration/...
 BUILD_VERSION ?= dev
 LDFLAGS ?= -s -w -X main.Version=$(BUILD_VERSION)
 RUN_ARGS ?= "--config-directory=./deploy/configuration/"

@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/containeroo/echo/internal/profiling"
+	"github.com/containeroo/echo/test/profile/protocol"
 )
 
 // Profiling configures one capture from the first ingestion replica of the isolated fixture.
@@ -30,12 +30,12 @@ func (p Profiling) Validate(window time.Duration, output string) error {
 		return nil
 	}
 
-	mode := profiling.Mode(p.Mode)
+	mode := protocol.Mode(p.Mode)
 	if !mode.Valid() || !mode.ValidDuration(p.Duration) {
 		return errors.New("profiling requires a supported mode and a whole-second duration between 1s and 60s (trace at most 10s)")
 	}
 
-	if p.Duration+profiling.StartDelay+profiling.EndMargin > window {
+	if p.Duration+protocol.StartDelay+protocol.EndMargin > window {
 		return errors.New("measurement must be at least two seconds longer than the profiling duration")
 	}
 

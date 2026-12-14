@@ -10,14 +10,14 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/containeroo/echo/internal/profiling"
+	"github.com/containeroo/echo/test/profile/protocol"
 )
 
 // maxCaptureBytes bounds diagnostic downloads, including traces.
 const maxCaptureBytes = 128 * 1024 * 1024
 
 // save creates a private, unique artifact so a failed rerun cannot overwrite an older report's profile.
-func save(ctx context.Context, output string, mode profiling.Mode, body io.Reader) (string, int64, error) {
+func save(ctx context.Context, output string, mode protocol.Mode, body io.Reader) (string, int64, error) {
 	file, err := os.CreateTemp(filepath.Dir(output), filepath.Base(output)+"."+string(mode)+".*"+mode.Extension())
 	if err != nil {
 		return "", 0, err
@@ -35,7 +35,7 @@ func save(ctx context.Context, output string, mode profiling.Mode, body io.Reade
 }
 
 // writeCapture bounds the response, validates its format and closes the file on all paths.
-func writeCapture(file *os.File, mode profiling.Mode, body io.Reader) (int64, error) {
+func writeCapture(file *os.File, mode protocol.Mode, body io.Reader) (int64, error) {
 	size, err := io.Copy(file, io.LimitReader(body, maxCaptureBytes+1))
 	if err == nil {
 		err = validateCapture(file, mode, size)
@@ -44,14 +44,14 @@ func writeCapture(file *os.File, mode profiling.Mode, body io.Reader) (int64, er
 }
 
 // validateCapture rejects incomplete gzip streams, non-binary responses and oversized artifacts.
-func validateCapture(file *os.File, mode profiling.Mode, size int64) error {
+func validateCapture(file *os.File, mode protocol.Mode, size int64) error {
 	if size == 0 || size > maxCaptureBytes {
 		return errors.New("empty or oversized profile")
 	}
 	if _, err := file.Seek(0, io.SeekStart); err != nil {
 		return err
 	}
-	if mode == profiling.Trace {
+	if mode == protocol.Trace {
 		var header [16]byte
 		if _, err := io.ReadFull(file, header[:]); err != nil {
 			return err

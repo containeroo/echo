@@ -1,4 +1,3 @@
-
 # syntax=docker/dockerfile:1.29
 
 # Compile frontend assets on the native build platform.
@@ -27,12 +26,10 @@ RUN --mount=type=cache,target=/go/pkg/mod \
 ARG TARGETOS
 ARG TARGETARCH
 ARG VERSION=dev
-ARG ECHO_COMMAND=echo
 ARG LDFLAGS="-s -w -X main.Version=${VERSION}"
 
 # Copy the Go source and templates.
 COPY cmd/echo/ cmd/echo/
-COPY cmd/echo-profile/ cmd/echo-profile/
 COPY internal/ internal/
 COPY pkg/ pkg/
 COPY docs/openapi.go docs/openapi.yaml docs/
@@ -57,7 +54,7 @@ RUN --mount=type=cache,target=/go/pkg/mod \
   go build \
   -ldflags="$LDFLAGS" \
   -o /outfs/echo \
-  "./cmd/${ECHO_COMMAND}"
+  ./cmd/echo
 
 # Use distroless as a minimal base image for the Echo server binary.
 # Refer to https://github.com/GoogleContainerTools/distroless for more details.

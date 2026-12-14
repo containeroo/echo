@@ -220,6 +220,8 @@ contains "$test_dir/trace" 'docker build --file test/benchmark/Dockerfile.client
 [ "$(grep -c 'ECHO__ROLES=server ' "$test_dir/trace")" -eq 1 ] || fail 'expected one throughput server'
 [ "$(grep -c 'ECHO__ROLES=scheduler,dispatcher,maintenance ' "$test_dir/trace")" -eq 1 ] || fail 'expected one throughput worker'
 excludes "$test_dir/trace" '--profile-mode'
+contains "$test_dir/trace" 'docker build --tag echo-benchmark:'
+excludes "$test_dir/trace" 'test/profile/Dockerfile'
 excludes "$test_dir/trace" 'auto_explain'
 
 # Explicit overrides permit controlled variations of the same high-throughput workload.
@@ -343,7 +345,11 @@ contains "$test_dir/trace" 'CREATE INDEX signal_events_retention_brin'
 contains "$test_dir/trace" 'brin_summarize_new_values'
 contains "$test_dir/trace" 'history_age_days=31'
 contains "$test_dir/trace" 'history_age_days=0'
-contains "$test_dir/trace" 'ECHO_COMMAND=echo-profile'
+contains "$test_dir/trace" 'docker build --file test/profile/Dockerfile --tag echo-benchmark:'
+contains "$test_dir/trace" "ECHO_PROFILE__MODE=cpu"
+contains "$test_dir/trace" "ECHO_PROFILE__TOKEN=mock-benchmark-credential"
+excludes "$test_dir/trace" 'docker build --tag echo-benchmark:'
+excludes "$test_dir/trace" 'ECHO_COMMAND='
 contains "$test_dir/trace" '--profile-mode'
 contains "$test_dir/trace" 'http://127.0.0.1:10060'
 old_line=$(grep -n 'history_age_days=31' "$test_dir/trace" | cut -d: -f1)

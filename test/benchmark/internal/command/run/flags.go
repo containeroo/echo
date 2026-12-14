@@ -6,8 +6,8 @@ import (
 	"github.com/containeroo/tinyflags"
 
 	"github.com/containeroo/echo/internal/ingestion"
-	"github.com/containeroo/echo/internal/profiling"
 	benchconfig "github.com/containeroo/echo/test/benchmark/internal/config"
+	"github.com/containeroo/echo/test/profile/protocol"
 )
 
 // registerWorkloadFlags binds the signal targets, concurrency and phase durations.
@@ -83,7 +83,7 @@ func registerProfilingFlags(tf *tinyflags.FlagSet, config *benchconfig.Profiling
 		Section(sectionProfiling)
 	tf.StringVar(&config.URL, "profile-url", "", "Private loopback profiling listener URL").
 		Section(sectionProfiling)
-	tf.DurationVar(&config.Duration, "profile-duration", profiling.DefaultDuration, "Sampling duration or heap snapshot delay").
+	tf.DurationVar(&config.Duration, "profile-duration", protocol.DefaultDuration, "Sampling duration or heap snapshot delay").
 		Section(sectionProfiling)
 
 	config.Token = os.Getenv("ECHO_BENCHMARK_PROFILE_TOKEN")

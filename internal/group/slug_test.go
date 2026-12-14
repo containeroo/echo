@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/containeroo/echo/internal/ascii"
+	"github.com/containeroo/echo/pkg/ascii"
 	"github.com/stretchr/testify/assert"
 )
 

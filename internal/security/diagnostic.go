@@ -6,7 +6,7 @@ import (
 	"io"
 	"net"
 
-	"github.com/containeroo/echo/internal/ascii"
+	"github.com/containeroo/echo/pkg/ascii"
 )
 
 // ErrorKind classifies operational failures without returning error messages that may contain credentials.
