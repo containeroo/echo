@@ -79,7 +79,7 @@ Use `--template-directories` to load one or more deployment directories:
 
 Each directory has `webhook/` and/or `email/` subdirectories. A preset is a complete directory:
 
-```text
+```text copy=false
 webhook/slack-bot/
   preset.yaml
   title.tmpl

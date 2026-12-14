@@ -6,7 +6,7 @@ Echo requires PostgreSQL. The application and management listeners are independe
 
 By default each Echo process runs every role: `server`, `ingestion`, `scheduler`, `dispatcher` and `maintenance`. Set `--roles` or `ECHO__ROLES` to a comma-separated subset to deploy components separately. For example:
 
-```sh
+```sh copy=false
 ./echo --roles=server
 ./echo --roles=ingestion
 ./echo --roles=scheduler,maintenance
@@ -27,13 +27,13 @@ Worker-only Deployments need no application Service; configure your Prometheus d
 
 Durable ping microbatching is enabled by default. The [configuration reference](configuration.md#durable-ping-microbatching) defines the limits; the examples explicitly use the same balanced defaults.
 
-| Setting | Compose and combined Kubernetes | Distributed role |
-| --- | --- | --- |
-| `ECHO__INGESTION_BATCH_SIZE` | `64` | `64` (ingestion) |
-| `ECHO__INGESTION_BATCH_DELAY` | `2ms` | `2ms` (ingestion) |
-| `ECHO__INGESTION_WORKERS` | `2` | `2` (ingestion) |
-| `ECHO__INGESTION_QUEUE_SIZE` | `4096` | `4096` (ingestion) |
-| `ECHO__SCHEDULER_BATCH_SIZE` | `256` | `256` (scheduler) |
+| Setting                       | Compose and combined Kubernetes | Distributed role   |
+| ----------------------------- | ------------------------------- | ------------------ |
+| `ECHO__INGESTION_BATCH_SIZE`  | `64`                            | `64` (ingestion)   |
+| `ECHO__INGESTION_BATCH_DELAY` | `2ms`                           | `2ms` (ingestion)  |
+| `ECHO__INGESTION_WORKERS`     | `2`                             | `2` (ingestion)    |
+| `ECHO__INGESTION_QUEUE_SIZE`  | `4096`                          | `4096` (ingestion) |
+| `ECHO__SCHEDULER_BATCH_SIZE`  | `256`                           | `256` (scheduler)  |
 
 These are per-process settings, not cluster-wide limits. The Kubernetes examples allow up to one CPU and 512 MiB of memory per ingestion-capable process, with requests of 250m CPU and 256 MiB of memory. The other distributed roles retain their smaller example budgets. Scale resources to observed demand; in particular, the optional CPU-based HPA uses CPU requests as its utilization denominator.
 
@@ -42,7 +42,6 @@ For dedicated high-throughput ingestion, consider the measured `128` / `5ms` / `
 For large outages, a scheduler batch size of `1024` reduced observed completion time further in local tests, but larger transactions may hold more signal locks for longer. Start with `256` and monitor scheduler lag, transaction duration and recovery latency. Set the same value on every scheduler replica. The number of active schedulers remains one.
 
 The Compose example accepts overrides for all five settings through the environment or its `.env` file. Set `ECHO__INGESTION_BATCH_SIZE=0` to disable batching. When running the local Go process with `make run` or `make serve`, the application defaults apply; set environment variables on that process (or pass flags through `RUN_ARGS`) to override them. The Compose service environment is not inherited by the host binary.
-
 
 ## PostgreSQL tuning
 

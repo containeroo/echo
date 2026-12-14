@@ -62,7 +62,7 @@ Webhook signing is optional and disabled by default. Choose **Add signing key** 
 
 For signed webhook deliveries Echo adds `X-Echo-Timestamp` (Unix seconds) and `X-Echo-Signature` (`sha256=` followed by lowercase hexadecimal). The signing key is used as its literal UTF-8 string, not base64-decoded. The HMAC message is the following exact byte sequence, with LF delimiters and no extra trailing newline beyond the actual body:
 
-```text
+```text copy=false
 <timestamp>\n<HTTP method>\n<escaped request path and query>\n<raw HTTP body>
 ```
 

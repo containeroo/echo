@@ -20,7 +20,9 @@ Use `Authorization: Bearer $ECHO_API_TOKEN` on `/api/v1` routes. The configured 
 ```sh
 curl -fsS https://echo.example.com/api/v1/groups \
   -H "Authorization: Bearer $ECHO_API_TOKEN"
+```
 
+```sh
 curl -fsS https://echo.example.com/api/v1/groups/hq/signals \
   -H "Authorization: Bearer $ECHO_API_TOKEN" \
   -H 'Content-Type: application/json' \
@@ -44,7 +46,9 @@ For example, both URLs identify the same group when `hq` has the UUID shown belo
 ```sh
 curl -fsS https://echo.example.com/api/v1/groups/hq/signals \
   -H "Authorization: Bearer $ECHO_API_TOKEN"
+```
 
+```sh
 curl -fsS https://echo.example.com/api/v1/groups/550e8400-e29b-41d4-a716-446655440000/signals \
   -H "Authorization: Bearer $ECHO_API_TOKEN"
 ```

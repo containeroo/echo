@@ -127,13 +127,13 @@ By default, each Echo process runs all roles. A deployment can instead run roles
 
 ### Role concurrency
 
-| Role | Concurrency |
-| --- | --- |
-| Server | Multiple replicas can handle requests; there is no fixed application worker count. |
-| Ingestion | Multiple replicas can accept reports. Batching uses 2 workers per process by default, configurable from 1 to 32; batches collect up to 64 ordinary pings with a 2ms maximum collection delay. Set batch size to zero to disable batching. |
-| Scheduler | One active scheduler per shared database, processing up to 256 distinct signals per transaction by default; other scheduler processes stand by for failover. |
-| Dispatcher | Multiple replicas can deliver notifications. Each has 4 workers by default, configurable from 1 to 32; at most one attempt per receiver is active across replicas. |
-| Maintenance | Multiple processes can run the role, but only one holds the maintenance lock and performs a pass at a time. |
+| Role        | Concurrency                                                                                                                                                                                                                               |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Server      | Multiple replicas can handle requests; there is no fixed application worker count.                                                                                                                                                        |
+| Ingestion   | Multiple replicas can accept reports. Batching uses 2 workers per process by default, configurable from 1 to 32; batches collect up to 64 ordinary pings with a 2ms maximum collection delay. Set batch size to zero to disable batching. |
+| Scheduler   | One active scheduler per shared database, processing up to 256 distinct signals per transaction by default; other scheduler processes stand by for failover.                                                                              |
+| Dispatcher  | Multiple replicas can deliver notifications. Each has 4 workers by default, configurable from 1 to 32; at most one attempt per receiver is active across replicas.                                                                        |
+| Maintenance | Multiple processes can run the role, but only one holds the maintenance lock and performs a pass at a time.                                                                                                                               |
 
 These counts apply per Echo process unless stated otherwise. Replicas also share PostgreSQL capacity, and each process needs its own connection budget.
 

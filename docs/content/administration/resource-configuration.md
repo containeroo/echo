@@ -6,7 +6,7 @@ Set `--config-directory` (`ECHO__CONFIG_DIRECTORY`) to a dedicated read-only dir
 
 See [deploy/configuration](https://github.com/containeroo/echo/tree/main/deploy/configuration) for a working resource layout. File locations do not determine resource identity or ownership. Echo discovers visible `.yaml` and `.yml` files recursively, except the reserved root `templates/` directory. Multiple documents separated by `---` are supported. Hidden entries and directory symlinks are not traversed; YAML aliases and anchors, unknown fields, duplicate keys and duplicate resource identities are rejected. Resource files are limited to 2 MiB each, templates to 256 KiB each, and the snapshot to 16 MiB of resource and referenced template reads and 4096 resource documents.
 
-```text
+```text copy=false
 resources/
 ├── groups/
 │   └── hq.yaml

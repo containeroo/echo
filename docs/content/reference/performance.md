@@ -6,13 +6,13 @@ Echo uses bounded, durable PostgreSQL transactions for ordinary ping ingestion a
 
 The application, Docker Compose and both Kubernetes examples use the same settings. In a distributed deployment, configure ingestion flags on ingestion processes and the scheduler flag on scheduler processes.
 
-| Flag | Environment variable | Default | Rationale |
-| --- | --- | --- | --- |
-| `--ingestion-batch-size` | `ECHO__INGESTION_BATCH_SIZE` | `64` | Nearly full batches at high load and about 98% of the measured peak throughput; smaller transactions than size 128. |
-| `--ingestion-batch-delay` | `ECHO__INGESTION_BATCH_DELAY` | `2ms` | A longer delay gave no meaningful throughput gain at size 64; shorter collection limits waiting for isolated requests. |
-| `--ingestion-workers` | `ECHO__INGESTION_WORKERS` | `2` | Allows concurrent database batches without requiring four workers per process; one worker is an alternative for CPU efficiency. |
-| `--ingestion-queue-size` | `ECHO__INGESTION_QUEUE_SIZE` | `4096` | Bounded waiting requests per process, with room for bursts; rejects overload rather than allowing unlimited growth. |
-| `--scheduler-batch-size` | `ECHO__SCHEDULER_BATCH_SIZE` | `256` | Reduced observed outage processing time by 25% compared with 100, with little change in measured ingestion throughput. |
+| Flag                      | Environment variable          | Default | Rationale                                                                                                                       |
+| ------------------------- | ----------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `--ingestion-batch-size`  | `ECHO__INGESTION_BATCH_SIZE`  | `64`    | Nearly full batches at high load and about 98% of the measured peak throughput; smaller transactions than size 128.             |
+| `--ingestion-batch-delay` | `ECHO__INGESTION_BATCH_DELAY` | `2ms`   | A longer delay gave no meaningful throughput gain at size 64; shorter collection limits waiting for isolated requests.          |
+| `--ingestion-workers`     | `ECHO__INGESTION_WORKERS`     | `2`     | Allows concurrent database batches without requiring four workers per process; one worker is an alternative for CPU efficiency. |
+| `--ingestion-queue-size`  | `ECHO__INGESTION_QUEUE_SIZE`  | `4096`  | Bounded waiting requests per process, with room for bursts; rejects overload rather than allowing unlimited growth.             |
+| `--scheduler-batch-size`  | `ECHO__SCHEDULER_BATCH_SIZE`  | `256`   | Reduced observed outage processing time by 25% compared with 100, with little change in measured ingestion throughput.          |
 
 Queue capacity was held constant in these benchmarks, not independently optimized. At size 64 it can hold up to 64 full batches of waiting requests, excluding work already collected by workers. A larger queue absorbs longer bursts but can increase waiting time; it does not increase processing capacity. Two workers bound concurrent batch processing, not the total number of database connections used by a process. Pool size and other roles must be considered separately.
 
@@ -29,13 +29,13 @@ The six runs below used the same revision (`19dc9cdf5b2442047885f958603c3d260a2e
 Profiles are labelled maximum batch size / collection delay / workers per ingestion process. The teal bar identifies the highest observed throughput, not the default. All values are from individual runs, not averages across repeated experiments.
 
 | Batch size | Delay | Workers | Pings/sec | Mean batch | Utilization | p50 / p95 / p99 |
-| --- | --- | --- | --- | --- | --- | --- |
-| 64 | 2ms | 2 | 89,240 | 62.92 | 98.3% | 11 / 22 / 32ms |
-| 64 | 5ms | 2 | 89,218 | 63.91 | 99.9% | 11 / 21 / 32ms |
-| 128 | 2ms | 2 | 88,901 | 96.31 | 75.2% | 11 / 21 / 31ms |
-| 128 | 5ms | 2 | 90,939 | 117.21 | 91.6% | 11 / 19 / 28ms |
-| 128 | 10ms | 2 | 86,748 | 124.52 | 97.3% | 11 / 21 / 30ms |
-| 128 | 5ms | 1 | 81,909 | 127.86 | 99.9% | 12 / 21 / 31ms |
+| ---------- | ----- | ------- | --------- | ---------- | ----------- | --------------- |
+| 64         | 2ms   | 2       | 89,240    | 62.92      | 98.3%       | 11 / 22 / 32ms  |
+| 64         | 5ms   | 2       | 89,218    | 63.91      | 99.9%       | 11 / 21 / 32ms  |
+| 128        | 2ms   | 2       | 88,901    | 96.31      | 75.2%       | 11 / 21 / 31ms  |
+| 128        | 5ms   | 2       | 90,939    | 117.21     | 91.6%       | 11 / 19 / 28ms  |
+| 128        | 10ms  | 2       | 86,748    | 124.52     | 97.3%       | 11 / 21 / 30ms  |
+| 128        | 5ms   | 1       | 81,909    | 127.86     | 99.9%       | 12 / 21 / 31ms  |
 
 At size 64, moving from 2ms to 5ms increased mean batch utilization from 98.3% to 99.9%, but throughput was effectively unchanged (89,240 versus 89,218 pings/sec). At size 128 and two workers, 5ms increased mean batch size from 96.31 to 117.21, reduced the observed batch rate by 15.9%, and raised throughput by 2.3%. Tail latency improved from 31ms to 28ms despite the longer collection limit. Raising the delay to 10ms filled batches further but reduced throughput relative to 5ms. More complete batches do not necessarily mean more requests per second: this closed-loop load generator sends its next request after receiving a response, so extra waiting can reduce the offered rate.
 
@@ -46,32 +46,32 @@ At size 64, moving from 2ms to 5ms increased mean batch utilization from 98.3% t
 CPU efficiency is calculated as pings/sec divided by the sum of Echo process CPU seconds/sec and PostgreSQL integrated CPU percentage divided by 100. It excludes load generation and OS overhead, and measures consumed CPU rather than allocated CPU. The teal bar identifies the most efficient measured profile.
 
 | Batch / delay / workers | Batch attempts/sec | WAL syncs/sec | PostgreSQL CPU/ping | Echo + PostgreSQL cores | Pings/sec/core | Mean queue wait |
-| --- | --- | --- | --- | --- | --- | --- |
-| 64 / 2ms / 2 | 1,418 | 1,549 | 44.8µs | 6.98 | 12,787 | 5.15ms |
-| 64 / 5ms / 2 | 1,396 | 1,503 | 44.5µs | 6.94 | 12,860 | 5.21ms |
-| 128 / 2ms / 2 | 923 | 1,221 | 41.7µs | 6.67 | 13,336 | 2.83ms |
-| 128 / 5ms / 2 | 776 | 1,110 | 38.2µs | 6.40 | 14,211 | 3.02ms |
-| 128 / 10ms / 2 | 697 | 971 | 36.0µs | 5.91 | 14,670 | 3.65ms |
-| 128 / 5ms / 1 | 641 | 823 | 32.1µs | 5.19 | 15,780 | 5.79ms |
+| ----------------------- | ------------------ | ------------- | ------------------- | ----------------------- | -------------- | --------------- |
+| 64 / 2ms / 2            | 1,418              | 1,549         | 44.8µs              | 6.98                    | 12,787         | 5.15ms          |
+| 64 / 5ms / 2            | 1,396              | 1,503         | 44.5µs              | 6.94                    | 12,860         | 5.21ms          |
+| 128 / 2ms / 2           | 923                | 1,221         | 41.7µs              | 6.67                    | 13,336         | 2.83ms          |
+| 128 / 5ms / 2           | 776                | 1,110         | 38.2µs              | 6.40                    | 14,211         | 3.02ms          |
+| 128 / 10ms / 2          | 697                | 971           | 36.0µs              | 5.91                    | 14,670         | 3.65ms          |
+| 128 / 5ms / 1           | 641                | 823           | 32.1µs              | 5.19                    | 15,780         | 5.79ms          |
 
 | Batch / delay / workers | Database growth/ping | WAL generated/ping | Fallback rate |
-| --- | --- | --- | --- |
-| 64 / 2ms / 2 | 161.1 B | 639.5 B | 0.327% |
-| 64 / 5ms / 2 | 160.5 B | 639.3 B | 0.323% |
-| 128 / 2ms / 2 | 159.2 B | 635.2 B | 0.443% |
-| 128 / 5ms / 2 | 158.5 B | 635.6 B | 0.439% |
-| 128 / 10ms / 2 | 162.5 B | 638.7 B | 0.382% |
-| 128 / 5ms / 1 | 166.0 B | 643.5 B | 0.265% |
+| ----------------------- | -------------------- | ------------------ | ------------- |
+| 64 / 2ms / 2            | 161.1 B              | 639.5 B            | 0.327%        |
+| 64 / 5ms / 2            | 160.5 B              | 639.3 B            | 0.323%        |
+| 128 / 2ms / 2           | 159.2 B              | 635.2 B            | 0.443%        |
+| 128 / 5ms / 2           | 158.5 B              | 635.6 B            | 0.439%        |
+| 128 / 10ms / 2          | 162.5 B              | 638.7 B            | 0.382%        |
+| 128 / 5ms / 1           | 166.0 B              | 643.5 B            | 0.265%        |
 
 The batch attempt rate counts collected batches; synchronous fallbacks can issue additional transactions. Queue wait includes collection and any time waiting for a worker. WAL bytes describe generated write-ahead log, not retained disk space. Fallbacks in these runs were attributed to unavailable targets, not confirmed transaction rollbacks. All six runs reported zero failed ingestions, rejected pings, rollback fallbacks, empty-pool acquisitions and PostgreSQL throttling. There were no active scheduler transitions, maintenance passes or completed checkpoints.
 
 ### Choosing a profile
 
-| Profile | Batch size | Delay | Workers | Use when |
-| --- | --- | --- | --- | --- |
-| Balanced (default) | 64 | 2ms | 2 | General-purpose deployments; shorter collection window and smaller transactions. |
-| High throughput | 128 | 5ms | 2 | Sustained traffic can fill larger batches and the database has sufficient capacity. |
-| CPU efficiency | 128 | 5ms | 1 | Lower peak throughput is acceptable in exchange for fewer concurrent batches and less database CPU. |
+| Profile            | Batch size | Delay | Workers | Use when                                                                                            |
+| ------------------ | ---------- | ----- | ------- | --------------------------------------------------------------------------------------------------- |
+| Balanced (default) | 64         | 2ms   | 2       | General-purpose deployments; shorter collection window and smaller transactions.                    |
+| High throughput    | 128        | 5ms   | 2       | Sustained traffic can fill larger batches and the database has sufficient capacity.                 |
+| CPU efficiency     | 128        | 5ms   | 1       | Lower peak throughput is acceptable in exchange for fewer concurrent batches and less database CPU. |
 
 The high-throughput profile achieved 90,939 pings/sec and p99 latency of 28ms. The one-worker profile retained about 90% of that throughput with about 81% of the consumed Echo and PostgreSQL CPU, but increased mean queue waiting from 3.02ms to 5.79ms. The balanced default achieved approximately 98% of peak throughput in this comparison. A 10ms delay is not the general default because the 5ms profile was faster and lower-latency traffic has not yet been validated.
 
@@ -95,18 +95,18 @@ The scheduler comparison used the same revision and split topology, CPU and memo
 The teal bar highlights the chosen default, 256. Shorter is better. The timing excludes the fixture admission call duration, but may include observation delay and omit any scheduler work that overlaps admission.
 
 | Scheduler batch | Admission | Processing observed | Total completion | Max sampled lag | Effective transitions/sec |
-| --- | --- | --- | --- | --- | --- |
-| 100 | 4.635s | 7.374s | 12.009s | 11.299s | 13,561 |
-| 256 | 4.399s | 5.532s | 9.930s | 9.211s | 18,077 |
-| 512 | 5.191s | 5.058s | 10.249s | 9.512s | 19,771 |
-| 1024 | 4.473s | 4.339s | 8.812s | 8.103s | 23,047 |
+| --------------- | --------- | ------------------- | ---------------- | --------------- | ------------------------- |
+| 100             | 4.635s    | 7.374s              | 12.009s          | 11.299s         | 13,561                    |
+| 256             | 4.399s    | 5.532s              | 9.930s           | 9.211s          | 18,077                    |
+| 512             | 5.191s    | 5.058s              | 10.249s          | 9.512s          | 19,771                    |
+| 1024            | 4.473s    | 4.339s              | 8.812s           | 8.103s          | 23,047                    |
 
 | Scheduler batch | Mean scheduler cycle | Concurrent pings/sec | Ingestion p99 |
-| --- | --- | --- | --- |
-| 100 | 6.917ms | 83,591 | 21ms |
-| 256 | 13.303ms | 82,896 | 21ms |
-| 512 | 23.850ms | 81,447 | 21ms |
-| 1024 | 39.385ms | 80,414 | 21ms |
+| --------------- | -------------------- | -------------------- | ------------- |
+| 100             | 6.917ms              | 83,591               | 21ms          |
+| 256             | 13.303ms             | 82,896               | 21ms          |
+| 512             | 23.850ms             | 81,447               | 21ms          |
+| 1024            | 39.385ms             | 80,414               | 21ms          |
 
 The 256-signal batch reduced observed post-admission processing from 7.374s to 5.532s (25.0%), with only a 0.8% decrease in measured ingestion throughput. Size 1024 completed the outage fastest but increased mean scheduler cycle duration from 13.303ms at size 256 to 39.385ms. Larger transactions can hold more locks for longer; these runs do not measure recovery pings contending for the same signals. For large outages, consider a higher batch size after measuring recovery latency and database load. Use identical values on scheduler replicas; increasing this limit does not create additional active schedulers.
 
@@ -123,16 +123,33 @@ for profile in 64:2ms:2 64:5ms:2 128:2ms:2 128:5ms:2 128:10ms:2 128:5ms:1; do
 $profile
 EOF
   round=$((round + 1))
-  make benchmark-ping BENCH_ROUND="$round/6" \
-    BENCH_LAYOUT=split BENCH_REPLICAS=6 BENCH_DB_CONNECTIONS=72 \
-    BENCH_CLIENT_LOCATION=docker BENCH_CPUS=1 BENCH_MEMORY=512m \
-    BENCH_SIGNALS=100000 BENCH_CONCURRENCY=1024 BENCH_HISTORY_PER_SIGNAL=100 \
-    BENCH_WARMUP=15s BENCH_DURATION=60s BENCH_ANALYZE_AFTER_WARMUP=true \
-    BENCH_DIAGNOSTICS=true BENCH_EXPLAIN=false BENCH_PROFILE=off \
-    BENCH_EXPIRED_HISTORY_PER_SIGNAL=0 BENCH_EVENT_AGE_INDEX=btree BENCH_PING_HISTORY_LIMIT=0 \
-    BENCH_WAL_COMPRESSION=lz4 BENCH_MAX_WAL_SIZE=16GB BENCH_SCHEDULER_BATCH_SIZE=100 \
-    BENCH_INGESTION_BATCH_SIZE="$batch" BENCH_INGESTION_BATCH_DELAY="$delay" \
-    BENCH_INGESTION_WORKERS="$workers" BENCH_INGESTION_QUEUE_SIZE=4096 \
+  make benchmark-ping \
+    BENCH_ROUND="$round/6" \
+    BENCH_LAYOUT=split \
+    BENCH_REPLICAS=6 \
+    BENCH_DB_CONNECTIONS=72 \
+    BENCH_CLIENT_LOCATION=docker \
+    BENCH_CPUS=1 \
+    BENCH_MEMORY=512m \
+    BENCH_SIGNALS=100000 \
+    BENCH_CONCURRENCY=1024 \
+    BENCH_HISTORY_PER_SIGNAL=100 \
+    BENCH_WARMUP=15s \
+    BENCH_DURATION=60s \
+    BENCH_ANALYZE_AFTER_WARMUP=true \
+    BENCH_DIAGNOSTICS=true \
+    BENCH_EXPLAIN=false \
+    BENCH_PROFILE=off \
+    BENCH_EXPIRED_HISTORY_PER_SIGNAL=0 \
+    BENCH_EVENT_AGE_INDEX=btree \
+    BENCH_PING_HISTORY_LIMIT=0 \
+    BENCH_WAL_COMPRESSION=lz4 \
+    BENCH_MAX_WAL_SIZE=16GB \
+    BENCH_SCHEDULER_BATCH_SIZE=100 \
+    BENCH_INGESTION_BATCH_SIZE="$batch" \
+    BENCH_INGESTION_BATCH_DELAY="$delay" \
+    BENCH_INGESTION_WORKERS="$workers" \
+    BENCH_INGESTION_QUEUE_SIZE=4096 \
     BENCH_OUTPUT="delay-${batch}-${delay}-${workers}w.json" || break
 done
 ```
@@ -140,10 +157,27 @@ done
 Compare the measured profiles using the benchmark comparator:
 
 ```sh
-make benchmark-compare BASELINE=delay-64-2ms-2w.json CANDIDATE=delay-64-5ms-2w.json
-make benchmark-compare BASELINE=delay-128-2ms-2w.json CANDIDATE=delay-128-5ms-2w.json
-make benchmark-compare BASELINE=delay-64-2ms-2w.json CANDIDATE=delay-128-5ms-2w.json
-make benchmark-compare BASELINE=delay-128-5ms-2w.json CANDIDATE=delay-128-5ms-1w.json
+make benchmark-compare \
+  BASELINE=delay-64-2ms-2w.json \
+  CANDIDATE=delay-64-5ms-2w.json
+```
+
+```sh
+make benchmark-compare \
+  BASELINE=delay-128-2ms-2w.json \
+  CANDIDATE=delay-128-5ms-2w.json
+```
+
+```sh
+make benchmark-compare \
+  BASELINE=delay-64-2ms-2w.json \
+  CANDIDATE=delay-128-5ms-2w.json
+```
+
+```sh
+make benchmark-compare \
+  BASELINE=delay-128-5ms-2w.json \
+  CANDIDATE=delay-128-5ms-1w.json
 ```
 
 The tested settings are explicit so later changes to defaults do not silently change the workload. Repeat on the same hardware and revision, compare multiple runs, and avoid simultaneous benchmarks. The small throughput differences can be affected by normal run-to-run variation. Neither short throughput runs nor isolated outage tests establish sustainable production capacity. Verify low-concurrency latency, recurring healthy deadline checks, overlapping recovery, notification delivery, sustained retention and completed checkpoints under the expected workload. PostgreSQL and the load generator consume resources beyond the Echo container limits; size the database separately. See [Deployment](../administration/deployment.md#ingestion-tuning) for practical configuration and [PostgreSQL tuning](../administration/deployment.md#postgresql-tuning) for WAL and durability considerations.
