@@ -80,7 +80,7 @@ func TestPostTimeout(t *testing.T) {
 			}
 		}))
 		defer server.Close()
-		api, err := New(server.URL+"/ping/backup", "", WithRequestTimeout(50*time.Millisecond))
+		api, err := New(server.URL+"/ping/backup", "", WithRequestTimeout(50*time.Millisecond), WithMaxRetries(0))
 		require.NoError(t, err)
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()

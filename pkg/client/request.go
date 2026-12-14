@@ -3,10 +3,10 @@ package client
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"strings"
+	"time"
 )
 
 // post sends a bounded plain-text request without exposing credentials or response bodies.
@@ -16,8 +16,9 @@ func (c *Client) post(ctx context.Context, endpoint, message string) error {
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, strings.NewReader(message))
 	if err != nil {
-		return errors.New("construct Echo report")
+		return errors.New("construct echo report")
 	}
+
 	req.Header.Set("Content-Type", "text/plain; charset=utf-8")
 	req.Header.Set("User-Agent", c.options.userAgent)
 
@@ -30,13 +31,19 @@ func (c *Client) post(ctx context.Context, endpoint, message string) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		return errors.New("echo report request failed (network error or timeout)")
+		return &requestError{temporary: temporaryTransportError(err)}
 	}
 	defer resp.Body.Close() // nolint:errcheck
 
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("echo rejected report (HTTP %d)", resp.StatusCode)
+		delay, valid := parseRetryAfter(resp.Header.Get("Retry-After"), time.Now())
+		return &HTTPError{
+			StatusCode:    resp.StatusCode,
+			RetryAfter:    delay,
+			HasRetryAfter: valid,
+		}
 	}
+
 	// A successful response acknowledges the report. Drain only a small body so
 	// the transport can reuse its connection without trusting arbitrary response sizes.
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))

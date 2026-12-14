@@ -15,7 +15,9 @@ const (
 
 // ValidToken reports whether a nonempty credential has Echo's URL-safe token syntax.
 func ValidToken(token string) bool {
-	return len(token) >= MinTokenLength && len(token) <= MaxTokenLength && ascii.All(token, ascii.IsAlphanumeric[byte], "-_")
+	return len(token) >= MinTokenLength &&
+		len(token) <= MaxTokenLength &&
+		ascii.All(token, ascii.IsAlphanumeric[byte], "-_")
 }
 
 // ValidatePingToken accepts an omitted token for unsecured signals or a valid token.

@@ -25,8 +25,16 @@ const (
 type clientOptions struct {
 	// allowInsecureHTTP permits plain HTTP for non-loopback hosts.
 	allowInsecureHTTP bool
-	// requestTimeout bounds each reporting request.
+	// requestTimeout bounds each reporting attempt.
 	requestTimeout time.Duration
+	// maxRetries limits additional attempts per report.
+	maxRetries int
+	// retryInitialDelay is the initial exponential backoff ceiling.
+	retryInitialDelay time.Duration
+	// retryMaxDelay caps the locally calculated backoff.
+	retryMaxDelay time.Duration
+	// reportTimeout bounds all attempts and delays.
+	reportTimeout time.Duration
 	// userAgent identifies the running build in every report.
 	userAgent string
 }
@@ -38,7 +46,7 @@ func WithAllowInsecureHTTP() Option {
 	}
 }
 
-// WithRequestTimeout overrides the default five-second reporting deadline.
+// WithRequestTimeout overrides the default five-second per-attempt deadline.
 func WithRequestTimeout(timeout time.Duration) Option {
 	return func(options *clientOptions) {
 		options.requestTimeout = timeout
@@ -55,8 +63,12 @@ func WithUserAgent(userAgent string) Option {
 // resolveOptions applies caller overrides to the default transport settings.
 func resolveOptions(opts []Option) clientOptions {
 	options := clientOptions{
-		requestTimeout: DefaultRequestTimeout,
-		userAgent:      DefaultUserAgent,
+		requestTimeout:    DefaultRequestTimeout,
+		maxRetries:        DefaultMaxRetries,
+		retryInitialDelay: DefaultRetryInitialDelay,
+		retryMaxDelay:     DefaultRetryMaxDelay,
+		reportTimeout:     DefaultReportTimeout,
+		userAgent:         DefaultUserAgent,
 	}
 	for _, opt := range opts {
 		if opt != nil {
@@ -66,20 +78,22 @@ func resolveOptions(opts []Option) clientOptions {
 	return options
 }
 
-// validate rejects disabled deadlines and invalid User-Agent values.
+// validate rejects invalid transport settings and retry budgets.
 func (o clientOptions) validate() error {
 	if o.requestTimeout <= 0 {
 		return errors.New("request timeout must be positive")
 	}
+
 	if strings.TrimSpace(o.userAgent) == "" {
 		return errors.New("user agent must not be blank")
 	}
+
 	for _, r := range o.userAgent {
 		if r < 0x20 || r > 0x7e {
 			return errors.New("user agent must contain printable ASCII characters")
 		}
 	}
-	return nil
+	return o.validateRetry()
 }
 
 // Client sends reports to one signal using an optional signal token.
@@ -100,9 +114,11 @@ func New(pingURL, token string, opts ...Option) (*Client, error) {
 	if err := options.validate(); err != nil {
 		return nil, err
 	}
+
 	if err := protocol.ValidatePingToken(token); err != nil {
 		return nil, err
 	}
+
 	parsed, err := parsePingURL(pingURL, options.allowInsecureHTTP)
 	if err != nil {
 		return nil, err

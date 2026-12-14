@@ -21,9 +21,11 @@ func validOptionalRunID(id string) bool {
 	if id == "" {
 		return true
 	}
+
 	if len(id) != 36 {
 		return false
 	}
+
 	_, err := uuid.Parse(id)
 	return err == nil
 }

@@ -24,14 +24,17 @@ func ValidateMessage(message string) error {
 	if len(message) > MaxMessageBytes {
 		return ErrMessageTooLarge
 	}
+
 	if !utf8.ValidString(message) {
 		return fmt.Errorf("%w: must be valid UTF-8", ErrInvalidMessage)
 	}
+
 	for _, r := range message {
 		if forbiddenMessageCharacter(r) {
 			return fmt.Errorf("%w: contains control characters", ErrInvalidMessage)
 		}
 	}
+
 	return nil
 }
 
@@ -52,5 +55,6 @@ func CleanMessage(message string) string {
 			out.WriteRune(r)
 		}
 	}
+
 	return strings.TrimSpace(out.String())
 }

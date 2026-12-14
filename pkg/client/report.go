@@ -17,6 +17,7 @@ func (c *Client) Start(ctx context.Context, id string) error {
 	if !protocol.ValidRunID(id) {
 		return errors.New("start requires a valid execution UUID")
 	}
+
 	return c.report(ctx, protocol.PathStart, id, "")
 }
 
@@ -25,9 +26,11 @@ func (c *Client) Complete(ctx context.Context, id string, code int, message stri
 	if !protocol.ValidExitCode(code) {
 		return fmt.Errorf("exit code must be between 0 and %d", protocol.MaxExitCode)
 	}
+
 	if code == 0 && message != "" && !protocol.ValidRunID(id) {
 		return errors.New("success summary requires a valid execution UUID")
 	}
+
 	return c.report(ctx, strconv.Itoa(code), id, message)
 }
 
@@ -36,6 +39,7 @@ func (c *Client) Heartbeat(ctx context.Context, id string) error {
 	if !protocol.ValidRunID(id) {
 		return errors.New("heartbeat requires a valid execution UUID")
 	}
+
 	return c.report(ctx, protocol.PathHeartbeat, id, "")
 }
 
@@ -44,6 +48,7 @@ func (c *Client) Progress(ctx context.Context, id, message string) error {
 	if !protocol.ValidRunID(id) {
 		return errors.New("progress requires a valid execution UUID")
 	}
+
 	return c.report(ctx, protocol.PathProgress, id, message)
 }
 
@@ -52,11 +57,12 @@ func (c *Client) Fail(ctx context.Context, id, message string) error {
 	return c.report(ctx, protocol.PathFail, id, message)
 }
 
-// report submits one bounded request and never includes credentials or response bodies in errors.
+// report submits a bounded reporting operation and never includes credentials or response bodies in errors.
 func (c *Client) report(ctx context.Context, action, id, message string) error {
 	if id != "" && !protocol.ValidRunID(id) {
 		return errors.New("invalid execution UUID")
 	}
+
 	if err := protocol.ValidateMessage(message); err != nil {
 		return err
 	}
@@ -66,11 +72,17 @@ func (c *Client) report(ctx context.Context, action, id, message string) error {
 	if action != "" {
 		u.Path += "/" + action
 	}
+
 	if id != "" {
 		q := u.Query()
 		q.Set(protocol.RunIDQuery, id)
 		u.RawQuery = q.Encode()
 	}
 
-	return c.post(ctx, u.String(), message)
+	// Only correlated starts and terminal reports have server-side duplicate protection.
+	replaySafe := id != "" &&
+		action != protocol.PathHeartbeat &&
+		action != protocol.PathProgress
+
+	return c.send(ctx, u.String(), message, replaySafe)
 }

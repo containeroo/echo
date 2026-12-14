@@ -65,6 +65,7 @@ func ParseRunReport(action, id string) (RunReport, error) {
 	if !validOptionalRunID(r.ID) {
 		return RunReport{}, ErrInvalidRun
 	}
+
 	switch action {
 	case PathStart:
 		r.Action = RunStart
@@ -84,9 +85,11 @@ func ParseRunReport(action, id string) (RunReport, error) {
 		r.ExitCode = &code
 		r.Action = completionAction(code)
 	}
+
 	if err := r.Validate(); err != nil {
 		return RunReport{}, err
 	}
+
 	return r, nil
 }
 
@@ -99,6 +102,7 @@ func parseExitCode(action string) (int, error) {
 	if err != nil || !ValidExitCode(code) || strconv.Itoa(code) != action {
 		return 0, ErrInvalidRun
 	}
+
 	return code, nil
 }
 
