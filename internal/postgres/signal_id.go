@@ -1,30 +1,10 @@
 package postgres
 
-import "github.com/containeroo/echo/internal/ascii"
-
-// isSignalID accepts only the canonical lowercase UUID spelling used by public signal IDs.
-func isSignalID(id string) bool {
-	if len(id) != 36 {
-		return false
-	}
-	for i := range len(id) {
-		switch i {
-		case 8, 13, 18, 23:
-			if id[i] != '-' {
-				return false
-			}
-		default:
-			if !ascii.IsLowerHexDigit(id[i]) {
-				return false
-			}
-		}
-	}
-	return true
-}
+import "github.com/containeroo/echo/internal/signal"
 
 // signalIDParameter converts invalid external IDs to SQL NULL, never a UUID cast error.
 func signalIDParameter(id string) any {
-	if !isSignalID(id) {
+	if !signal.IsCanonicalID(id) {
 		return nil
 	}
 	return id

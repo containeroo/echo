@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"github.com/containeroo/echo/internal/configuration"
+	"github.com/containeroo/echo/internal/signal"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -184,7 +185,7 @@ WHERE id = $1
 
 // signal reconciles desired settings while preserving operational state and muted assignments.
 func (r configurationReconciler) signal(ctx context.Context, v configuration.Signal) error {
-	if v.AdoptID != "" && !isSignalID(v.AdoptID) {
+	if v.AdoptID != "" && !signal.IsCanonicalID(v.AdoptID) {
 		return &configurationConflict{"adopt-id must identify an unmanaged resource in the declared scope"}
 	}
 	groupID := r.groups[v.Group]

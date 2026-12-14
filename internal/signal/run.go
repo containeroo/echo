@@ -156,6 +156,7 @@ func (r RunReport) Validate() error {
 	if !validRunID(r.ID) {
 		return ErrInvalidRun
 	}
+
 	switch r.Action {
 	case RunHeartbeat, RunProgress:
 		if r.ID == "" {
@@ -165,25 +166,36 @@ func (r RunReport) Validate() error {
 	default:
 		return ErrInvalidRun
 	}
+
 	if err := r.validateExitCode(); err != nil {
 		return err
 	}
+
 	if r.FailureMessage != "" && r.Action != RunFailure {
 		return ErrInvalidFailureMessage
 	}
+
 	if r.ProgressMessage != "" && r.Action != RunProgress {
 		return ErrInvalidFailureMessage
 	}
+
 	if r.ExecutionSummary != "" && r.Action != RunSuccess {
 		return ErrInvalidFailureMessage
 	}
+
 	if err := ValidateFailureMessage(r.ExecutionSummary); err != nil {
 		return err
 	}
+
 	if err := ValidateFailureMessage(r.ProgressMessage); err != nil {
 		return err
 	}
-	return ValidateFailureMessage(r.FailureMessage)
+
+	if err := ValidateFailureMessage(r.FailureMessage); err != nil {
+		return err
+	}
+
+	return nil
 }
 
 // validateExitCode checks that a numeric result agrees with the report action.
@@ -191,10 +203,12 @@ func (r RunReport) validateExitCode() error {
 	if r.ExitCode == nil {
 		return nil
 	}
+
 	code := *r.ExitCode
 	if !validExitCode(code) || r.Action != completionAction(code) {
 		return ErrInvalidRun
 	}
+
 	return nil
 }
 
@@ -255,10 +269,12 @@ func (r Run) Duration(now time.Time) string {
 	if r.StartedAt == nil {
 		return "—"
 	}
+
 	end := now
 	if r.FinishedAt != nil {
 		end = *r.FinishedAt
 	}
+
 	return max(0, end.Sub(*r.StartedAt)).Round(time.Millisecond).String()
 }
 
@@ -287,6 +303,7 @@ func (s RunStatistics) SuccessRate() float64 {
 	if s.Total == 0 {
 		return 0
 	}
+
 	return 100 * float64(s.Succeeded) / float64(s.Total)
 }
 
@@ -339,5 +356,6 @@ func (m Record) ElapsedRuntime(now time.Time) string {
 	if m.RunningSince == nil {
 		return "—"
 	}
+
 	return max(0, now.Sub(*m.RunningSince)).Round(time.Second).String()
 }

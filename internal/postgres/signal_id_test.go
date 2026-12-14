@@ -1,19 +1,23 @@
 package postgres
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/containeroo/echo/internal/signal"
+)
 
 func TestSignalIDParameter(t *testing.T) {
 	t.Parallel()
 	const id = "abcdef01-2345-6789-abcd-ef0123456789"
 	t.Run("canonical lowercase UUID", func(t *testing.T) {
 		t.Parallel()
-		if !isSignalID(id) || signalIDParameter(id) != id {
+		if !signal.IsCanonicalID(id) || signalIDParameter(id) != id {
 			t.Fatal("canonical identifier rejected")
 		}
 	})
 	t.Run("zero UUID", func(t *testing.T) {
 		t.Parallel()
-		if !isSignalID("00000000-0000-0000-0000-000000000000") {
+		if !signal.IsCanonicalID("00000000-0000-0000-0000-000000000000") {
 			t.Fatal("valid zero UUID rejected")
 		}
 	})
@@ -25,19 +29,19 @@ func TestSignalIDParameter(t *testing.T) {
 	})
 	t.Run("uppercase UUID", func(t *testing.T) {
 		t.Parallel()
-		if isSignalID("ABCDEF01-2345-6789-ABCD-EF0123456789") {
+		if signal.IsCanonicalID("ABCDEF01-2345-6789-ABCD-EF0123456789") {
 			t.Fatal("noncanonical spelling must not become a new ping address")
 		}
 	})
 	t.Run("invalid hex", func(t *testing.T) {
 		t.Parallel()
-		if isSignalID("abcdef0g-2345-6789-abcd-ef0123456789") {
+		if signal.IsCanonicalID("abcdef0g-2345-6789-abcd-ef0123456789") {
 			t.Fatal("invalid UUID accepted")
 		}
 	})
 	t.Run("misplaced separators", func(t *testing.T) {
 		t.Parallel()
-		if isSignalID("abcdef0-12345-6789-abcd-ef0123456789") {
+		if signal.IsCanonicalID("abcdef0-12345-6789-abcd-ef0123456789") {
 			t.Fatal("noncanonical separators accepted")
 		}
 	})

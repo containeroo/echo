@@ -187,7 +187,7 @@ func lockBatchSignals(ctx context.Context, tx pgx.Tx, addresses []string) ([]str
 	var aliases []string
 	for _, address := range addresses {
 		// Aliases are at most 32 bytes, so they cannot overlap a canonical UUID.
-		if isSignalID(address) {
+		if signal.IsCanonicalID(address) {
 			ids = append(ids, address)
 			continue
 		}
