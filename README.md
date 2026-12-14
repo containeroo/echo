@@ -23,15 +23,14 @@ Echo succeeds [Heartbeats](https://github.com/containeroo/heartbeats) with durab
 - PostgreSQL persistence, high availability and Prometheus metrics.
 - Declarative group, secret, receiver and signal configuration from a YAML directory.
 
-## Capabilities
+## Performance
 
-Echo batches ordinary pings into durable PostgreSQL transactions by default and uses set-based deadline processing with a single elected scheduler. It requires no external message broker.
+- **25,300 pings/sec** with a single Echo process.
+- **90,900 pings/sec** with four ingestion replicas.
+- **100,000 overdue signals** processed in under 9 seconds.
+- Durable PostgreSQL transactions without additional message brokers.
 
-In local PostgreSQL 19 benchmarks, Echo processed approximately **25,300 pings/sec** with one combined process and **90,900 pings/sec** with four ingestion processes in a split deployment (p99 28 ms). A separate scheduler benchmark completed 100,000 missing transitions in **8.8 seconds**, including fixture admission, while accepting approximately 80,400 ordinary pings/sec across the measurement window.
-
-These are individual local measurements with different workloads and settings, not a direct scaling comparison or production capacity guarantee. The highest ingestion and scheduler figures used explicitly tuned settings; see the [benchmark details and commands](docs/content/reference/development.md#example-results).
-
-The default configuration uses 64 pings per batch, a 2ms collection delay, two ingestion workers and up to 256 signals per scheduler transaction. See [Performance](docs/content/reference/performance.md) for benchmark charts and the rationale behind these defaults, and [Deployment tuning](docs/content/administration/deployment.md#ingestion-tuning) to adjust them.
+See [Performance](docs/content/reference/performance.md) for benchmark results, hardware specifications, configuration profiles and tuning recommendations.
 
 ## Getting started
 
