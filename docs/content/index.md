@@ -1,6 +1,6 @@
 # Echo
 
-Echo is a self-hosted dead man's switch for scheduled jobs, scripts, backups and monitoring systems. It expects periodic pings and sends notifications when a signal goes missing or is restored.
+Echo is a self-hosted monitoring platform for scheduled jobs, backups, scripts and recurring processes. It combines dead man's switch monitoring with execution tracking, runtime warnings, heartbeat and progress monitoring, failure diagnostics and reliable notifications.
 
 ![Signals dashboard with active, running, missing, waiting and paused signals](/assets/dashboard.png)
 
@@ -15,13 +15,7 @@ Echo uses PostgreSQL for durable schedules, history, notification delivery and a
 
 ## Features
 
-- Interval and timezone-aware cron schedules with configurable grace periods.
-- Permanent ping URLs, optional readable aliases and signal bearer authentication.
-- Webhook and SMTP receivers with custom templates, optional signing and per-event notification preferences.
-- Group isolation, global receivers and encrypted reusable secrets.
-- Local authentication, OIDC and trusted-proxy authentication (see [Authentication](administration/authentication.md)).
-- Personal, group and instance API tokens with a versioned JSON API.
-- Separate health, readiness and Prometheus metrics endpoints.
+Monitor schedules and individual executions, detect stalled jobs, retain diagnostic messages, and send reliable notifications. Manage resources through the browser, REST API or declarative YAML. See the [complete feature list](features.md) and [Performance](reference/performance.md) for benchmark results and tuning guidance.
 
 ## Start here
 

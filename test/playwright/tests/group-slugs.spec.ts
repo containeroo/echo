@@ -45,11 +45,15 @@ test("group and signal slugs use canonical browser URLs and preserve ping URLs",
     "Renamed infrastructure",
   );
   await expect(page.getByLabel("URL slug")).toHaveCount(0);
-  const obsolete = await page.request.get(`/groups/${group.id}/signals`, { maxRedirects: 0 });
+  const obsolete = await page.request.get(`/groups/${group.id}/signals`, {
+    maxRedirects: 0,
+  });
   expect(obsolete.status()).toBe(403);
   await page.goto(href);
   await expect(page.locator("#permanent-ping")).toHaveValue(pingURL);
-  await page.goto("/groups/infrastructure/signals/database-backup?tab=activity&kind=all");
+  await page.goto(
+    "/groups/infrastructure/signals/database-backup?tab=activity&kind=all",
+  );
   const byID = await page.request.get(
     `/api/v1/groups/${group.id}/signals/${signalID}`,
     { maxRedirects: 0 },

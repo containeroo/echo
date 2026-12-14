@@ -175,7 +175,11 @@ test("documentation screenshots", async ({ page, stack }) => {
 
   const response = await page.request.get("/api/v1/groups");
   expect(response.ok()).toBeTruthy();
-  const groups = (await response.json()) as { id: string; slug: string; name: string }[];
+  const groups = (await response.json()) as {
+    id: string;
+    slug: string;
+    name: string;
+  }[];
   const group = groups.find((entry) => entry.name === "Infrastructure");
   if (!group) throw new Error("Missing Infrastructure group");
 

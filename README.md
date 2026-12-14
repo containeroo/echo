@@ -4,7 +4,7 @@
   <img src="web/static/assets/logo.svg" alt="echo" width="240" />
 </p>
 
-Echo is a self-hosted dead man's switch for scheduled jobs, backups, scripts and monitoring systems. It notifies you when expected pings stop or a job reports a failure, and when signals recover.
+Echo is a self-hosted monitoring platform for scheduled jobs, backups, scripts and recurring processes. It combines dead man's switch monitoring with execution tracking, runtime warnings, heartbeat and progress monitoring, failure diagnostics and reliable notifications.
 
 Echo succeeds [Heartbeats](https://github.com/containeroo/heartbeats) with durable PostgreSQL storage, flexible schedules and group-based access.
 
@@ -14,23 +14,25 @@ Echo succeeds [Heartbeats](https://github.com/containeroo/heartbeats) with durab
 
 ## Features
 
-- Interval and cron schedules with configurable grace periods.
-- Permanent ping URLs, custom aliases, bearer authentication and explicit failure reporting.
-- Webhook and email notifications with custom templates and optional webhook signing.
-- Group permissions, global receivers and encrypted reusable secrets.
-- Personal, group and instance API tokens with read-only or read/write access.
-- Local, OpenID Connect (OIDC) and trusted-proxy authentication.
-- PostgreSQL persistence, high availability and Prometheus metrics.
-- Declarative group, secret, receiver and signal configuration from a YAML directory.
+- **Signal monitoring** — Interval and timezone-aware cron schedules, configurable grace periods, failure reporting, pauses and recovery detection.
+- **Execution monitoring** — Start and completion reports, exit codes, runtime warnings, heartbeats and progress tracking.
+- **Execution diagnostics** — Optional failure messages, success summaries and progress messages.
+- **Notifications** — Webhook and email receivers, popular integration presets, customizable templates and durable delivery with retries.
+- **History and availability** — Execution history, activity timelines, downtime statistics and notification diagnostics.
+- **Multi-user access** — Group-based permissions, local authentication, OIDC and trusted-proxy authentication.
+- **Automation** — Scoped API tokens, REST API and declarative YAML configuration.
+- **Scalability** — Durable PostgreSQL storage, high availability, independently deployable runtime roles and Prometheus metrics.
+
+See the [complete feature list](https://containeroo.github.io/echo/features/) for details.
 
 ## Performance
 
 - **25,300 pings/sec** with a single Echo process.
 - **90,900 pings/sec** with four ingestion replicas.
-- **100,000 overdue signals** processed in under 9 seconds.
+- **100,000 overdue signals** processed in under 9 seconds, including fixture admission.
 - Durable PostgreSQL transactions without additional message brokers.
 
-See [Performance](docs/content/reference/performance.md) for benchmark results, hardware specifications, configuration profiles and tuning recommendations.
+See [Performance](docs/content/reference/performance.md) for benchmark results, hardware specifications, configuration profiles and tuning recommendations. These are local benchmark highlights, not production capacity guarantees.
 
 ## Getting started
 
@@ -75,4 +77,4 @@ For configuration, authentication, production deployments and API usage, see the
 
 ## License
 
-Echo is source-available under the [PolyForm Shield License 1.0.0](LICENSE). You may self-host and use Echo internally, including for commercial purposes. The license restricts providing competing products or services, including those offered free of charge.
+[Apache License 2.0](LICENSE).

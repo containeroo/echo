@@ -4,7 +4,11 @@ import { test, expect } from "../fixtures/echo";
 test("send a receiver test", async ({ page, dashboard: _dashboard }) => {
   const groups = await page.request.get("/api/v1/groups");
   expect(groups.ok()).toBeTruthy();
-  const entries = (await groups.json()) as { id: string; slug: string; name: string }[];
+  const entries = (await groups.json()) as {
+    id: string;
+    slug: string;
+    name: string;
+  }[];
   const group = entries.find((entry) => entry.name === "Infrastructure");
   expect(group).toBeDefined();
   if (!group) throw new Error("Missing Infrastructure group");
@@ -37,7 +41,11 @@ test("show and dismiss a receiver test failure", async ({
   dashboard: _dashboard,
 }) => {
   const groups = await page.request.get("/api/v1/groups");
-  const entries = (await groups.json()) as { id: string; slug: string; name: string }[];
+  const entries = (await groups.json()) as {
+    id: string;
+    slug: string;
+    name: string;
+  }[];
   const group = entries.find((entry) => entry.name === "Infrastructure");
   if (!group) throw new Error("Missing Infrastructure group");
   await page.goto(`/groups/${group.slug}/receivers`);
@@ -65,7 +73,11 @@ test("send a receiver test from the editor", async ({
   dashboard: _dashboard,
 }) => {
   const groups = await page.request.get("/api/v1/groups");
-  const entries = (await groups.json()) as { id: string; slug: string; name: string }[];
+  const entries = (await groups.json()) as {
+    id: string;
+    slug: string;
+    name: string;
+  }[];
   const group = entries.find((entry) => entry.name === "Infrastructure");
   if (!group) throw new Error("Missing Infrastructure group");
   await page.goto(`/groups/${group.slug}/receivers`);
@@ -118,7 +130,11 @@ test("configure Slack Bot and preview a restored notification", async ({
 }) => {
   const groups = await page.request.get("/api/v1/groups");
   expect(groups.ok()).toBeTruthy();
-  const entries = (await groups.json()) as { id: string; slug: string; name: string }[];
+  const entries = (await groups.json()) as {
+    id: string;
+    slug: string;
+    name: string;
+  }[];
   const group = entries.find((entry) => entry.name === "Infrastructure");
   if (!group) throw new Error("Missing Infrastructure group");
   await page.goto(`/groups/${group.slug}/receivers`);
@@ -187,7 +203,11 @@ test("edit receiver with a removed preset", async ({
 }) => {
   const groups = await page.request.get("/api/v1/groups");
   expect(groups.ok()).toBeTruthy();
-  const entries = (await groups.json()) as { id: string; slug: string; name: string }[];
+  const entries = (await groups.json()) as {
+    id: string;
+    slug: string;
+    name: string;
+  }[];
   const group = entries.find((entry) => entry.name === "Infrastructure");
   if (!group) throw new Error("Missing Infrastructure group");
   const origin = new URL(page.url()).origin;
@@ -233,7 +253,9 @@ test("edit receiver with a removed preset", async ({
   );
   expect(created.status()).toBe(201);
   const { id } = (await created.json()) as { id: string };
-  const metadata = await page.request.get(`/api/v1/groups/infrastructure/receivers/${id}`);
+  const metadata = await page.request.get(
+    `/api/v1/groups/infrastructure/receivers/${id}`,
+  );
   expect(metadata.ok()).toBeTruthy();
   const { slug } = (await metadata.json()) as { slug: string };
   const path = `/groups/infrastructure/receivers`;
@@ -318,7 +340,9 @@ test("use secret references in preset and custom variables", async ({
   });
   expect(created.status()).toBe(201);
   const { id } = (await created.json()) as { id: string };
-  const metadata = await page.request.get(`/api/v1/groups/infrastructure/receivers/${id}`);
+  const metadata = await page.request.get(
+    `/api/v1/groups/infrastructure/receivers/${id}`,
+  );
   expect(metadata.ok()).toBeTruthy();
   const { slug } = (await metadata.json()) as { slug: string };
   const path = "/groups/infrastructure/receivers";
@@ -363,7 +387,11 @@ test("dismiss the receiver icon picker", async ({
 }) => {
   const groups = await page.request.get("/api/v1/groups");
   expect(groups.ok()).toBeTruthy();
-  const entries = (await groups.json()) as { id: string; slug: string; name: string }[];
+  const entries = (await groups.json()) as {
+    id: string;
+    slug: string;
+    name: string;
+  }[];
   const group = entries.find((entry) => entry.name === "Infrastructure");
   if (!group) throw new Error("Missing Infrastructure group");
   await page.goto(`/groups/${group.slug}/receivers`);
@@ -411,7 +439,11 @@ test("upload and replace a receiver icon", async ({
 }) => {
   const groups = await page.request.get("/api/v1/groups");
   expect(groups.ok()).toBeTruthy();
-  const entries = (await groups.json()) as { id: string; slug: string; name: string }[];
+  const entries = (await groups.json()) as {
+    id: string;
+    slug: string;
+    name: string;
+  }[];
   const group = entries.find((entry) => entry.name === "Infrastructure");
   if (!group) throw new Error("Missing Infrastructure group");
   await page.goto(`/groups/${group.slug}/receivers`);
@@ -483,7 +515,11 @@ test("isolate receiver SVG content", async ({
 }) => {
   const groups = await page.request.get("/api/v1/groups");
   expect(groups.ok()).toBeTruthy();
-  const entries = (await groups.json()) as { id: string; slug: string; name: string }[];
+  const entries = (await groups.json()) as {
+    id: string;
+    slug: string;
+    name: string;
+  }[];
   const group = entries.find((entry) => entry.name === "Infrastructure");
   if (!group) throw new Error("Missing Infrastructure group");
 

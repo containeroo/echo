@@ -15,6 +15,7 @@ favicon: assets/echo.svg
 
 nav:
   - Overview: index.md
+  - Features: features.md
   - Getting started: getting-started.md
   - User guide:
       - Signals: guides/signal.md
