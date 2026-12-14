@@ -23,6 +23,23 @@ The [combined example](https://github.com/containeroo/echo/tree/main/deploy/kube
 
 Worker-only Deployments need no application Service; configure your Prometheus discovery to scrape the management port on selected pods. Configure network policy to permit PostgreSQL access from every role and outbound receiver connections from dispatchers. Adjust resource requests, termination grace periods, disruption budgets and scaling policies for each workload. The example's `ECHO__DATABASE_MAX_CONNS=4` is a per-process pool limit, not a cluster-wide limit; include dedicated scheduler and dispatcher listener connections when sizing PostgreSQL. Increasing replicas cannot increase PostgreSQL capacity. If using an HPA, bound its replica count to fit the database connection budget and use observed queue delay and saturation alongside CPU.
 
+## Ingestion tuning
+
+The deployment examples enable [durable ping microbatching](configuration.md#experimental-durable-ping-microbatching) explicitly. The application itself still defaults to synchronous ingestion unless batching is configured.
+
+| Setting | Compose and combined Kubernetes | Distributed ingestion |
+| --- | --- | --- |
+| `ECHO__INGESTION_BATCH_SIZE` | `32` | `64` |
+| `ECHO__INGESTION_BATCH_DELAY` | `2ms` | `2ms` |
+| `ECHO__INGESTION_WORKERS` | `2` | `2` |
+| `ECHO__INGESTION_QUEUE_SIZE` | `4096` | `4096` |
+
+These are per-process settings, not cluster-wide limits. The Kubernetes examples allow up to one CPU and 512 MiB of memory per ingestion-capable process, with requests of 250m CPU and 256 MiB of memory. The other distributed roles retain their smaller example budgets. Scale resources to observed demand; in particular, the optional CPU-based HPA uses CPU requests as its utilization denominator. The replica counts and database pool limits are unchanged.
+
+For dedicated high-throughput ingestion, start with a maximum batch size of 64 and two workers. A size of 128 with two workers may reduce database transaction frequency further, while one worker may improve resource efficiency at the cost of peak throughput. These settings depend on traffic, database capacity and latency requirements. Monitor queue wait, fallback frequency, request latency and database pool saturation before increasing worker counts or replicas. The four-connection distributed example pool is a starting point, not the 12-connection-per-process budget used in the high-throughput benchmark. See [Development](../reference/development.md) for benchmark settings.
+
+The Compose example accepts overrides for all four ingestion variables through the environment or its `.env` file. Set `ECHO__INGESTION_BATCH_SIZE=0` to disable batching. When running the local Go process with `make run` or `make serve`, set the environment variables on that process (or pass flags through `RUN_ARGS`); the Compose service environment is not inherited by the host binary.
+
 ## PostgreSQL tuning
 
 Echo works with PostgreSQL's default settings and does not modify the database server configuration. For high-throughput deployments, consider the following starting point in `postgresql.conf` or the equivalent settings provided by your database operator or managed service:
@@ -43,6 +60,8 @@ services:
 ```
 
 In a local PostgreSQL 19 benchmark with one million healthy interval signals, 32 concurrent requests and a three-minute measurement window, combining these settings reduced measured WAL generation from approximately 28.8 KB to 2.75 KB per successful ping (90.5%), while throughput increased from approximately 7,916 to 8,300 pings per second. These results are workload-specific and are not a production capacity guarantee.
+
+A separate 60-second benchmark with 100,000 signals and four ingestion processes measured approximately 952 bytes of WAL per ping with a 4 GB WAL budget and compression disabled, versus 651 bytes with a 16 GB budget and LZ4 compression. Neither 16 GB run completed a checkpoint during measurement, so this is not evidence of the same savings over sustained operation. Consider 16 GB only for high-volume installations with sufficient disk space and acceptable recovery requirements.
 
 Small deployments generally do not need this tuning. For larger deployments, monitor WAL generation, checkpoint frequency, disk usage and request latency before adjusting settings. See [Development](../reference/development.md) for the benchmark tooling and PostgreSQL tuning options.
 

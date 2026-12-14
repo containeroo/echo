@@ -97,6 +97,14 @@ spec:
               value: https://echo.example.com
             - name: ECHO__METRICS
               value: "true"
+            - name: ECHO__INGESTION_BATCH_SIZE
+              value: "64"
+            - name: ECHO__INGESTION_BATCH_DELAY
+              value: "2ms"
+            - name: ECHO__INGESTION_WORKERS
+              value: "2"
+            - name: ECHO__INGESTION_QUEUE_SIZE
+              value: "4096"
             - name: ECHO__DATABASE_MAX_CONNS
               value: "4"
           envFrom:
@@ -125,11 +133,11 @@ spec:
             periodSeconds: 30
           resources:
             requests:
-              cpu: 100m
+              cpu: 250m
               memory: 256Mi
             limits:
-              cpu: 100m
-              memory: 256Mi
+              cpu: "1"
+              memory: 512Mi
 ---
 apiVersion: apps/v1
 kind: Deployment
