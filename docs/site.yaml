@@ -36,6 +36,7 @@ nav:
       - Upgrading: administration/upgrading.md
       - Troubleshooting: administration/troubleshooting.md
   - Reference:
+      - Go SDK: reference/go-sdk.md
       - REST API: reference/api.md
       - API reference: reference/api-reference.md
       - Architecture: reference/architecture.md

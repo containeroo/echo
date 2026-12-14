@@ -12,6 +12,7 @@ import (
 	"github.com/containeroo/echo/internal/group"
 	"github.com/containeroo/echo/internal/security"
 	"github.com/containeroo/echo/internal/signal"
+	"github.com/containeroo/echo/pkg/protocol"
 )
 
 // Dashboard renders configured signals and their current states.
@@ -286,7 +287,7 @@ func Ping(repo pingReporter) http.HandlerFunc {
 	})
 
 	correlated := executionPing(repo, "")
-	invalid := pingHandler(func(*http.Request, string, string) error { return signal.ErrInvalidRun })
+	invalid := pingHandler(func(*http.Request, string, string) error { return protocol.ErrInvalidRun })
 
 	return func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.RawQuery == "" {
@@ -299,7 +300,7 @@ func Ping(repo pingReporter) http.HandlerFunc {
 			invalid(w, r)
 			return
 		}
-		if values.Has("rid") {
+		if values.Has(protocol.RunIDQuery) {
 			correlated(w, r)
 			return
 		}

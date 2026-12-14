@@ -6,9 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/containeroo/echo/internal/signal"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/containeroo/echo/pkg/protocol"
 )
 
 func TestRunReportFailureMessage(t *testing.T) {
@@ -20,7 +21,7 @@ func TestRunReportFailureMessage(t *testing.T) {
 		r := httptest.NewRequest(http.MethodPost, "/ping/backup/fail", strings.NewReader(" Disk full\r\nRetry later\n"))
 		report, err := runReportFromRequest(r, "fail")
 		require.NoError(t, err)
-		assert.Equal(t, signal.RunFailure, report.Action)
+		assert.Equal(t, protocol.RunFailure, report.Action)
 		assert.Equal(t, "Disk full\nRetry later", report.FailureMessage)
 	})
 
@@ -40,10 +41,10 @@ func TestRunReportFailureMessage(t *testing.T) {
 	t.Run("chunked oversized body", func(t *testing.T) {
 		t.Parallel()
 
-		r := httptest.NewRequest(http.MethodPost, "/ping/backup/fail", strings.NewReader(strings.Repeat("x", signal.MaxFailureMessageBytes+1)))
+		r := httptest.NewRequest(http.MethodPost, "/ping/backup/fail", strings.NewReader(strings.Repeat("x", protocol.MaxMessageBytes+1)))
 		r.ContentLength = -1
 		_, err := runReportFromRequest(r, "fail")
-		assert.ErrorIs(t, err, signal.ErrFailureMessageTooLarge)
+		assert.ErrorIs(t, err, protocol.ErrMessageTooLarge)
 	})
 
 	t.Run("success summary is separate from failure diagnostic and GET ignores body", func(t *testing.T) {
@@ -75,7 +76,7 @@ func TestRunReportFailureMessage(t *testing.T) {
 		const rid = "00000000-0000-4000-8000-000000000001"
 		r := httptest.NewRequest(http.MethodPost, "/ping/backup/fail?rid="+rid+"&rid="+rid, nil)
 		_, err := runReportFromRequest(r, "fail")
-		assert.ErrorIs(t, err, signal.ErrInvalidRun)
+		assert.ErrorIs(t, err, protocol.ErrInvalidRun)
 	})
 
 	t.Run("rejects an explicitly empty correlation ID", func(t *testing.T) {
@@ -83,7 +84,7 @@ func TestRunReportFailureMessage(t *testing.T) {
 
 		r := httptest.NewRequest(http.MethodPost, "/ping/backup/fail?rid=", nil)
 		_, err := runReportFromRequest(r, "fail")
-		assert.ErrorIs(t, err, signal.ErrInvalidRun)
+		assert.ErrorIs(t, err, protocol.ErrInvalidRun)
 	})
 }
 
@@ -93,7 +94,7 @@ func TestReadFailureMessage(t *testing.T) {
 	t.Run("accepts a body exactly at the byte limit", func(t *testing.T) {
 		t.Parallel()
 
-		message := strings.Repeat("x", signal.MaxFailureMessageBytes)
+		message := strings.Repeat("x", protocol.MaxMessageBytes)
 		r := httptest.NewRequest(http.MethodPost, "/ping/backup/fail", strings.NewReader(message))
 		got, err := readReportText(r)
 		require.NoError(t, err)
@@ -114,7 +115,7 @@ func TestReadFailureMessage(t *testing.T) {
 
 		r := httptest.NewRequest(http.MethodPost, "/ping/backup/fail", strings.NewReader("\xff"))
 		_, err := readReportText(r)
-		assert.ErrorIs(t, err, signal.ErrInvalidFailureMessage)
+		assert.ErrorIs(t, err, protocol.ErrInvalidMessage)
 	})
 }
 
@@ -127,7 +128,7 @@ func TestRunReportProgressMessage(t *testing.T) {
 		r := httptest.NewRequest(http.MethodPost, path, strings.NewReader(" Uploading archive\r\nPlease wait "))
 		report, err := runReportFromRequest(r, "progress")
 		require.NoError(t, err)
-		assert.Equal(t, signal.RunProgress, report.Action)
+		assert.Equal(t, protocol.RunProgress, report.Action)
 		assert.Equal(t, "Uploading archive\nPlease wait", report.ProgressMessage)
 		assert.Empty(t, report.FailureMessage)
 	})
@@ -142,9 +143,9 @@ func TestRunReportProgressMessage(t *testing.T) {
 
 	t.Run("oversized body rejected", func(t *testing.T) {
 		t.Parallel()
-		r := httptest.NewRequest(http.MethodPost, path, strings.NewReader(strings.Repeat("x", signal.MaxFailureMessageBytes+1)))
+		r := httptest.NewRequest(http.MethodPost, path, strings.NewReader(strings.Repeat("x", protocol.MaxMessageBytes+1)))
 		_, err := runReportFromRequest(r, "progress")
-		assert.ErrorIs(t, err, signal.ErrFailureMessageTooLarge)
+		assert.ErrorIs(t, err, protocol.ErrMessageTooLarge)
 	})
 
 	t.Run("heartbeat ignores body", func(t *testing.T) {
@@ -164,13 +165,13 @@ func TestRunReportExecutionSummary(t *testing.T) {
 		r := httptest.NewRequest(http.MethodPost, "/ping/backup/0", strings.NewReader(" Backup complete\r\nChecksums verified "))
 		report, err := runReportFromRequest(r, "0")
 		require.NoError(t, err)
-		assert.Equal(t, signal.RunSuccess, report.Action)
+		assert.Equal(t, protocol.RunSuccess, report.Action)
 		assert.Equal(t, "Backup complete\nChecksums verified", report.ExecutionSummary)
 		assert.Empty(t, report.FailureMessage)
 	})
 	t.Run("ordinary ping body remains ignored", func(t *testing.T) {
 		t.Parallel()
-		r := httptest.NewRequest(http.MethodPost, "/ping/backup", strings.NewReader(strings.Repeat("x", signal.MaxFailureMessageBytes+1)))
+		r := httptest.NewRequest(http.MethodPost, "/ping/backup", strings.NewReader(strings.Repeat("x", protocol.MaxMessageBytes+1)))
 		report, err := runReportFromRequest(r, "")
 		require.NoError(t, err)
 		assert.Empty(t, report.ExecutionSummary)
@@ -184,15 +185,15 @@ func TestRunReportExecutionSummary(t *testing.T) {
 	})
 	t.Run("oversized success is rejected", func(t *testing.T) {
 		t.Parallel()
-		r := httptest.NewRequest(http.MethodPost, "/ping/backup/0", strings.NewReader(strings.Repeat("x", signal.MaxFailureMessageBytes+1)))
+		r := httptest.NewRequest(http.MethodPost, "/ping/backup/0", strings.NewReader(strings.Repeat("x", protocol.MaxMessageBytes+1)))
 		r.ContentLength = -1
 		_, err := runReportFromRequest(r, "0")
-		assert.ErrorIs(t, err, signal.ErrFailureMessageTooLarge)
+		assert.ErrorIs(t, err, protocol.ErrMessageTooLarge)
 	})
 	t.Run("invalid UTF-8 is rejected", func(t *testing.T) {
 		t.Parallel()
 		r := httptest.NewRequest(http.MethodPost, "/ping/backup/0", strings.NewReader("\xff"))
 		_, err := runReportFromRequest(r, "0")
-		assert.ErrorIs(t, err, signal.ErrInvalidFailureMessage)
+		assert.ErrorIs(t, err, protocol.ErrInvalidMessage)
 	})
 }

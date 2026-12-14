@@ -4,12 +4,14 @@ import (
 	"context"
 	"time"
 
-	"github.com/containeroo/echo/internal/signal"
 	"github.com/jackc/pgx/v5"
+
+	"github.com/containeroo/echo/internal/signal"
+	"github.com/containeroo/echo/pkg/protocol"
 )
 
 // tryStandaloneSuccess batches a success that needs neither execution correlation nor lifecycle transitions.
-func tryStandaloneSuccess(ctx context.Context, tx pgx.Tx, state *reportState, report signal.RunReport, now time.Time) (bool, error) {
+func tryStandaloneSuccess(ctx context.Context, tx pgx.Tx, state *reportState, report protocol.RunReport, now time.Time) (bool, error) {
 	if !standaloneSuccessEligible(state, report, now) {
 		return false, nil
 	}
@@ -23,8 +25,8 @@ func tryStandaloneSuccess(ctx context.Context, tx pgx.Tx, state *reportState, re
 }
 
 // standaloneSuccessEligible excludes reports that may change health or resume monitoring.
-func standaloneSuccessEligible(state *reportState, report signal.RunReport, now time.Time) bool {
-	return report.Action == signal.RunSuccess && report.ID == "" &&
+func standaloneSuccessEligible(state *reportState, report protocol.RunReport, now time.Time) bool {
+	return report.Action == protocol.RunSuccess && report.ID == "" &&
 		ordinarySuccessEligible(state.alerting, state.pauseMode, state.schedule, state.due, now)
 }
 
@@ -60,7 +62,7 @@ SELECT NOT EXISTS (
 `
 
 // batchStandaloneSuccess persists a success using the normal lifecycle statements.
-func batchStandaloneSuccess(ctx context.Context, tx pgx.Tx, state *reportState, report signal.RunReport, now time.Time) error {
+func batchStandaloneSuccess(ctx context.Context, tx pgx.Tx, state *reportState, report protocol.RunReport, now time.Time) error {
 	var batch pgx.Batch
 	if err := queueStandaloneSuccess(&batch, state, report, now); err != nil {
 		return err
@@ -70,7 +72,7 @@ func batchStandaloneSuccess(ctx context.Context, tx pgx.Tx, state *reportState, 
 }
 
 // queueStandaloneSuccess appends the existing fast-path writes in lifecycle order.
-func queueStandaloneSuccess(batch *pgx.Batch, state *reportState, report signal.RunReport, now time.Time) error {
+func queueStandaloneSuccess(batch *pgx.Batch, state *reportState, report protocol.RunReport, now time.Time) error {
 	nextDue, err := nextCronDue(state.schedule, now)
 	if err != nil {
 		return err

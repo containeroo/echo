@@ -4,9 +4,11 @@ import (
 	"context"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/containeroo/echo/internal/group"
 	"github.com/containeroo/echo/internal/signal"
-	"github.com/jackc/pgx/v5"
+	"github.com/containeroo/echo/pkg/protocol"
 )
 
 // PauseSignal serializes monitoring suspension with reports, deadlines and organization mutations.
@@ -179,10 +181,10 @@ func recordPausedCompletion(
 	ctx context.Context,
 	tx pgx.Tx,
 	state *reportState,
-	report signal.RunReport,
+	report protocol.RunReport,
 	now time.Time,
 ) error {
-	if report.Action == signal.RunFailure {
+	if report.Action == protocol.RunFailure {
 		if _, err := tx.Exec(ctx, `
 UPDATE signal_state
 SET armed_at = coalesce(armed_at, $2)

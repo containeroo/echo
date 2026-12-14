@@ -5,10 +5,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/containeroo/echo/internal/security"
-	"github.com/containeroo/echo/internal/signal"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/containeroo/echo/internal/security"
+	"github.com/containeroo/echo/internal/signal"
+	"github.com/containeroo/echo/pkg/protocol"
 )
 
 func TestExecutionDeadline(t *testing.T) {
@@ -118,7 +120,7 @@ func TestUpdateRunProgress(t *testing.T) {
 		before, err := s.Signal(ctx, m.ID)
 		require.NoError(t, err)
 		require.NotNil(t, before.NextExpected)
-		progress := signal.RunReport{ID: runA, Action: signal.RunProgress, ProgressMessage: "Uploading"}
+		progress := protocol.RunReport{ID: runA, Action: protocol.RunProgress, ProgressMessage: "Uploading"}
 		require.NoError(t, s.ReportExecution(ctx, m.ID, "", progress))
 		initial, err := s.ExecutionHistory(ctx, m.ID, "24h")
 		require.NoError(t, err)
@@ -166,10 +168,10 @@ func TestUpdateRunProgress(t *testing.T) {
 			PingTokenHash:    security.Digest(token),
 			HeartbeatTimeout: time.Minute,
 		})
-		r := signal.RunReport{ID: runA, Action: signal.RunProgress, ProgressMessage: "Work"}
+		r := protocol.RunReport{ID: runA, Action: protocol.RunProgress, ProgressMessage: "Work"}
 		assert.ErrorIs(t, s.ReportExecution(ctx, m.ID, "", r), signal.ErrUnauthorized)
 		assert.ErrorIs(t, s.ReportExecution(ctx, m.ID, token, r), signal.ErrUnknown)
-		assert.ErrorIs(t, s.ReportExecution(ctx, m.ID, token, signal.RunReport{Action: signal.RunStart}), signal.ErrInvalidRun)
+		assert.ErrorIs(t, s.ReportExecution(ctx, m.ID, token, protocol.RunReport{Action: protocol.RunStart}), protocol.ErrInvalidRun)
 		state, err := s.Signal(ctx, m.ID)
 		require.NoError(t, err)
 		assert.Equal(t, signal.Waiting, state.Status)

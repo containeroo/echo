@@ -4,8 +4,10 @@ import (
 	"context"
 	"time"
 
-	"github.com/containeroo/echo/internal/signal"
 	"github.com/jackc/pgx/v5"
+
+	"github.com/containeroo/echo/internal/signal"
+	"github.com/containeroo/echo/pkg/protocol"
 )
 
 // runFailureDeadline is the earliest enabled hard deadline; PostgreSQL LEAST ignores NULL values.
@@ -26,7 +28,7 @@ func executionDeadline(now time.Time, limit time.Duration) *time.Time {
 }
 
 // updateRunProgress renews only the deadlines for the addressed active run.
-func updateRunProgress(ctx context.Context, tx pgx.Tx, run signal.Run, report signal.RunReport, now time.Time) error {
+func updateRunProgress(ctx context.Context, tx pgx.Tx, run signal.Run, report protocol.RunReport, now time.Time) error {
 	if run.ID == 0 {
 		return signal.ErrUnknown
 	}
@@ -40,7 +42,7 @@ UPDATE signal_runs SET last_heartbeat_at = $2,
     progress_deadline = CASE WHEN $3 AND progress_timeout_ns > 0 THEN $2::timestamptz + (progress_timeout_ns::float8 / 1000) * interval '1 microsecond' ELSE progress_deadline END,
     progress_message = CASE WHEN $3 AND $4 <> '' THEN $4 ELSE progress_message END
 WHERE id = $1
-`, run.ID, now, report.Action == signal.RunProgress, report.ProgressMessage)
+`, run.ID, now, report.Action == protocol.RunProgress, report.ProgressMessage)
 	return err
 }
 

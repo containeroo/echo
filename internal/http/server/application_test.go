@@ -11,15 +11,17 @@ import (
 	"time"
 
 	appkitauth "github.com/containeroo/appkit/auth"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/containeroo/echo/internal/apitoken"
 	"github.com/containeroo/echo/internal/http/auth"
 	"github.com/containeroo/echo/internal/http/endpoint"
 	"github.com/containeroo/echo/internal/metrics"
 	"github.com/containeroo/echo/internal/security"
 	"github.com/containeroo/echo/internal/signal"
+	"github.com/containeroo/echo/pkg/protocol"
 	"github.com/containeroo/echo/web"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func TestAccessLog(t *testing.T) {
@@ -316,7 +318,7 @@ func TestFailureMessageRoutes(t *testing.T) {
 		handlers.Application.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/hb/ping/backup/fail", strings.NewReader("Disk full")))
 		require.Equal(t, http.StatusOK, w.Code)
 		assert.Equal(t, "backup", repo.received)
-		assert.Equal(t, signal.RunFailure, repo.run.Action)
+		assert.Equal(t, protocol.RunFailure, repo.run.Action)
 		assert.Equal(t, "Disk full", repo.run.FailureMessage)
 	})
 
@@ -328,7 +330,7 @@ func TestFailureMessageRoutes(t *testing.T) {
 		handlers.Application.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/hb/ping/backup/fail", nil))
 		require.Equal(t, http.StatusOK, w.Code)
 		assert.Equal(t, "backup", repo.received)
-		assert.Equal(t, signal.RunFailure, repo.run.Action)
+		assert.Equal(t, protocol.RunFailure, repo.run.Action)
 		assert.Empty(t, repo.run.FailureMessage)
 	})
 
@@ -337,7 +339,7 @@ func TestFailureMessageRoutes(t *testing.T) {
 
 		handlers, repo := routeFixture(t)
 		w := httptest.NewRecorder()
-		handlers.Application.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/hb/ping/backup/7", strings.NewReader(strings.Repeat("x", signal.MaxFailureMessageBytes+1))))
+		handlers.Application.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/hb/ping/backup/7", strings.NewReader(strings.Repeat("x", protocol.MaxMessageBytes+1))))
 		assert.Equal(t, http.StatusRequestEntityTooLarge, w.Code)
 		w = httptest.NewRecorder()
 		handlers.Application.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/hb/ping/backup/fail", strings.NewReader("\x00")))
@@ -363,17 +365,17 @@ func TestExecutionRoutes(t *testing.T) {
 		require.Equal(t, http.StatusOK, w.Code)
 		assert.Equal(t, "backup", repo.received)
 		assert.Equal(t, token, repo.token)
-		assert.Equal(t, signal.RunReport{Action: signal.RunStart, ID: rid}, repo.run)
+		assert.Equal(t, protocol.RunReport{Action: protocol.RunStart, ID: rid}, repo.run)
 		w = httptest.NewRecorder()
 		handlers.Application.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/hb/ping/backup/9?rid="+rid, nil))
 		require.Equal(t, http.StatusOK, w.Code)
-		assert.Equal(t, signal.RunFailure, repo.run.Action)
+		assert.Equal(t, protocol.RunFailure, repo.run.Action)
 		require.NotNil(t, repo.run.ExitCode)
 		assert.Equal(t, 9, *repo.run.ExitCode)
 		w = httptest.NewRecorder()
 		handlers.Application.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/hb/ping/backup?rid="+rid, nil))
 		require.Equal(t, http.StatusOK, w.Code)
-		assert.Equal(t, signal.RunSuccess, repo.run.Action)
+		assert.Equal(t, protocol.RunSuccess, repo.run.Action)
 	})
 
 	t.Run("invalid IDs and exit codes never reach persistence", func(t *testing.T) {
@@ -415,7 +417,7 @@ func TestExecutionUpdateRoutes(t *testing.T) {
 		require.Equal(t, http.StatusOK, w.Code)
 		assert.Equal(t, "backup", repo.received)
 		assert.Equal(t, token, repo.token)
-		assert.Equal(t, signal.RunReport{ID: rid, Action: signal.RunProgress, ProgressMessage: "Uploading"}, repo.run)
+		assert.Equal(t, protocol.RunReport{ID: rid, Action: protocol.RunProgress, ProgressMessage: "Uploading"}, repo.run)
 	})
 
 	t.Run("heartbeat without correlation is rejected before persistence", func(t *testing.T) {

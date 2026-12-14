@@ -8,6 +8,7 @@ import (
 
 	"github.com/containeroo/echo/internal/ingestion"
 	"github.com/containeroo/echo/internal/signal"
+	"github.com/containeroo/echo/pkg/protocol"
 )
 
 // insertSignalEventSQL inserts an activity event with optional report text.
@@ -74,12 +75,12 @@ func (s *Store) Ping(ctx context.Context, address, token string) error {
 	if s.pingQueue != nil {
 		return s.pingQueue.Submit(ctx, ingestion.Ping{Address: address, Token: token})
 	}
-	return s.ReportExecution(ctx, address, token, signal.RunReport{Action: signal.RunSuccess})
+	return s.ReportExecution(ctx, address, token, protocol.RunReport{Action: protocol.RunSuccess})
 }
 
 // Fail atomically marks a signal missing without recording a successful ping.
 func (s *Store) Fail(ctx context.Context, address, token string) error {
-	return s.ReportExecution(ctx, address, token, signal.RunReport{Action: signal.RunFailure})
+	return s.ReportExecution(ctx, address, token, protocol.RunReport{Action: protocol.RunFailure})
 }
 
 // reportFailure records an explicit failure at the earliest known missed deadline.

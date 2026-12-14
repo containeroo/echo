@@ -34,6 +34,7 @@ ARG LDFLAGS="-s -w -X main.Version=${VERSION}"
 COPY cmd/echo/ cmd/echo/
 COPY cmd/echo-profile/ cmd/echo-profile/
 COPY internal/ internal/
+COPY pkg/ pkg/
 COPY docs/openapi.go docs/openapi.yaml docs/
 COPY templates/ templates/
 COPY icons/ icons/

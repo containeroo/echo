@@ -7,11 +7,13 @@ import (
 	"slices"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+
 	"github.com/containeroo/echo/internal/ingestion"
 	"github.com/containeroo/echo/internal/security"
 	"github.com/containeroo/echo/internal/signal"
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/containeroo/echo/pkg/protocol"
 )
 
 // EnablePingBatching starts the optional ordinary-ping queue before the store is shared with HTTP handlers.
@@ -87,7 +89,7 @@ func (s *Store) processPingBatchStreaming(ctx context.Context, requests []ingest
 			},
 		}
 		for i, ping := range requests {
-			result.Errors[i] = s.ReportExecution(ctx, ping.Address, ping.Token, signal.RunReport{Action: signal.RunSuccess})
+			result.Errors[i] = s.ReportExecution(ctx, ping.Address, ping.Token, protocol.RunReport{Action: protocol.RunSuccess})
 			complete(i, result.Errors[i])
 		}
 		return result
@@ -110,7 +112,7 @@ func (s *Store) processPingBatchStreaming(ctx context.Context, requests []ingest
 	slices.Sort(batch.fallback)
 	for _, i := range batch.fallback {
 		ping := requests[i]
-		batch.result.Errors[i] = s.ReportExecution(ctx, ping.Address, ping.Token, signal.RunReport{Action: signal.RunSuccess})
+		batch.result.Errors[i] = s.ReportExecution(ctx, ping.Address, ping.Token, protocol.RunReport{Action: protocol.RunSuccess})
 		complete(i, batch.result.Errors[i])
 	}
 	return batch.result

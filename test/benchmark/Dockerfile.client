@@ -5,6 +5,7 @@ ARG TARGETOS
 ARG TARGETARCH
 COPY go.mod go.sum ./
 COPY internal/ internal/
+COPY pkg/ pkg/
 COPY icons/ icons/
 COPY test/benchmark/cmd/ test/benchmark/cmd/
 COPY test/benchmark/internal/ test/benchmark/internal/

@@ -8,6 +8,7 @@ on:
       - main
     paths:
       - "internal/**"
+      - "pkg/**"
       - "docs/openapi*"
       - "cmd/**"
       - "web/**"

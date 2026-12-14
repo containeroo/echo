@@ -45,7 +45,7 @@ fi
 
 if [ "${1:-}" = "--coverage" ]; then
   shift
-  go test -coverpkg=./internal/... -coverprofile=coverage.out -covermode=atomic -count=1 -parallel=4 -timeout=5m "$@"
+  go test -coverpkg=./internal/...,./pkg/... -coverprofile=coverage.out -covermode=atomic -count=1 -parallel=4 -timeout=5m "$@"
   exit
 fi
 

@@ -25,6 +25,10 @@ Echo succeeds [Heartbeats](https://github.com/containeroo/heartbeats) with durab
 
 See the [complete feature list](https://containeroo.github.io/echo/features/) for details.
 
+## Go client
+
+Use `github.com/containeroo/echo/pkg/client` for signal reporting from Go applications or [echoctl](https://github.com/containeroo/echoctl) to wrap commands. `pkg/protocol` provides the shared reporting contract. See [Go SDK](docs/content/reference/go-sdk.md).
+
 ## Performance
 
 - **25,300 pings/sec** with a single Echo process.
@@ -85,4 +89,4 @@ For configuration, authentication, production deployments and API usage, see the
 
 ## License
 
-[Apache License 2.0](LICENSE).
+[PolyForm Shield 1.0.0](LICENSE).

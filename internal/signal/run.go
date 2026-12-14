@@ -2,31 +2,9 @@ package signal
 
 import (
 	"context"
-	"errors"
-	"fmt"
-	"strconv"
-	"strings"
 	"time"
-	"uuid"
-)
 
-// ErrInvalidRun identifies a malformed execution report.
-var ErrInvalidRun = errors.New("invalid run ID or exit code")
-
-// RunAction identifies an incoming execution report.
-type RunAction string
-
-const (
-	// RunStart opens an execution without reporting success.
-	RunStart RunAction = "start"
-	// RunHeartbeat renews the liveness deadline of an existing execution.
-	RunHeartbeat RunAction = "heartbeat"
-	// RunProgress records explicit progress and renews liveness and progress deadlines.
-	RunProgress RunAction = "progress"
-	// RunSuccess completes an execution successfully.
-	RunSuccess RunAction = "success"
-	// RunFailure completes an execution unsuccessfully.
-	RunFailure RunAction = "failure"
+	"github.com/containeroo/echo/pkg/protocol"
 )
 
 // RunOutcome describes a persisted execution result.
@@ -66,164 +44,10 @@ func (o RunOutcome) Label() string {
 	}
 }
 
-// IsUpdate reports whether the action updates a running execution without completing it.
-func (a RunAction) IsUpdate() bool { return a == RunHeartbeat || a == RunProgress }
-
-// RunReport represents one start, liveness, progress or completion request.
-type RunReport struct {
-	// ID is the optional caller-supplied UUID, scoped to one signal.
-	ID string
-	// Action determines how the execution is updated.
-	Action RunAction
-	// ExitCode records the optional numeric process result.
-	ExitCode *int
-	// FailureMessage contains an optional caller-supplied diagnostic for a failed report.
-	FailureMessage string
-	// ExecutionSummary contains optional bounded text for a successful completion.
-	ExecutionSummary string
-	// ProgressMessage is optional bounded text supplied with an explicit progress report.
-	ProgressMessage string
-}
-
-// ParseRunReport validates an action path and optional caller-supplied UUID.
-func ParseRunReport(action, id string) (RunReport, error) {
-	r := RunReport{ID: strings.ToLower(id)}
-	if !validRunID(r.ID) {
-		return RunReport{}, ErrInvalidRun
-	}
-	switch action {
-	case "start":
-		r.Action = RunStart
-	case "heartbeat":
-		r.Action = RunHeartbeat
-	case "progress":
-		r.Action = RunProgress
-	case "":
-		r.Action = RunSuccess
-	case "fail":
-		r.Action = RunFailure
-	default:
-		code, err := parseExitCode(action)
-		if err != nil {
-			return RunReport{}, err
-		}
-		r.ExitCode = &code
-		r.Action = completionAction(code)
-	}
-	if err := r.Validate(); err != nil {
-		return RunReport{}, err
-	}
-	return r, nil
-}
-
-// maxExitCode is the maximum numeric result accepted in a ping path.
-const maxExitCode = 255
-
-// parseExitCode accepts canonical decimal paths rather than signs or leading zeroes.
-func parseExitCode(action string) (int, error) {
-	code, err := strconv.Atoi(action)
-	if err != nil || !validExitCode(code) || strconv.Itoa(code) != action {
-		return 0, ErrInvalidRun
-	}
-	return code, nil
-}
-
-// validExitCode checks the supported process exit-code range.
-func validExitCode(code int) bool { return code >= 0 && code <= maxExitCode }
-
-// completionAction maps zero to success and nonzero to failure.
-func completionAction(code int) RunAction {
-	if code == 0 {
-		return RunSuccess
-	}
-	return RunFailure
-}
-
-// validRunID accepts an omitted run ID or a UUID in standard hyphenated form.
-func validRunID(id string) bool {
-	if id == "" {
-		return true
-	}
-	if len(id) != 36 {
-		return false
-	}
-	_, err := uuid.Parse(id)
-	return err == nil
-}
-
-// Validate rejects inconsistent reports before storage or authentication side effects.
-func (r RunReport) Validate() error {
-	if !validRunID(r.ID) {
-		return ErrInvalidRun
-	}
-
-	switch r.Action {
-	case RunHeartbeat, RunProgress:
-		if r.ID == "" {
-			return ErrInvalidRun
-		}
-	case RunStart, RunSuccess, RunFailure:
-	default:
-		return ErrInvalidRun
-	}
-
-	if err := r.validateExitCode(); err != nil {
-		return err
-	}
-
-	if r.FailureMessage != "" && r.Action != RunFailure {
-		return ErrInvalidFailureMessage
-	}
-
-	if r.ProgressMessage != "" && r.Action != RunProgress {
-		return ErrInvalidFailureMessage
-	}
-
-	if r.ExecutionSummary != "" && r.Action != RunSuccess {
-		return ErrInvalidFailureMessage
-	}
-
-	if err := ValidateFailureMessage(r.ExecutionSummary); err != nil {
-		return err
-	}
-
-	if err := ValidateFailureMessage(r.ProgressMessage); err != nil {
-		return err
-	}
-
-	if err := ValidateFailureMessage(r.FailureMessage); err != nil {
-		return err
-	}
-
-	return nil
-}
-
-// validateExitCode checks that a numeric result agrees with the report action.
-func (r RunReport) validateExitCode() error {
-	if r.ExitCode == nil {
-		return nil
-	}
-
-	code := *r.ExitCode
-	if !validExitCode(code) || r.Action != completionAction(code) {
-		return ErrInvalidRun
-	}
-
-	return nil
-}
-
-// FailureReason describes a failed completion without including caller-controlled text.
-func (r RunReport) FailureReason() string {
-	if r.ExitCode != nil {
-		return fmt.Sprintf("Non-zero exit code (%d)", *r.ExitCode)
-	}
-	return "Explicit failure report"
-}
-
 // ExecutionReporter accepts correlated execution reports.
 type ExecutionReporter interface {
 	// ReportExecution persists an execution report.
-	ReportExecution(context.Context, string, string, RunReport) error
+	ReportExecution(context.Context, string, string, protocol.RunReport) error
 }
 
 // Run describes a retained execution or an uncorrelated completion.
@@ -347,7 +171,7 @@ func ExecutionWindow(window string) (time.Duration, error) {
 	case "", "30d":
 		return 30 * 24 * time.Hour, nil
 	default:
-		return 0, ErrInvalidRun
+		return 0, protocol.ErrInvalidRun
 	}
 }
 

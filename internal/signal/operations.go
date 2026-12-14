@@ -1,6 +1,10 @@
 package signal
 
-import "context"
+import (
+	"context"
+
+	"github.com/containeroo/echo/pkg/protocol"
+)
 
 // SetSignalReceiverEnabled validates the identifiers and updates one receiver assignment.
 func (s *Service) SetSignalReceiverEnabled(ctx context.Context, id, receiver string, enabled bool) error {
@@ -17,7 +21,7 @@ func (s *Service) SetSignalReceiverEnabled(ctx context.Context, id, receiver str
 var _ Operations = (*Service)(nil)
 
 // ReportExecution validates and persists an incoming execution report.
-func (s *Service) ReportExecution(ctx context.Context, address, token string, report RunReport) error {
+func (s *Service) ReportExecution(ctx context.Context, address, token string, report protocol.RunReport) error {
 	if err := report.Validate(); err != nil {
 		return err
 	}
@@ -25,15 +29,15 @@ func (s *Service) ReportExecution(ctx context.Context, address, token string, re
 		return err
 	}
 	switch report.Action {
-	case RunStart:
+	case protocol.RunStart:
 		s.metrics.RecordReport(ReportStart)
-	case RunHeartbeat:
+	case protocol.RunHeartbeat:
 		s.metrics.RecordReport(ReportHeartbeat)
-	case RunProgress:
+	case protocol.RunProgress:
 		s.metrics.RecordReport(ReportProgress)
-	case RunSuccess:
+	case protocol.RunSuccess:
 		s.metrics.RecordReport(ReportPing)
-	case RunFailure:
+	case protocol.RunFailure:
 		s.metrics.RecordReport(ReportFailure)
 	}
 	return nil

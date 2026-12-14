@@ -5,9 +5,11 @@ import (
 	"errors"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/containeroo/echo/internal/security"
 	"github.com/containeroo/echo/internal/signal"
-	"github.com/jackc/pgx/v5"
+	"github.com/containeroo/echo/pkg/protocol"
 )
 
 // reportState is the lifecycle snapshot protected by the signal row lock.
@@ -96,7 +98,7 @@ func scanReportState(row pgx.Row) (reportState, error) {
 }
 
 // ReportExecution authenticates and serializes each report with schedule and runtime deadlines.
-func (s *Store) ReportExecution(ctx context.Context, address, token string, report signal.RunReport) error {
+func (s *Store) ReportExecution(ctx context.Context, address, token string, report protocol.RunReport) error {
 	if err := report.Validate(); err != nil {
 		return err
 	}
@@ -119,7 +121,7 @@ func (s *Store) ReportExecution(ctx context.Context, address, token string, repo
 }
 
 // applyRunReport advances timed pauses and expires runtimes before accepting a new execution report.
-func applyRunReport(ctx context.Context, tx pgx.Tx, state *reportState, report signal.RunReport, now time.Time) error {
+func applyRunReport(ctx context.Context, tx pgx.Tx, state *reportState, report protocol.RunReport, now time.Time) error {
 	if handled, err := tryStandaloneSuccess(ctx, tx, state, report, now); handled || err != nil {
 		return err
 	}
@@ -144,15 +146,15 @@ func applyRunReport(ctx context.Context, tx pgx.Tx, state *reportState, report s
 			return err
 		}
 	}
-	if report.Action == signal.RunStart {
+	if report.Action == protocol.RunStart {
 		return startRun(ctx, tx, state, report, now)
 	}
 	return completeRun(ctx, tx, state, run, report, now)
 }
 
 // duplicateRunReport recognizes retained terminal IDs and repeated starts.
-func duplicateRunReport(run signal.Run, report signal.RunReport) bool {
-	return run.ID != 0 && (run.Outcome != signal.RunRunning || report.Action == signal.RunStart)
+func duplicateRunReport(run signal.Run, report protocol.RunReport) bool {
+	return run.ID != 0 && (run.Outcome != signal.RunRunning || report.Action == protocol.RunStart)
 }
 
 // runLookupSQL selects the fields needed to correlate an incoming execution report.
@@ -163,7 +165,7 @@ WHERE signal_id = $1
 `
 
 // findRun finds an explicit run ID or the latest implicit execution using its dedicated index.
-func findRun(ctx context.Context, tx pgx.Tx, id string, report signal.RunReport) (signal.Run, error) {
+func findRun(ctx context.Context, tx pgx.Tx, id string, report protocol.RunReport) (signal.Run, error) {
 	var r signal.Run
 	err := lookupRun(ctx, tx, id, report.ID).Scan(&r.ID, &r.RunID, &r.StartedAt, &r.FinishedAt, &r.Deadline, &r.ExitCode, &r.Outcome)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -174,7 +176,7 @@ func findRun(ctx context.Context, tx pgx.Tx, id string, report signal.RunReport)
 	}
 	// A new implicit start can follow a terminal run. Unkeyed completions cannot deduplicate
 	// successes, but a timed-out implicit run must not be restored by its late completion.
-	if report.ID == "" && r.Outcome != signal.RunRunning && (report.Action == signal.RunStart || !r.Outcome.IsExpired()) {
+	if report.ID == "" && r.Outcome != signal.RunRunning && (report.Action == protocol.RunStart || !r.Outcome.IsExpired()) {
 		return signal.Run{}, nil
 	}
 	return r, nil
@@ -189,9 +191,9 @@ func lookupRun(ctx context.Context, tx pgx.Tx, id, runID string) pgx.Row {
 }
 
 // startRun records a start, snapshots its runtime limit and advances the schedule without restoring health.
-func startRun(ctx context.Context, tx pgx.Tx, state *reportState, report signal.RunReport, now time.Time) error {
+func startRun(ctx context.Context, tx pgx.Tx, state *reportState, report protocol.RunReport, now time.Time) error {
 	if report.ID == "" && (state.heartbeatTimeout > 0 || state.progressTimeout > 0) {
-		return signal.ErrInvalidRun
+		return protocol.ErrInvalidRun
 	}
 	if err := recordScheduleBreach(ctx, tx, state, now); err != nil {
 		return err
@@ -218,9 +220,9 @@ WHERE id = $1
 }
 
 // completeRun records actual execution outcomes and ordinary report activity.
-func completeRun(ctx context.Context, tx pgx.Tx, state *reportState, run signal.Run, report signal.RunReport, now time.Time) error {
+func completeRun(ctx context.Context, tx pgx.Tx, state *reportState, run signal.Run, report protocol.RunReport, now time.Time) error {
 	outcome := signal.RunSucceeded
-	if report.Action == signal.RunFailure {
+	if report.Action == protocol.RunFailure {
 		outcome = signal.RunFailed
 	}
 	if err := persistCompletion(ctx, tx, state.id, run.ID, report, outcome, now); err != nil {
@@ -255,7 +257,7 @@ VALUES ($1, nullif($2, '')::uuid, $3, $4, $5, $6, $7)
 `
 
 // persistCompletion records execution-specific outcomes; plain activity needs no run row.
-func persistCompletion(ctx context.Context, tx pgx.Tx, id string, rowID int64, report signal.RunReport, outcome signal.RunOutcome, now time.Time) error {
+func persistCompletion(ctx context.Context, tx pgx.Tx, id string, rowID int64, report protocol.RunReport, outcome signal.RunOutcome, now time.Time) error {
 	if rowID == 0 && report.ID == "" && report.ExitCode == nil {
 		return nil
 	}

@@ -8,16 +8,12 @@ import (
 	"encoding/base64"
 	"strings"
 
-	"github.com/containeroo/echo/internal/ascii"
+	"github.com/containeroo/echo/pkg/protocol"
 )
 
 const (
 	// secretBytes is the entropy of an automatically generated credential.
 	secretBytes = 32
-	// minSecretLength bounds custom credentials from below.
-	minSecretLength = 32
-	// maxSecretLength bounds custom credentials from above.
-	maxSecretLength = 256
 )
 
 // Generate returns a cryptographically random URL-safe credential.
@@ -32,9 +28,7 @@ func Generate() (string, error) {
 
 // ValidSecret accepts bounded URL-safe credentials without whitespace.
 func ValidSecret(value string) bool {
-	return len(value) >= minSecretLength &&
-		len(value) <= maxSecretLength &&
-		ascii.All(value, ascii.IsAlphanumeric[byte], "-_")
+	return protocol.ValidToken(value)
 }
 
 // Digest hashes a signal token without retaining its plaintext.

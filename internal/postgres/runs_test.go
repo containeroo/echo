@@ -5,10 +5,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/containeroo/echo/internal/security"
-	"github.com/containeroo/echo/internal/signal"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/containeroo/echo/internal/security"
+	"github.com/containeroo/echo/internal/signal"
+	"github.com/containeroo/echo/pkg/protocol"
 )
 
 const (
@@ -126,7 +128,7 @@ func TestExecutionLifecycle(t *testing.T) {
 			PingTokenHash: security.Digest(token),
 			ExpectedEvery: time.Hour,
 		})
-		r, err := signal.ParseRunReport("start", runA)
+		r, err := protocol.ParseRunReport("start", runA)
 		require.NoError(t, err)
 		require.ErrorIs(t, s.ReportExecution(ctx, m.ID, "", r), signal.ErrUnauthorized)
 		reportRun(t, s, ctx, m.ID, token, "0", runA)
@@ -164,7 +166,7 @@ func TestExecutionLifecycle(t *testing.T) {
 // reportRun submits an execution action and requires successful persistence.
 func reportRun(t *testing.T, s *Store, ctx context.Context, address, token, action, id string) {
 	t.Helper()
-	r, err := signal.ParseRunReport(action, id)
+	r, err := protocol.ParseRunReport(action, id)
 	require.NoError(t, err)
 	require.NoError(t, s.ReportExecution(ctx, address, token, r))
 }
@@ -185,8 +187,8 @@ func TestFailureMessagePersistence(t *testing.T) {
 			ExpectedEvery:   time.Hour,
 		})
 		assert.True(t, m.FailureMessages)
-		report := signal.RunReport{
-			Action:         signal.RunFailure,
+		report := protocol.RunReport{
+			Action:         protocol.RunFailure,
 			ID:             runA,
 			FailureMessage: "Disk full",
 		}
@@ -233,7 +235,7 @@ func TestFailureMessagePersistence(t *testing.T) {
 			PingTokenHash: security.Digest(token),
 			ExpectedEvery: time.Hour,
 		})
-		report := signal.RunReport{Action: signal.RunFailure, FailureMessage: "Do not retain this"}
+		report := protocol.RunReport{Action: protocol.RunFailure, FailureMessage: "Do not retain this"}
 		require.ErrorIs(t, s.ReportExecution(ctx, m.ID, "", report), signal.ErrUnauthorized)
 		require.NoError(t, s.ReportExecution(ctx, m.ID, token, report))
 		history, err := s.ExecutionHistory(ctx, m.ID, "24h")
@@ -262,7 +264,7 @@ func TestFailureMessagePersistence(t *testing.T) {
 			ExpectedEvery:   time.Hour,
 		})
 		require.NoError(t, s.PauseSignal(ctx, m.ID, signal.PauseRequest{Mode: signal.PauseManual}))
-		require.NoError(t, s.ReportExecution(ctx, m.ID, "", signal.RunReport{Action: signal.RunFailure, FailureMessage: "Disk full"}))
+		require.NoError(t, s.ReportExecution(ctx, m.ID, "", protocol.RunReport{Action: protocol.RunFailure, FailureMessage: "Disk full"}))
 		state, err := s.Signal(ctx, m.ID)
 		require.NoError(t, err)
 		assert.Equal(t, signal.Paused, state.Status)
@@ -294,7 +296,7 @@ func TestExecutionSummaryPersistence(t *testing.T) {
 		})
 		assert.True(t, m.SuccessSummaries)
 		require.NoError(t, s.Fail(ctx, m.ID, ""))
-		report := signal.RunReport{ID: runA, Action: signal.RunSuccess, ExecutionSummary: "Backed up 428 files"}
+		report := protocol.RunReport{ID: runA, Action: protocol.RunSuccess, ExecutionSummary: "Backed up 428 files"}
 		require.NoError(t, s.ReportExecution(ctx, m.ID, "", report))
 		report.ExecutionSummary = "Duplicate text"
 		require.NoError(t, s.ReportExecution(ctx, m.ID, "", report))
@@ -341,7 +343,7 @@ func TestExecutionSummaryPersistence(t *testing.T) {
 			Secure:        true,
 			PingTokenHash: security.Digest(token),
 		})
-		report := signal.RunReport{ID: runA, Action: signal.RunSuccess, ExecutionSummary: "Do not retain"}
+		report := protocol.RunReport{ID: runA, Action: protocol.RunSuccess, ExecutionSummary: "Do not retain"}
 		require.ErrorIs(t, s.ReportExecution(ctx, m.ID, "", report), signal.ErrUnauthorized)
 		require.NoError(t, s.ReportExecution(ctx, m.ID, token, report))
 		history, err := s.ExecutionHistory(ctx, m.ID, "24h")
@@ -364,7 +366,7 @@ func TestExecutionSummaryPersistence(t *testing.T) {
 		})
 		reportRun(t, s, ctx, m.ID, "", "start", runA)
 		require.NoError(t, s.PauseSignal(ctx, m.ID, signal.PauseRequest{Mode: signal.PauseManual}))
-		require.NoError(t, s.ReportExecution(ctx, m.ID, "", signal.RunReport{ID: runA, Action: signal.RunSuccess, ExecutionSummary: "Finished during pause"}))
+		require.NoError(t, s.ReportExecution(ctx, m.ID, "", protocol.RunReport{ID: runA, Action: protocol.RunSuccess, ExecutionSummary: "Finished during pause"}))
 		history, err := s.ExecutionHistory(ctx, m.ID, "24h")
 		require.NoError(t, err)
 		require.Len(t, history.Runs, 1)

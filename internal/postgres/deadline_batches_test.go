@@ -4,9 +4,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/containeroo/echo/internal/signal"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/containeroo/echo/internal/signal"
+	"github.com/containeroo/echo/pkg/protocol"
 )
 
 func TestDeadlineBatches(t *testing.T) {
@@ -113,7 +115,7 @@ WHERE id IN (SELECT id FROM signals WHERE group_id = $1)
 	defer tx.Rollback(ctx) // nolint:errcheck
 	state, err := loadReportState(ctx, tx, busy, true)
 	require.NoError(t, err)
-	require.NoError(t, applyRunReport(ctx, tx, &state, signal.RunReport{Action: signal.RunSuccess}, time.Now().Truncate(time.Microsecond)))
+	require.NoError(t, applyRunReport(ctx, tx, &state, protocol.RunReport{Action: protocol.RunSuccess}, time.Now().Truncate(time.Microsecond)))
 	pid := int64(tx.Conn().PgConn().PID())
 	done := make(chan error, 1)
 	start := time.Now()

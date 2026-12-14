@@ -7,9 +7,11 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/containeroo/echo/internal/signal"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/containeroo/echo/internal/signal"
+	"github.com/containeroo/echo/pkg/protocol"
 )
 
 func TestIngestionOnlyRoutes(t *testing.T) {
@@ -43,7 +45,7 @@ func TestFailureRoutes(t *testing.T) {
 		assert.Equal(t, "no-store", w.Header().Get("Cache-Control"))
 		assert.Equal(t, "text/plain; charset=utf-8", w.Header().Get("Content-Type"))
 		assert.Equal(t, "watchdog", repo.received)
-		assert.Equal(t, signal.RunFailure, repo.run.Action)
+		assert.Equal(t, protocol.RunFailure, repo.run.Action)
 		assert.Equal(t, token, repo.token)
 		assert.Empty(t, repo.failed)
 	})
@@ -57,7 +59,7 @@ func TestFailureRoutes(t *testing.T) {
 
 		assert.Equal(t, http.StatusOK, w.Code)
 		assert.Equal(t, "backup", repo.received)
-		assert.Equal(t, signal.RunFailure, repo.run.Action)
+		assert.Equal(t, protocol.RunFailure, repo.run.Action)
 		assert.Empty(t, repo.failed)
 	})
 

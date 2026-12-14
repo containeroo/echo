@@ -9,12 +9,14 @@ import (
 	"time"
 
 	appkitauth "github.com/containeroo/appkit/auth"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/containeroo/echo/internal/http/auth"
 	"github.com/containeroo/echo/internal/http/endpoint"
 	"github.com/containeroo/echo/internal/signal"
+	"github.com/containeroo/echo/pkg/protocol"
 	"github.com/containeroo/echo/web"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 // freshAccounts provides a repository that still requires initial administrator setup.
@@ -35,7 +37,7 @@ type recorder struct {
 	received string
 	failed   string
 	token    string
-	run      signal.RunReport
+	run      protocol.RunReport
 	// err is the result returned by the ping repository.
 	err error
 }
@@ -51,7 +53,7 @@ func (s *recorder) Fail(_ context.Context, id, token string) error {
 	return s.err
 }
 
-func (s *recorder) ReportExecution(_ context.Context, id, token string, report signal.RunReport) error {
+func (s *recorder) ReportExecution(_ context.Context, id, token string, report protocol.RunReport) error {
 	s.received = id
 	s.token = token
 	s.run = report

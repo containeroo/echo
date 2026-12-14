@@ -8,11 +8,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/containeroo/echo/internal/configuration"
 	"github.com/containeroo/echo/internal/notification"
 	"github.com/containeroo/echo/internal/signal"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
+	"github.com/containeroo/echo/pkg/protocol"
 )
 
 func TestConfigurationReloadDuringExecution(t *testing.T) {
@@ -44,7 +46,7 @@ func TestConfigurationReloadDuringExecution(t *testing.T) {
 	require.Equal(t, signal.RunRunning, original.Outcome)
 
 	next := loadExecutionConfiguration(t, directory, 2, "Renamed backup", "2h", "40m", "15m", "30m")
-	progress := signal.RunReport{ID: runA, Action: signal.RunProgress, ProgressMessage: "Uploading backup"}
+	progress := protocol.RunReport{ID: runA, Action: protocol.RunProgress, ProgressMessage: "Uploading backup"}
 	start := make(chan struct{})
 	reloaded := make(chan error, 1)
 	reported := make(chan error, 1)

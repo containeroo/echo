@@ -5,18 +5,20 @@ import (
 	"testing"
 	"time"
 
-	"github.com/containeroo/echo/internal/security"
-	"github.com/containeroo/echo/internal/signal"
 	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/containeroo/echo/internal/security"
+	"github.com/containeroo/echo/internal/signal"
+	"github.com/containeroo/echo/pkg/protocol"
 )
 
 func TestStandaloneSuccessEligible(t *testing.T) {
 	t.Parallel()
 
 	now := time.Now()
-	report := signal.RunReport{Action: signal.RunSuccess}
+	report := protocol.RunReport{Action: protocol.RunSuccess}
 	t.Run("waiting or healthy", func(t *testing.T) {
 		t.Parallel()
 		state := reportState{}
@@ -43,9 +45,9 @@ func TestStandaloneSuccessEligible(t *testing.T) {
 	t.Run("correlated or non-success", func(t *testing.T) {
 		t.Parallel()
 		state := reportState{}
-		assert.False(t, standaloneSuccessEligible(&state, signal.RunReport{Action: signal.RunSuccess, ID: runA}, now))
-		assert.False(t, standaloneSuccessEligible(&state, signal.RunReport{Action: signal.RunStart}, now))
-		assert.False(t, standaloneSuccessEligible(&state, signal.RunReport{Action: signal.RunFailure}, now))
+		assert.False(t, standaloneSuccessEligible(&state, protocol.RunReport{Action: protocol.RunSuccess, ID: runA}, now))
+		assert.False(t, standaloneSuccessEligible(&state, protocol.RunReport{Action: protocol.RunStart}, now))
+		assert.False(t, standaloneSuccessEligible(&state, protocol.RunReport{Action: protocol.RunFailure}, now))
 	})
 }
 
@@ -70,7 +72,7 @@ func TestStandaloneSuccess(t *testing.T) {
 			SuccessSummaries: true,
 			Receivers:        []string{receiver.ID},
 		})
-		report, err := signal.ParseRunReport("0", "")
+		report, err := protocol.ParseRunReport("0", "")
 		require.NoError(t, err)
 		report.ExecutionSummary = "Backed up 42 files"
 		require.ErrorIs(t, s.ReportExecution(ctx, m.PingAlias, "", report), signal.ErrUnauthorized)
@@ -128,7 +130,7 @@ func TestStandaloneSuccess(t *testing.T) {
 				if err != nil {
 					return err
 				}
-				handled, err := tryStandaloneSuccess(ctx, tx, &state, signal.RunReport{Action: signal.RunSuccess}, time.Now().Truncate(time.Microsecond))
+				handled, err := tryStandaloneSuccess(ctx, tx, &state, protocol.RunReport{Action: protocol.RunSuccess}, time.Now().Truncate(time.Microsecond))
 				assert.True(t, handled)
 				return err
 			}))
@@ -225,7 +227,7 @@ func TestStandaloneSuccess(t *testing.T) {
 		t.Cleanup(func() { _ = tx.Rollback(context.Background()) })
 		state, err := loadReportState(ctx, tx, m.ID, false)
 		require.NoError(t, err)
-		require.NoError(t, startRun(ctx, tx, &state, signal.RunReport{Action: signal.RunStart}, time.Now().Truncate(time.Microsecond)))
+		require.NoError(t, startRun(ctx, tx, &state, protocol.RunReport{Action: protocol.RunStart}, time.Now().Truncate(time.Microsecond)))
 		var pid int32
 		require.NoError(t, tx.QueryRow(ctx, `SELECT pg_backend_pid()`).Scan(&pid))
 
@@ -295,7 +297,7 @@ func TestOrdinaryActivityDoesNotCreateRuns(t *testing.T) {
 	ctx := scoped(t, "admin", createGroup(t, s, "Ordinary activity"))
 	m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour, FailureMessages: true})
 	require.NoError(t, s.Ping(ctx, m.ID, ""))
-	require.NoError(t, s.ReportExecution(ctx, m.ID, "", signal.RunReport{Action: signal.RunFailure, FailureMessage: "Disk full"}))
+	require.NoError(t, s.ReportExecution(ctx, m.ID, "", protocol.RunReport{Action: protocol.RunFailure, FailureMessage: "Disk full"}))
 	require.NoError(t, s.Fail(ctx, m.ID, ""))
 	require.NoError(t, s.Ping(ctx, m.ID, ""))
 	history, err := s.ExecutionHistory(ctx, m.ID, "24h")

@@ -6,12 +6,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/containeroo/echo/internal/ingestion"
-	"github.com/containeroo/echo/internal/security"
-	"github.com/containeroo/echo/internal/signal"
 	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/containeroo/echo/internal/ingestion"
+	"github.com/containeroo/echo/internal/security"
+	"github.com/containeroo/echo/internal/signal"
+	"github.com/containeroo/echo/pkg/protocol"
 )
 
 func TestPingBatch(t *testing.T) {
@@ -211,7 +213,7 @@ func TestPingBatchConcurrentStart(t *testing.T) {
 	defer func() { _ = tx.Rollback(context.Background()) }()
 	state, err := loadReportState(ctx, tx, m.ID, false)
 	require.NoError(t, err)
-	require.NoError(t, startRun(ctx, tx, &state, signal.RunReport{Action: signal.RunStart}, time.Now().Truncate(time.Microsecond)))
+	require.NoError(t, startRun(ctx, tx, &state, protocol.RunReport{Action: protocol.RunStart}, time.Now().Truncate(time.Microsecond)))
 	var pid int32
 	require.NoError(t, tx.QueryRow(ctx, `SELECT pg_backend_pid()`).Scan(&pid))
 
