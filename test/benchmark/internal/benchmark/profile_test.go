@@ -1,4 +1,4 @@
-package app
+package benchmark
 
 import (
 	"context"
@@ -48,7 +48,7 @@ func TestRunBenchmarkWithProfile(t *testing.T) {
 		Token:    token,
 	}
 	config.OutputFile = filepath.Join(t.TempDir(), "profile.json")
-	if err := RunBenchmark(context.Background(), config, io.Discard); err != nil {
+	if err := Run(context.Background(), config, io.Discard); err != nil {
 		t.Fatal(err)
 	}
 	report, err := benchreport.Read(config.OutputFile)

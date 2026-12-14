@@ -29,13 +29,16 @@ func (p Profiling) Validate(window time.Duration, output string) error {
 		}
 		return nil
 	}
+
 	mode := profiling.Mode(p.Mode)
 	if !mode.Valid() || !mode.ValidDuration(p.Duration) {
 		return errors.New("profiling requires a supported mode and a whole-second duration between 1s and 60s (trace at most 10s)")
 	}
+
 	if p.Duration+profiling.StartDelay+profiling.EndMargin > window {
 		return errors.New("measurement must be at least two seconds longer than the profiling duration")
 	}
+
 	if output == "" || len(p.Token) < 32 {
 		return errors.New("profiling requires a JSON output file and a token of at least 32 bytes")
 	}
@@ -48,10 +51,12 @@ func validateProfileURL(address string) error {
 	if err != nil {
 		return errors.New("invalid profiling URL")
 	}
+
 	port, err := strconv.Atoi(parsed.Port())
 	if err != nil || port < 1 || port > 65535 || parsed.Hostname() != "127.0.0.1" || parsed.Scheme != "http" {
 		return errors.New("profiling URL must use http://127.0.0.1 with an explicit port")
 	}
+
 	if parsed.User != nil || parsed.Path != "" || parsed.RawQuery != "" || parsed.ForceQuery || parsed.Fragment != "" {
 		return errors.New("profiling URL must not contain credentials, paths, queries or fragments")
 	}

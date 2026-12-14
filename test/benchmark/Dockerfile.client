@@ -4,13 +4,16 @@ WORKDIR /workspace
 ARG TARGETOS
 ARG TARGETARCH
 COPY go.mod go.sum ./
-COPY test/benchmark/internal/load/ test/benchmark/internal/load/
-COPY test/benchmark/cmd/load/ test/benchmark/cmd/load/
-RUN --mount=type=cache,target=/root/.cache/go-build \
+COPY internal/ internal/
+COPY icons/ icons/
+COPY test/benchmark/cmd/ test/benchmark/cmd/
+COPY test/benchmark/internal/ test/benchmark/internal/
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
   CGO_ENABLED=0 GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH:-$(go env GOARCH)} \
-  go build -ldflags='-s -w' -o /load ./test/benchmark/cmd/load
+  go build -ldflags='-s -w' -o /echo-benchmark ./test/benchmark/cmd
 
 FROM scratch
-COPY --from=build /load /load
+COPY --from=build /echo-benchmark /echo-benchmark
 USER 65532:65532
-ENTRYPOINT ["/load"]
+ENTRYPOINT ["/echo-benchmark"]
+CMD ["load"]

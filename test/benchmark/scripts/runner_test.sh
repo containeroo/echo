@@ -12,13 +12,21 @@ mkdir -p "$test_dir/bin" "$test_dir/work"
 cat > "$test_dir/bin/go" <<'MOCK'
 #!/bin/sh
 set -eu
-[ "$1" = build ] && [ "$2" = -o ]
+if [ "$1" = run ]; then
+  [ "$2" = ./test/benchmark/cmd ] && [ "$3" = compare ]
+  printf '%s\n' 'benchmark compare' "$@" >> "$TRACE"
+  exit 0
+fi
+[ "$1" = build ] && [ "$2" = -o ] && [ "$4" = ./test/benchmark/cmd ]
+[ "${3##*/}" = echo-benchmark ]
 printf '%s\n' 'build client' >> "$TRACE"
 if [ "${MOCK_SOURCE_CHANGE:-0}" = 1 ]; then touch "$TRACE.changed"; fi
+if [ "${MOCK_UNTRACKED_CHANGE:-0}" = 1 ]; then printf changed > "$TRACE.untracked"; fi
 cat > "$3" <<'LOAD'
 #!/bin/sh
 set -eu
-printf '%s\n' 'load' "$@" >> "$TRACE"
+[ "$1" = run ]
+printf '%s\n' 'benchmark run' "$@" >> "$TRACE"
 exit "${MOCK_LOAD_EXIT:-0}"
 LOAD
 chmod +x "$3"
@@ -30,11 +38,17 @@ cat > "$test_dir/bin/docker" <<'MOCK'
 set -eu
 printf 'docker %s\n' "$*" >> "$TRACE"
 case "$1" in
+  container)
+    [ "$2" = inspect ] && grep -F -q -- "--name $3 " "$TRACE"
+    ;;
   port)
     case "$2" in
       *-app-1) port=100 ;;
       *-app-2) port=200 ;;
       *-app-3) port=300 ;;
+      *-app-4) port=400 ;;
+      *-app-5) port=500 ;;
+      *-app-6) port=600 ;;
       *) exit 1 ;;
     esac
     case "$3" in
@@ -51,7 +65,11 @@ case "$1" in
       case "$sql" in
         *'SELECT id FROM seeded;'*)
           [ "${MOCK_SEED_FAIL:-0}" = 0 ] || exit 9
-          printf '%s\n' '00000000-0000-4000-8000-000000000001' '00000000-0000-4000-8000-000000000002'
+          count=2
+          for arg in "$@"; do
+            case "$arg" in signals=*) count=${arg#signals=} ;; esac
+          done
+          awk -v count="$count" 'BEGIN { for (i = 1; i <= count; i++) printf "00000000-0000-4000-8000-%012d\n", i }'
           ;;
       esac
     fi
@@ -74,8 +92,14 @@ cat > "$test_dir/bin/git" <<'MOCK'
 #!/bin/sh
 case "$1" in
   rev-parse) printf 'mock-revision\n' ;;
-  diff) if [ -e "$TRACE.changed" ]; then printf changed; fi ;;
-  status|ls-files) ;;
+  diff)
+    [ "${MOCK_GIT_FAIL:-0}" = 0 ] || exit 1
+    if [ -e "$TRACE.changed" ]; then printf changed; fi
+    ;;
+  status) ;;
+  ls-files)
+    if [ "${MOCK_UNTRACKED_CHANGE:-0}" = 1 ]; then printf '%s\0' "$TRACE.untracked"; fi
+    ;;
   *) exit 1 ;;
 esac
 MOCK
@@ -98,28 +122,168 @@ excludes() {
   if grep -F -q -- "$2" "$1"; then fail "unexpected $2"; fi
 }
 
-# Run each test with isolated environment defaults, including any caller BENCH_* overrides.
-run() {
+# Run a command with isolated environment defaults, including any caller BENCH_* overrides.
+run_fixture() {
   expected=$1
   shift
   rm -f "$test_dir/trace.changed"
   : > "$test_dir/trace"
+  printf original > "$test_dir/trace.untracked"
   : > "$test_dir/stdout"
   actual=0
   env -i PATH="$test_dir/bin:$PATH" TMPDIR="$test_dir/work" TRACE="$test_dir/trace" \
-    BENCH_SIGNALS=2 BENCH_RESULTS_DIR="$test_dir/results with spaces" BENCH_OUTPUT=report.json \
-    "$@" sh "$benchmark_dir/run.sh" > "$test_dir/stdout" 2>&1 || actual=$?
+    BENCH_SIGNALS=2 BENCH_RESULTS_DIR="$test_dir/results with spaces" \
+    "$@" > "$test_dir/stdout" 2>&1 || actual=$?
   [ "$actual" -eq "$expected" ] || fail "expected exit $expected, got $actual"
   [ -z "$(ls -A "$test_dir/work")" ] || fail 'temporary fixture was not removed'
 }
 
+# Exercise the shell entry point directly.
+run() {
+  expected=$1
+  shift
+  run_fixture "$expected" BENCH_OUTPUT=report.json "$@" sh "$benchmark_dir/run.sh"
+}
+
+# Check the last value of a flag forwarded to the benchmark executable.
+argument() {
+  actual=$(grep -A1 -x -- "$1" "$test_dir/trace" | tail -n 1)
+  [ "$actual" = "$2" ] || fail "expected $1=$2, got $actual"
+}
+
+# Both Make presets use the same resource budget and distinct report paths.
+run_fixture 0 make -f "$benchmark_dir/benchmark.mk" benchmark-combined
+argument --duration 60s
+argument --warmup 5s
+argument --concurrency 256
+argument --topology combined
+argument --process-count 4
+argument --database-connections 32
+argument --cpus-per-process 1
+argument --memory-per-process 512m
+argument --output "$test_dir/results with spaces/combined.json"
+contains "$test_dir/trace" '--summary=true'
+argument --outage-signals 0
+contains "$test_dir/trace" 'docker build --file test/benchmark/Dockerfile.client'
+[ "$(grep -c 'ECHO__ROLES=server,ingestion,scheduler,dispatcher,maintenance' "$test_dir/trace")" -eq 4 ] || fail 'expected four combined processes'
+
+run_fixture 0 make -f "$benchmark_dir/benchmark.mk" benchmark-distributed
+argument --duration 60s
+argument --warmup 5s
+argument --concurrency 256
+argument --topology split
+argument --process-count 4
+argument --database-connections 32
+argument --cpus-per-process 1
+argument --memory-per-process 512m
+argument --output "$test_dir/results with spaces/distributed.json"
+contains "$test_dir/trace" '--summary=true'
+argument --outage-signals 0
+contains "$test_dir/trace" 'docker build --file test/benchmark/Dockerfile.client'
+[ "$(grep -c 'ECHO__ROLES=ingestion ' "$test_dir/trace")" -eq 2 ] || fail 'expected two ingestion processes'
+contains "$test_dir/trace" 'ECHO__ROLES=server '
+contains "$test_dir/trace" 'ECHO__ROLES=scheduler,dispatcher,maintenance'
+
+# The throughput preset reproduces the historical peak workload with four ingestion processes.
+run_fixture 0 BENCH_SIGNALS= make -f "$benchmark_dir/benchmark.mk" benchmark-throughput
+argument --duration 60s
+argument --warmup 15s
+argument --concurrency 1024
+argument --topology split
+argument --process-count 6
+argument --database-connections 72
+argument --cpus-per-process 1
+argument --memory-per-process 512m
+argument --postgres-image postgres:19
+argument --history-per-signal 100
+argument --expired-history-per-signal 0
+argument --event-age-index btree
+argument --ping-history-limit 0
+argument --ingestion-batch-size 128
+argument --ingestion-batch-delay 5ms
+argument --ingestion-workers 2
+argument --ingestion-queue-size 4096
+argument --scheduler-batch-size 100
+argument --outage-signals 0
+argument --output "$test_dir/results with spaces/throughput.json"
+contains "$test_dir/trace" '--summary=true'
+contains "$test_dir/stdout" 'Seeding 100000 signals'
+contains "$test_dir/trace" 'signals=100000'
+contains "$test_dir/trace" 'history_per_signal=100'
+contains "$test_dir/trace" 'ECHO__DATABASE_MAX_CONNS=12'
+contains "$test_dir/trace" 'wal_compression=lz4 -c max_wal_size=16GB'
+contains "$test_dir/trace" 'track_wal_io_timing=on'
+contains "$test_dir/trace" '--analyze-after-warmup=true'
+contains "$test_dir/trace" '--diagnostics-interval'
+contains "$test_dir/trace" 'docker build --file test/benchmark/Dockerfile.client'
+[ "$(grep -c 'ECHO__ROLES=ingestion ' "$test_dir/trace")" -eq 4 ] || fail 'expected four throughput ingestion processes'
+[ "$(grep -c 'ECHO__ROLES=server ' "$test_dir/trace")" -eq 1 ] || fail 'expected one throughput server'
+[ "$(grep -c 'ECHO__ROLES=scheduler,dispatcher,maintenance ' "$test_dir/trace")" -eq 1 ] || fail 'expected one throughput worker'
+excludes "$test_dir/trace" '--profile-mode'
+excludes "$test_dir/trace" 'auto_explain'
+
+# Explicit overrides permit controlled variations of the same high-throughput workload.
+run_fixture 0 make -f "$benchmark_dir/benchmark.mk" benchmark-throughput \
+  BENCH_SIGNALS=2 BENCH_INGESTION_BATCH_SIZE=64 BENCH_INGESTION_BATCH_DELAY=2ms \
+  BENCH_INGESTION_WORKERS=1 BENCH_OUTPUT=throughput-custom.json BENCH_SUMMARY=false
+argument --ingestion-batch-size 64
+argument --ingestion-batch-delay 2ms
+argument --ingestion-workers 1
+argument --output "$test_dir/results with spaces/throughput-custom.json"
+contains "$test_dir/trace" '--summary=false'
+
+# Explicit Make overrides still work; presets cannot accidentally select the opposite layout.
+run_fixture 0 BENCH_WARMUP=3s make -f "$benchmark_dir/benchmark.mk" benchmark-distributed \
+  BENCH_LAYOUT=combined BENCH_REPLICAS=3 BENCH_DB_CONNECTIONS=24 BENCH_DURATION=12s \
+  BENCH_CONCURRENCY=32 BENCH_CLIENT_LOCATION=host BENCH_OUTPUT=custom.json
+argument --topology split
+argument --process-count 3
+argument --database-connections 24
+argument --duration 12s
+argument --warmup 3s
+argument --concurrency 32
+argument --output "$test_dir/results with spaces/custom.json"
+excludes "$test_dir/trace" 'Dockerfile.client'
+
+# The existing generic targets keep their workload defaults and outage semantics.
+run_fixture 0 make -f "$benchmark_dir/benchmark.mk" benchmark-ping BENCH_OUTAGE_SIGNALS=9
+contains "$test_dir/trace" '--summary=false'
+argument --duration 30s
+argument --concurrency 64
+argument --process-count 1
+argument --outage-signals 0
+run_fixture 0 make -f "$benchmark_dir/benchmark.mk" benchmark-scheduler
+argument --outage-signals 10000
+run_fixture 0 make -f "$benchmark_dir/benchmark.mk" benchmark-scheduler BENCH_OUTAGE_SIGNALS=5
+argument --outage-signals 5
+
+run_fixture 0 make -f "$benchmark_dir/benchmark.mk" benchmark-compare BASELINE=combined.json CANDIDATE=distributed.json
+argument --baseline "$test_dir/results with spaces/combined.json"
+argument --candidate "$test_dir/results with spaces/distributed.json"
+excludes "$test_dir/trace" 'docker '
+
 # A source edit during either build invalidates the result before the fixture starts.
-run 1 MOCK_SOURCE_CHANGE=1
+run 1 MOCK_SOURCE_CHANGE=1 BENCH_EXPLAIN=true
 contains "$test_dir/stdout" 'Checkout changed while benchmark binaries were being built'
-excludes "$test_dir/trace" 'load'
+contains "$test_dir/stdout" 'Changed checkout component: tracked-diff'
+excludes "$test_dir/trace" 'benchmark run'
+excludes "$test_dir/trace" 'docker logs'
+excludes "$test_dir/stdout" 'Unable to collect PostgreSQL execution plans'
+
+# Untracked content changes must also invalidate the build.
+run 1 MOCK_UNTRACKED_CHANGE=1
+contains "$test_dir/stdout" 'Changed checkout component: untracked-content'
+excludes "$test_dir/trace" 'benchmark run'
+
+# A failed Git snapshot cannot be accepted as a valid source fingerprint.
+run 1 MOCK_GIT_FAIL=1
+contains "$test_dir/stdout" 'Unable to capture checkout state before building benchmark binaries'
+excludes "$test_dir/trace" 'build client'
+excludes "$test_dir/trace" 'docker logs'
 
 # Default throughput uses one combined application, the B-tree and no history cleanup.
 run 0
+contains "$test_dir/trace" 'benchmark run'
 contains "$test_dir/trace" 'ECHO__ROLES=server,ingestion,scheduler,dispatcher,maintenance'
 contains "$test_dir/trace" 'ECHO__MAINTENANCE_INTERVAL=8760h'
 contains "$test_dir/trace" 'ECHO__SCHEDULER_BATCH_SIZE=256'
@@ -215,6 +379,7 @@ run 2 BENCH_EXPIRED_HISTORY_PER_SIGNAL=10 BENCH_PING_HISTORY_LIMIT=100
 contains "$test_dir/stdout" 'isolate age pruning'
 [ ! -s "$test_dir/trace" ] || fail 'invalid retention started fixture'
 run 2 BENCH_OUTPUT=../outside.json
+run 2 BENCH_SUMMARY=invalid
 [ ! -s "$test_dir/trace" ] || fail 'invalid output started fixture'
 run 2 BENCH_LAYOUT=split BENCH_REPLICAS=2
 [ ! -s "$test_dir/trace" ] || fail 'invalid split layout started fixture'
@@ -233,7 +398,7 @@ excludes "$test_dir/stdout" 'Completed:'
 
 # A failed SQL seed must never launch the load generator.
 run 9 MOCK_SEED_FAIL=1
-if grep -x -q 'load' "$test_dir/trace"; then fail 'load launched after failed seed'; fi
+if grep -x -q 'benchmark run' "$test_dir/trace"; then fail 'load launched after failed seed'; fi
 contains "$test_dir/trace" 'docker network rm'
 
 printf 'Benchmark runner tests passed\n'

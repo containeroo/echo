@@ -28,9 +28,17 @@ See the [complete feature list](https://containeroo.github.io/echo/features/) fo
 ## Performance
 
 - **25,300 pings/sec** with a single Echo process.
-- **90,900 pings/sec** with four ingestion replicas.
+- **90,939 pings/sec** with four ingestion replicas (six Echo processes in total).
 - **100,000 overdue signals** processed in under 9 seconds, including fixture admission.
 - Durable PostgreSQL transactions without additional message brokers.
+
+Reproduce the high-throughput workload on your own hardware with Docker, Go, curl and OpenSSL installed:
+
+```sh
+make benchmark-throughput
+```
+
+The 60-second measurement verifies committed pings, prints a compact summary and saves `test/benchmark/results/throughput.json`. The disposable fixture seeds 10 million history events, so allow sufficient disk space and Docker resources. The peak throughput was measured on revision `19dc9cd`; results on the current checkout may differ. Use `make benchmark-throughput BENCH_SUMMARY=false` for full console diagnostics.
 
 See [Performance](docs/content/reference/performance.md) for benchmark results, hardware specifications, configuration profiles and tuning recommendations. These are local benchmark highlights, not production capacity guarantees.
 

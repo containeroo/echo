@@ -114,7 +114,15 @@ All four runs completed without scheduler errors, failed ingestions or rejected 
 
 ## Reproduce and interpret the results
 
-The [development reference](development.md#example-results) contains the combined and split example workloads and the scheduler comparison commands. To repeat the delay experiment on the current checkout, run these six profiles sequentially against fresh disposable databases:
+Reproduce the highest measured throughput profile on the current checkout:
+
+```sh
+make benchmark-throughput
+```
+
+The preset uses the six-process split layout, 100,000 signals, 10 million seeded history events, 1,024 Docker-native clients, 15 seconds of warmup and a 60-second measurement with the 128 / 5ms / 2 ingestion profile and the database settings described above. It verifies committed pings, prints a compact result and writes `test/benchmark/results/throughput.json` by default. The historical 90,939 pings/sec result is a reference measurement, not a guaranteed result. Allow sufficient disk space for the disposable fixture and keep Docker resource allocation fixed. Use `make benchmark-throughput BENCH_SUMMARY=false` to print the full diagnostics.
+
+The [development reference](development.md#high-throughput-benchmark) documents the preset, while the [example results](development.md#example-results) include the single-process and scheduler reproduction commands. To repeat the delay experiment on the current checkout, run these six profiles sequentially against fresh disposable databases:
 
 ```sh
 round=0
@@ -123,33 +131,11 @@ for profile in 64:2ms:2 64:5ms:2 128:2ms:2 128:5ms:2 128:10ms:2 128:5ms:1; do
 $profile
 EOF
   round=$((round + 1))
-  make benchmark-ping \
+  make benchmark-throughput \
     BENCH_ROUND="$round/6" \
-    BENCH_LAYOUT=split \
-    BENCH_REPLICAS=6 \
-    BENCH_DB_CONNECTIONS=72 \
-    BENCH_CLIENT_LOCATION=docker \
-    BENCH_CPUS=1 \
-    BENCH_MEMORY=512m \
-    BENCH_SIGNALS=100000 \
-    BENCH_CONCURRENCY=1024 \
-    BENCH_HISTORY_PER_SIGNAL=100 \
-    BENCH_WARMUP=15s \
-    BENCH_DURATION=60s \
-    BENCH_ANALYZE_AFTER_WARMUP=true \
-    BENCH_DIAGNOSTICS=true \
-    BENCH_EXPLAIN=false \
-    BENCH_PROFILE=off \
-    BENCH_EXPIRED_HISTORY_PER_SIGNAL=0 \
-    BENCH_EVENT_AGE_INDEX=btree \
-    BENCH_PING_HISTORY_LIMIT=0 \
-    BENCH_WAL_COMPRESSION=lz4 \
-    BENCH_MAX_WAL_SIZE=16GB \
-    BENCH_SCHEDULER_BATCH_SIZE=100 \
     BENCH_INGESTION_BATCH_SIZE="$batch" \
     BENCH_INGESTION_BATCH_DELAY="$delay" \
     BENCH_INGESTION_WORKERS="$workers" \
-    BENCH_INGESTION_QUEUE_SIZE=4096 \
     BENCH_OUTPUT="delay-${batch}-${delay}-${workers}w.json" || break
 done
 ```
@@ -180,4 +166,4 @@ make benchmark-compare \
   CANDIDATE=delay-128-5ms-1w.json
 ```
 
-The tested settings are explicit so later changes to defaults do not silently change the workload. Repeat on the same hardware and revision, compare multiple runs, and avoid simultaneous benchmarks. The small throughput differences can be affected by normal run-to-run variation. Neither short throughput runs nor isolated outage tests establish sustainable production capacity. Verify low-concurrency latency, recurring healthy deadline checks, overlapping recovery, notification delivery, sustained retention and completed checkpoints under the expected workload. PostgreSQL and the load generator consume resources beyond the Echo container limits; size the database separately. See [Deployment](../administration/deployment.md#ingestion-tuning) for practical configuration and [PostgreSQL tuning](../administration/deployment.md#postgresql-tuning) for WAL and durability considerations.
+The shared workload settings are defined in the throughput preset; each run overrides only the ingestion profile and report name. Record the revision and preset settings so future changes do not silently invalidate comparisons. Repeat on the same hardware and revision, compare multiple runs, and avoid simultaneous benchmarks. The small throughput differences can be affected by normal run-to-run variation. Neither short throughput runs nor isolated outage tests establish sustainable production capacity. Verify low-concurrency latency, recurring healthy deadline checks, overlapping recovery, notification delivery, sustained retention and completed checkpoints under the expected workload. PostgreSQL and the load generator consume resources beyond the Echo container limits; size the database separately. See [Deployment](../administration/deployment.md#ingestion-tuning) for practical configuration and [PostgreSQL tuning](../administration/deployment.md#postgresql-tuning) for WAL and durability considerations.

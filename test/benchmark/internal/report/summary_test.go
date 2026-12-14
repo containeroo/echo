@@ -1,0 +1,45 @@
+package report
+
+import (
+	"strings"
+	"testing"
+)
+
+func TestPrintSummary(t *testing.T) {
+	t.Parallel()
+
+	t.Run("verified throughput and resources", func(t *testing.T) {
+		t.Parallel()
+		result := Report{
+			Topology:                "split",
+			ProcessCount:            6,
+			ReplicaAcknowledgements: []int64{1364085, 1364085, 1364085, 1364085},
+			Workload: Workload{
+				Signals:     100000,
+				Concurrency: 1024,
+			},
+			ElapsedSeconds: 60,
+			Successful:     5456340,
+			Committed:      5456340,
+			PingsPerSecond: 90939,
+			LatencyMillis:  map[string]float64{"p50": 11, "p95": 19, "p99": 28},
+			Resources: map[string]ResourceUsage{
+				"echo": {MeanCPUPercent: 400, PeakMemoryBytes: 128 * 1024 * 1024},
+			},
+		}
+		var buffer strings.Builder
+		output := NewWriter(&buffer)
+		result.PrintSummary(output)
+		if err := output.Err(); err != nil {
+			t.Fatal(err)
+		}
+		for _, expected := range []string{"Verified benchmark results", "split (6 processes, 4 ingestion)", "90939.0 pings/sec", "5456340", "11 / 19 / 28 ms", "400.0% / 128.0 MiB"} {
+			if !strings.Contains(buffer.String(), expected) {
+				t.Errorf("summary missing %q: %s", expected, buffer.String())
+			}
+		}
+		if strings.Contains(buffer.String(), "PostgreSQL statistics") || strings.Contains(buffer.String(), "postgres CPU") {
+			t.Fatal("summary includes detailed or unavailable diagnostics")
+		}
+	})
+}

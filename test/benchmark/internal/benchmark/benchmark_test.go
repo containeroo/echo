@@ -1,7 +1,9 @@
-package app
+package benchmark
 
 import (
+	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -46,7 +48,7 @@ func TestRunBenchmark(t *testing.T) {
 		config.Outage.SchedulerBatchSize = 512
 		config.ProcessCount = 2
 		config.OutputFile = filepath.Join(t.TempDir(), "result.json")
-		if err := RunBenchmark(t.Context(), config, io.Discard); err != nil {
+		if err := Run(t.Context(), config, io.Discard); err != nil {
 			t.Fatal(err)
 		}
 		report, err := benchreport.Read(config.OutputFile)
@@ -74,8 +76,13 @@ func TestRunBenchmark(t *testing.T) {
 
 		config := fixtureOptions(t, server.URL)
 		config.OutputFile = filepath.Join(t.TempDir(), "result.json")
-		if err := RunBenchmark(context.Background(), config, io.Discard); err != nil {
+		config.Summary = true
+		var output bytes.Buffer
+		if err := Run(context.Background(), config, &output); err != nil {
 			t.Fatal(err)
+		}
+		if !strings.Contains(output.String(), "Verified benchmark results") || strings.Contains(output.String(), "Measured-window diagnostics") {
+			t.Fatalf("unexpected compact output: %s", output.String())
 		}
 		report, err := benchreport.Read(config.OutputFile)
 		if err != nil {
@@ -83,6 +90,32 @@ func TestRunBenchmark(t *testing.T) {
 		}
 		if report.Successful != report.Committed || report.Workload.Signals != 1 {
 			t.Fatalf("invalid report: %+v", report)
+		}
+	})
+
+	t.Run("output failure preserves verified JSON result", func(t *testing.T) {
+		t.Parallel()
+		var committed atomic.Int64
+		mux := http.NewServeMux()
+		mux.HandleFunc("/ping/", func(w http.ResponseWriter, _ *http.Request) {
+			committed.Add(1)
+			_, _ = fmt.Fprintln(w, "OK")
+		})
+		mux.HandleFunc("/metrics", func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = fmt.Fprintf(w, "%s %d\n", metrics.ReportCounter, committed.Load())
+		})
+		server := httptest.NewServer(mux)
+		defer server.Close()
+
+		config := fixtureOptions(t, server.URL)
+		config.OutputFile = filepath.Join(t.TempDir(), "result.json")
+		failure := errors.New("output unavailable")
+		output := failingOutput{err: failure}
+		if err := Run(t.Context(), config, output); !errors.Is(err, failure) {
+			t.Fatalf("expected output failure, got %v", err)
+		}
+		if _, err := benchreport.Read(config.OutputFile); err != nil {
+			t.Fatalf("verified report was not saved: %v", err)
 		}
 	})
 
@@ -110,7 +143,7 @@ func TestRunBenchmark(t *testing.T) {
 			})
 		}
 		config.OutputFile = filepath.Join(t.TempDir(), "result.json")
-		if err := RunBenchmark(t.Context(), config, io.Discard); err != nil {
+		if err := Run(t.Context(), config, io.Discard); err != nil {
 			t.Fatal(err)
 		}
 		report, err := benchreport.Read(config.OutputFile)
@@ -135,7 +168,7 @@ func TestRunBenchmark(t *testing.T) {
 		server := httptest.NewServer(mux)
 		defer server.Close()
 
-		err := RunBenchmark(context.Background(), fixtureOptions(t, server.URL), io.Discard)
+		err := Run(context.Background(), fixtureOptions(t, server.URL), io.Discard)
 		if err == nil || !strings.Contains(err.Error(), "differs from HTTP acknowledgements") {
 			t.Fatalf("expected commit mismatch, got %v", err)
 		}
@@ -163,4 +196,14 @@ func fixtureOptions(t *testing.T, base string) benchconfig.Config {
 			Warmup:      50 * time.Millisecond,
 		},
 	}
+}
+
+// failingOutput simulates a failed console destination.
+type failingOutput struct {
+	err error // Error returned by every write.
+}
+
+// Write rejects all output.
+func (w failingOutput) Write([]byte) (int, error) {
+	return 0, w.err
 }

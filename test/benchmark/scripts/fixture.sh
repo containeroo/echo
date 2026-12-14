@@ -17,8 +17,8 @@ seed_signals() {
   # Seed healthy, unprotected interval signals in one transaction after real migrations.
   # No receivers are assigned; the scheduler still sees all active deadlines.
   printf 'Seeding %s signals (database pool: %s, PostgreSQL: %s)\n' "$signals" "$db_connections" "$postgres_image"
-  fixture_sql -At -v signals="$signals" > "$workdir/ids" < "$benchmark_dir/sql/seed-signals.sql"
-  if [ "$(wc -l < "$workdir/ids" | tr -d '[:space:]')" -ne "$signals" ]; then
+  fixture_sql -At -v signals="$signals" >"$workdir/ids" <"$benchmark_dir/sql/seed-signals.sql"
+  if [ "$(wc -l <"$workdir/ids" | tr -d '[:space:]')" -ne "$signals" ]; then
     printf 'Seed returned an unexpected number of signal IDs\n' >&2
     exit 1
   fi
@@ -29,7 +29,7 @@ configure_event_age_index() {
   if [ "$event_age_index" = brin ]; then
     printf 'Testing BRIN instead of the global event age B-tree\n'
     fixture_sql \
-      < "$benchmark_dir/sql/event-age-brin.sql"
+      <"$benchmark_dir/sql/event-age-brin.sql"
   fi
 }
 
@@ -38,7 +38,7 @@ seed_history_population() {
   if [ "$1" -eq 0 ]; then return; fi
   printf 'Seeding %s ordinary ping events per signal (%s days old)\n' "$1" "$2"
   fixture_sql -v history_per_signal="$1" -v history_age_days="$2" \
-    < "$benchmark_dir/sql/seed-history.sql"
+    <"$benchmark_dir/sql/seed-history.sql"
 }
 
 # Prepare both history populations and refresh planner statistics.
@@ -59,6 +59,6 @@ seed_outage_signals() {
   # Outage signals remain waiting until the measured load generator arms them together.
   if [ "$outage_signals" -gt 0 ]; then
     printf 'Seeding %s additional waiting outage signals\n' "$outage_signals"
-    fixture_sql -At -v signals="$outage_signals" < "$benchmark_dir/sql/seed-outage-signals.sql"
+    fixture_sql -At -v signals="$outage_signals" <"$benchmark_dir/sql/seed-outage-signals.sql"
   fi
 }

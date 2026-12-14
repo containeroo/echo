@@ -45,7 +45,11 @@ func TestPostgresDifference(t *testing.T) {
 			t.Fatalf("unexpected diagnostics: %+v", report)
 		}
 		var output bytes.Buffer
-		benchreport.Report{Postgres: report}.PrintDiagnostics(&output)
+		writer := benchreport.NewWriter(&output)
+		benchreport.Report{Postgres: report}.PrintDiagnostics(writer)
+		if err := writer.Err(); err != nil {
+			t.Fatal(err)
+		}
 		if !strings.Contains(output.String(), "HOT updates (%): 25.000") || !strings.Contains(output.String(), "WAL full-page image bytes (%): 75.000") {
 			t.Fatal(output.String())
 		}

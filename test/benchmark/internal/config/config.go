@@ -112,6 +112,8 @@ type Config struct {
 	Profiling Profiling
 	// DiagnosticsInterval enables extended PostgreSQL diagnostics when positive.
 	DiagnosticsInterval time.Duration
+	// Summary limits console output to a compact verified result.
+	Summary bool
 	// OutputFile optionally stores verified JSON results.
 	OutputFile string
 	// Revision identifies the source revision and dirty status.

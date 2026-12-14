@@ -1,211 +1,149 @@
 package cli
 
 import (
+	"bytes"
+	"encoding/json"
+	"io"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
-	"github.com/containeroo/tinyflags"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
-	benchconfig "github.com/containeroo/echo/test/benchmark/internal/config"
+	"github.com/containeroo/echo/test/benchmark/internal/report"
 )
 
-func TestParse(t *testing.T) {
+func TestRun(t *testing.T) {
 	t.Parallel()
 
-	t.Run("defaults", func(t *testing.T) {
+	t.Run("root help", func(t *testing.T) {
 		t.Parallel()
-		config, err := Parse(benchmarkArgs(), "dev")
-		if err != nil {
-			t.Fatal(err)
-		}
-		if config.Workload.Concurrency != benchconfig.DefaultConcurrency || config.Workload.Duration != benchconfig.DefaultDuration || config.Workload.Warmup != benchconfig.DefaultWarmup {
-			t.Fatalf("unexpected defaults: %+v", config)
-		}
+		var stdout, stderr bytes.Buffer
+		require.NoError(t, Run(t.Context(), []string{"--help"}, "dev", strings.NewReader(""), &stdout, &stderr))
+		assert.Contains(t, stdout.String(), "run")
+		assert.Contains(t, stdout.String(), "compare")
+		assert.Contains(t, stdout.String(), "load")
+		assert.Empty(t, stderr.String())
 	})
 
-	t.Run("explicit workload", func(t *testing.T) {
+	t.Run("run help", func(t *testing.T) {
 		t.Parallel()
-		args := append(benchmarkArgs(), "--concurrency=128", "--duration=1m", "--warmup=0s")
-		config, err := Parse(args, "dev")
-		if err != nil {
-			t.Fatal(err)
-		}
-		if config.Workload.Concurrency != 128 || config.Workload.Duration != time.Minute || config.Workload.Warmup != 0 {
-			t.Fatalf("unexpected workload: %+v", config)
-		}
+		var stdout, stderr bytes.Buffer
+		require.NoError(t, Run(t.Context(), []string{"run", "--help"}, "dev", strings.NewReader(""), &stdout, &stderr))
+		assert.Contains(t, stdout.String(), "--concurrency")
+		assert.NotContains(t, stdout.String(), "--baseline")
+		assert.Empty(t, stderr.String())
 	})
 
-	t.Run("scheduler batch metadata", func(t *testing.T) {
+	t.Run("compare help", func(t *testing.T) {
 		t.Parallel()
-		config, err := Parse(append(benchmarkArgs(), "--scheduler-batch-size=512"), "dev")
-		if err != nil || config.Outage.SchedulerBatchSize != 512 {
-			t.Fatalf("unexpected scheduler batch configuration: %+v, %v", config.Outage, err)
-		}
+		var stdout, stderr bytes.Buffer
+		require.NoError(t, Run(t.Context(), []string{"compare", "--help"}, "dev", strings.NewReader(""), &stdout, &stderr))
+		assert.Contains(t, stdout.String(), "--baseline")
+		assert.Contains(t, stdout.String(), "--candidate")
+		assert.NotContains(t, stdout.String(), "--concurrency")
+		assert.Empty(t, stderr.String())
 	})
 
-	t.Run("invalid scheduler batch metadata", func(t *testing.T) {
+	t.Run("load help", func(t *testing.T) {
 		t.Parallel()
-		if _, err := Parse(append(benchmarkArgs(), "--scheduler-batch-size=1025"), "dev"); err == nil {
-			t.Fatal("expected validation error")
-		}
-	})
-
-	t.Run("invalid concurrency", func(t *testing.T) {
-		t.Parallel()
-		if _, err := Parse(append(benchmarkArgs(), "--concurrency=0"), "dev"); err == nil {
-			t.Fatal("expected validation error")
-		}
-	})
-
-	t.Run("invalid duration", func(t *testing.T) {
-		t.Parallel()
-		if _, err := Parse(append(benchmarkArgs(), "--duration=0s"), "dev"); err == nil {
-			t.Fatal("expected validation error")
-		}
-	})
-
-	t.Run("negative warmup", func(t *testing.T) {
-		t.Parallel()
-		if _, err := Parse(append(benchmarkArgs(), "--warmup=-1s"), "dev"); err == nil {
-			t.Fatal("expected validation error")
-		}
-	})
-
-	t.Run("missing required flags", func(t *testing.T) {
-		t.Parallel()
-		if _, err := Parse(nil, "dev"); err == nil {
-			t.Fatal("expected required flag error")
-		}
-	})
-
-	t.Run("positional arguments", func(t *testing.T) {
-		t.Parallel()
-		if _, err := Parse(append(benchmarkArgs(), "unexpected"), "dev"); err == nil {
-			t.Fatal("expected positional argument error")
-		}
-	})
-
-	t.Run("help", func(t *testing.T) {
-		t.Parallel()
-		if _, err := Parse([]string{"--help"}, "dev"); !tinyflags.IsHelpRequested(err) {
-			t.Fatalf("expected help, got %v", err)
-		}
+		var stdout, stderr bytes.Buffer
+		require.NoError(t, Run(t.Context(), []string{"load", "--help"}, "dev", strings.NewReader(""), &stdout, &stderr))
+		assert.Contains(t, stdout.String(), "load")
+		assert.NotContains(t, stdout.String(), "--baseline")
+		assert.Empty(t, stderr.String())
 	})
 
 	t.Run("version", func(t *testing.T) {
 		t.Parallel()
-		if _, err := Parse([]string{"--version"}, "dev"); !tinyflags.IsVersionRequested(err) {
-			t.Fatalf("expected version, got %v", err)
-		}
+		var stdout, stderr bytes.Buffer
+		require.NoError(t, Run(t.Context(), []string{"--version"}, "test-version", strings.NewReader(""), &stdout, &stderr))
+		assert.Contains(t, stdout.String(), "test-version")
+		assert.Empty(t, stderr.String())
 	})
-}
 
-// benchmarkArgs supplies the required connection and seed file flags.
-func benchmarkArgs() []string {
-	return []string{
-		"--url=http://127.0.0.1:8080",
-		"--metrics-url=http://127.0.0.1:8081/metrics",
-		"--ids=signals.txt",
-	}
-}
-
-func TestReplicaFlags(t *testing.T) {
-	t.Parallel()
-	t.Run("parses non-ingestion observers", func(t *testing.T) {
+	t.Run("missing command", func(t *testing.T) {
 		t.Parallel()
-		args := append(benchmarkArgs(), "--observer-metrics-url=http://worker/metrics", "--topology=split", "--process-count=2")
-		config, err := Parse(args, "dev")
-		if err != nil {
-			t.Fatal(err)
-		}
-		if len(config.Observers) != 1 || config.Observers[0].MetricsURL != "http://worker/metrics" || config.Topology != "split" || config.ProcessCount != 2 {
-			t.Fatalf("unexpected observer settings: %+v", config)
-		}
+		var stdout, stderr bytes.Buffer
+		require.Error(t, Run(t.Context(), nil, "dev", strings.NewReader(""), &stdout, &stderr))
+		assert.Contains(t, stderr.String(), "compare")
+		assert.Empty(t, stdout.String())
 	})
-	t.Run("rejects unmatched observer containers", func(t *testing.T) {
+
+	t.Run("invalid arguments", func(t *testing.T) {
 		t.Parallel()
-		args := append(benchmarkArgs(), "--observer-containers=worker")
-		if _, err := Parse(args, "dev"); err == nil {
-			t.Fatal("expected unmatched observer error")
-		}
+		var stdout, stderr bytes.Buffer
+		require.Error(t, Run(t.Context(), []string{"run", "--unknown"}, "dev", strings.NewReader(""), &stdout, &stderr))
+		assert.Empty(t, stdout.String())
+		assert.NotEmpty(t, stderr.String())
 	})
-	t.Run("preserves matched listener order", func(t *testing.T) {
+
+	t.Run("run dispatch", func(t *testing.T) {
 		t.Parallel()
-		args := []string{
-			"--url=http://a,http://b",
-			"--metrics-url=http://ma/metrics,http://mb/metrics",
-			"--echo-container=echo-a,echo-b",
-			"--postgres-container=db",
-			"--ids=signals.txt",
-		}
-		config, err := Parse(args, "dev")
-		if err != nil {
-			t.Fatal(err)
-		}
-		if len(config.Replicas) != 2 || config.Replicas[1] != (benchconfig.Replica{
-			URL:        "http://b",
-			MetricsURL: "http://mb/metrics",
-			Container:  "echo-b",
-		}) {
-			t.Fatalf("incorrect replicas: %+v", config.Replicas)
-		}
+		var stdout, stderr bytes.Buffer
+		missing := filepath.Join(t.TempDir(), "missing-ids.txt")
+		args := []string{"run", "--url=http://127.0.0.1:8080", "--metrics-url=http://127.0.0.1:8081/metrics", "--ids=" + missing}
+		require.ErrorContains(t, Run(t.Context(), args, "dev", strings.NewReader(""), &stdout, &stderr), missing)
+		assert.Empty(t, stdout.String())
+		assert.Contains(t, stderr.String(), missing)
 	})
-	t.Run("rejects mismatched endpoint counts", func(t *testing.T) {
+}
+
+func TestCompareDispatch(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	baseline := filepath.Join(dir, "baseline.json")
+	candidate := filepath.Join(dir, "candidate.json")
+	fixture := report.Report{
+		SchemaVersion: report.SchemaVersion,
+		Workload: report.Workload{
+			Signals:     1000,
+			Concurrency: 32,
+			Duration:    time.Second,
+		},
+		Successful:     100,
+		Committed:      100,
+		ElapsedSeconds: 1,
+		PingsPerSecond: 100,
+	}
+	require.NoError(t, report.Write(baseline, fixture))
+	fixture.Successful = 200
+	fixture.Committed = 200
+	fixture.PingsPerSecond = 200
+	require.NoError(t, report.Write(candidate, fixture))
+
+	var stdout, stderr bytes.Buffer
+	args := []string{"compare", "--baseline=" + baseline, "--candidate=" + candidate}
+	require.NoError(t, Run(t.Context(), args, "dev", strings.NewReader(""), &stdout, &stderr))
+	assert.Contains(t, stdout.String(), "+100.0%")
+	assert.Empty(t, stderr.String())
+}
+
+func TestLoadDispatch(t *testing.T) {
+	t.Parallel()
+
+	t.Run("protocol initialization", func(t *testing.T) {
 		t.Parallel()
-		args := []string{"--url=http://a,http://b", "--metrics-url=http://ma/metrics", "--ids=signals.txt"}
-		if _, err := Parse(args, "dev"); err == nil {
-			t.Fatal("expected unmatched metrics error")
-		}
+		var stdout, stderr bytes.Buffer
+		input := strings.NewReader(`{"URLs":[["http://127.0.0.1:8080/ping/test"]],"Concurrency":1}`)
+		require.NoError(t, Run(t.Context(), []string{"load"}, "dev", input, &stdout, &stderr))
+
+		decoder := json.NewDecoder(&stdout)
+		var ready bool
+		require.NoError(t, decoder.Decode(&ready))
+		assert.True(t, ready)
+		require.ErrorIs(t, decoder.Decode(new(any)), io.EOF)
+		assert.Empty(t, stderr.String())
 	})
-}
 
-func TestExtendedDiagnosticsFlags(t *testing.T) {
-	t.Parallel()
-	args := append(benchmarkArgs(), "--echo-container=echo", "--postgres-container=postgres", "--diagnostics-interval=2s")
-	config, err := Parse(args, "dev")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if config.DiagnosticsInterval != 2*time.Second {
-		t.Fatalf("unexpected diagnostic interval: %s", config.DiagnosticsInterval)
-	}
-	if _, err := Parse(append(benchmarkArgs(), "--diagnostics-interval=2s"), "dev"); err == nil {
-		t.Fatal("expected Docker fixture validation error")
-	}
-}
-
-func TestPlannerDiagnosticFlags(t *testing.T) {
-	t.Parallel()
-	args := append(benchmarkArgs(), "--echo-container=echo", "--postgres-container=postgres", "--history-per-signal=100", "--analyze-after-warmup=true", "--explain-sample-rate=0.001")
-	config, err := Parse(args, "dev")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if config.Database.HistoryPerSignal != 100 || !config.Database.AnalyzeAfterWarmup || config.Database.ExplainSampleRate != 0.001 {
-		t.Fatalf("unexpected planner settings: %+v", config.Database)
-	}
-}
-
-func TestProfilingFlags(t *testing.T) {
-	t.Setenv("ECHO_BENCHMARK_PROFILE_TOKEN", "0123456789abcdef0123456789abcdef")
-	args := append(benchmarkArgs(), "--duration=60s", "--output=profile.json", "--profile-mode=cpu", "--profile-url=http://127.0.0.1:12345", "--profile-duration=30s")
-	config, err := Parse(args, "dev")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if config.Profiling.Mode != "cpu" || config.Profiling.Duration != 30*time.Second || config.Profiling.Token == "" {
-		t.Fatalf("unexpected profiling flags")
-	}
-}
-
-func TestEventIndexFlags(t *testing.T) {
-	t.Parallel()
-	args := append(benchmarkArgs(), "--echo-container=echo", "--postgres-container=postgres", "--event-age-index=brin", "--expired-history-per-signal=100")
-	config, err := Parse(args, "dev")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if config.Database.EventAgeIndex != "brin" || config.Database.ExpiredHistoryPerSignal != 100 {
-		t.Fatalf("unexpected history index settings: %+v", config.Database)
-	}
+	t.Run("invalid protocol", func(t *testing.T) {
+		t.Parallel()
+		var stdout, stderr bytes.Buffer
+		require.ErrorContains(t, Run(t.Context(), []string{"load"}, "dev", strings.NewReader(`{}`), &stdout, &stderr), "invalid load session configuration")
+		assert.Empty(t, stdout.String())
+		assert.Contains(t, stderr.String(), "invalid load session configuration")
+	})
 }

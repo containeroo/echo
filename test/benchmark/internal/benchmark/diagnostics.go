@@ -1,4 +1,4 @@
-package app
+package benchmark
 
 import (
 	"context"
@@ -54,7 +54,9 @@ func measureWithDiagnostics(
 	if err != nil {
 		return measurement{}, err
 	}
-	measured.Print(output)
+	if !config.Summary || measured.Failed() > 0 || measured.Successful == 0 {
+		measured.Print(output)
+	}
 	if diagnosticErr != nil {
 		return measurement{}, diagnosticErr
 	}

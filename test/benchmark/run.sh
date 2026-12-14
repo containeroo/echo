@@ -40,25 +40,47 @@ trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-# Capture the source identity before either binary is built. Track the content of
-# untracked files too, because Docker may include them in the build context.
-source_fingerprint() {
-  {
-    git rev-parse HEAD
-    git status --porcelain
-    git diff HEAD --binary
-    git ls-files --others --exclude-standard -z | xargs -0 shasum -a 256
-  } | shasum -a 256
+# Capture checkout state separately so a failed integrity check identifies the changed component.
+capture_source_state() {
+  mkdir -p "$1" || return 1
+  git rev-parse HEAD > "$1/revision" || return 1
+  git status --porcelain --untracked-files=all > "$1/status" || return 1
+  git diff HEAD --binary --no-ext-diff --no-textconv --no-color > "$1/tracked-diff" || return 1
+  git ls-files --others --exclude-standard -z > "$1/untracked-paths" || return 1
+  # Avoid invoking shasum without file arguments when the checkout has no untracked files.
+  : > "$1/untracked-content" || return 1
+  if [ -s "$1/untracked-paths" ]; then
+    xargs -0 shasum -a 256 -- < "$1/untracked-paths" > "$1/untracked-content" || return 1
+  fi
 }
-revision=$(git rev-parse HEAD)
-if [ -n "$(git status --porcelain)" ]; then revision="$revision-dirty"; fi
-source_before=$(source_fingerprint)
+
+# Report changed components without printing potentially sensitive source contents.
+source_state_matches() {
+  changed=false
+  for component in revision status tracked-diff untracked-paths untracked-content; do
+    if ! cmp -s "$1/$component" "$2/$component"; then
+      printf '  Changed checkout component: %s\n' "$component" >&2
+      changed=true
+    fi
+  done
+  [ "$changed" = false ]
+}
+
+if ! capture_source_state "$workdir/source-before"; then
+  printf 'Unable to capture checkout state before building benchmark binaries\n' >&2
+  exit 1
+fi
+revision=$(cat "$workdir/source-before/revision")
+if [ -s "$workdir/source-before/status" ]; then revision="$revision-dirty"; fi
 
 round_progress "Starting: $output"
 build_images
-if [ "$source_before" != "$(source_fingerprint)" ]; then
-  printf 'Checkout changed while benchmark binaries were being built; rerun the benchmark
-' >&2
+if ! capture_source_state "$workdir/source-after"; then
+  printf 'Unable to capture checkout state after building benchmark binaries\n' >&2
+  exit 1
+fi
+if ! source_state_matches "$workdir/source-before" "$workdir/source-after"; then
+  printf 'Checkout changed while benchmark binaries were being built; rerun the benchmark\n' >&2
   exit 1
 fi
 round_progress "Starting PostgreSQL and Echo"

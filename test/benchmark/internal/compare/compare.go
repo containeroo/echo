@@ -1,3 +1,4 @@
+// Package compare compares verified benchmark reports.
 package compare
 
 import (
@@ -8,69 +9,78 @@ import (
 	benchreport "github.com/containeroo/echo/test/benchmark/internal/report"
 )
 
+// comparison renders one comparison using a shared error-aware writer.
+type comparison struct {
+	output *benchreport.Writer // Destination for the comparison report.
+}
+
 // Compare prints measured values and relative changes for comparable successful runs.
 func Compare(output io.Writer, baseline, candidate benchreport.Report) error {
 	if !compatibleWorkloads(baseline.Workload, candidate.Workload) {
 		return errors.New("benchmark workloads differ (signal count, outage count, " +
 			"duration, warmup, seeded history or PostgreSQL image)")
 	}
-	compareDeployment(output, baseline, candidate)
-	compareClientEnvironment(output, baseline.Workload, candidate.Workload)
-	compareConnectionBudgets(output, baseline.Workload.DatabaseConnections, candidate.Workload.DatabaseConnections)
-	compareDiagnosticMode(output, baseline.Extended, candidate.Extended)
-	compareProfiling(output, baseline.Profile, candidate.Profile)
-	comparePlannerDiagnostics(output, baseline.Workload, candidate.Workload)
-	compareHistoryModels(output, baseline.Workload, candidate.Workload)
-	compareEventAgeIndex(output, baseline.Workload, candidate.Workload)
-	compareIngestion(output, baseline, candidate)
-	compareSchedulerBatchSize(output, baseline.SchedulerBatchSize, candidate.SchedulerBatchSize)
-	_, _ = fmt.Fprintf(output, "%-58s %14s %14s %12s\n", "Metric", "Baseline", "Candidate", "Change")
-	compareValue(output, "Pings/sec", baseline.PingsPerSecond, candidate.PingsPerSecond)
-	for _, key := range []string{"p50", "p95", "p99"} {
-		compareOptional(output, "Latency "+key+" (ms)", key, baseline.LatencyMillis, candidate.LatencyMillis)
+	c := &comparison{
+		output: benchreport.NewWriter(output),
 	}
-	compareStorage(output, baseline, candidate)
-	compareOutage(output, baseline, candidate)
-	compareExpiredHistory(output, baseline, candidate)
-	compareDerived(output, baseline, candidate)
-	compareResources(output, baseline, candidate)
-	compareIntegratedCPU(output, baseline, candidate)
-	compareLoadClient(output, baseline, candidate)
-	compareCounters(output, baseline, candidate)
-	compareNewFallbackCounters(output, baseline, candidate)
-	comparePostgres(output, baseline, candidate)
-	return nil
+
+	c.compareDeployment(baseline, candidate)
+	c.compareClientEnvironment(baseline.Workload, candidate.Workload)
+	c.compareConnectionBudgets(baseline.Workload.DatabaseConnections, candidate.Workload.DatabaseConnections)
+	c.compareDiagnosticMode(baseline.Extended, candidate.Extended)
+	c.compareProfiling(baseline.Profile, candidate.Profile)
+	c.comparePlannerDiagnostics(baseline.Workload, candidate.Workload)
+	c.compareHistoryModels(baseline.Workload, candidate.Workload)
+	c.compareEventAgeIndex(baseline.Workload, candidate.Workload)
+	c.compareIngestion(baseline, candidate)
+	c.compareSchedulerBatchSize(baseline.SchedulerBatchSize, candidate.SchedulerBatchSize)
+	c.output.Printf("%-58s %14s %14s %12s\n", "Metric", "Baseline", "Candidate", "Change")
+	c.compareValue("Pings/sec", baseline.PingsPerSecond, candidate.PingsPerSecond)
+	for _, key := range []string{"p50", "p95", "p99"} {
+		c.compareOptional("Latency "+key+" (ms)", key, baseline.LatencyMillis, candidate.LatencyMillis)
+	}
+	c.compareStorage(baseline, candidate)
+	c.compareOutage(baseline, candidate)
+	c.compareExpiredHistory(baseline, candidate)
+	c.compareDerived(baseline, candidate)
+	c.compareResources(baseline, candidate)
+	c.compareIntegratedCPU(baseline, candidate)
+	c.compareLoadClient(baseline, candidate)
+	c.compareCounters(baseline, candidate)
+	c.compareNewFallbackCounters(baseline, candidate)
+	c.comparePostgres(baseline, candidate)
+
+	return c.output.Err()
 }
 
 // compareOptional compares a metric only when both reports contain it.
-func compareOptional(output io.Writer, label, key string, baseline, candidate map[string]float64) {
+func (c *comparison) compareOptional(label, key string, baseline, candidate map[string]float64) {
 	first, ok := baseline[key]
 	last, exists := candidate[key]
+
 	if ok && exists {
-		compareValue(output, label, first, last)
+		c.compareValue(label, first, last)
 	}
 }
 
 // compareValue reports an absolute pair and a relative change when the baseline is nonzero.
-func compareValue(output io.Writer, label string, baseline, candidate float64) {
+func (c *comparison) compareValue(label string, baseline, candidate float64) {
 	change := "n/a"
 	if baseline != 0 {
 		change = fmt.Sprintf("%+.1f%%", (candidate/baseline-1)*100)
 	}
-	_, _ = fmt.Fprintf(output, "%-58s %14.3f %14.3f %12s\n", label, baseline, candidate, change)
+	c.output.Printf("%-58s %14.3f %14.3f %12s\n", label, baseline, candidate, change)
 }
 
 // compareStorage normalizes allocation and WAL growth by successful requests.
-func compareStorage(output io.Writer, baseline, candidate benchreport.Report) {
+func (c *comparison) compareStorage(baseline, candidate benchreport.Report) {
 	if baseline.Storage != nil && candidate.Storage != nil {
-		compareValue(
-			output,
+		c.compareValue(
 			"Database bytes/ping",
 			float64(baseline.Storage.DatabaseBytes)/float64(baseline.Successful),
 			float64(candidate.Storage.DatabaseBytes)/float64(candidate.Successful),
 		)
-		compareValue(
-			output,
+		c.compareValue(
 			"WAL bytes/ping",
 			float64(baseline.Storage.WALBytes)/float64(baseline.Successful),
 			float64(candidate.Storage.WALBytes)/float64(candidate.Successful),
@@ -79,18 +89,16 @@ func compareStorage(output io.Writer, baseline, candidate benchreport.Report) {
 }
 
 // compareOutage reports scheduler admission, completion and sampled lag when both runs include an outage.
-func compareOutage(output io.Writer, baseline, candidate benchreport.Report) {
+func (c *comparison) compareOutage(baseline, candidate benchreport.Report) {
 	if baseline.Outage != nil && candidate.Outage != nil {
-		compareValue(output, "Outage admission (s)", baseline.Outage.AdmissionSeconds, candidate.Outage.AdmissionSeconds)
-		compareValue(output, "Outage processing observed (s)", baseline.Outage.ProcessingSeconds(), candidate.Outage.ProcessingSeconds())
-		compareValue(
-			output,
+		c.compareValue("Outage admission (s)", baseline.Outage.AdmissionSeconds, candidate.Outage.AdmissionSeconds)
+		c.compareValue("Outage processing observed (s)", baseline.Outage.ProcessingSeconds(), candidate.Outage.ProcessingSeconds())
+		c.compareValue(
 			"Outage completion observed (s)",
 			baseline.Outage.CompletionSeconds,
 			candidate.Outage.CompletionSeconds,
 		)
-		compareValue(
-			output,
+		c.compareValue(
 			"Peak sampled outstanding outage lag (s)",
 			baseline.Outage.PeakLagSeconds,
 			candidate.Outage.PeakLagSeconds,
@@ -99,9 +107,9 @@ func compareOutage(output io.Writer, baseline, candidate benchreport.Report) {
 }
 
 // compareSchedulerBatchSize prints the configured limits without guessing older reports' settings.
-func compareSchedulerBatchSize(output io.Writer, baseline, candidate int) {
+func (c *comparison) compareSchedulerBatchSize(baseline, candidate int) {
 	if baseline == 0 && candidate == 0 {
 		return
 	}
-	_, _ = fmt.Fprintf(output, "Scheduler batch size: %d vs %d (0 = unspecified)\n", baseline, candidate)
+	c.output.Printf("Scheduler batch size: %d vs %d (0 = unspecified)\n", baseline, candidate)
 }

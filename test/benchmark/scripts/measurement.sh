@@ -5,6 +5,7 @@
 # Run the measured load and publish its verified report.
 run_benchmark() {
   # The load generator captures diagnostics around the measured phase, excluding warmup.
+  printf 'Deployment: %s | Echo processes: %s | database pool: %s\n' "$layout" "$replicas" "$db_connections"
   printf 'Echo: %s | Management: %s\n' "$bases" "$metrics_urls"
   printf 'Load generator location: %s\n' "$client_location"
   set --
@@ -23,7 +24,7 @@ run_benchmark() {
     printf 'Runtime profiling: %s, %s, first ingestion replica (diagnostic run)\n' "$profile_mode" "$profile_duration"
     set -- "$@" --profile-mode "$profile_mode" --profile-url "$profile_url" --profile-duration "$profile_duration"
   fi
-  ECHO_BENCHMARK_PROFILE_TOKEN="$profile_token" "$workdir/load" --url "$bases" --metrics-url "$metrics_urls" --ids "$workdir/ids" \
+  ECHO_BENCHMARK_PROFILE_TOKEN="$profile_token" "$workdir/echo-benchmark" run --url "$bases" --metrics-url "$metrics_urls" --ids "$workdir/ids" \
     --concurrency "$concurrency" --duration "$duration" --warmup "$warmup" \
     --echo-container "$containers" \
     --postgres-container "$postgres" --postgres-image "$postgres_image" \
@@ -36,5 +37,5 @@ run_benchmark() {
     --scheduler-batch-size "$scheduler_batch_size" \
     --revision "$revision" --topology "$layout" --process-count "$replicas" \
     --cpus-per-process "$cpus" --memory-per-process "$memory" \
-    --output "$results_dir/$output" "$@"
+    --output "$results_dir/$output" --summary="$summary" "$@"
 }

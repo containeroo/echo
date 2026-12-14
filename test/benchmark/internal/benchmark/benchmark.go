@@ -1,9 +1,9 @@
-package app
+// Package benchmark orchestrates measurement and verifies committed results.
+package benchmark
 
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"path/filepath"
@@ -15,8 +15,22 @@ import (
 	benchreport "github.com/containeroo/echo/test/benchmark/internal/report"
 )
 
-// RunBenchmark warms the shared connection pool, measures traffic, and verifies committed reports.
-func RunBenchmark(ctx context.Context, config benchconfig.Config, output io.Writer) error {
+// Run warms the shared connection pool, measures traffic, and verifies committed reports.
+func Run(ctx context.Context, config benchconfig.Config, output io.Writer) error {
+	writer := benchreport.NewWriter(output)
+	err := run(ctx, config, writer)
+	outputErr := writer.Err()
+	if outputErr == nil {
+		return err
+	}
+	if err == nil {
+		return outputErr
+	}
+	return errors.Join(err, outputErr)
+}
+
+// run executes the benchmark and saves verified results even when console output fails.
+func run(ctx context.Context, config benchconfig.Config, output *benchreport.Writer) error {
 	if err := config.Validate(); err != nil {
 		return err
 	}
@@ -34,8 +48,7 @@ func RunBenchmark(ctx context.Context, config benchconfig.Config, output io.Writ
 	}
 	defer session.Close() // nolint:errcheck
 
-	_, _ = fmt.Fprintf(
-		output,
+	output.Printf(
 		"Signals: %d | concurrency: %d | duration: %s | warmup: %s\n",
 		len(urls[0]),
 		config.Workload.Concurrency,
@@ -47,7 +60,7 @@ func RunBenchmark(ctx context.Context, config benchconfig.Config, output io.Writ
 	}
 
 	if config.Database.AnalyzeAfterWarmup {
-		_, _ = fmt.Fprintln(output, "Refreshing PostgreSQL statistics after warmup")
+		output.Println("Refreshing PostgreSQL statistics after warmup")
 		if _, err := postgres.Query(ctx, config.Database.Container, "ANALYZE signals; ANALYZE signal_state; ANALYZE signal_events; ANALYZE signal_runs;"); err != nil {
 			return err
 		}
@@ -57,17 +70,29 @@ func RunBenchmark(ctx context.Context, config benchconfig.Config, output io.Writ
 	if err != nil {
 		return err
 	}
-	report.PrintDiagnostics(output)
+	printResult(report, config.Summary, output)
 	if report.Profile != nil {
-		_, _ = fmt.Fprintf(output, "Runtime profile: %s\n", filepath.Join(filepath.Dir(config.OutputFile), report.Profile.File))
+		output.Printf("Runtime profile: %s\n", filepath.Join(filepath.Dir(config.OutputFile), report.Profile.File))
 	}
 	if config.OutputFile != "" {
 		if err := benchreport.Write(config.OutputFile, report); err != nil {
 			return err
 		}
-		_, _ = fmt.Fprintf(output, "JSON result: %s\n", config.OutputFile)
+		output.Printf("JSON result: %s\n", config.OutputFile)
 	}
 	return nil
+}
+
+// printResult selects the console presentation without changing the verified report.
+func printResult(report benchreport.Report, summary bool, output *benchreport.Writer) {
+	if summary {
+		report.PrintSummary(output)
+		return
+	}
+	for i, count := range report.ReplicaAcknowledgements {
+		output.Printf("Replica %d acknowledged and committed %d pings\n", i+1, count)
+	}
+	report.PrintDiagnostics(output)
 }
 
 // runMeasurement collects diagnostics around a single measured window and verifies committed reports.
@@ -77,7 +102,7 @@ func runMeasurement(
 	session load.Session,
 	signals int,
 	config benchconfig.Config,
-	output io.Writer,
+	output *benchreport.Writer,
 ) (benchreport.Report, error) {
 	before, err := takeSnapshot(ctx, client, config)
 	if err != nil {
@@ -103,7 +128,7 @@ func runMeasurement(
 	if err != nil {
 		return benchreport.Report{}, err
 	}
-	report, err := verifiedReport(config, signals, &measurement.load, before, after, output)
+	report, err := verifiedReport(config, signals, &measurement.load, before, after)
 	if err != nil {
 		return benchreport.Report{}, err
 	}
@@ -124,7 +149,7 @@ func warmup(
 	ctx context.Context,
 	session load.Session,
 	config benchconfig.Config,
-	output io.Writer,
+	output *benchreport.Writer,
 ) error {
 	if config.Workload.Warmup == 0 {
 		return nil
@@ -133,8 +158,10 @@ func warmup(
 	if err != nil {
 		return err
 	}
-	_, _ = fmt.Fprintf(output, "Warmup: %d successful, %d failed\n", warm.Successful, warm.Failed())
-	warm.Client.Print(output, warm.Elapsed)
+	output.Printf("Warmup: %d successful, %d failed\n", warm.Successful, warm.Failed())
+	if !config.Summary || warm.Failed() > 0 || warm.Successful == 0 {
+		warm.Client.Print(output, warm.Elapsed)
+	}
 	if warm.Failed() > 0 || warm.Successful == 0 {
 		warm.PrintFailures(output)
 		return errors.New("warmup failed")

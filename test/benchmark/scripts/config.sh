@@ -1,5 +1,5 @@
 #!/bin/sh
-# Benchmark environment defaults and preflight validation.
+# Shared fixture defaults and preflight validation.
 # Sourced by run.sh; do not execute directly.
 
 # Workload
@@ -48,6 +48,7 @@ profile_duration=${BENCH_PROFILE_DURATION:-20s}
 # Output
 results_dir=${BENCH_RESULTS_DIR:-test/benchmark/results}
 output=${BENCH_OUTPUT:-}
+summary=${BENCH_SUMMARY:-false}
 round=${BENCH_ROUND:-}
 
 # Bound fixture size and concurrency before allocating Docker resources.
@@ -145,7 +146,7 @@ validate_diagnostics() {
 }
 
 # Validate the optional runtime profile before allocating fixture resources.
-validate_profile() {
+validate_profile() (
   case "$profile_mode" in
     off) return ;;
     cpu|allocs|heap|mutex|block|trace) ;;
@@ -158,10 +159,10 @@ validate_profile() {
   maximum=60
   if [ "$profile_mode" = trace ]; then maximum=10; fi
   bounded_integer BENCH_PROFILE_DURATION "$profile_seconds" 1 "$maximum"
-}
+)
 
 # Validate the optional suite position before allocating fixture resources.
-validate_round() {
+validate_round() (
   case "$round" in
     '') return ;;
     */*) ;;
@@ -175,7 +176,7 @@ validate_round() {
     printf 'BENCH_ROUND current must not exceed total\n' >&2
     exit 2
   fi
-}
+)
 
 # Validate the complete fixture configuration before any Docker resources exist.
 validate_config() {
@@ -191,6 +192,7 @@ validate_config() {
 
 # Keep reports inside the configured results directory.
 validate_output() {
+  boolean BENCH_SUMMARY "$summary"
   case "$output" in
     .|..|*/*) printf 'BENCH_OUTPUT must be a filename within %s\n' "$results_dir" >&2; exit 2 ;;
   esac

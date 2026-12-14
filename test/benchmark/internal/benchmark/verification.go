@@ -1,9 +1,8 @@
-package app
+package benchmark
 
 import (
 	"errors"
 	"fmt"
-	"io"
 	"runtime"
 
 	benchconfig "github.com/containeroo/echo/test/benchmark/internal/config"
@@ -20,14 +19,12 @@ func verifiedReport(
 	measured *load.Result,
 	before,
 	after measurementSnapshot,
-	output io.Writer,
 ) (benchreport.Report, error) {
 	committed, counters, err := verifyReplicaCounters(
 		before.metrics,
 		after.metrics,
 		measured.Replicas,
 		config.Database.Container != "",
-		output,
 	)
 	if err != nil {
 		return benchreport.Report{}, err
@@ -105,7 +102,6 @@ func verifyReplicaCounters(
 	after []map[string]float64,
 	acknowledged []int64,
 	diagnostics bool,
-	output io.Writer,
 ) (int64, map[string]float64, error) {
 	var committed int64
 	counters := make(map[string]float64)
@@ -124,7 +120,6 @@ func verifyReplicaCounters(
 			return 0, nil, err
 		}
 		committed += count
-		_, _ = fmt.Fprintf(output, "Replica %d acknowledged and committed %d pings\n", i+1, count)
 	}
 	return committed, counters, nil
 }

@@ -1,8 +1,6 @@
 package report
 
 import (
-	"fmt"
-	"io"
 	"time"
 )
 
@@ -86,18 +84,20 @@ func (c CPUUsage) MeanPercent() float64 {
 }
 
 // print reports the most expensive SQL and backend observations for an extended run.
-func (d ExtendedDiagnostics) print(output io.Writer) {
-	_, _ = fmt.Fprintf(output, "\nExtended diagnostics (interval %s, %d activity samples):\n", d.Interval, d.ActivitySamples)
-	_, _ = fmt.Fprintf(output, "PostgreSQL integrated CPU: %.1f%% (%.3fs CPU over %.3fs; %d throttled periods, %.3fs throttled)\n",
+func (d ExtendedDiagnostics) print(output *Writer) {
+	output.Printf("\nExtended diagnostics (interval %s, %d activity samples):\n", d.Interval, d.ActivitySamples)
+	output.Printf(
+		"PostgreSQL integrated CPU: %.1f%% (%.3fs CPU over %.3fs; %d throttled periods, %.3fs throttled)\n",
 		d.CPU.MeanPercent(), float64(d.CPU.UsageMicros)/1e6, d.CPU.ElapsedSeconds,
 		d.CPU.ThrottledPeriods, float64(d.CPU.ThrottledMicros)/1e6)
-	_, _ = fmt.Fprintln(output, "Backend observations (not wait durations):")
+	output.Println("Backend observations (not wait durations):")
 	for _, activity := range d.Activity {
-		_, _ = fmt.Fprintf(output, "  %d %s / %s / %s / %s\n", activity.Count, activity.BackendType, activity.State, activity.WaitType, activity.WaitEvent)
+		output.Printf("  %d %s / %s / %s / %s\n", activity.Count, activity.BackendType, activity.State, activity.WaitType, activity.WaitEvent)
 	}
-	_, _ = fmt.Fprintln(output, "Top SQL statements by cumulative execution time (not CPU):")
+	output.Println("Top SQL statements by cumulative execution time (not CPU):")
 	for _, statement := range d.Statements {
-		_, _ = fmt.Fprintf(output, "  %.3f ms total, %d calls, %.3f ms/call, %.0f WAL bytes: %q\n",
+		output.Printf(
+			"  %.3f ms total, %d calls, %.3f ms/call, %.0f WAL bytes: %q\n",
 			statement.ExecutionMillis, statement.Calls, statement.ExecutionMillis/float64(statement.Calls), statement.WALBytes, statement.Query)
 	}
 }

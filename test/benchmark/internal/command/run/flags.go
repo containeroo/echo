@@ -1,4 +1,4 @@
-package cli
+package run
 
 import (
 	"os"
@@ -103,6 +103,8 @@ func registerDeploymentFlags(tf *tinyflags.FlagSet, config *benchconfig.Config) 
 
 // registerOutputFlags records the source revision and verified report destination.
 func registerOutputFlags(tf *tinyflags.FlagSet, config *benchconfig.Config) {
+	tf.BoolVar(&config.Summary, "summary", false, "Print a compact result instead of detailed diagnostics (JSON unchanged)").
+		Section(sectionOutput)
 	tf.StringVar(&config.Revision, "revision", "", "Echo source revision (metadata)").
 		Section(sectionOutput)
 	tf.StringVar(&config.OutputFile, "output", "", "Write verified JSON results to this file").

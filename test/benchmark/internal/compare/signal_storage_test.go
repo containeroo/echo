@@ -31,7 +31,10 @@ func TestSignalStorageComparison(t *testing.T) {
 		},
 	}}
 	var output bytes.Buffer
-	compareSignalStorage(&output, baseline, candidate)
+	c := &comparison{
+		output: benchreport.NewWriter(&output),
+	}
+	c.compareSignalStorage(baseline, candidate)
 	for line := range strings.SplitSeq(output.String(), "\n") {
 		if strings.HasPrefix(line, "signal storage index growth bytes/ping") {
 			fields := strings.Fields(line)
@@ -61,7 +64,10 @@ func TestScheduleIndexComparison(t *testing.T) {
 		},
 	}}
 	var output bytes.Buffer
-	compareScheduleIndex(&output, baseline, candidate)
+	c := &comparison{
+		output: benchreport.NewWriter(&output),
+	}
+	c.compareScheduleIndex(baseline, candidate)
 	fields := strings.Fields(output.String())
 	if len(fields) < 3 || strings.Join(fields[len(fields)-3:], " ") != "10.000 1.000 -90.0%" {
 		t.Fatal(output.String())
@@ -70,7 +76,7 @@ func TestScheduleIndexComparison(t *testing.T) {
 	// Missing per-index observations must not appear as a measured zero.
 	candidate.Postgres.Tables = nil
 	output.Reset()
-	compareScheduleIndex(&output, baseline, candidate)
+	c.compareScheduleIndex(baseline, candidate)
 	if output.Len() != 0 {
 		t.Fatal(output.String())
 	}

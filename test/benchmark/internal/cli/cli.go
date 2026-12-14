@@ -1,63 +1,54 @@
-// Package cli parses benchmark flags and environment variables.
+// Package cli defines the benchmark command tree and dispatches individual commands.
 package cli
 
 import (
-	appkitconfig "github.com/containeroo/appkit/config"
+	"context"
+	"fmt"
+	"io"
+	"os"
+	"os/signal"
+	"syscall"
 
-	benchconfig "github.com/containeroo/echo/test/benchmark/internal/config"
+	"github.com/containeroo/tinyflags"
+
+	"github.com/containeroo/echo/test/benchmark/internal/command/compare"
+	"github.com/containeroo/echo/test/benchmark/internal/command/load"
+	"github.com/containeroo/echo/test/benchmark/internal/command/run"
 )
 
-const (
-	// sectionConnection groups application and management endpoints.
-	sectionConnection = "Connection"
-	// sectionWorkload groups load generation and timing.
-	sectionWorkload = "Workload"
-	// sectionScheduler groups outage verification.
-	sectionScheduler = "Scheduler"
-	// sectionDatabase groups database fixture settings.
-	sectionDatabase = "Database"
-	// sectionIngestion groups durable batch settings.
-	sectionIngestion = "Ingestion"
-	// sectionDiagnostics groups resource and SQL diagnostics.
-	sectionDiagnostics = "Diagnostics"
-	// sectionProfiling groups optional runtime captures.
-	sectionProfiling = "Profiling"
-	// sectionDeployment groups topology and resource budget metadata.
-	sectionDeployment = "Deployment"
-	// sectionOutput groups report identity and destination.
-	sectionOutput = "Output"
-)
+// Run parses and executes one benchmark command.
+func Run(ctx context.Context, args []string, version string, stdin io.Reader, stdout, stderr io.Writer) error {
+	root := tinyflags.NewCommand("echo-benchmark", tinyflags.ContinueOnError).RequireCommand()
+	root.Version(version)
+	root.EnvPrefix("ECHO_BENCHMARK_")
+	root.HideEnvs()
 
-// Parse registers and parses the benchmark configuration.
-func Parse(args []string, version string) (config benchconfig.Config, err error) {
-	tf := appkitconfig.NewFlagSet("echo-benchmark", "ECHO_BENCHMARK", version)
-	tf.SectionOrder(
-		sectionConnection,
-		sectionWorkload,
-		sectionScheduler,
-		sectionDatabase,
-		sectionIngestion,
-		sectionDiagnostics,
-		sectionProfiling,
-		sectionDeployment,
-		sectionOutput,
-	)
-	tf.NoPositional()
+	run.Register(root, stdout)
+	compare.Register(root, stdout)
+	load.Register(root, stdin, stdout)
 
-	var endpoints connectionFlags
-	registerConnectionFlags(tf, &endpoints)
-	registerWorkloadFlags(tf, &config.Workload)
-	registerSchedulerFlags(tf, &config.Outage)
-	registerDatabaseFlags(tf, &config.Database)
-	registerIngestionFlags(tf, &config.Ingestion)
-	registerDiagnosticsFlags(tf, &config)
-	registerProfilingFlags(tf, &config.Profiling)
-	registerDeploymentFlags(tf, &config)
-	registerOutputFlags(tf, &config)
-	tf.Validate(func() error { return endpoints.apply(&config) })
-
-	if err := tf.Parse(args); err != nil {
-		return benchconfig.Config{}, err
+	runner, err := root.ParseRunner(args)
+	if err != nil {
+		switch {
+		case tinyflags.IsHelpRequested(err), tinyflags.IsVersionRequested(err):
+			_, err := fmt.Fprint(stdout, err.Error())
+			return err
+		case tinyflags.IsCommandRequired(err):
+			help, _ := tinyflags.HelpText(err)
+			_, _ = fmt.Fprint(stderr, help)
+			return err
+		default:
+			_, _ = fmt.Fprintln(stderr, err)
+			return err
+		}
 	}
-	return config, nil
+
+	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	if err := runner.Run(ctx); err != nil {
+		_, _ = fmt.Fprintln(stderr, err)
+		return err
+	}
+	return nil
 }

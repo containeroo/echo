@@ -6,16 +6,22 @@
 cleanup() {
   status=$?
   trap - EXIT
+  postgres_exists=false
+  if docker container inspect "$postgres" >/dev/null 2>&1; then
+    postgres_exists=true
+  fi
   if [ "$status" -ne 0 ]; then
     for app in $apps; do docker logs --tail 40 "$app" >&2 || true; done
-    docker logs --tail 20 "$postgres" >&2 || true
+    if [ "$postgres_exists" = true ]; then
+      docker logs --tail 20 "$postgres" >&2 || true
+    fi
   fi
   if [ "$client_location" = docker ]; then
     docker rm -fv "$client_container" >/dev/null 2>&1 || true
     docker image rm "$client_image" >/dev/null 2>&1 || true
   fi
   for app in $apps; do docker rm -fv "$app" >/dev/null 2>&1 || true; done
-  if [ "$explain" = true ]; then
+  if [ "$explain" = true ] && [ "$postgres_exists" = true ]; then
     # Preserve sampled execution plans even when a diagnostic run fails.
     if docker logs --timestamps "$postgres" > "$workdir/postgres.log" 2>&1 &&
       mv "$workdir/postgres.log" "$results_dir/$output.postgres.log"; then
@@ -48,7 +54,7 @@ cleanup() {
 # Build the load generator and the isolated application image.
 build_images() {
   printf 'Building benchmark client and current Echo source\n'
-  go build -o "$workdir/load" ./test/benchmark/cmd/benchmark
+  go build -o "$workdir/echo-benchmark" ./test/benchmark/cmd
   if [ "$profile_mode" = off ]; then
     docker build --tag "$image" .
   else

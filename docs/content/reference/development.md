@@ -94,6 +94,28 @@ make benchmark-ping \
   BENCH_DURATION=60s
 ```
 
+### One-minute deployment benchmarks
+
+Run the two presets to measure combined and distributed roles with the same default budget:
+
+```sh
+make benchmark-combined
+make benchmark-distributed
+make benchmark-compare BASELINE=combined.json CANDIDATE=distributed.json
+```
+
+Both presets use a 60-second measurement after a 5-second warmup, four Echo processes, 256 concurrent clients, 10,000 signals, 32 total application database connections, Docker-native load generation, and per-process limits of one CPU and 512 MiB. The combined preset runs every role in all four processes; the distributed preset uses the existing `split` layout (two ingestion processes, one server and one scheduler/dispatcher/maintenance process). They print a compact summary of throughput, latency, verification, CPU and memory and save verified reports as `combined.json` and `distributed.json` in `BENCH_RESULTS_DIR`. Successful reruns replace those reports; use `BENCH_OUTPUT` to keep separate results. The workload and resource defaults can be overridden with the existing `BENCH_*` variables; keep them identical for a controlled comparison. Setup, warmup, draining and cleanup are outside the one-minute admission window.
+
+### High-throughput benchmark
+
+```sh
+make benchmark-throughput
+```
+
+This preset reproduces the workload used for the historical peak of 90,939 committed pings/sec (revision `19dc9cd`), using the current checkout. It runs six Echo processes (four ingestion, one server and one scheduler/dispatcher/maintenance), each limited to one CPU and 512 MiB, with a total application database pool budget of 72 connections (12 per process). The Docker-native client uses 1,024 concurrent clients against 100,000 signals with 100 seeded history events per signal (10 million events), a 15-second warmup and a 60-second measurement. It uses PostgreSQL 19, LZ4 WAL compression, 16 GB maximum WAL size, ingestion batches of 128 with a 5ms delay and two workers, queue size 4096, scheduler batch size 100, a B-tree event age index, no ping count retention, diagnostics and post-warmup analysis. Profiling and execution-plan sampling are disabled by default.
+
+The benchmark prints a compact verified throughput, latency and resource summary and saves `throughput.json` in `BENCH_RESULTS_DIR` (default `test/benchmark/results`). Successful reruns replace that report; use `BENCH_OUTPUT` for distinct runs. Full diagnostics remain in the JSON report; set `BENCH_SUMMARY=false` on any preset for detailed console output. Generic `benchmark-ping` and `benchmark-scheduler` remain detailed by default. Existing `BENCH_*` overrides allow controlled variations of the preset; `BENCH_LAYOUT` remains `split`. This is a heavier workload than the one-minute deployment presets and requires substantial disposable database storage. The measurement is one minute, not the entire fixture lifecycle. Results depend on hardware, Docker resource allocation, PostgreSQL and the checked-out revision; the historical throughput is not a pass/fail threshold or a production capacity guarantee.
+
 ### Example results
 
 These are individual local ARM64 measurements of ordinary unauthenticated pings with batching, not capacity guarantees or a controlled comparison. Both used PostgreSQL 19, 15 seconds of warmup, a 60-second measurement, 100 seeded history events per signal, post-warmup analysis and diagnostics. Echo processes were limited to one CPU and 512 MiB each. Neither run included ping count retention; neither had failed requests.
@@ -101,7 +123,7 @@ These are individual local ARM64 measurements of ordinary unauthenticated pings 
 | Layout                                                             | Result                            | Workload and settings                                                                                                                                                                                                     |
 | ------------------------------------------------------------------ | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | One combined process                                               | About 25,300 pings/sec; p99 23 ms | 10,000 signals, 128 clients, host load generator, 12 database connections, batch size 32 with 4 workers and a 2ms collection delay, WAL compression off and 4 GB maximum WAL size. Revision `b43d92a`.                    |
-| Split: four ingestion processes, one server and one worker process | About 90,900 pings/sec; p99 28 ms | 100,000 signals, 1,024 clients, Docker load generator, 72 total database connections, batch size 128, 5ms collection delay and 2 workers per process, LZ4 WAL compression and 16 GB maximum WAL size. Revision `19dc9cd`. |
+| Split: four ingestion processes, one server and one worker process | 90,939 pings/sec; p99 28 ms       | 100,000 signals, 1,024 clients, Docker load generator, 72 total database connections, batch size 128, 5ms collection delay and 2 workers per process, LZ4 WAL compression and 16 GB maximum WAL size. Revision `19dc9cd`. |
 
 The different revisions, client locations, signal populations, concurrency and database settings mean these numbers **do not measure the benefit of splitting roles**. The shared PostgreSQL container and load generator also consume resources beyond the Echo process limits. Results depend on hardware, workload and database settings; a short run does not establish sustained capacity.
 
@@ -130,31 +152,7 @@ make benchmark-ping \
   BENCH_OUTPUT=example-combined.json
 ```
 
-```sh
-make benchmark-ping \
-  BENCH_LAYOUT=split \
-  BENCH_REPLICAS=6 \
-  BENCH_DB_CONNECTIONS=72 \
-  BENCH_CLIENT_LOCATION=docker \
-  BENCH_CPUS=1 \
-  BENCH_MEMORY=512m \
-  BENCH_SIGNALS=100000 \
-  BENCH_CONCURRENCY=1024 \
-  BENCH_HISTORY_PER_SIGNAL=100 \
-  BENCH_WARMUP=15s \
-  BENCH_DURATION=60s \
-  BENCH_ANALYZE_AFTER_WARMUP=true \
-  BENCH_DIAGNOSTICS=true \
-  BENCH_WAL_COMPRESSION=lz4 \
-  BENCH_MAX_WAL_SIZE=16GB \
-  BENCH_INGESTION_BATCH_SIZE=128 \
-  BENCH_INGESTION_BATCH_DELAY=5ms \
-  BENCH_INGESTION_WORKERS=2 \
-  BENCH_SCHEDULER_BATCH_SIZE=100 \
-  BENCH_OUTPUT=example-split.json
-```
-
-These commands may produce different results and require substantial disposable database storage.
+For the split example, use `make benchmark-throughput` as described in [High-throughput benchmark](#high-throughput-benchmark). These commands may produce different results and require substantial disposable database storage.
 
 See [Performance](performance.md) for the complete ingestion delay and scheduler batch-size comparisons, charts, CPU and storage efficiency, and the reasoning behind the application defaults. The scheduler comparison used the same split layout and revision, but a 180-second measurement with 512 concurrent clients, 100,000 healthy signals and another 100,000 overdue signals.
 
@@ -218,34 +216,35 @@ Keep Docker's CPU and memory allocation fixed. Compare committed throughput and 
 
 To isolate contention between the scheduler and an in-flight ping, run `go test -v ./internal/postgres -run '^TestSchedulerDuringInFlightPing$' -count=1` with `ECHO_TEST_DATABASE_URL` pointing at a test database. It holds a ping immediately before commit, observes whether other deadlines have committed while the scheduler waits, then releases the ping and checks the unrelated signals.
 
-| Variable                      | Default                  | Purpose                                                              |
-| ----------------------------- | ------------------------ | -------------------------------------------------------------------- |
-| `BENCH_SIGNALS`               | `10000`                  | Number of healthy signals, 1–1000000                                 |
-| `BENCH_CLIENT_LOCATION`       | `host`                   | HTTP load generator location: `host` or `docker`                     |
-| `BENCH_CONCURRENCY`           | `64`                     | Concurrent HTTP clients, 1–4096                                      |
-| `BENCH_REPLICAS`              | `1`                      | Total Echo processes, 1–16                                           |
-| `BENCH_LAYOUT`                | `combined`               | `combined` or `split` runtime-role layout                            |
-| `BENCH_CPUS`                  | Empty                    | Docker CPU limit per Echo process                                    |
-| `BENCH_MEMORY`                | Empty                    | Docker memory limit per Echo process                                 |
-| `BENCH_DURATION`              | `30s`                    | Measured admission window, Go duration                               |
-| `BENCH_WARMUP`                | `5s`                     | Unmeasured warmup, Go duration (0s disables)                         |
-| `BENCH_DB_CONNECTIONS`        | `32`                     | Echo database pool limit, 4–90                                       |
-| `BENCH_POSTGRES_IMAGE`        | `postgres:19`            | PostgreSQL image used for the disposable database                    |
-| `BENCH_WAL_COMPRESSION`       | Empty (server default)   | `off`, `on`, `pglz`, `lz4` or `zstd` (if supported by the image)     |
-| `BENCH_MAX_WAL_SIZE`          | Empty (server default)   | PostgreSQL `max_wal_size`, e.g. `4GB`                                |
-| `BENCH_CHECKPOINT_TIMEOUT`    | Empty (server default)   | PostgreSQL `checkpoint_timeout`, e.g. `15min`                        |
-| `BENCH_DIAGNOSTICS`           | `false`                  | Enable extended PostgreSQL diagnostics (disposable fixture only)     |
-| `BENCH_DIAGNOSTICS_INTERVAL`  | `1s`                     | Backend activity sample interval, 1s–1m                              |
-| `BENCH_INGESTION_BATCH_SIZE`  | `64`                     | Maximum ordinary pings per batch; 0 disables batching                |
-| `BENCH_INGESTION_BATCH_DELAY` | `2ms`                    | Maximum collection delay after the first request                     |
-| `BENCH_INGESTION_WORKERS`     | `2`                      | Concurrent batches per ingestion process                             |
-| `BENCH_INGESTION_QUEUE_SIZE`  | `4096`                   | Waiting request capacity per ingestion process                       |
-| `BENCH_SCHEDULER_BATCH_SIZE`  | `256`                    | Maximum signals per scheduler transaction                            |
-| `BENCH_RESULTS_DIR`           | `test/benchmark/results` | Directory for local JSON reports                                     |
-| `BENCH_OUTPUT`                | Generated unique name    | JSON report filename (written only after verification succeeds)      |
-| `BENCH_ROUND`                 | Empty                    | Optional suite progress label, e.g. `1/6` (current/total, 1–1000000) |
+| Variable                      | Default                      | Purpose                                                              |
+| ----------------------------- | ---------------------------- | -------------------------------------------------------------------- |
+| `BENCH_SIGNALS`               | `10000`                      | Number of healthy signals, 1–1000000                                 |
+| `BENCH_CLIENT_LOCATION`       | `host`                       | HTTP load generator location: `host` or `docker`                     |
+| `BENCH_CONCURRENCY`           | `64`                         | Concurrent HTTP clients, 1–4096                                      |
+| `BENCH_REPLICAS`              | `1`                          | Total Echo processes, 1–16                                           |
+| `BENCH_LAYOUT`                | `combined`                   | `combined` or `split` runtime-role layout                            |
+| `BENCH_CPUS`                  | Empty                        | Docker CPU limit per Echo process                                    |
+| `BENCH_MEMORY`                | Empty                        | Docker memory limit per Echo process                                 |
+| `BENCH_DURATION`              | `30s`                        | Measured admission window, Go duration                               |
+| `BENCH_WARMUP`                | `5s`                         | Unmeasured warmup, Go duration (0s disables)                         |
+| `BENCH_DB_CONNECTIONS`        | `32`                         | Echo database pool limit, 4–90                                       |
+| `BENCH_POSTGRES_IMAGE`        | `postgres:19`                | PostgreSQL image used for the disposable database                    |
+| `BENCH_WAL_COMPRESSION`       | Empty (server default)       | `off`, `on`, `pglz`, `lz4` or `zstd` (if supported by the image)     |
+| `BENCH_MAX_WAL_SIZE`          | Empty (server default)       | PostgreSQL `max_wal_size`, e.g. `4GB`                                |
+| `BENCH_CHECKPOINT_TIMEOUT`    | Empty (server default)       | PostgreSQL `checkpoint_timeout`, e.g. `15min`                        |
+| `BENCH_DIAGNOSTICS`           | `false`                      | Enable extended PostgreSQL diagnostics (disposable fixture only)     |
+| `BENCH_DIAGNOSTICS_INTERVAL`  | `1s`                         | Backend activity sample interval, 1s–1m                              |
+| `BENCH_INGESTION_BATCH_SIZE`  | `64`                         | Maximum ordinary pings per batch; 0 disables batching                |
+| `BENCH_INGESTION_BATCH_DELAY` | `2ms`                        | Maximum collection delay after the first request                     |
+| `BENCH_INGESTION_WORKERS`     | `2`                          | Concurrent batches per ingestion process                             |
+| `BENCH_INGESTION_QUEUE_SIZE`  | `4096`                       | Waiting request capacity per ingestion process                       |
+| `BENCH_SCHEDULER_BATCH_SIZE`  | `256`                        | Maximum signals per scheduler transaction                            |
+| `BENCH_RESULTS_DIR`           | `test/benchmark/results`     | Directory for local JSON reports                                     |
+| `BENCH_SUMMARY`               | `false` (`true` for presets) | Compact console output; JSON diagnostics are unchanged               |
+| `BENCH_OUTPUT`                | Generated unique name        | JSON report filename (written only after verification succeeds)      |
+| `BENCH_ROUND`                 | Empty                        | Optional suite progress label, e.g. `1/6` (current/total, 1–1000000) |
 
-The Go load generator uses the same Tinyflags and AppKit flag setup as Echo. Run `go run ./test/benchmark/cmd/benchmark --help` to inspect its standalone options. The Makefile and `test/benchmark/run.sh` supply the required URLs and seeded IDs automatically. The comparison command is available at `go run ./test/benchmark/cmd/compare --help`. Both commands share the verified report schema, while measurement and comparison are separate packages. Benchmark targets and defaults live in `test/benchmark/benchmark.mk`; `run.sh` orchestrates the fixture using `scripts/` for configuration, Docker lifecycle, fixture preparation and measurement. SQL fixtures live in `sql/`, including the optional BRIN experiment shared with the PostgreSQL regression test. Run `make test-benchmark-runner` to exercise the shell orchestration with mocked external commands (no Docker required).
+The benchmark uses one Tinyflags command tree. Run `go run ./test/benchmark/cmd --help` to list commands or `go run ./test/benchmark/cmd run --help` to inspect measurement options. The private `load` subcommand serves the persistent JSON worker protocol inside Docker. The Makefile and `test/benchmark/run.sh` supply the required URLs and seeded IDs automatically. The comparison command is available at `go run ./test/benchmark/cmd compare --help`. Both commands share the verified report schema, while measurement and comparison are separate packages. Benchmark targets live in `test/benchmark/benchmark.mk`, and shared fixture defaults live in `test/benchmark/scripts/config.sh`; `run.sh` orchestrates the fixture using `scripts/` for configuration, Docker lifecycle, fixture preparation and measurement. SQL fixtures live in `sql/`, including the optional BRIN experiment shared with the PostgreSQL regression test. Run `make test-benchmark-runner` to exercise the shell orchestration with mocked external commands (no Docker required).
 
 ### Compare combined and split roles
 
