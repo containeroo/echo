@@ -64,6 +64,7 @@ func TestOutageReport(t *testing.T) {
 		PeakLagSeconds:    4,
 	}
 	candidate := baseline
+	candidate.SchedulerBatchSize = 256
 	candidate.Outage = &benchreport.OutageResult{
 		Signals:           100,
 		AdmissionSeconds:  1,
@@ -81,6 +82,9 @@ func TestOutageReport(t *testing.T) {
 	var output bytes.Buffer
 	if err := Compare(&output, read, candidate); err != nil {
 		t.Fatal(err)
+	}
+	if !strings.Contains(output.String(), "Scheduler batch size: 0 vs 256") {
+		t.Fatal(output.String())
 	}
 	if !strings.Contains(output.String(), "Outage completion observed (s)") || !strings.Contains(output.String(), "-40.0%") {
 		t.Fatal(output.String())

@@ -164,6 +164,7 @@ func newReport(
 		ProcessCount:            config.ProcessCount,
 		CPUsPerProcess:          config.CPUsPerProcess,
 		MemoryPerProcess:        config.MemoryPerProcess,
+		SchedulerBatchSize:      config.Outage.SchedulerBatchSize,
 		Workload: benchreport.Workload{
 			Signals:                 signals,
 			OutageSignals:           config.Outage.Signals,

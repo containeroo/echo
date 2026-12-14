@@ -23,6 +23,10 @@ Use HTTPS for production public URLs. Mount the application listener behind your
 
 Set pool limits with the database flags, or use pgx connection URL parameters when the flags are zero. Keep enough connections available for concurrent HTTP operations and background work.
 
+## Scheduler
+
+`--scheduler-batch-size` (`ECHO__SCHEDULER_BATCH_SIZE`, default `100`, range 1–1024) bounds the number of distinct signals processed in a single scheduler transaction. Keep the default unless measurements justify a different value. Larger batches can reduce transaction overhead but hold more signal locks at once, including while processing execution and pause deadlines. Use the same setting on scheduler replicas; only the elected scheduler processes deadlines. This setting does not change ping ingestion batch size or notification delivery concurrency.
+
 ## Setup token
 
 `--setup-token` (`ECHO__SETUP_TOKEN`) authorizes creation of the first administrator. It must contain at least 32 bytes until the initial administrator exists. There is no explicit maximum length in the setup-token validator. Use a randomly generated ASCII token rather than a human-chosen password.

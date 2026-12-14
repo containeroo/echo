@@ -122,6 +122,7 @@ excludes "$test_dir/trace" 'load'
 run 0
 contains "$test_dir/trace" 'ECHO__ROLES=server,ingestion,scheduler,dispatcher,maintenance'
 contains "$test_dir/trace" 'ECHO__MAINTENANCE_INTERVAL=8760h'
+contains "$test_dir/trace" 'ECHO__SCHEDULER_BATCH_SIZE=100'
 contains "$test_dir/trace" 'SELECT id FROM seeded;'
 contains "$test_dir/trace" 'ANALYZE signals; ANALYZE signal_state; ANALYZE signal_events; ANALYZE signal_runs;'
 contains "$test_dir/trace" 'docker image rm'
@@ -135,7 +136,7 @@ excludes "$test_dir/trace" 'Dockerfile.client'
 
 # Split roles, scheduler fixture, count retention and optional diagnostics reach the load generator.
 run 0 BENCH_LAYOUT=split BENCH_REPLICAS=3 BENCH_DB_CONNECTIONS=12 BENCH_OUTAGE_SIGNALS=5 \
-  BENCH_EXPECTED_BATCH_SIZE=2 BENCH_PING_HISTORY_LIMIT=100 BENCH_HISTORY_PER_SIGNAL=20 \
+  BENCH_SCHEDULER_BATCH_SIZE=2 BENCH_EXPECTED_BATCH_SIZE=2 BENCH_PING_HISTORY_LIMIT=100 BENCH_HISTORY_PER_SIGNAL=20 \
   BENCH_DIAGNOSTICS=true BENCH_EXPLAIN=true BENCH_KEEP_DATABASE=true BENCH_ANALYZE_AFTER_WARMUP=true \
   BENCH_CPUS=1 BENCH_MEMORY=512m BENCH_WAL_COMPRESSION=off BENCH_MAX_WAL_SIZE=4GB BENCH_CHECKPOINT_TIMEOUT=15min \
   BENCH_INGESTION_BATCH_SIZE=32 BENCH_ROUND=2/6
@@ -148,6 +149,9 @@ contains "$test_dir/trace" 'wal_compression=off -c max_wal_size=4GB -c checkpoin
 contains "$test_dir/trace" 'ECHO__MAINTENANCE_INTERVAL=1m'
 contains "$test_dir/trace" 'ECHO__PING_HISTORY_LIMIT=100'
 contains "$test_dir/trace" 'ECHO__INGESTION_BATCH_SIZE=32'
+contains "$test_dir/trace" 'ECHO__SCHEDULER_BATCH_SIZE=2'
+contains "$test_dir/trace" '--scheduler-batch-size'
+[ "$(grep -A1 -x -- '--scheduler-batch-size' "$test_dir/trace" | tail -n 1)" = 2 ] || fail 'scheduler batch metadata not forwarded'
 contains "$test_dir/trace" 'history_per_signal=20'
 contains "$test_dir/trace" "'benchmark-outage'"
 contains "$test_dir/trace" 'shared_preload_libraries=pg_stat_statements,auto_explain'
@@ -192,6 +196,10 @@ contains "$test_dir/stdout" 'BENCH_CLIENT_LOCATION must be host or docker'
 [ ! -s "$test_dir/trace" ] || fail 'invalid client location started fixture'
 
 # Invalid options fail before building anything or allocating Docker resources.
+run 2 BENCH_SCHEDULER_BATCH_SIZE=0
+[ ! -s "$test_dir/trace" ] || fail 'invalid scheduler batch size started fixture'
+run 2 BENCH_SCHEDULER_BATCH_SIZE=1025
+[ ! -s "$test_dir/trace" ] || fail 'invalid scheduler batch size started fixture'
 run 2 BENCH_ROUND=7/6
 contains "$test_dir/stdout" 'current must not exceed total'
 [ ! -s "$test_dir/trace" ] || fail 'invalid round started fixture'

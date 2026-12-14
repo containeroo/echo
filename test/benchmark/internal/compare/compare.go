@@ -23,6 +23,7 @@ func Compare(output io.Writer, baseline, candidate benchreport.Report) error {
 	compareHistoryModels(output, baseline.Workload, candidate.Workload)
 	compareEventAgeIndex(output, baseline.Workload, candidate.Workload)
 	compareIngestion(output, baseline, candidate)
+	compareSchedulerBatchSize(output, baseline.SchedulerBatchSize, candidate.SchedulerBatchSize)
 	_, _ = fmt.Fprintf(output, "%-58s %14s %14s %12s\n", "Metric", "Baseline", "Candidate", "Change")
 	compareValue(output, "Pings/sec", baseline.PingsPerSecond, candidate.PingsPerSecond)
 	for _, key := range []string{"p50", "p95", "p99"} {
@@ -95,4 +96,12 @@ func compareOutage(output io.Writer, baseline, candidate benchreport.Report) {
 			candidate.Outage.PeakLagSeconds,
 		)
 	}
+}
+
+// compareSchedulerBatchSize prints the configured limits without guessing older reports' settings.
+func compareSchedulerBatchSize(output io.Writer, baseline, candidate int) {
+	if baseline == 0 && candidate == 0 {
+		return
+	}
+	_, _ = fmt.Fprintf(output, "Scheduler batch size: %d vs %d (0 = unspecified)\n", baseline, candidate)
 }

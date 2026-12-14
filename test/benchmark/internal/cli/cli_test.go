@@ -35,6 +35,21 @@ func TestParse(t *testing.T) {
 		}
 	})
 
+	t.Run("scheduler batch metadata", func(t *testing.T) {
+		t.Parallel()
+		config, err := Parse(append(benchmarkArgs(), "--scheduler-batch-size=512"), "dev")
+		if err != nil || config.Outage.SchedulerBatchSize != 512 {
+			t.Fatalf("unexpected scheduler batch configuration: %+v, %v", config.Outage, err)
+		}
+	})
+
+	t.Run("invalid scheduler batch metadata", func(t *testing.T) {
+		t.Parallel()
+		if _, err := Parse(append(benchmarkArgs(), "--scheduler-batch-size=1025"), "dev"); err == nil {
+			t.Fatal("expected validation error")
+		}
+	})
+
 	t.Run("invalid concurrency", func(t *testing.T) {
 		t.Parallel()
 		if _, err := Parse(append(benchmarkArgs(), "--concurrency=0"), "dev"); err == nil {

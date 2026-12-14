@@ -194,3 +194,31 @@ func TestClientConfiguration(t *testing.T) {
 		}
 	})
 }
+
+func TestSchedulerBatchMetadata(t *testing.T) {
+	t.Parallel()
+	t.Run("unspecified", func(t *testing.T) {
+		t.Parallel()
+		if err := (Config{}).validateOutage(); err != nil {
+			t.Fatal(err)
+		}
+	})
+	t.Run("maximum", func(t *testing.T) {
+		t.Parallel()
+		if err := (Config{Outage: Outage{SchedulerBatchSize: 1024}}).validateOutage(); err != nil {
+			t.Fatal(err)
+		}
+	})
+	t.Run("above maximum", func(t *testing.T) {
+		t.Parallel()
+		if err := (Config{Outage: Outage{SchedulerBatchSize: 1025}}).validateOutage(); err == nil {
+			t.Fatal("expected invalid scheduler batch size")
+		}
+	})
+	t.Run("negative", func(t *testing.T) {
+		t.Parallel()
+		if err := (Config{Outage: Outage{SchedulerBatchSize: -1}}).validateOutage(); err == nil {
+			t.Fatal("expected invalid scheduler batch size")
+		}
+	})
+}

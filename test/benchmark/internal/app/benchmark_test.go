@@ -43,6 +43,7 @@ func TestRunBenchmark(t *testing.T) {
 		config.Workload.Warmup = 0
 		config.Observers = []benchconfig.Observer{{MetricsURL: observer.URL}}
 		config.Topology = "split"
+		config.Outage.SchedulerBatchSize = 512
 		config.ProcessCount = 2
 		config.OutputFile = filepath.Join(t.TempDir(), "result.json")
 		if err := RunBenchmark(t.Context(), config, io.Discard); err != nil {
@@ -52,7 +53,7 @@ func TestRunBenchmark(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if report.Counters["echo_scheduler_processed_signals_total"] != 1 || report.Committed != committed.Load() || report.Topology != "split" || report.ProcessCount != 2 {
+		if report.Counters["echo_scheduler_processed_signals_total"] != 1 || report.Committed != committed.Load() || report.Topology != "split" || report.ProcessCount != 2 || report.SchedulerBatchSize != 512 {
 			t.Fatalf("unexpected observer report: %+v", report)
 		}
 	})

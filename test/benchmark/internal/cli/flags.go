@@ -30,6 +30,8 @@ func registerWorkloadFlags(tf *tinyflags.FlagSet, config *benchconfig.Workload) 
 func registerSchedulerFlags(tf *tinyflags.FlagSet, config *benchconfig.Outage) {
 	tf.IntVar(&config.Signals, "outage-signals", 0, "Additional signals made overdue during measurement").
 		Section(sectionScheduler)
+	tf.IntVar(&config.SchedulerBatchSize, "scheduler-batch-size", 0, "Fixture scheduler transaction limit (metadata; zero unspecified)").
+		Section(sectionScheduler)
 	tf.IntVar(&config.ExpectedBatchSize, "expected-batch-size", 0, "Verify minimum scheduler processing calls for this batch size (zero disables)").
 		Section(sectionScheduler)
 }

@@ -29,6 +29,8 @@ type Store struct {
 	maintenancePolicy maintenance.Policy
 	// maintenanceObserver records housekeeping work when metrics are enabled.
 	maintenanceObserver maintenance.Observer
+	// schedulerBatchSize bounds candidates locked in each deadline transaction.
+	schedulerBatchSize int
 	// retryPolicy controls queued notification retry budgets.
 	retryPolicy signal.RetryPolicy
 }
@@ -47,11 +49,12 @@ func New(
 	}
 
 	return &Store{
-		db:                db,
-		icons:             catalog,
-		cipher:            aead,
-		maintenancePolicy: housekeeping,
-		retryPolicy:       retry,
+		db:                 db,
+		icons:              catalog,
+		cipher:             aead,
+		maintenancePolicy:  housekeeping,
+		retryPolicy:        retry,
+		schedulerBatchSize: signal.DefaultSchedulerBatchSize,
 	}, nil
 }
 

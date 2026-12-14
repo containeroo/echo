@@ -33,6 +33,7 @@ run_benchmark() {
     --ingestion-batch-size "$ingestion_batch_size" --ingestion-batch-delay "$ingestion_batch_delay" \
     --ingestion-workers "$ingestion_workers" --ingestion-queue-size "$ingestion_queue_size" \
     --outage-signals "$outage_signals" --expected-batch-size "$expected_batch_size" \
+    --scheduler-batch-size "$scheduler_batch_size" \
     --revision "$revision" --topology "$layout" --process-count "$replicas" \
     --cpus-per-process "$cpus" --memory-per-process "$memory" \
     --output "$results_dir/$output" "$@"

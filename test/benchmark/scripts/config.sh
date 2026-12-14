@@ -10,6 +10,7 @@ warmup=${BENCH_WARMUP:-5s}
 client_location=${BENCH_CLIENT_LOCATION:-host}
 outage_signals=${BENCH_OUTAGE_SIGNALS:-0}
 expected_batch_size=${BENCH_EXPECTED_BATCH_SIZE:-0}
+scheduler_batch_size=${BENCH_SCHEDULER_BATCH_SIZE:-100}
 
 # Deployment
 replicas=${BENCH_REPLICAS:-1}
@@ -74,6 +75,7 @@ validate_workload() {
     host|docker) ;;
     *) printf 'BENCH_CLIENT_LOCATION must be host or docker\n' >&2; exit 2 ;;
   esac
+  bounded_integer BENCH_SCHEDULER_BATCH_SIZE "$scheduler_batch_size" 1 1024
   bounded_integer BENCH_EXPECTED_BATCH_SIZE "$expected_batch_size" 0 1000000
   bounded_integer BENCH_OUTAGE_SIGNALS "$outage_signals" 0 1000000
   bounded_integer BENCH_SIGNALS "$signals" 1 1000000

@@ -71,6 +71,11 @@ func NewInfrastructure(ctx context.Context, cfg cli.Flags, logger *slog.Logger, 
 		return nil, err
 	}
 
+	if err := store.SetSchedulerBatchSize(cfg.SchedulerBatchSize); err != nil {
+		store.Close()
+		return nil, fmt.Errorf("initialize scheduler: %w", err)
+	}
+
 	sender := notification.NewSender(version)
 	sender.SetLogger(logger.With("component", "notification"))
 	sender.SetPublicURL(cfg.Server.PublicURL, cfg.Server.RoutePrefix)

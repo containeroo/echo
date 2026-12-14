@@ -74,6 +74,8 @@ type Report struct {
 	CPUsPerProcess string `json:"cpus_per_process,omitempty"`
 	// MemoryPerProcess records the Docker memory limit per Echo process.
 	MemoryPerProcess string `json:"memory_per_process,omitempty"`
+	// SchedulerBatchSize records the configured candidate limit; older reports omit it.
+	SchedulerBatchSize int `json:"scheduler_batch_size,omitempty"`
 	// Ingestion records optional per-replica batching; nil denotes synchronous ingestion.
 	Ingestion *IngestionSettings `json:"ingestion,omitempty"`
 	// Profile identifies an optional runtime capture; nil denotes an unprofiled run.

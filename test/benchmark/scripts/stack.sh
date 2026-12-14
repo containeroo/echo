@@ -152,6 +152,7 @@ start_replicas() {
       --env ECHO__INGESTION_BATCH_DELAY="$ingestion_batch_delay" \
       --env ECHO__INGESTION_WORKERS="$ingestion_workers" \
       --env ECHO__INGESTION_QUEUE_SIZE="$ingestion_queue_size" \
+      --env ECHO__SCHEDULER_BATCH_SIZE="$scheduler_batch_size" \
       --env ECHO__ROLES="$role" \
       "$image" >/dev/null
     app_address=$(docker port "$app" 8080/tcp)

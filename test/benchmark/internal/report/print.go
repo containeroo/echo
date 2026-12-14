@@ -11,6 +11,9 @@ import (
 
 // PrintDiagnostics summarizes optional metrics and resource observations without treating missing data as zero.
 func (r Report) PrintDiagnostics(output io.Writer) {
+	if r.SchedulerBatchSize > 0 {
+		_, _ = fmt.Fprintf(output, "Scheduler batch size: %d\n", r.SchedulerBatchSize)
+	}
 	if r.Outage != nil {
 		_, _ = fmt.Fprintf(
 			output,

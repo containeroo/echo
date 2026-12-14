@@ -11,10 +11,39 @@ import (
 
 func TestDeadlineBatches(t *testing.T) {
 	t.Parallel()
+	t.Run("default", func(t *testing.T) {
+		t.Parallel()
+		testDeadlineBatches(t, signal.DefaultSchedulerBatchSize)
+	})
+	t.Run("configured", func(t *testing.T) {
+		t.Parallel()
+		testDeadlineBatches(t, 256)
+	})
+	t.Run("maximum", func(t *testing.T) {
+		t.Parallel()
+		testDeadlineBatches(t, signal.MaxSchedulerBatchSize)
+	})
+}
+
+func TestSetSchedulerBatchSize(t *testing.T) {
+	t.Parallel()
+	s := &Store{schedulerBatchSize: signal.DefaultSchedulerBatchSize}
+	require.Error(t, s.SetSchedulerBatchSize(0))
+	require.Error(t, s.SetSchedulerBatchSize(signal.MaxSchedulerBatchSize+1))
+	assert.Equal(t, signal.DefaultSchedulerBatchSize, s.schedulerBatchSize)
+	require.NoError(t, s.SetSchedulerBatchSize(1))
+	assert.Equal(t, 1, s.schedulerBatchSize)
+}
+
+// testDeadlineBatches verifies exact bounded commits and eventual completion.
+func testDeadlineBatches(t *testing.T, size int) {
+	t.Helper()
 	s := testStore(t)
+	require.Equal(t, signal.DefaultSchedulerBatchSize, s.schedulerBatchSize)
+	require.NoError(t, s.SetSchedulerBatchSize(size))
 	groupID := createGroup(t, s, "Outage")
 	ctx := scoped(t, "admin", groupID)
-	const total = 2*deadlineBatchSize + 3
+	total := 2*size + 3
 	_, err := s.db.Exec(ctx, `
 INSERT INTO signals (group_id, title, slug, expected_every_ns)
 SELECT $1, 'Outage ' || n, 'outage-' || n, 3600000000000
@@ -28,7 +57,7 @@ WHERE id IN (SELECT id FROM signals WHERE group_id = $1)
 	require.NoError(t, err)
 
 	var committed int
-	for _, want := range []int{deadlineBatchSize, deadlineBatchSize, 3, 0} {
+	for _, want := range []int{size, size, 3, 0} {
 		processed, err := s.MarkMissing(ctx)
 		require.NoError(t, err)
 		require.Equal(t, want, processed)
@@ -36,7 +65,7 @@ WHERE id IN (SELECT id FROM signals WHERE group_id = $1)
 		var missing int
 		require.NoError(t, s.db.QueryRow(ctx, `SELECT count(*) FROM signals JOIN signal_state USING (id) WHERE group_id = $1 AND alerting`, groupID).Scan(&missing))
 		assert.Equal(t, committed, missing)
-		if want == deadlineBatchSize {
+		if want == size {
 			next, err := s.NextSignalDeadline(ctx)
 			require.NoError(t, err)
 			assert.False(t, next.IsZero())

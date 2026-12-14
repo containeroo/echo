@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/containeroo/echo/internal/ingestion"
+	"github.com/containeroo/echo/internal/signal"
 )
 
 const (
@@ -87,6 +88,8 @@ type Database struct {
 type Outage struct {
 	// Signals is the number of waiting signals made overdue.
 	Signals int
+	// SchedulerBatchSize records the fixture transaction limit; zero means unspecified.
+	SchedulerBatchSize int
 	// ExpectedBatchSize optionally verifies minimum scheduler processing calls.
 	ExpectedBatchSize int
 }
@@ -201,6 +204,9 @@ func (c Config) validateOutage() error {
 	}
 	if c.Outage.Signals > 0 && (c.Database.Container == "" || c.Workload.Duration <= OutageStartDelay) {
 		return errors.New("outage workload requires Docker and a duration longer than the outage start delay")
+	}
+	if c.Outage.SchedulerBatchSize < 0 || c.Outage.SchedulerBatchSize > signal.MaxSchedulerBatchSize {
+		return fmt.Errorf("scheduler batch size metadata must be between 0 and %d", signal.MaxSchedulerBatchSize)
 	}
 	if c.Outage.ExpectedBatchSize < 0 || (c.Outage.ExpectedBatchSize > 0 && c.Outage.Signals == 0) {
 		return errors.New("expected batch size must be nonnegative and requires an outage workload when enabled")

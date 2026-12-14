@@ -55,6 +55,8 @@ type Flags struct {
 	Logging appkitconfig.Logging
 	// Housekeeping controls persisted history retention.
 	Housekeeping maintenance.Policy
+	// SchedulerBatchSize bounds distinct candidates processed in one scheduler transaction.
+	SchedulerBatchSize int
 	// DeliveryWorkers controls maximum concurrent notification sends.
 	DeliveryWorkers int
 	// Retry controls notification processing attempts.
@@ -109,6 +111,7 @@ func Parse(args []string, version string) (flags Flags, err error) {
 
 	finalizeServer := registerServerFlags(tf, &flags)
 	registerIngestionFlags(tf, &flags.Ingestion)
+	registerSchedulerFlags(tf, &flags.SchedulerBatchSize)
 	appkitconfig.RegisterPostgres(tf, &flags.Database, appkitconfig.PostgresOptions{})
 	registerSetupFlags(tf, &flags)
 	finalizeAuthentication := registerAuthenticationFlags(tf, &flags)

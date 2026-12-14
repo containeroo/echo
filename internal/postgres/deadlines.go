@@ -2,13 +2,12 @@ package postgres
 
 import (
 	"context"
+	"fmt"
 	"time"
 
+	"github.com/containeroo/echo/internal/signal"
 	"github.com/jackc/pgx/v5"
 )
-
-// deadlineBatchSize bounds the number of distinct signals locked in one scheduler transaction.
-const deadlineBatchSize = 100
 
 // dueSignalsSQL limits each indexed candidate result and locks distinct signals in ID order.
 const dueSignalsSQL = `
@@ -78,11 +77,20 @@ WHERE id = ANY($1::text[]::uuid[])
   AND next_check_at IS DISTINCT FROM schedule_deadline
 `
 
+// SetSchedulerBatchSize configures the candidate limit before starting scheduler workers.
+func (s *Store) SetSchedulerBatchSize(size int) error {
+	if size < 1 || size > signal.MaxSchedulerBatchSize {
+		return fmt.Errorf("scheduler batch size must be between 1 and %d", signal.MaxSchedulerBatchSize)
+	}
+	s.schedulerBatchSize = size
+	return nil
+}
+
 // MarkMissing processes one bounded batch of due signals and returns its committed candidate count.
 func (s *Store) MarkMissing(ctx context.Context) (int, error) {
 	var processed int
 	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
-		count, err := processDeadlineBatch(ctx, tx, time.Now().Truncate(time.Microsecond))
+		count, err := processDeadlineBatch(ctx, tx, time.Now().Truncate(time.Microsecond), s.schedulerBatchSize)
 		processed = count
 		return err
 	})
@@ -93,8 +101,8 @@ func (s *Store) MarkMissing(ctx context.Context) (int, error) {
 }
 
 // processDeadlineBatch locks candidates, evaluates exact deadlines and refreshes consumed checks.
-func processDeadlineBatch(ctx context.Context, tx pgx.Tx, cutoff time.Time) (int, error) {
-	rows, err := tx.Query(ctx, dueSignalsSQL, cutoff, deadlineBatchSize)
+func processDeadlineBatch(ctx context.Context, tx pgx.Tx, cutoff time.Time, batchSize int) (int, error) {
+	rows, err := tx.Query(ctx, dueSignalsSQL, cutoff, batchSize)
 	if err != nil {
 		return 0, err
 	}
