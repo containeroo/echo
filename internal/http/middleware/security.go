@@ -73,7 +73,9 @@ func isReadOnlyMethod(method string) bool {
 
 // matchesPublicOrigin compares the request origin to the configured browser-visible origin.
 func matchesPublicOrigin(r *http.Request, expected *url.URL) bool {
-	return expected != nil && expected.Host != "" && requestOrigin(r) == expected.Scheme+"://"+expected.Host
+	return expected != nil &&
+		expected.Host != "" &&
+		requestOrigin(r) == expected.Scheme+"://"+expected.Host
 }
 
 // requestOrigin prefers Origin and falls back to a credential-free Referer.

@@ -24,6 +24,10 @@ const (
 	defaultManagementPort = 8081
 	// defaultSessionLifetime sets the default browser session lifetime.
 	defaultSessionLifetime = 30 * 24 * time.Hour
+	// pingLimitDisabled disables optional per-process ping protection.
+	pingLimitDisabled = 0
+	// maxPingLimit bounds the configured ping rate and concurrency limits.
+	maxPingLimit = 1_000_000
 	// setupTokenMaskLimit limits the visible characters when masking setup tokens.
 	setupTokenMaskLimit = 5
 )
@@ -146,14 +150,14 @@ func registerServerFlags(tf *tinyflags.FlagSet, flags *Flags) func() {
 	tf.BoolVar(&flags.Metrics, "metrics", false, "Expose Prometheus metrics on the management listener").
 		Section(appkitconfig.SectionServer)
 	registerRoleFlags(tf, &flags.Roles)
-	tf.IntVar(&flags.PingRateLimit, "ping-rate-limit", 0, "Per-instance ping requests per second (0 disables rate limiting)").
+	tf.IntVar(&flags.PingRateLimit, "ping-rate-limit", pingLimitDisabled, "Per-instance ping requests per second (0 disables rate limiting)").
 		Section(appkitconfig.SectionServer).
-		Validate(tinyflags.Between(0, 1000000)).
+		Validate(tinyflags.Between(pingLimitDisabled, maxPingLimit)).
 		Placeholder("N")
 
-	tf.IntVar(&flags.PingConcurrency, "ping-concurrency", 0, "Maximum in-flight ping requests per instance (0 disables the limit)").
+	tf.IntVar(&flags.PingConcurrency, "ping-concurrency", pingLimitDisabled, "Maximum in-flight ping requests per instance (0 disables the limit)").
 		Section(appkitconfig.SectionServer).
-		Validate(tinyflags.Between(0, 1000000)).
+		Validate(tinyflags.Between(pingLimitDisabled, maxPingLimit)).
 		Placeholder("N")
 
 	return finalize
