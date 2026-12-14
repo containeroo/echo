@@ -27,12 +27,12 @@ type Config struct {
 	QueueSize int
 }
 
-// DefaultConfig returns conservative opt-in batching settings.
+// DefaultConfig returns balanced batching settings enabled by default.
 func DefaultConfig() Config {
 	return Config{
-		Size:      0,
+		Size:      64,
 		Delay:     2 * time.Millisecond,
-		Workers:   4,
+		Workers:   2,
 		QueueSize: 4096,
 	}
 }

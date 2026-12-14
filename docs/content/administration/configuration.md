@@ -25,7 +25,7 @@ Set pool limits with the database flags, or use pgx connection URL parameters wh
 
 ## Scheduler
 
-`--scheduler-batch-size` (`ECHO__SCHEDULER_BATCH_SIZE`, default `100`, range 1–1024) bounds the number of distinct signals processed in a single scheduler transaction. Keep the default unless measurements justify a different value. Larger batches can reduce transaction overhead but hold more signal locks at once, including while processing execution and pause deadlines. Use the same setting on scheduler replicas; only the elected scheduler processes deadlines. This setting does not change ping ingestion batch size or notification delivery concurrency.
+`--scheduler-batch-size` (`ECHO__SCHEDULER_BATCH_SIZE`, default `256`, range 1–1024) bounds the number of distinct signals processed in a single scheduler transaction. Keep the default unless measurements justify a different value. Larger batches can reduce transaction overhead but hold more signal locks at once, including while processing execution and pause deadlines. Use the same setting on scheduler replicas; only the elected scheduler processes deadlines. This setting does not change ping ingestion batch size or notification delivery concurrency.
 
 ## Setup token
 
@@ -131,8 +131,17 @@ Enable access logs with `ECHO__ACCESS_LOG=true`. Local Makefile development comm
 
 Set `ECHO__HISTORY_RETENTION`, `ECHO__NOTIFICATION_RETENTION`, `ECHO__MAINTENANCE_INTERVAL`, `ECHO__DELIVERY_WORKERS`, `ECHO__DELIVERY_MAX_ATTEMPTS`, `ECHO__RETRY_INITIAL_DELAY` and `ECHO__RETRY_MAX_DELAY` to configure operational history retention and retries. See [Operations](operations.md) for delivery defaults and bounds; see [Maintenance](maintenance.md) for retention. Use identical values on every replica.
 
-### Experimental durable ping microbatching
+### Durable ping microbatching
 
-Ordinary success reports can share a PostgreSQL transaction when `--ingestion-batch-size` (`ECHO__INGESTION_BATCH_SIZE`) is greater than zero. The default is `0` (the original synchronous implementation). The maximum is `128`. `--ingestion-batch-delay` (`ECHO__INGESTION_BATCH_DELAY`, default `2ms`) limits collection time after the first request is dequeued, not total request latency. `--ingestion-workers` (`ECHO__INGESTION_WORKERS`, default `4`) limits concurrent batches; `--ingestion-queue-size` (`ECHO__INGESTION_QUEUE_SIZE`, default `4096`) bounds waiting requests. The queue must accommodate at least one complete batch. These limits apply per ingestion replica. Choose the worker count with the available database connection pool in mind. The supplied Compose and Kubernetes manifests explicitly enable batching with two workers and a maximum batch size of 32 (combined) or 64 (distributed ingestion). See [Ingestion tuning](deployment.md#ingestion-tuning) for deployment starting points. Set the size to `0` to retain the synchronous path.
+Ordinary success reports share a PostgreSQL transaction by default. The batching settings below apply per ingestion-capable process.
+
+| Flag | Environment variable | Default | Range |
+| --- | --- | --- | --- |
+| `--ingestion-batch-size` | `ECHO__INGESTION_BATCH_SIZE` | `64` | 0–128; zero disables batching |
+| `--ingestion-batch-delay` | `ECHO__INGESTION_BATCH_DELAY` | `2ms` | 1µs–100ms |
+| `--ingestion-workers` | `ECHO__INGESTION_WORKERS` | `2` | 1–32 |
+| `--ingestion-queue-size` | `ECHO__INGESTION_QUEUE_SIZE` | `4096` | 1–65536; at least one full batch |
+
+The collection delay starts when a worker dequeues the first request and does not bound total request latency; a full batch can start processing before the delay expires. Choose the worker count with the available database pool in mind. The supplied Compose and Kubernetes examples use these defaults. Set the batch size to `0` to retain the individual synchronous path. For high-throughput tuning, including the measured 128-ping, 5ms profile, see [Ingestion tuning](deployment.md#ingestion-tuning).
 
 The queue rejects overload with HTTP 503 and `Retry-After: 1`. Successful responses are sent only after PostgreSQL commits with its configured durability settings. Once admitted, a request may commit even if the client disconnects or times out; retries of ordinary unkeyed pings are not exactly-once. After a database statement fails and the shared transaction is confirmed rolled back, requests are retried individually. An ambiguous commit is never retried automatically. Batch processing is bounded by a five-second context, and shutdown stops admission and allows ten seconds for draining before canceling remaining database work. Explicit execution reports and failures retain their synchronous path; locked signals and ordinary pings requiring recovery, pause handling or execution correlation also fall back to that path. Multiple authenticated ordinary reports for the same eligible signal share one runtime state update and one processing timestamp, but each retains its own ping history row. Authentication is checked individually against the locked configuration. Groups requiring lifecycle or execution handling fall back in full, in original request order. Fast-path responses are released after their transaction commits, before fallback processing finishes. Fallbacks in a batch are processed in order by the same worker and share its deadline. Concurrent requests are serialized by PostgreSQL locks, not guaranteed to execute in HTTP arrival order across workers or replicas.

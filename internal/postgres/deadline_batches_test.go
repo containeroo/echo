@@ -17,7 +17,7 @@ func TestDeadlineBatches(t *testing.T) {
 	})
 	t.Run("configured", func(t *testing.T) {
 		t.Parallel()
-		testDeadlineBatches(t, 256)
+		testDeadlineBatches(t, 100)
 	})
 	t.Run("maximum", func(t *testing.T) {
 		t.Parallel()

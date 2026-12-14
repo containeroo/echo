@@ -15,6 +15,7 @@ func TestSchedulerBatchSize(t *testing.T) {
 		t.Parallel()
 		flags, err := Parse(base, "test")
 		require.NoError(t, err)
+		require.Equal(t, 256, flags.SchedulerBatchSize)
 		require.Equal(t, signal.DefaultSchedulerBatchSize, flags.SchedulerBatchSize)
 	})
 	t.Run("explicit", func(t *testing.T) {

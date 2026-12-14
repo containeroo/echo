@@ -13,14 +13,14 @@ Set `ECHO_TEST_DATABASE_URL` to exercise the PostgreSQL integration tests. CI su
 ## Common targets
 
 ```sh
-make run          # Start PostgreSQL and Echo on assigned local ports
-make test         # Go tests and TypeScript checks
-make check        # Unit tests, frontend checks and linting
-make check-all    # All checks, PostgreSQL reliability and browser tests
+make run              # Start PostgreSQL and Echo on assigned local ports
+make test             # Go tests and TypeScript checks
+make check            # Unit tests, frontend checks and linting
+make check-all        # All checks, PostgreSQL reliability and browser tests
 make test-reliability # Race-enabled tests with disposable PostgreSQL
-make lint         # Go lint and frontend type checking
-make fmt          # Format Go and frontend source
-make build        # Build the embedded application binary
+make lint             # Go lint and frontend type checking
+make fmt              # Format Go and frontend source
+make build            # Build the embedded application binary
 ```
 
 `make run` uses the shared `deploy/docker-compose.yaml`, starts only the `echo-db` service, and runs Echo from source on the host. The Makefile supplies development-only credentials and dynamically assigned loopback ports. Compose requires the application credentials during configuration interpolation even when starting only PostgreSQL; the Makefile supplies them using the same persisted encryption key as the local Go process. `make postgres` starts just the database; `make serve` runs Echo against the already running database.
@@ -81,40 +81,131 @@ Run `make benchmark-ping` with Docker, Go, curl and OpenSSL installed. It builds
 
 ```sh
 make benchmark-ping
-make benchmark-ping BENCH_SIGNALS=100000 BENCH_CONCURRENCY=64 BENCH_DURATION=60s
-make benchmark-ping BENCH_SIGNALS=1000000 BENCH_CONCURRENCY=128 BENCH_DURATION=60s
+make benchmark-ping \
+  BENCH_SIGNALS=100000 \
+  BENCH_CONCURRENCY=64 \
+  BENCH_DURATION=60s
+make benchmark-ping \
+  BENCH_SIGNALS=1000000 \
+  BENCH_CONCURRENCY=128 \
+  BENCH_DURATION=60s
 ```
 
 ### Example results
 
-These are individual local ARM64 measurements of ordinary unauthenticated pings with opt-in batching, not capacity guarantees or a controlled comparison. Both used PostgreSQL 19, 15 seconds of warmup, a 60-second measurement, 100 seeded history events per signal, post-warmup analysis and diagnostics. Echo processes were limited to one CPU and 512 MiB each. Neither run included ping count retention; neither had failed requests.
+These are individual local ARM64 measurements of ordinary unauthenticated pings with batching, not capacity guarantees or a controlled comparison. Both used PostgreSQL 19, 15 seconds of warmup, a 60-second measurement, 100 seeded history events per signal, post-warmup analysis and diagnostics. Echo processes were limited to one CPU and 512 MiB each. Neither run included ping count retention; neither had failed requests.
 
-| Layout | Result | Workload and settings |
-| --- | --- | --- |
-| One combined process | About 25,300 pings/sec; p99 23 ms | 10,000 signals, 128 clients, host load generator, 12 database connections, batch size 32 with 4 workers, WAL compression off and 4 GB maximum WAL size. Revision `b43d92a`. |
-| Split: four ingestion processes, one server and one worker process | About 86,500 pings/sec; p99 32 ms | 100,000 signals, 1,024 clients, Docker load generator, 72 total database connections, batch size 128 with 2 workers per process, LZ4 WAL compression and 16 GB maximum WAL size. Revision `9c79132`. |
+| Layout                                                             | Result                            | Workload and settings                                                                                                                                                                                                     |
+| ------------------------------------------------------------------ | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| One combined process                                               | About 25,300 pings/sec; p99 23 ms | 10,000 signals, 128 clients, host load generator, 12 database connections, batch size 32 with 4 workers and a 2ms collection delay, WAL compression off and 4 GB maximum WAL size. Revision `b43d92a`.                    |
+| Split: four ingestion processes, one server and one worker process | About 90,900 pings/sec; p99 28 ms | 100,000 signals, 1,024 clients, Docker load generator, 72 total database connections, batch size 128, 5ms collection delay and 2 workers per process, LZ4 WAL compression and 16 GB maximum WAL size. Revision `19dc9cd`. |
 
 The different revisions, client locations, signal populations, concurrency and database settings mean these numbers **do not measure the benefit of splitting roles**. The shared PostgreSQL container and load generator also consume resources beyond the Echo process limits. Results depend on hardware, workload and database settings; a short run does not establish sustained capacity.
 
 To run similar workloads on the current checkout, with fresh disposable databases:
 
 ```sh
-make benchmark-ping BENCH_LAYOUT=combined BENCH_REPLICAS=1 BENCH_DB_CONNECTIONS=12 \
-  BENCH_CLIENT_LOCATION=host BENCH_CPUS=1 BENCH_MEMORY=512m \
-  BENCH_SIGNALS=10000 BENCH_CONCURRENCY=128 BENCH_HISTORY_PER_SIGNAL=100 \
-  BENCH_WARMUP=15s BENCH_DURATION=60s BENCH_ANALYZE_AFTER_WARMUP=true \
-  BENCH_DIAGNOSTICS=true BENCH_WAL_COMPRESSION=off BENCH_MAX_WAL_SIZE=4GB \
-  BENCH_INGESTION_BATCH_SIZE=32 BENCH_INGESTION_WORKERS=4 BENCH_OUTPUT=example-combined.json
+make benchmark-ping \
+  BENCH_LAYOUT=combined \
+  BENCH_REPLICAS=1 \
+  BENCH_DB_CONNECTIONS=12 \
+  BENCH_CLIENT_LOCATION=host \
+  BENCH_CPUS=1 \
+  BENCH_MEMORY=512m \
+  BENCH_SIGNALS=10000 \
+  BENCH_CONCURRENCY=128 \
+  BENCH_HISTORY_PER_SIGNAL=100 \
+  BENCH_WARMUP=15s \
+  BENCH_DURATION=60s \
+  BENCH_ANALYZE_AFTER_WARMUP=true \
+  BENCH_DIAGNOSTICS=true \
+  BENCH_WAL_COMPRESSION=off \
+  BENCH_MAX_WAL_SIZE=4GB \
+  BENCH_INGESTION_BATCH_SIZE=32 \
+  BENCH_INGESTION_BATCH_DELAY=2ms \
+  BENCH_INGESTION_WORKERS=4 \
+  BENCH_OUTPUT=example-combined.json
 
-make benchmark-ping BENCH_LAYOUT=split BENCH_REPLICAS=6 BENCH_DB_CONNECTIONS=72 \
-  BENCH_CLIENT_LOCATION=docker BENCH_CPUS=1 BENCH_MEMORY=512m \
-  BENCH_SIGNALS=100000 BENCH_CONCURRENCY=1024 BENCH_HISTORY_PER_SIGNAL=100 \
-  BENCH_WARMUP=15s BENCH_DURATION=60s BENCH_ANALYZE_AFTER_WARMUP=true \
-  BENCH_DIAGNOSTICS=true BENCH_WAL_COMPRESSION=lz4 BENCH_MAX_WAL_SIZE=16GB \
-  BENCH_INGESTION_BATCH_SIZE=128 BENCH_INGESTION_WORKERS=2 BENCH_OUTPUT=example-split.json
+make benchmark-ping \
+  BENCH_LAYOUT=split \
+  BENCH_REPLICAS=6 \
+  BENCH_DB_CONNECTIONS=72 \
+  BENCH_CLIENT_LOCATION=docker \
+  BENCH_CPUS=1 \
+  BENCH_MEMORY=512m \
+  BENCH_SIGNALS=100000 \
+  BENCH_CONCURRENCY=1024 \
+  BENCH_HISTORY_PER_SIGNAL=100 \
+  BENCH_WARMUP=15s \
+  BENCH_DURATION=60s \
+  BENCH_ANALYZE_AFTER_WARMUP=true \
+  BENCH_DIAGNOSTICS=true \
+  BENCH_WAL_COMPRESSION=lz4 \
+  BENCH_MAX_WAL_SIZE=16GB \
+  BENCH_INGESTION_BATCH_SIZE=128 \
+  BENCH_INGESTION_BATCH_DELAY=5ms \
+  BENCH_INGESTION_WORKERS=2 \
+  BENCH_SCHEDULER_BATCH_SIZE=100 \
+  BENCH_OUTPUT=example-split.json
 ```
 
-These commands may produce different results and require substantial disposable database storage. For a controlled layout comparison, keep workload and resources aligned as described below and repeat the runs.
+These commands may produce different results and require substantial disposable database storage.
+
+The same revision `19dc9cd` was used to compare ingestion settings in the split layout above. All six runs had zero failed or rejected ingestions, no rollback fallbacks and no completed checkpoints or active deadline processing or maintenance passes.
+
+| Batch size | Delay | Workers per ingestion process | Pings/sec | Mean collected batch | p99  |
+| ---------- | ----- | ----------------------------- | --------- | -------------------- | ---- |
+| 64         | 2ms   | 2                             | 89,240    | 62.92                | 32ms |
+| 64         | 5ms   | 2                             | 89,218    | 63.91                | 32ms |
+| 128        | 2ms   | 2                             | 88,901    | 96.31                | 31ms |
+| 128        | 5ms   | 2                             | 90,939    | 117.21               | 28ms |
+| 128        | 10ms  | 2                             | 86,748    | 124.52               | 30ms |
+| 128        | 5ms   | 1                             | 81,909    | 127.86               | 31ms |
+
+With 128-ping batches and two workers, increasing the delay from 2ms to 5ms reduced the measured batch rate from 923 to 776 per second and PostgreSQL CPU per ping from approximately 42µs to 38µs. One worker at 5ms retained about 90% of the peak throughput at approximately 81% of the measured Echo and PostgreSQL CPU usage (excluding the load generator and OS overhead). These are individual results, not repeatability or sustained-capacity guarantees. The general defaults remain 64 / 2ms / 2 workers pending lower-traffic and mixed-workload measurements.
+
+A separate 180-second scheduler comparison at the same revision used 100,000 healthy signals, another 100,000 overdue signals, 512 concurrent clients, and 64-ping ingestion batches with a 2ms delay and two workers. The remaining layout, resource limits, history and WAL settings matched the split example.
+
+| Scheduler batch size | Observed post-admission processing | Observed total completion | Pings/sec | Ingestion p99 |
+| -------------------- | ---------------------------------- | ------------------------- | --------- | ------------- |
+| 100                  | 7.374s                             | 12.009s                   | 83,591    | 21ms          |
+| 256                  | 5.532s                             | 9.930s                    | 82,896    | 21ms          |
+| 512                  | 5.058s                             | 10.249s                   | 81,447    | 21ms          |
+| 1024                 | 4.339s                             | 8.812s                    | 80,414    | 21ms          |
+
+All four scheduler runs completed with no scheduler errors, failed ingestions or rejected pings. The 256-signal default balances shorter processing time and shorter transactions. The 1024-signal run had the fastest observed outage completion. Admission and completion sampling affect timing; ingestion latency and throughput cover the full measurement, not only the outage. The separate outage population had no receivers and received no recovery pings. See [Scheduler outage benchmark](#scheduler-outage-benchmark) for measurement semantics.
+
+To repeat the scheduler comparison on the current checkout:
+
+```sh
+for batch in 100 256 512 1024; do
+  make benchmark-scheduler \
+    BENCH_LAYOUT=split \
+    BENCH_REPLICAS=6 \
+    BENCH_DB_CONNECTIONS=72 \
+    BENCH_CLIENT_LOCATION=docker \
+    BENCH_CPUS=1 \
+    BENCH_MEMORY=512m \
+    BENCH_SIGNALS=100000 \
+    BENCH_OUTAGE_SIGNALS=100000 \
+    BENCH_CONCURRENCY=512 \
+    BENCH_HISTORY_PER_SIGNAL=100 \
+    BENCH_WARMUP=15s \
+    BENCH_DURATION=180s \
+    BENCH_ANALYZE_AFTER_WARMUP=true \
+    BENCH_DIAGNOSTICS=true \
+    BENCH_WAL_COMPRESSION=lz4 \
+    BENCH_MAX_WAL_SIZE=16GB \
+    BENCH_INGESTION_BATCH_SIZE=64 \
+    BENCH_INGESTION_BATCH_DELAY=2ms \
+    BENCH_INGESTION_WORKERS=2 \
+    BENCH_SCHEDULER_BATCH_SIZE="$batch" \
+    BENCH_EXPECTED_BATCH_SIZE="$batch" \
+    BENCH_OUTPUT="scheduler-batch-${batch}.json" || exit 1
+done
+```
+
+For a controlled layout comparison, keep workload and resources aligned as described below and repeat the runs.
 
 ### Compare one and two Echo replicas
 
@@ -123,13 +214,20 @@ These commands may produce different results and require substantial disposable 
 ```sh
 for concurrency in 32 64 128; do
   for replicas in 1 2; do
-    make benchmark-ping BENCH_REPLICAS="$replicas" BENCH_DB_CONNECTIONS=32 \
-      BENCH_SIGNALS=1000000 BENCH_CONCURRENCY="$concurrency" \
-      BENCH_WARMUP=30s BENCH_DURATION=180s \
-      BENCH_WAL_COMPRESSION=lz4 BENCH_MAX_WAL_SIZE=4GB \
+    make benchmark-ping \
+      BENCH_REPLICAS="$replicas" \
+      BENCH_DB_CONNECTIONS=32 \
+      BENCH_SIGNALS=1000000 \
+      BENCH_CONCURRENCY="$concurrency" \
+      BENCH_WARMUP=30s \
+      BENCH_DURATION=180s \
+      BENCH_WAL_COMPRESSION=lz4 \
+      BENCH_MAX_WAL_SIZE=4GB \
       BENCH_OUTPUT="ping-r${replicas}-c${concurrency}.json" || exit 1
   done
-  make benchmark-compare BASELINE="ping-r1-c${concurrency}.json" CANDIDATE="ping-r2-c${concurrency}.json" || exit 1
+  make benchmark-compare \
+    BASELINE="ping-r1-c${concurrency}.json" \
+    CANDIDATE="ping-r2-c${concurrency}.json" || exit 1
 done
 ```
 
@@ -137,27 +235,32 @@ Keep Docker's CPU and memory allocation fixed. Compare committed throughput and 
 
 To isolate contention between the scheduler and an in-flight ping, run `go test -v ./internal/postgres -run '^TestSchedulerDuringInFlightPing$' -count=1` with `ECHO_TEST_DATABASE_URL` pointing at a test database. It holds a ping immediately before commit, observes whether other deadlines have committed while the scheduler waits, then releases the ping and checks the unrelated signals.
 
-| Variable                     | Default                  | Purpose                                                              |
-| ---------------------------- | ------------------------ | -------------------------------------------------------------------- |
-| `BENCH_SIGNALS`              | `10000`                  | Number of healthy signals, 1–1000000                                 |
-| `BENCH_CLIENT_LOCATION`      | `host`                   | HTTP load generator location: `host` or `docker`                     |
-| `BENCH_CONCURRENCY`          | `64`                     | Concurrent HTTP clients, 1–4096                                      |
-| `BENCH_REPLICAS`             | `1`                      | Total Echo processes, 1–16                                           |
-| `BENCH_LAYOUT`               | `combined`               | `combined` or `split` runtime-role layout                            |
-| `BENCH_CPUS`                 | Empty                    | Docker CPU limit per Echo process                                    |
-| `BENCH_MEMORY`               | Empty                    | Docker memory limit per Echo process                                 |
-| `BENCH_DURATION`             | `30s`                    | Measured admission window, Go duration                               |
-| `BENCH_WARMUP`               | `5s`                     | Unmeasured warmup, Go duration (0s disables)                         |
-| `BENCH_DB_CONNECTIONS`       | `32`                     | Echo database pool limit, 4–90                                       |
-| `BENCH_POSTGRES_IMAGE`       | `postgres:19`            | PostgreSQL image used for the disposable database                    |
-| `BENCH_WAL_COMPRESSION`      | Empty (server default)   | `off`, `on`, `pglz`, `lz4` or `zstd` (if supported by the image)     |
-| `BENCH_MAX_WAL_SIZE`         | Empty (server default)   | PostgreSQL `max_wal_size`, e.g. `4GB`                                |
-| `BENCH_CHECKPOINT_TIMEOUT`   | Empty (server default)   | PostgreSQL `checkpoint_timeout`, e.g. `15min`                        |
-| `BENCH_DIAGNOSTICS`          | `false`                  | Enable extended PostgreSQL diagnostics (disposable fixture only)     |
-| `BENCH_DIAGNOSTICS_INTERVAL` | `1s`                     | Backend activity sample interval, 1s–1m                              |
-| `BENCH_RESULTS_DIR`          | `test/benchmark/results` | Directory for local JSON reports                                     |
-| `BENCH_OUTPUT`               | Generated unique name    | JSON report filename (written only after verification succeeds)      |
-| `BENCH_ROUND`                | Empty                    | Optional suite progress label, e.g. `1/6` (current/total, 1–1000000) |
+| Variable                      | Default                  | Purpose                                                              |
+| ----------------------------- | ------------------------ | -------------------------------------------------------------------- |
+| `BENCH_SIGNALS`               | `10000`                  | Number of healthy signals, 1–1000000                                 |
+| `BENCH_CLIENT_LOCATION`       | `host`                   | HTTP load generator location: `host` or `docker`                     |
+| `BENCH_CONCURRENCY`           | `64`                     | Concurrent HTTP clients, 1–4096                                      |
+| `BENCH_REPLICAS`              | `1`                      | Total Echo processes, 1–16                                           |
+| `BENCH_LAYOUT`                | `combined`               | `combined` or `split` runtime-role layout                            |
+| `BENCH_CPUS`                  | Empty                    | Docker CPU limit per Echo process                                    |
+| `BENCH_MEMORY`                | Empty                    | Docker memory limit per Echo process                                 |
+| `BENCH_DURATION`              | `30s`                    | Measured admission window, Go duration                               |
+| `BENCH_WARMUP`                | `5s`                     | Unmeasured warmup, Go duration (0s disables)                         |
+| `BENCH_DB_CONNECTIONS`        | `32`                     | Echo database pool limit, 4–90                                       |
+| `BENCH_POSTGRES_IMAGE`        | `postgres:19`            | PostgreSQL image used for the disposable database                    |
+| `BENCH_WAL_COMPRESSION`       | Empty (server default)   | `off`, `on`, `pglz`, `lz4` or `zstd` (if supported by the image)     |
+| `BENCH_MAX_WAL_SIZE`          | Empty (server default)   | PostgreSQL `max_wal_size`, e.g. `4GB`                                |
+| `BENCH_CHECKPOINT_TIMEOUT`    | Empty (server default)   | PostgreSQL `checkpoint_timeout`, e.g. `15min`                        |
+| `BENCH_DIAGNOSTICS`           | `false`                  | Enable extended PostgreSQL diagnostics (disposable fixture only)     |
+| `BENCH_DIAGNOSTICS_INTERVAL`  | `1s`                     | Backend activity sample interval, 1s–1m                              |
+| `BENCH_INGESTION_BATCH_SIZE`  | `64`                     | Maximum ordinary pings per batch; 0 disables batching                |
+| `BENCH_INGESTION_BATCH_DELAY` | `2ms`                    | Maximum collection delay after the first request                     |
+| `BENCH_INGESTION_WORKERS`     | `2`                      | Concurrent batches per ingestion process                             |
+| `BENCH_INGESTION_QUEUE_SIZE`  | `4096`                   | Waiting request capacity per ingestion process                       |
+| `BENCH_SCHEDULER_BATCH_SIZE`  | `256`                    | Maximum signals per scheduler transaction                            |
+| `BENCH_RESULTS_DIR`           | `test/benchmark/results` | Directory for local JSON reports                                     |
+| `BENCH_OUTPUT`                | Generated unique name    | JSON report filename (written only after verification succeeds)      |
+| `BENCH_ROUND`                 | Empty                    | Optional suite progress label, e.g. `1/6` (current/total, 1–1000000) |
 
 The Go load generator uses the same Tinyflags and AppKit flag setup as Echo. Run `go run ./test/benchmark/cmd/benchmark --help` to inspect its standalone options. The Makefile and `test/benchmark/run.sh` supply the required URLs and seeded IDs automatically. The comparison command is available at `go run ./test/benchmark/cmd/compare --help`. Both commands share the verified report schema, while measurement and comparison are separate packages. Benchmark targets and defaults live in `test/benchmark/benchmark.mk`; `run.sh` orchestrates the fixture using `scripts/` for configuration, Docker lifecycle, fixture preparation and measurement. SQL fixtures live in `sql/`, including the optional BRIN experiment shared with the PostgreSQL regression test. Run `make test-benchmark-runner` to exercise the shell orchestration with mocked external commands (no Docker required).
 
@@ -166,11 +269,23 @@ The Go load generator uses the same Tinyflags and AppKit flag setup as Echo. Run
 Use the same process count, per-process Docker limits, database pool budget and workload for both runs. In `combined` mode every process runs all roles. `split` requires at least three processes: the first processes run ingestion, the penultimate process runs server, and the last runs scheduler, dispatcher and maintenance. The benchmark drives only ingestion listeners, but scrapes diagnostics and samples resources for every process. It rejects a run if a non-ingestion observer records committed pings. Pool limits are divided equally among all Echo processes; dedicated PostgreSQL listener connections are additional and differ by layout.
 
 ```sh
-make benchmark-ping BENCH_LAYOUT=combined BENCH_REPLICAS=3 BENCH_DB_CONNECTIONS=24 \
-  BENCH_CPUS=1 BENCH_MEMORY=512m BENCH_OUTPUT=roles-combined.json
-make benchmark-ping BENCH_LAYOUT=split BENCH_REPLICAS=3 BENCH_DB_CONNECTIONS=24 \
-  BENCH_CPUS=1 BENCH_MEMORY=512m BENCH_OUTPUT=roles-split.json
-make benchmark-compare BASELINE=roles-combined.json CANDIDATE=roles-split.json
+make benchmark-ping \
+  BENCH_LAYOUT=combined \
+  BENCH_REPLICAS=3 \
+  BENCH_DB_CONNECTIONS=24 \
+  BENCH_CPUS=1 \
+  BENCH_MEMORY=512m \
+  BENCH_OUTPUT=roles-combined.json
+make benchmark-ping \
+  BENCH_LAYOUT=split \
+  BENCH_REPLICAS=3 \
+  BENCH_DB_CONNECTIONS=24 \
+  BENCH_CPUS=1 \
+  BENCH_MEMORY=512m \
+  BENCH_OUTPUT=roles-split.json
+make benchmark-compare \
+  BASELINE=roles-combined.json \
+  CANDIDATE=roles-split.json
 ```
 
 The report records the layout, process count, per-process limits and total application pool budget. The comparison warns when those budgets differ or are unspecified; it cannot verify Docker host limits, physical hardware or the additional database listener connections. Repeat runs and inspect PostgreSQL utilization before drawing conclusions.
@@ -178,16 +293,40 @@ The report records the layout, process count, per-process limits and total appli
 The fixed-total-budget comparison above allocates three ingestion-capable processes in combined mode but only one in split mode. To compare at equal ingestion replica counts, CPU limits and configured pool limits per ingestion process, use the following pairs instead. Split mode reserves two additional processes for server and background roles, so these comparisons deliberately use different total resource budgets. Each process receives eight pool connections; dedicated PostgreSQL listener connections are not included in that budget.
 
 ```sh
-make benchmark-ping BENCH_LAYOUT=combined BENCH_REPLICAS=1 BENCH_DB_CONNECTIONS=8 \
-  BENCH_CPUS=1 BENCH_MEMORY=512m BENCH_OUTPUT=combined-single.json
-make benchmark-ping BENCH_LAYOUT=split BENCH_REPLICAS=3 BENCH_DB_CONNECTIONS=24 \
-  BENCH_CPUS=1 BENCH_MEMORY=512m BENCH_OUTPUT=split-single.json
-make benchmark-ping BENCH_LAYOUT=combined BENCH_REPLICAS=3 BENCH_DB_CONNECTIONS=24 \
-  BENCH_CPUS=1 BENCH_MEMORY=512m BENCH_OUTPUT=combined-triple.json
-make benchmark-ping BENCH_LAYOUT=split BENCH_REPLICAS=5 BENCH_DB_CONNECTIONS=40 \
-  BENCH_CPUS=1 BENCH_MEMORY=512m BENCH_OUTPUT=split-triple.json
-make benchmark-compare BASELINE=combined-single.json CANDIDATE=split-single.json
-make benchmark-compare BASELINE=combined-triple.json CANDIDATE=split-triple.json
+make benchmark-ping \
+  BENCH_LAYOUT=combined \
+  BENCH_REPLICAS=1 \
+  BENCH_DB_CONNECTIONS=8 \
+  BENCH_CPUS=1 \
+  BENCH_MEMORY=512m \
+  BENCH_OUTPUT=combined-single.json
+make benchmark-ping \
+  BENCH_LAYOUT=split \
+  BENCH_REPLICAS=3 \
+  BENCH_DB_CONNECTIONS=24 \
+  BENCH_CPUS=1 \
+  BENCH_MEMORY=512m \
+  BENCH_OUTPUT=split-single.json
+make benchmark-ping \
+  BENCH_LAYOUT=combined \
+  BENCH_REPLICAS=3 \
+  BENCH_DB_CONNECTIONS=24 \
+  BENCH_CPUS=1 \
+  BENCH_MEMORY=512m \
+  BENCH_OUTPUT=combined-triple.json
+make benchmark-ping \
+  BENCH_LAYOUT=split \
+  BENCH_REPLICAS=5 \
+  BENCH_DB_CONNECTIONS=40 \
+  BENCH_CPUS=1 \
+  BENCH_MEMORY=512m \
+  BENCH_OUTPUT=split-triple.json
+make benchmark-compare \
+  BASELINE=combined-single.json \
+  CANDIDATE=split-single.json
+make benchmark-compare \
+  BASELINE=combined-triple.json \
+  CANDIDATE=split-triple.json
 ```
 
 Keep the signal count, outage count, duration, warmup, seeded history and PostgreSQL image identical within each comparison. Differences in concurrency, load-generator platform or location, and configured database connection budgets are reported as warnings to support intentional scaling experiments. Existing verified JSON reports remain compatible; reports without client location metadata are treated as host runs.
@@ -199,10 +338,20 @@ This is a closed-loop saturation test, not a fixed-arrival-rate or long-term ret
 ### Compare revisions
 
 ```sh
-make benchmark-ping BENCH_SIGNALS=100000 BENCH_CONCURRENCY=32 BENCH_DURATION=60s BENCH_OUTPUT=baseline.json
+make benchmark-ping \
+  BENCH_SIGNALS=100000 \
+  BENCH_CONCURRENCY=32 \
+  BENCH_DURATION=60s \
+  BENCH_OUTPUT=baseline.json
 # Repeat with the same workload after changing Echo.
-make benchmark-ping BENCH_SIGNALS=100000 BENCH_CONCURRENCY=32 BENCH_DURATION=60s BENCH_OUTPUT=optimized.json
-make benchmark-compare BASELINE=baseline.json CANDIDATE=optimized.json
+make benchmark-ping \
+  BENCH_SIGNALS=100000 \
+  BENCH_CONCURRENCY=32 \
+  BENCH_DURATION=60s \
+  BENCH_OUTPUT=optimized.json
+make benchmark-compare \
+  BASELINE=baseline.json \
+  CANDIDATE=optimized.json
 ```
 
 Each successful run saves a JSON report in `test/benchmark/results/` by default, using a unique filename unless `BENCH_OUTPUT` names one. The comparison target looks for both filenames in the same directory. Set `BENCH_RESULTS_DIR` on benchmark and comparison commands to use another directory. Reports are ignored by Git. A successful run using an existing `BENCH_OUTPUT` replaces that report.
@@ -214,7 +363,11 @@ round=0
 for index in btree brin; do
   for concurrency in 32 64 128; do
     round=$((round + 1))
-    make benchmark-ping BENCH_ROUND="$round/6" BENCH_EVENT_AGE_INDEX="$index" BENCH_CONCURRENCY="$concurrency" BENCH_OUTPUT="${index}-${concurrency}.json" || break 2
+    make benchmark-ping \
+      BENCH_ROUND="$round/6" \
+      BENCH_EVENT_AGE_INDEX="$index" \
+      BENCH_CONCURRENCY="$concurrency" \
+      BENCH_OUTPUT="${index}-${concurrency}.json" || break 2
   done
 done
 ```
@@ -228,11 +381,32 @@ The Docker-backed benchmark requires PostgreSQL 17 or newer for `pg_stat_checkpo
 To investigate write amplification, first collect a new baseline using the default settings. Keep the workload, image, Echo revision and Docker resource limits fixed. Compare one setting at a time, then test combinations if warranted:
 
 ```sh
-make benchmark-ping BENCH_SIGNALS=1000000 BENCH_CONCURRENCY=32 BENCH_DURATION=3m BENCH_WARMUP=30s BENCH_OUTPUT=wal-baseline.json
-make benchmark-ping BENCH_SIGNALS=1000000 BENCH_CONCURRENCY=32 BENCH_DURATION=3m BENCH_WARMUP=30s BENCH_WAL_COMPRESSION=lz4 BENCH_OUTPUT=wal-lz4.json
-make benchmark-ping BENCH_SIGNALS=1000000 BENCH_CONCURRENCY=32 BENCH_DURATION=3m BENCH_WARMUP=30s BENCH_MAX_WAL_SIZE=4GB BENCH_OUTPUT=wal-4gb.json
-make benchmark-compare BASELINE=wal-baseline.json CANDIDATE=wal-lz4.json
-make benchmark-compare BASELINE=wal-baseline.json CANDIDATE=wal-4gb.json
+make benchmark-ping \
+  BENCH_SIGNALS=1000000 \
+  BENCH_CONCURRENCY=32 \
+  BENCH_DURATION=3m \
+  BENCH_WARMUP=30s \
+  BENCH_OUTPUT=wal-baseline.json
+make benchmark-ping \
+  BENCH_SIGNALS=1000000 \
+  BENCH_CONCURRENCY=32 \
+  BENCH_DURATION=3m \
+  BENCH_WARMUP=30s \
+  BENCH_WAL_COMPRESSION=lz4 \
+  BENCH_OUTPUT=wal-lz4.json
+make benchmark-ping \
+  BENCH_SIGNALS=1000000 \
+  BENCH_CONCURRENCY=32 \
+  BENCH_DURATION=3m \
+  BENCH_WARMUP=30s \
+  BENCH_MAX_WAL_SIZE=4GB \
+  BENCH_OUTPUT=wal-4gb.json
+make benchmark-compare \
+  BASELINE=wal-baseline.json \
+  CANDIDATE=wal-lz4.json
+make benchmark-compare \
+  BASELINE=wal-baseline.json \
+  CANDIDATE=wal-4gb.json
 ```
 
 The three optional tuning variables are passed only to the disposable PostgreSQL server. The compare command prints effective setting differences instead of rejecting intentional tuning experiments; existing workload compatibility checks remain in place. Old JSON reports remain readable, but PostgreSQL diagnostics can only be compared when both reports contain them. Compression trades CPU for lower full-page image volume, and increasing `max_wal_size` or `checkpoint_timeout` may increase required WAL disk space and crash recovery time. Allow ample free space, repeat measurements, and do not disable `fsync`, `full_page_writes` or synchronous commits. Use longer runs spanning several checkpoints before drawing conclusions about checkpoint configuration.
@@ -242,17 +416,33 @@ The three optional tuning variables are passed only to the disposable PostgreSQL
 Set `BENCH_DIAGNOSTICS=true` to preload and create `pg_stat_statements` and enable `track_wal_io_timing` in the disposable PostgreSQL container. WAL write and synchronization counts and cumulative milliseconds are read from `pg_stat_wal` on PostgreSQL 17 and `pg_stat_io` on PostgreSQL 18 and later. Timing is omitted when disabled; average operation time is not transaction commit latency. Statistics are asynchronously published and can lag the measurement boundaries. Timing instrumentation itself has a cost; use matching diagnostic settings for controlled comparisons. The benchmark collects statement counter deltas around the measured phase, ranks the top 20 statements by cumulative execution time, and periodically groups `pg_stat_activity` observations by backend type, state and wait event. It also reads cumulative CPU and throttling counters directly from the PostgreSQL container's private cgroup v2 namespace before and after load. The PostgreSQL image must include the extension and the host must expose cgroup v2 CPU accounting (`usage_usec`, `throttled_usec` and `nr_throttled`). Missing diagnostic prerequisites or detectable counter resets fail the extended run rather than substituting zero. No server statistics are reset.
 
 ```sh
-make benchmark-ping BENCH_REPLICAS=1 BENCH_DB_CONNECTIONS=8 \
-  BENCH_CPUS=1 BENCH_MEMORY=512m BENCH_SIGNALS=10000 \
-  BENCH_CONCURRENCY=64 BENCH_WARMUP=15s BENCH_DURATION=60s \
-  BENCH_DIAGNOSTICS=true BENCH_DIAGNOSTICS_INTERVAL=1s \
+make benchmark-ping \
+  BENCH_REPLICAS=1 \
+  BENCH_DB_CONNECTIONS=8 \
+  BENCH_CPUS=1 \
+  BENCH_MEMORY=512m \
+  BENCH_SIGNALS=10000 \
+  BENCH_CONCURRENCY=64 \
+  BENCH_WARMUP=15s \
+  BENCH_DURATION=60s \
+  BENCH_DIAGNOSTICS=true \
+  BENCH_DIAGNOSTICS_INTERVAL=1s \
   BENCH_OUTPUT=diagnostic-r1.json
-make benchmark-ping BENCH_REPLICAS=3 BENCH_DB_CONNECTIONS=24 \
-  BENCH_CPUS=1 BENCH_MEMORY=512m BENCH_SIGNALS=10000 \
-  BENCH_CONCURRENCY=64 BENCH_WARMUP=15s BENCH_DURATION=60s \
-  BENCH_DIAGNOSTICS=true BENCH_DIAGNOSTICS_INTERVAL=1s \
+make benchmark-ping \
+  BENCH_REPLICAS=3 \
+  BENCH_DB_CONNECTIONS=24 \
+  BENCH_CPUS=1 \
+  BENCH_MEMORY=512m \
+  BENCH_SIGNALS=10000 \
+  BENCH_CONCURRENCY=64 \
+  BENCH_WARMUP=15s \
+  BENCH_DURATION=60s \
+  BENCH_DIAGNOSTICS=true \
+  BENCH_DIAGNOSTICS_INTERVAL=1s \
   BENCH_OUTPUT=diagnostic-r3.json
-make benchmark-compare BASELINE=diagnostic-r1.json CANDIDATE=diagnostic-r3.json
+make benchmark-compare \
+  BASELINE=diagnostic-r1.json \
+  CANDIDATE=diagnostic-r3.json
 ```
 
 The optional `extended_diagnostics` report field contains statement execution counts, cumulative execution time, rows, buffer reads/hits, WAL bytes, grouped backend observations, sample counts and integrated CPU counters. Execution time includes waits and is not CPU time; concurrent SQL can accumulate more execution time than wall-clock duration. Wait-event observations are samples, not exact wait durations or a lock graph. CPU deltas include the PostgreSQL container's background processes and brief diagnostic boundaries. The comparison shows integrated PostgreSQL CPU utilization, CPU milliseconds per successful ping and throttled periods per second when both reports include these fields, and warns if diagnostic settings differ. The optional field does not change the existing report schema version.
@@ -270,9 +460,29 @@ The current runner accepts up to 16 Echo processes and a total pool budget of 90
 By default, `BENCH_CLIENT_LOCATION=host` runs the HTTP load on the development machine. Set `BENCH_CLIENT_LOCATION=docker` to run the same closed-loop workers in a disposable native Linux container attached to the fixture network. The worker receives target URLs and phase commands over an attached JSON stream; warmup and measurement share the same HTTP transport. Only HTTP ping traffic moves into Docker: the coordinator still runs on the host and collects metrics, PostgreSQL diagnostics, optional profiles and verified history counts. The client image has no Docker socket, mounted source tree or published listener. Image build, process startup and result transfer are outside the measured admission/drain window. The fixture removes the worker and its image on completion or failure.
 
 ```sh
-make benchmark-ping BENCH_CLIENT_LOCATION=host BENCH_LAYOUT=split BENCH_REPLICAS=4 BENCH_DB_CONNECTIONS=48 BENCH_CONCURRENCY=256 BENCH_INGESTION_BATCH_SIZE=32 BENCH_INGESTION_WORKERS=2 BENCH_DIAGNOSTICS=true BENCH_OUTPUT=client-host.json
-make benchmark-ping BENCH_CLIENT_LOCATION=docker BENCH_LAYOUT=split BENCH_REPLICAS=4 BENCH_DB_CONNECTIONS=48 BENCH_CONCURRENCY=256 BENCH_INGESTION_BATCH_SIZE=32 BENCH_INGESTION_WORKERS=2 BENCH_DIAGNOSTICS=true BENCH_OUTPUT=client-docker.json
-make benchmark-compare BASELINE=client-host.json CANDIDATE=client-docker.json
+make benchmark-ping \
+  BENCH_CLIENT_LOCATION=host \
+  BENCH_LAYOUT=split \
+  BENCH_REPLICAS=4 \
+  BENCH_DB_CONNECTIONS=48 \
+  BENCH_CONCURRENCY=256 \
+  BENCH_INGESTION_BATCH_SIZE=32 \
+  BENCH_INGESTION_WORKERS=2 \
+  BENCH_DIAGNOSTICS=true \
+  BENCH_OUTPUT=client-host.json
+make benchmark-ping \
+  BENCH_CLIENT_LOCATION=docker \
+  BENCH_LAYOUT=split \
+  BENCH_REPLICAS=4 \
+  BENCH_DB_CONNECTIONS=48 \
+  BENCH_CONCURRENCY=256 \
+  BENCH_INGESTION_BATCH_SIZE=32 \
+  BENCH_INGESTION_WORKERS=2 \
+  BENCH_DIAGNOSTICS=true \
+  BENCH_OUTPUT=client-docker.json
+make benchmark-compare \
+  BASELINE=client-host.json \
+  CANDIDATE=client-docker.json
 ```
 
 Both locations report bounded network error categories, effective soft descriptor limits (Linux and macOS), phase process CPU time, lifetime peak RSS (including warmup), Go parallelism, HTTP connection acquisitions by reuse and dial attempts. These observations count transport callbacks, not distinct sockets; late speculative dial callbacks may straddle phase boundaries. Host CPU/RSS include the coordinator; Docker mode measures only the worker process. Neither mode imposes a separate client CPU or memory cap. Failed warmup or measurement phases print diagnostic error counts but never publish a verified success report. Comparisons with older reports omit unavailable client diagnostics. Rerun both locations with the same tooling when quantifying the effect of networking because tracing and WAL timing add measurement overhead.
@@ -282,13 +492,25 @@ Both locations report bounded network error categories, effective soft descripto
 Run `make benchmark-scheduler` to use the same disposable stack and ping workload with an additional population of waiting signals (`BENCH_OUTAGE_SIGNALS`, default 10000, range 1–1000000; zero disables the outage). One second after measured ping traffic begins, the load generator arms all additional signals in one committed SQL transaction with the same immediately due schedule deadline. No outage signal receives pings or has assigned receivers. Echo's real elected scheduler must record every missing transition. The fixture update is included in the outage measurement; no missing events are inserted directly.
 
 ```sh
-make benchmark-scheduler BENCH_SIGNALS=100000 BENCH_OUTAGE_SIGNALS=10000 BENCH_CONCURRENCY=32 BENCH_DURATION=60s BENCH_OUTPUT=outage-baseline.json
+make benchmark-scheduler \
+  BENCH_SIGNALS=100000 \
+  BENCH_OUTAGE_SIGNALS=10000 \
+  BENCH_CONCURRENCY=32 \
+  BENCH_DURATION=60s \
+  BENCH_OUTPUT=outage-baseline.json
 # Repeat after the scheduler change with identical settings.
-make benchmark-scheduler BENCH_SIGNALS=100000 BENCH_OUTAGE_SIGNALS=10000 BENCH_CONCURRENCY=32 BENCH_DURATION=60s BENCH_OUTPUT=outage-bounded.json
-make benchmark-compare BASELINE=outage-baseline.json CANDIDATE=outage-bounded.json
+make benchmark-scheduler \
+  BENCH_SIGNALS=100000 \
+  BENCH_OUTAGE_SIGNALS=10000 \
+  BENCH_CONCURRENCY=32 \
+  BENCH_DURATION=60s \
+  BENCH_OUTPUT=outage-bounded.json
+make benchmark-compare \
+  BASELINE=outage-baseline.json \
+  CANDIDATE=outage-bounded.json
 ```
 
-Set `BENCH_SCHEDULER_BATCH_SIZE` to change the application scheduler transaction limit (default `100`, range 1–1024). The runner passes it to every Echo process and records it in the JSON report; older reports omit this metadata. The comparator permits different scheduler batch sizes. Set `BENCH_EXPECTED_BATCH_SIZE` to the same value when verifying the bounded scheduler. The benchmark rejects a completed outage if the number of scheduler processing calls is below the theoretical minimum for that batch size. Leave the setting at zero for an unbounded baseline; it is a verification setting, not a workload difference. Progress is printed during admission and approximately every five seconds while the outage drains. A timeout reports the phase and the last observed committed count.
+Set `BENCH_SCHEDULER_BATCH_SIZE` to change the application scheduler transaction limit (default `256`, range 1–1024). The runner passes it to every Echo process and records it in the JSON report; older reports omit this metadata. The comparator permits different scheduler batch sizes. Set `BENCH_EXPECTED_BATCH_SIZE` to the same value when verifying the bounded scheduler. The benchmark rejects a completed outage if the number of scheduler processing calls is below the theoretical minimum for that batch size. Leave `BENCH_EXPECTED_BATCH_SIZE` at zero to disable the minimum-call assertion; the scheduler still uses its configured bound. Progress is printed during admission and approximately every five seconds while the outage drains. A timeout reports the phase and the last observed committed count.
 
 The report includes bulk admission time, observed processing time after admission returns, observed completion time from admission start, and maximum sampled outstanding deadline lag. Processing time is derived from the two saved durations, so existing JSON reports remain comparable; scheduler work may begin before the admission command returns. The load generator samples committed progress approximately every 500 ms using a separate PostgreSQL session, so completion includes observation delay and the sampled lag is not an exact maximum. HTTP throughput and latency cover the entire measured window, including the period after the outage drains, not just the outage itself. The benchmark fails if the outage does not drain during the window, if the committed scheduler count differs from the fixture count, if any expected missing event is absent or duplicated, or if any healthy signal is missing at the final check. The diagnostic SQL and fixture writes contribute to measured CPU and WAL growth. Outage reports cannot be compared with ping-only reports; the additional signal count is part of the workload identity. Increase `BENCH_DURATION` equally for both candidates if the outage cannot drain within the admission window. Large outages generate substantial temporary history. The benchmark excludes notification delivery and does not model all signals recovering simultaneously.
 
@@ -374,7 +596,10 @@ Review the images before committing them. Each existing image is replaced only a
 Run a normal benchmark with `BENCH_KEEP_DATABASE=true` to retain the populated disposable PostgreSQL container after a successful run. Echo containers, the benchmark image and the temporary network are removed as usual. Copy the printed container name into `PG` to inspect the database with `psql`; use `BENCH_EXPLAIN=true` to capture plans for the actual workload rather than replaying obsolete query variants.
 
 ```sh
-make benchmark-ping BENCH_KEEP_DATABASE=true BENCH_DIAGNOSTICS=true BENCH_OUTPUT=inspection.json
+make benchmark-ping \
+  BENCH_KEEP_DATABASE=true \
+  BENCH_DIAGNOSTICS=true \
+  BENCH_OUTPUT=inspection.json
 PG=echo-benchmark.REPLACE-postgres
 docker exec -it "$PG" psql -X -U postgres -d postgres
 docker rm -fv "$PG"
@@ -389,9 +614,47 @@ Use `BENCH_EXPLAIN=true` to preload `auto_explain` in the disposable PostgreSQL 
 `BENCH_HISTORY_PER_SIGNAL=100` inserts 100 ordinary ping events per healthy signal before warmup, using the real migrated schema. Rows are interleaved across signals to approximate live ingestion order; the fixture does not replay historical monitoring transitions. Zero (default) starts with empty ordinary ping history. The limit is 1000 per signal and 10 million seeded events in total. Statistics are refreshed after fixture preparation. The benchmark verifies retained ping events plus the cumulative maintenance-pruned ping count from consistent measurement-boundary snapshots, excluding seeded and warmup pings. `BENCH_ANALYZE_AFTER_WARMUP=true` additionally analyzes the fixture tables after warmup, before baseline counters and measurement; it is disabled by default. Compare runs with identical seeded populations. The comparator warns about live plan logging or mismatched post-warmup analysis settings.
 
 ```sh
-make benchmark-ping BENCH_REPLICAS=1 BENCH_DB_CONNECTIONS=8 BENCH_CPUS=1 BENCH_MEMORY=512m BENCH_SIGNALS=10000 BENCH_CONCURRENCY=64 BENCH_DURATION=180s BENCH_WARMUP=15s BENCH_DIAGNOSTICS=true BENCH_EXPLAIN=true BENCH_KEEP_DATABASE=true BENCH_OUTPUT=eligibility-live-cold.json
-make benchmark-ping BENCH_REPLICAS=1 BENCH_DB_CONNECTIONS=8 BENCH_CPUS=1 BENCH_MEMORY=512m BENCH_SIGNALS=10000 BENCH_CONCURRENCY=64 BENCH_DURATION=180s BENCH_WARMUP=15s BENCH_DIAGNOSTICS=true BENCH_EXPLAIN=true BENCH_ANALYZE_AFTER_WARMUP=true BENCH_KEEP_DATABASE=true BENCH_OUTPUT=eligibility-live-analyzed.json
-make benchmark-ping BENCH_REPLICAS=1 BENCH_DB_CONNECTIONS=8 BENCH_CPUS=1 BENCH_MEMORY=512m BENCH_SIGNALS=10000 BENCH_CONCURRENCY=64 BENCH_DURATION=180s BENCH_WARMUP=15s BENCH_DIAGNOSTICS=true BENCH_EXPLAIN=true BENCH_HISTORY_PER_SIGNAL=100 BENCH_KEEP_DATABASE=true BENCH_OUTPUT=eligibility-live-populated.json
+make benchmark-ping \
+  BENCH_REPLICAS=1 \
+  BENCH_DB_CONNECTIONS=8 \
+  BENCH_CPUS=1 \
+  BENCH_MEMORY=512m \
+  BENCH_SIGNALS=10000 \
+  BENCH_CONCURRENCY=64 \
+  BENCH_DURATION=180s \
+  BENCH_WARMUP=15s \
+  BENCH_DIAGNOSTICS=true \
+  BENCH_EXPLAIN=true \
+  BENCH_KEEP_DATABASE=true \
+  BENCH_OUTPUT=eligibility-live-cold.json
+make benchmark-ping \
+  BENCH_REPLICAS=1 \
+  BENCH_DB_CONNECTIONS=8 \
+  BENCH_CPUS=1 \
+  BENCH_MEMORY=512m \
+  BENCH_SIGNALS=10000 \
+  BENCH_CONCURRENCY=64 \
+  BENCH_DURATION=180s \
+  BENCH_WARMUP=15s \
+  BENCH_DIAGNOSTICS=true \
+  BENCH_EXPLAIN=true \
+  BENCH_ANALYZE_AFTER_WARMUP=true \
+  BENCH_KEEP_DATABASE=true \
+  BENCH_OUTPUT=eligibility-live-analyzed.json
+make benchmark-ping \
+  BENCH_REPLICAS=1 \
+  BENCH_DB_CONNECTIONS=8 \
+  BENCH_CPUS=1 \
+  BENCH_MEMORY=512m \
+  BENCH_SIGNALS=10000 \
+  BENCH_CONCURRENCY=64 \
+  BENCH_DURATION=180s \
+  BENCH_WARMUP=15s \
+  BENCH_DIAGNOSTICS=true \
+  BENCH_EXPLAIN=true \
+  BENCH_HISTORY_PER_SIGNAL=100 \
+  BENCH_KEEP_DATABASE=true \
+  BENCH_OUTPUT=eligibility-live-populated.json
 ```
 
 Inspect actual plan shapes and autoanalyze timestamps with `grep -A 30 'Query Text: SELECT NOT EXISTS' test/benchmark/results/eligibility-live-cold.json.postgres.log` and `grep 'automatic analyze' test/benchmark/results/eligibility-live-cold.json.postgres.log`. Extended diagnostics or live plan sampling also record `measurement_started_at` (UTC) and `successful_per_second` in the JSON report. Element zero counts acknowledgements completing in the first second; zero-traffic intervals are represented by zero, and the final partial second includes drain completions. Compare those timestamps with PostgreSQL log timestamps; these are completed-request counts, not offered arrival rates. Ordinary runs do not collect the timeline. Repeat with live plan sampling disabled for throughput measurements.
@@ -412,9 +675,9 @@ Native UUID signal identifiers reduce the physical size of signal identifiers an
 
 ### Durable ingestion batch experiments
 
-The benchmark runner forwards `BENCH_INGESTION_BATCH_SIZE` (default `0`), `BENCH_INGESTION_BATCH_DELAY` (`2ms`), `BENCH_INGESTION_WORKERS` (`4`) and `BENCH_INGESTION_QUEUE_SIZE` (`4096`) to every fixture process; only ingestion roles start queues. Enabled settings are included in the JSON report under `ingestion`. Compare a synchronous baseline and batched candidate using identical fixture, concurrency, history, PostgreSQL durability settings and resource budgets. The comparator reports the observed mean collected batch size and the report retains queue wait, duration, fast-path committed, fallback, rejected and failed counters. Mean batch size is the sum divided by the count of collected batches; it is not the number of successful writes per transaction when fallbacks occur.
+The benchmark runner forwards `BENCH_INGESTION_BATCH_SIZE` (default `64`), `BENCH_INGESTION_BATCH_DELAY` (`2ms`), `BENCH_INGESTION_WORKERS` (`2`) and `BENCH_INGESTION_QUEUE_SIZE` (`4096`) to every fixture process; only ingestion roles start queues. Enabled settings are included in the JSON report under `ingestion`. Set `BENCH_INGESTION_BATCH_SIZE=0` explicitly for a synchronous baseline. Compare that baseline and a batched candidate using identical fixture, concurrency, history, PostgreSQL durability settings and resource budgets. The comparator reports the observed mean collected batch size and the report retains queue wait, duration, fast-path committed, fallback, rejected and failed counters. Mean batch size is the sum divided by the count of collected batches; it is not the number of successful writes per transaction when fallbacks occur.
 
-The prototype locks signal configurations in canonical order, bulk-loads the current joined snapshots in a separate statement, checks execution eligibility in one set-based query, and pipelines a bulk state update and ordinary event insert using typed arrays and `unnest()`. The statements run in one shared transaction; row-level lifecycle triggers finish before the history insert. Duplicate targets and complex lifecycle transitions use the original synchronous path. No COPY or external queue is required. Validate the reliability suite and compare database history against acknowledged reports before enabling batching outside benchmarks.
+The batch processor locks signal configurations in canonical order, bulk-loads the current joined snapshots in a separate statement, checks execution eligibility in one set-based query, and pipelines a bulk state update and ordinary event insert using typed arrays and `unnest()`. The statements run in one shared transaction; row-level lifecycle triggers finish before the history insert. Eligible duplicate targets share a runtime state update while preserving individual history rows; complex lifecycle transitions use the original synchronous path. No COPY or external queue is required. Validate the reliability suite and compare database history against acknowledged reports when changing batching behavior.
 
 The benchmark also collects the fixed fallback-reason series from `echo_ingestion_fallback_reasons_total`. When present, every reason must be available and their sum must equal the aggregate fallback counter at the drained measurement boundary. Older reports without reasons remain comparable; missing reason measurements appear as `n/a`, not zero. The comparator includes fallback percentage and mean batch duration. Inspect individual reason rates before changing batching or locking policy: `FOR UPDATE SKIP LOCKED` deliberately routes contended targets to synchronous processing so independent targets can commit without waiting. `target_unavailable` also covers unknown or changed addresses, so interpret it in the context of the fixture. See [Monitoring and metrics](../administration/monitoring.md#ingestion-batch-diagnostics).
 
@@ -444,8 +707,42 @@ Use `BENCH_PROFILE=cpu` or `BENCH_PROFILE=allocs` to find application CPU and al
 `BENCH_PROFILE_DURATION` defaults to `20s`, accepts whole seconds from `1s` to `60s`, and must be at least two seconds shorter than `BENCH_DURATION`. Trace requires an explicit duration of at most `10s`. The collector starts approximately one second after measured traffic begins, after warmup and optional post-warmup analysis. Timed profiles capture the requested interval, while heap waits for that interval and takes a snapshot. Mutex and block sampling are enabled only in their selected fixture process; their interval profiles subtract cumulative samples before the requested capture. The collector cancels an unfinished capture when measured traffic ends. A capture failure prevents publishing a successful profiled report. The normal acknowledgement and database verification remain enabled. Profiling introduces overhead, so use these reports for diagnosis, not as throughput baselines. Only one mode is collected per run; compare application performance separately with profiling disabled.
 
 ```sh
-make benchmark-ping BENCH_CPUS=1 BENCH_MEMORY=512m BENCH_DB_CONNECTIONS=12 BENCH_SIGNALS=10000 BENCH_CONCURRENCY=128 BENCH_DURATION=60s BENCH_WARMUP=15s BENCH_HISTORY_PER_SIGNAL=100 BENCH_ANALYZE_AFTER_WARMUP=true BENCH_DIAGNOSTICS=true BENCH_MAX_WAL_SIZE=4GB BENCH_WAL_COMPRESSION=off BENCH_INGESTION_BATCH_SIZE=32 BENCH_INGESTION_WORKERS=4 BENCH_PROFILE=cpu BENCH_PROFILE_DURATION=30s BENCH_OUTPUT=profile-cpu.json
-make benchmark-ping BENCH_CPUS=1 BENCH_MEMORY=512m BENCH_DB_CONNECTIONS=12 BENCH_SIGNALS=10000 BENCH_CONCURRENCY=128 BENCH_DURATION=60s BENCH_WARMUP=15s BENCH_HISTORY_PER_SIGNAL=100 BENCH_ANALYZE_AFTER_WARMUP=true BENCH_DIAGNOSTICS=true BENCH_MAX_WAL_SIZE=4GB BENCH_WAL_COMPRESSION=off BENCH_INGESTION_BATCH_SIZE=32 BENCH_INGESTION_WORKERS=4 BENCH_PROFILE=allocs BENCH_PROFILE_DURATION=30s BENCH_OUTPUT=profile-allocs.json
+make benchmark-ping \
+  BENCH_CPUS=1 \
+  BENCH_MEMORY=512m \
+  BENCH_DB_CONNECTIONS=12 \
+  BENCH_SIGNALS=10000 \
+  BENCH_CONCURRENCY=128 \
+  BENCH_DURATION=60s \
+  BENCH_WARMUP=15s \
+  BENCH_HISTORY_PER_SIGNAL=100 \
+  BENCH_ANALYZE_AFTER_WARMUP=true \
+  BENCH_DIAGNOSTICS=true \
+  BENCH_MAX_WAL_SIZE=4GB \
+  BENCH_WAL_COMPRESSION=off \
+  BENCH_INGESTION_BATCH_SIZE=32 \
+  BENCH_INGESTION_WORKERS=4 \
+  BENCH_PROFILE=cpu \
+  BENCH_PROFILE_DURATION=30s \
+  BENCH_OUTPUT=profile-cpu.json
+make benchmark-ping \
+  BENCH_CPUS=1 \
+  BENCH_MEMORY=512m \
+  BENCH_DB_CONNECTIONS=12 \
+  BENCH_SIGNALS=10000 \
+  BENCH_CONCURRENCY=128 \
+  BENCH_DURATION=60s \
+  BENCH_WARMUP=15s \
+  BENCH_HISTORY_PER_SIGNAL=100 \
+  BENCH_ANALYZE_AFTER_WARMUP=true \
+  BENCH_DIAGNOSTICS=true \
+  BENCH_MAX_WAL_SIZE=4GB \
+  BENCH_WAL_COMPRESSION=off \
+  BENCH_INGESTION_BATCH_SIZE=32 \
+  BENCH_INGESTION_WORKERS=4 \
+  BENCH_PROFILE=allocs \
+  BENCH_PROFILE_DURATION=30s \
+  BENCH_OUTPUT=profile-allocs.json
 ```
 
 The optional `profile` report object records mode, requested duration, replica, capture request/completion times and a unique artifact filename relative to the report directory. Captures are written with private file permissions alongside the JSON; a failed run does not overwrite an older report's artifact. Successful captures may remain for diagnosis even if a later verification fails. Unprofiled reports omit the object. The comparator warns when either report was profiled. Use `jq` to resolve the filenames instead of guessing the unique suffix.

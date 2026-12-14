@@ -122,7 +122,11 @@ excludes "$test_dir/trace" 'load'
 run 0
 contains "$test_dir/trace" 'ECHO__ROLES=server,ingestion,scheduler,dispatcher,maintenance'
 contains "$test_dir/trace" 'ECHO__MAINTENANCE_INTERVAL=8760h'
-contains "$test_dir/trace" 'ECHO__SCHEDULER_BATCH_SIZE=100'
+contains "$test_dir/trace" 'ECHO__SCHEDULER_BATCH_SIZE=256'
+contains "$test_dir/trace" 'ECHO__INGESTION_BATCH_SIZE=64'
+contains "$test_dir/trace" 'ECHO__INGESTION_BATCH_DELAY=2ms'
+contains "$test_dir/trace" 'ECHO__INGESTION_WORKERS=2'
+contains "$test_dir/trace" 'ECHO__INGESTION_QUEUE_SIZE=4096'
 contains "$test_dir/trace" 'SELECT id FROM seeded;'
 contains "$test_dir/trace" 'ANALYZE signals; ANALYZE signal_state; ANALYZE signal_events; ANALYZE signal_runs;'
 contains "$test_dir/trace" 'docker image rm'
@@ -133,6 +137,10 @@ excludes "$test_dir/trace" 'CREATE INDEX signal_events_retention_brin'
 excludes "$test_dir/stdout" '[Round'
 excludes "$test_dir/trace" '--client-network'
 excludes "$test_dir/trace" 'Dockerfile.client'
+
+# The synchronous baseline remains available despite the enabled default.
+run 0 BENCH_INGESTION_BATCH_SIZE=0
+contains "$test_dir/trace" 'ECHO__INGESTION_BATCH_SIZE=0'
 
 # Split roles, scheduler fixture, count retention and optional diagnostics reach the load generator.
 run 0 BENCH_LAYOUT=split BENCH_REPLICAS=3 BENCH_DB_CONNECTIONS=12 BENCH_OUTAGE_SIGNALS=5 \

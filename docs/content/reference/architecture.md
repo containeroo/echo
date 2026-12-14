@@ -33,9 +33,9 @@ flowchart TB
     Commit --> Response[Return success]
 ```
 
-A successful response is returned after PostgreSQL commits. Ordinary pings can optionally be collected into bounded batches; reports that need additional lifecycle handling use the individual path. A client that disconnects after admission may not know whether its report committed.
+A successful response is returned after PostgreSQL commits. Ordinary pings are collected into bounded batches by default; reports that need additional lifecycle handling use the individual path. A client that disconnects after admission may not know whether its report committed.
 
-See [Signals](../guides/signal.md) and [ingestion configuration](../administration/configuration.md#experimental-durable-ping-microbatching).
+See [Signals](../guides/signal.md) and [ingestion configuration](../administration/configuration.md#durable-ping-microbatching).
 
 ## Scheduler
 
@@ -130,8 +130,8 @@ By default, each Echo process runs all roles. A deployment can instead run roles
 | Role | Concurrency |
 | --- | --- |
 | Server | Multiple replicas can handle requests; there is no fixed application worker count. |
-| Ingestion | Multiple replicas can accept reports. Optional batching uses 4 workers per process by default, configurable from 1 to 32; batching is disabled by default. |
-| Scheduler | One active scheduler per shared database; other scheduler processes stand by for failover. |
+| Ingestion | Multiple replicas can accept reports. Batching uses 2 workers per process by default, configurable from 1 to 32; batches collect up to 64 ordinary pings with a 2ms maximum collection delay. Set batch size to zero to disable batching. |
+| Scheduler | One active scheduler per shared database, processing up to 256 distinct signals per transaction by default; other scheduler processes stand by for failover. |
 | Dispatcher | Multiple replicas can deliver notifications. Each has 4 workers by default, configurable from 1 to 32; at most one attempt per receiver is active across replicas. |
 | Maintenance | Multiple processes can run the role, but only one holds the maintenance lock and performs a pass at a time. |
 

@@ -26,13 +26,15 @@ spec:
             - name: ECHO__METRICS
               value: "true"
             - name: ECHO__INGESTION_BATCH_SIZE
-              value: "32"
+              value: "64"
             - name: ECHO__INGESTION_BATCH_DELAY
               value: "2ms"
             - name: ECHO__INGESTION_WORKERS
               value: "2"
             - name: ECHO__INGESTION_QUEUE_SIZE
               value: "4096"
+            - name: ECHO__SCHEDULER_BATCH_SIZE
+              value: "256"
             - name: ECHO__PUBLIC_URL
               value: https://echo.example.com
           envFrom:

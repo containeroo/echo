@@ -168,6 +168,8 @@ spec:
           env:
             - name: ECHO__ROLES
               value: scheduler
+            - name: ECHO__SCHEDULER_BATCH_SIZE
+              value: "256"
             - name: ECHO__PUBLIC_URL
               value: https://echo.example.com
             - name: ECHO__METRICS

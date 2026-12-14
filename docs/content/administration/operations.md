@@ -4,7 +4,7 @@ Echo persists monitoring and notification work in PostgreSQL. One elected schedu
 
 ## Scheduler processing
 
-The elected scheduler locks at most 100 distinct due signals per transaction in canonical ID order and reads their current state after acquiring those locks. Ordinary unpaused signals without running executions use set-based writes for missing transitions, complete event snapshots and eligible notification queue entries. Healthy early schedule checks are advanced without creating events. Active executions and pauses retain individual lifecycle processing so deadline precedence and resumption semantics are preserved. State changes, event history and notification admission commit atomically; a failed batch leaves its deadlines eligible for retry. Notification sending remains independent of scheduler processing.
+The elected scheduler locks at most 256 distinct due signals per transaction by default (configurable with [`--scheduler-batch-size`](configuration.md#scheduler)) in canonical ID order and reads their current state after acquiring those locks. Ordinary unpaused signals without running executions use set-based writes for missing transitions, complete event snapshots and eligible notification queue entries. Healthy early schedule checks are advanced without creating events. Active executions and pauses retain individual lifecycle processing so deadline precedence and resumption semantics are preserved. State changes, event history and notification admission commit atomically; a failed batch leaves its deadlines eligible for retry. Notification sending remains independent of scheduler processing.
 
 ## Delivery policy
 

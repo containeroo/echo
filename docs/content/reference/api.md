@@ -70,7 +70,15 @@ curl -fsS -X PUT "$BASE/api/v1/groups/hq/signals/$SIGNAL_ID/receivers/$RECEIVER_
 curl -fsS "https://echo.example.com/api/v1/groups/hq/receivers" \
   -H "Authorization: Bearer $ECHO_API_TOKEN" \
   -H 'Content-Type: application/json' \
-  -d '{"name":"Operations","kind":"webhook","settings":{"url":"https://notifications.example.com/webhook","method":"POST","headers":{"Content-Type":"application/json"}}}'
+  -d '{
+    "name": "Operations",
+    "kind": "webhook",
+    "settings": {
+      "url": "https://notifications.example.com/webhook",
+      "method": "POST",
+      "headers": {"Content-Type": "application/json"}
+    }
+  }'
 ```
 
 ## Notification templates and response rules

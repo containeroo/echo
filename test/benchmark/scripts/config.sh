@@ -10,7 +10,7 @@ warmup=${BENCH_WARMUP:-5s}
 client_location=${BENCH_CLIENT_LOCATION:-host}
 outage_signals=${BENCH_OUTAGE_SIGNALS:-0}
 expected_batch_size=${BENCH_EXPECTED_BATCH_SIZE:-0}
-scheduler_batch_size=${BENCH_SCHEDULER_BATCH_SIZE:-100}
+scheduler_batch_size=${BENCH_SCHEDULER_BATCH_SIZE:-256}
 
 # Deployment
 replicas=${BENCH_REPLICAS:-1}
@@ -31,9 +31,9 @@ event_age_index=${BENCH_EVENT_AGE_INDEX:-btree}
 ping_history_limit=${BENCH_PING_HISTORY_LIMIT:-0}
 
 # Ingestion
-ingestion_batch_size=${BENCH_INGESTION_BATCH_SIZE:-0}
+ingestion_batch_size=${BENCH_INGESTION_BATCH_SIZE:-64}
 ingestion_batch_delay=${BENCH_INGESTION_BATCH_DELAY:-2ms}
-ingestion_workers=${BENCH_INGESTION_WORKERS:-4}
+ingestion_workers=${BENCH_INGESTION_WORKERS:-2}
 ingestion_queue_size=${BENCH_INGESTION_QUEUE_SIZE:-4096}
 
 # Diagnostics

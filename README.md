@@ -25,7 +25,13 @@ Echo succeeds [Heartbeats](https://github.com/containeroo/heartbeats) with durab
 
 ## Capabilities
 
-In separate local benchmarks with optional ping batching, Echo processed about **25,300 pings/sec** with one combined process and **86,500 pings/sec** with four ingestion processes in a split deployment. These 60-second runs used PostgreSQL 19 and different workloads and settings; they are not a direct scaling comparison or a production capacity guarantee. See the [benchmark details and commands](docs/content/reference/development.md#example-results).
+Echo batches ordinary pings into durable PostgreSQL transactions by default and uses set-based deadline processing with a single elected scheduler. It requires no external message broker.
+
+In local PostgreSQL 19 benchmarks, Echo processed approximately **25,300 pings/sec** with one combined process and **90,900 pings/sec** with four ingestion processes in a split deployment (p99 28 ms). A separate scheduler benchmark completed 100,000 missing transitions in **8.8 seconds**, including fixture admission, while accepting approximately 80,400 ordinary pings/sec across the measurement window.
+
+These are individual local measurements with different workloads and settings, not a direct scaling comparison or production capacity guarantee. The highest ingestion and scheduler figures used explicitly tuned settings; see the [benchmark details and commands](docs/content/reference/development.md#example-results).
+
+The default configuration uses 64 pings per batch, a 2ms collection delay, two ingestion workers and up to 256 signals per scheduler transaction. See [Configuration](docs/content/administration/configuration.md) and [Deployment tuning](docs/content/administration/deployment.md#ingestion-tuning) to adjust these settings.
 
 ## Getting started
 

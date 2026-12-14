@@ -25,20 +25,24 @@ Worker-only Deployments need no application Service; configure your Prometheus d
 
 ## Ingestion tuning
 
-The deployment examples enable [durable ping microbatching](configuration.md#experimental-durable-ping-microbatching) explicitly. The application itself still defaults to synchronous ingestion unless batching is configured.
+Durable ping microbatching is enabled by default. The [configuration reference](configuration.md#durable-ping-microbatching) defines the limits; the examples explicitly use the same balanced defaults.
 
-| Setting | Compose and combined Kubernetes | Distributed ingestion |
+| Setting | Compose and combined Kubernetes | Distributed role |
 | --- | --- | --- |
-| `ECHO__INGESTION_BATCH_SIZE` | `32` | `64` |
-| `ECHO__INGESTION_BATCH_DELAY` | `2ms` | `2ms` |
-| `ECHO__INGESTION_WORKERS` | `2` | `2` |
-| `ECHO__INGESTION_QUEUE_SIZE` | `4096` | `4096` |
+| `ECHO__INGESTION_BATCH_SIZE` | `64` | `64` (ingestion) |
+| `ECHO__INGESTION_BATCH_DELAY` | `2ms` | `2ms` (ingestion) |
+| `ECHO__INGESTION_WORKERS` | `2` | `2` (ingestion) |
+| `ECHO__INGESTION_QUEUE_SIZE` | `4096` | `4096` (ingestion) |
+| `ECHO__SCHEDULER_BATCH_SIZE` | `256` | `256` (scheduler) |
 
-These are per-process settings, not cluster-wide limits. The Kubernetes examples allow up to one CPU and 512 MiB of memory per ingestion-capable process, with requests of 250m CPU and 256 MiB of memory. The other distributed roles retain their smaller example budgets. Scale resources to observed demand; in particular, the optional CPU-based HPA uses CPU requests as its utilization denominator. The replica counts and database pool limits are unchanged.
+These are per-process settings, not cluster-wide limits. The Kubernetes examples allow up to one CPU and 512 MiB of memory per ingestion-capable process, with requests of 250m CPU and 256 MiB of memory. The other distributed roles retain their smaller example budgets. Scale resources to observed demand; in particular, the optional CPU-based HPA uses CPU requests as its utilization denominator.
 
-For dedicated high-throughput ingestion, start with a maximum batch size of 64 and two workers. A size of 128 with two workers may reduce database transaction frequency further, while one worker may improve resource efficiency at the cost of peak throughput. These settings depend on traffic, database capacity and latency requirements. Monitor queue wait, fallback frequency, request latency and database pool saturation before increasing worker counts or replicas. The four-connection distributed example pool is a starting point, not the 12-connection-per-process budget used in the high-throughput benchmark. See [Development](../reference/development.md) for benchmark settings.
+For dedicated high-throughput ingestion, consider the measured `128` / `5ms` / `2` workers profile. One worker with the same size and delay may improve CPU efficiency at the cost of peak throughput. Keep the balanced defaults until your own measurements justify an override; low-traffic latency and sustained retention were not exercised in the peak-throughput comparison. Monitor queue wait, fallback frequency, request latency and database pool saturation before increasing worker counts or replicas. The four-connection distributed example pool is a starting point, not the 12-connection-per-process budget used in the high-throughput benchmark. See [Development](../reference/development.md#example-results) for benchmark settings.
 
-The Compose example accepts overrides for all four ingestion variables through the environment or its `.env` file. Set `ECHO__INGESTION_BATCH_SIZE=0` to disable batching. When running the local Go process with `make run` or `make serve`, set the environment variables on that process (or pass flags through `RUN_ARGS`); the Compose service environment is not inherited by the host binary.
+For large outages, a scheduler batch size of `1024` reduced observed completion time further in local tests, but larger transactions may hold more signal locks for longer. Start with `256` and monitor scheduler lag, transaction duration and recovery latency. Set the same value on every scheduler replica. The number of active schedulers remains one.
+
+The Compose example accepts overrides for all five settings through the environment or its `.env` file. Set `ECHO__INGESTION_BATCH_SIZE=0` to disable batching. When running the local Go process with `make run` or `make serve`, the application defaults apply; set environment variables on that process (or pass flags through `RUN_ARGS`) to override them. The Compose service environment is not inherited by the host binary.
+
 
 ## PostgreSQL tuning
 
