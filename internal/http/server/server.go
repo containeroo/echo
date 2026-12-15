@@ -20,11 +20,14 @@ type Handlers struct {
 // New mounts only the public routes enabled by the selected roles.
 func New(config Config) Handlers {
 	handlers := Handlers{Management: newManagement(config)}
+
 	if !config.DisableServer {
 		handlers.Application = prefix.MountUnderPrefixWithOptions(newApplication(config), config.RoutePrefix, prefix.WithRedirectRewriting())
 	}
+
 	if !config.DisableIngestion {
 		handlers.Ingestion = prefix.MountUnderPrefixWithOptions(newIngestion(config), config.RoutePrefix, prefix.WithRedirectRewriting())
 	}
+
 	return handlers
 }

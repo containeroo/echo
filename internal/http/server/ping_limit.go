@@ -75,6 +75,7 @@ func (l *pingLimiter) wrap(next http.Handler) http.Handler {
 				return
 			}
 		}
+
 		if l.rate != 0 && !l.admitRate(time.Now()) {
 			w.Header().Set("Retry-After", "1")
 			http.Error(w, "Ping rate limit exceeded", http.StatusTooManyRequests)
