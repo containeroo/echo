@@ -19,7 +19,7 @@ const (
 type Config struct {
 	// Size is the maximum batch size; zero disables batching.
 	Size int
-	// Delay is the maximum collection delay after the first request is dequeued.
+	// Delay is the maximum collection window measured from the first request’s admission.
 	Delay time.Duration
 	// Workers bounds concurrent database batches.
 	Workers int

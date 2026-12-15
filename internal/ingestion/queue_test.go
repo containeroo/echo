@@ -222,14 +222,14 @@ func TestCollectionTimerReuse(t *testing.T) {
 	config := DefaultConfig()
 	config.Size = 2
 	config.Delay = 20 * time.Millisecond
-	q := &Queue{config: config, pending: make(chan request, 1)}
+	q := &Queue{config: config, window: config.Delay, pending: make(chan request, 1)}
 	timer := time.NewTimer(config.Delay)
 	timer.Stop()
 	defer timer.Stop()
 	batch := make([]request, 0, config.Size)
 
 	q.pending <- request{ping: Ping{Address: "second"}}
-	batch = q.collect(context.Background(), append(batch[:0], request{ping: Ping{Address: "first"}}), timer)
+	batch = q.collect(context.Background(), append(batch[:0], request{queuedAt: time.Now(), ping: Ping{Address: "first"}}), timer)
 	if len(batch) != 2 {
 		t.Fatalf("got %d requests, want 2", len(batch))
 	}
@@ -238,7 +238,7 @@ func TestCollectionTimerReuse(t *testing.T) {
 	// Let the former deadline elapse before collecting a partial batch.
 	time.Sleep(config.Delay)
 	started := time.Now()
-	batch = q.collect(context.Background(), append(batch[:0], request{ping: Ping{Address: "third"}}), timer)
+	batch = q.collect(context.Background(), append(batch[:0], request{queuedAt: time.Now(), ping: Ping{Address: "third"}}), timer)
 	if len(batch) != 1 || batch[0].ping.Address != "third" {
 		t.Fatalf("unexpected partial batch: %v", batch)
 	}

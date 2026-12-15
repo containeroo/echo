@@ -77,6 +77,10 @@ type Queue struct {
 	pending chan request
 	// replies reuses empty response channels after the caller consumes the only reply.
 	replies sync.Pool
+	// collection keeps workers from splitting one burst across several partial batches.
+	collection sync.Mutex
+	// window is the current collection budget, guarded by collection.
+	window time.Duration
 	// mu serializes admission against shutdown and channel closure.
 	mu sync.Mutex
 	// closed prevents admission after shutdown starts.
@@ -110,6 +114,7 @@ func NewStreaming(config Config, process StreamingProcessor, observer Observer) 
 	ctx, cancel := context.WithCancel(context.Background())
 	q := &Queue{
 		config:   config,
+		window:   config.Delay,
 		process:  process,
 		observer: observer,
 		pending:  make(chan request, config.QueueSize),
@@ -199,8 +204,11 @@ func (q *Queue) run(ctx context.Context) {
 	timer.Stop()
 	defer timer.Stop()
 
-	for first := range q.pending {
-		batch = q.collect(ctx, append(batch[:0], first), timer)
+	for {
+		batch = q.nextBatch(ctx, batch[:0], timer)
+		if len(batch) == 0 {
+			return
+		}
 		q.execute(ctx, batch, pings[:len(batch)])
 		// Do not retain request credentials or completion channels while idle.
 		clear(batch)
@@ -208,12 +216,47 @@ func (q *Queue) run(ctx context.Context) {
 	}
 }
 
-// collect flushes at the size limit, collection deadline or queue closure.
+// nextBatch lets one worker fill a batch while other workers persist previous batches.
+func (q *Queue) nextBatch(ctx context.Context, batch []request, timer *time.Timer) []request {
+	q.collection.Lock()
+	defer q.collection.Unlock()
+
+	first, ok := <-q.pending
+	if !ok {
+		return nil
+	}
+	batch = q.collect(ctx, append(batch, first), timer)
+	q.adjustWindow(len(batch))
+	return batch
+}
+
+// adjustWindow shortens sparse batches and restores the configured budget as traffic grows.
+func (q *Queue) adjustWindow(size int) {
+	switch {
+	case size == q.config.Size:
+		q.window = q.config.Delay
+	case size <= q.config.Size/8:
+		q.window = max(MinBatchDelay, q.config.Delay/8, q.window/2)
+	case size >= q.config.Size/2:
+		q.window = min(q.config.Delay, q.window*2)
+	}
+}
+
+// collect drains the current backlog before spending any remaining time on new arrivals.
 func (q *Queue) collect(ctx context.Context, batch []request, timer *time.Timer) []request {
-	if q.config.Size == 1 {
+	// The collection lock makes this worker the only reader of pending.
+	ready := min(len(q.pending), q.config.Size-len(batch))
+	for range ready {
+		batch = append(batch, <-q.pending)
+	}
+	if len(batch) == q.config.Size {
 		return batch
 	}
-	timer.Reset(q.config.Delay)
+	remaining := q.window - time.Since(batch[0].queuedAt)
+	if remaining <= 0 {
+		return batch
+	}
+	timer.Reset(remaining)
 	defer timer.Stop()
 	for len(batch) < q.config.Size {
 		select {
