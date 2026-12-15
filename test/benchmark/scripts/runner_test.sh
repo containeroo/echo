@@ -346,6 +346,7 @@ contains "$test_dir/trace" 'brin_summarize_new_values'
 contains "$test_dir/trace" 'history_age_days=31'
 contains "$test_dir/trace" 'history_age_days=0'
 contains "$test_dir/trace" 'docker build --file test/profile/Dockerfile --tag echo-benchmark:'
+contains "$test_dir/trace" "ECHO_PROFILE__LISTEN_ADDRESS=0.0.0.0:6060"
 contains "$test_dir/trace" "ECHO_PROFILE__MODE=cpu"
 contains "$test_dir/trace" "ECHO_PROFILE__TOKEN=mock-benchmark-credential"
 excludes "$test_dir/trace" 'docker build --tag echo-benchmark:'

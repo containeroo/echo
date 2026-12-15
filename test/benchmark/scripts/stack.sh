@@ -142,6 +142,7 @@ start_replicas() {
     if [ -n "$memory" ]; then set -- "$@" --memory "$memory"; fi
     if [ "$profile_mode" != off ] && [ "$replica" -eq 1 ]; then
       set -- "$@" --publish 127.0.0.1::6060 \
+        --env "ECHO_PROFILE__LISTEN_ADDRESS=0.0.0.0:6060" \
         --env "ECHO_PROFILE__MODE=$profile_mode" \
         --env "ECHO_PROFILE__TOKEN=$profile_token"
     fi

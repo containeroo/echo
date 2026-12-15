@@ -5,7 +5,7 @@ import (
 	"context"
 	"os"
 
-	"github.com/containeroo/echo/test/profile"
+	"github.com/containeroo/echo/test/profile/internal/app"
 )
 
 // Version is injected by the build.
@@ -13,7 +13,7 @@ var Version = "dev"
 
 // main runs Echo with profiling enabled when configured.
 func main() {
-	if err := profile.Run(context.Background(), os.Args[1:], Version, os.Stdout, os.Stderr); err != nil {
+	if err := app.Run(context.Background(), os.Args[1:], Version, os.Stdout, os.Stderr); err != nil {
 		os.Exit(1)
 	}
 }

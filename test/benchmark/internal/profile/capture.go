@@ -36,14 +36,14 @@ func Start(ctx context.Context, settings config.Profiling, output string) <-chan
 func capture(ctx context.Context, settings config.Profiling, output string) (*report.Profile, error) {
 	mode := protocol.Mode(settings.Mode)
 	delay := protocol.StartDelay
-	if mode == protocol.Heap {
+	if mode == protocol.ModeHeap {
 		delay += settings.Duration
 	}
 	if err := wait(ctx, delay); err != nil {
 		return nil, err
 	}
 	address := settings.URL + "/profile"
-	if mode != protocol.Heap {
+	if mode != protocol.ModeHeap {
 		address += "?seconds=" + strconv.FormatInt(int64(settings.Duration/time.Second), 10)
 	}
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)

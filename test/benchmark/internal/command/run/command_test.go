@@ -5,9 +5,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/containeroo/tinyflags"
-
 	benchconfig "github.com/containeroo/echo/test/benchmark/internal/config"
+	"github.com/containeroo/tinyflags"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestParse(t *testing.T) {
@@ -124,6 +125,7 @@ func TestReplicaFlags(t *testing.T) {
 			t.Fatalf("unexpected observer settings: %+v", config)
 		}
 	})
+
 	t.Run("rejects unmatched observer containers", func(t *testing.T) {
 		t.Parallel()
 		args := append(benchmarkArgs(), "--observer-containers=worker")
@@ -131,6 +133,7 @@ func TestReplicaFlags(t *testing.T) {
 			t.Fatal("expected unmatched observer error")
 		}
 	})
+
 	t.Run("preserves matched listener order", func(t *testing.T) {
 		t.Parallel()
 		args := []string{
@@ -152,6 +155,7 @@ func TestReplicaFlags(t *testing.T) {
 			t.Fatalf("incorrect replicas: %+v", config.Replicas)
 		}
 	})
+
 	t.Run("rejects mismatched endpoint counts", func(t *testing.T) {
 		t.Parallel()
 		args := []string{"--url=http://a,http://b", "--metrics-url=http://ma/metrics", "--ids=signals.txt"}
@@ -189,15 +193,15 @@ func TestPlannerDiagnosticFlags(t *testing.T) {
 }
 
 func TestProfilingFlags(t *testing.T) {
-	t.Setenv("ECHO_BENCHMARK_PROFILE_TOKEN", "0123456789abcdef0123456789abcdef")
-	args := append(benchmarkArgs(), "--duration=60s", "--output=profile.json", "--profile-mode=cpu", "--profile-url=http://127.0.0.1:12345", "--profile-duration=30s")
-	config, err := parseConfig(args, "dev")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if config.Profiling.Mode != "cpu" || config.Profiling.Duration != 30*time.Second || config.Profiling.Token == "" {
-		t.Fatalf("unexpected profiling flags")
-	}
+	t.Run("reads capture options and token", func(t *testing.T) {
+		t.Setenv("ECHO_BENCHMARK_PROFILE_TOKEN", "0123456789abcdef0123456789abcdef")
+		args := append(benchmarkArgs(), "--duration=60s", "--output=profile.json", "--profile-mode=cpu", "--profile-url=http://127.0.0.1:12345", "--profile-duration=30s")
+		config, err := parseConfig(args, "dev")
+		require.NoError(t, err)
+		assert.Equal(t, "cpu", string(config.Profiling.Mode))
+		assert.Equal(t, 30*time.Second, config.Profiling.Duration)
+		assert.NotEmpty(t, config.Profiling.Token)
+	})
 }
 
 func TestEventIndexFlags(t *testing.T) {

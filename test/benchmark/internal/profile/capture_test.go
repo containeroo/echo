@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
-	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -15,6 +14,8 @@ import (
 
 	"github.com/containeroo/echo/test/benchmark/internal/config"
 	"github.com/containeroo/echo/test/profile/protocol"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestSaveCapture(t *testing.T) {
@@ -23,44 +24,49 @@ func TestSaveCapture(t *testing.T) {
 		t.Parallel()
 		output := filepath.Join(t.TempDir(), "report.json")
 		data := compressedFixture(t)
-		first, size, err := save(context.Background(), output, protocol.CPU, bytes.NewReader(data))
-		if err != nil || size != int64(len(data)) {
-			t.Fatalf("save: %s %d %v", first, size, err)
-		}
-		second, _, err := save(context.Background(), output, protocol.CPU, bytes.NewReader(data))
-		if err != nil || first == second || !strings.HasSuffix(second, ".pprof") {
-			t.Fatalf("expected unique profile: %s %v", second, err)
-		}
+		first, size, err := save(context.Background(), output, protocol.ModeCPU, bytes.NewReader(data))
+		require.NoError(t, err)
+		assert.Equal(t, int64(len(data)), size)
+		second, _, err := save(context.Background(), output, protocol.ModeCPU, bytes.NewReader(data))
+		require.NoError(t, err)
+		assert.NotEqual(t, first, second)
+		assert.Equal(t, ".pprof", filepath.Ext(second))
 		info, err := os.Stat(filepath.Join(filepath.Dir(output), first))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if info.Mode().Perm() != 0600 {
-			t.Fatalf("unexpected permissions: %v", info.Mode())
-		}
+		require.NoError(t, err)
+		assert.Equal(t, os.FileMode(0600), info.Mode().Perm())
 	})
-	t.Run("invalid capture leaves no artifact", func(t *testing.T) {
-		t.Parallel()
+	rejectCapture := func(t *testing.T, body []byte) {
+		t.Helper()
 		dir := t.TempDir()
-		output := filepath.Join(dir, "report.json")
-		data := compressedFixture(t)
-		for _, body := range [][]byte{nil, []byte("profiling error"), data[:len(data)-4]} {
-			if _, _, err := save(context.Background(), output, protocol.CPU, bytes.NewReader(body)); err == nil {
-				t.Fatal("invalid capture accepted")
-			}
-		}
+		_, _, err := save(t.Context(), filepath.Join(dir, "report.json"), protocol.ModeCPU, bytes.NewReader(body))
+		require.Error(t, err)
 		files, err := os.ReadDir(dir)
-		if err != nil || len(files) != 0 {
-			t.Fatalf("unexpected artifacts: %v %v", files, err)
-		}
+		require.NoError(t, err)
+		assert.Empty(t, files)
+	}
+
+	t.Run("empty capture", func(t *testing.T) {
+		t.Parallel()
+		rejectCapture(t, nil)
 	})
+
+	t.Run("plain text error", func(t *testing.T) {
+		t.Parallel()
+		rejectCapture(t, []byte("profiling error"))
+	})
+
+	t.Run("truncated gzip", func(t *testing.T) {
+		t.Parallel()
+		data := compressedFixture(t)
+		rejectCapture(t, data[:len(data)-4])
+	})
+
 	t.Run("trace uses its own extension", func(t *testing.T) {
 		t.Parallel()
 		output := filepath.Join(t.TempDir(), "report.json")
-		name, _, err := save(context.Background(), output, protocol.Trace, strings.NewReader("go 1.23 trace\x00\x00\x00sample"))
-		if err != nil || !strings.HasSuffix(name, ".trace") {
-			t.Fatalf("unexpected trace: %s %v", name, err)
-		}
+		name, _, err := save(context.Background(), output, protocol.ModeTrace, strings.NewReader("go 1.23 trace\x00\x00\x00sample"))
+		require.NoError(t, err)
+		assert.Equal(t, ".trace", filepath.Ext(name))
 	})
 }
 
@@ -81,13 +87,14 @@ func TestCapture(t *testing.T) {
 		output := filepath.Join(t.TempDir(), "report.json")
 		settings := config.Profiling{Mode: "cpu", URL: server.URL, Token: token, Duration: time.Second}
 		result := <-Start(context.Background(), settings, output)
-		if result.Err != nil || result.Profile == nil {
-			t.Fatalf("capture: %+v", result)
-		}
-		if result.Profile.Mode != "cpu" || result.Profile.Replica != 1 || result.Profile.Bytes != int64(len(data)) || result.Profile.ReceivedAt.Before(result.Profile.RequestedAt) {
-			t.Fatalf("unexpected metadata: %+v", result.Profile)
-		}
+		require.NoError(t, result.Err)
+		require.NotNil(t, result.Profile)
+		assert.Equal(t, "cpu", result.Profile.Mode)
+		assert.Equal(t, 1, result.Profile.Replica)
+		assert.Equal(t, int64(len(data)), result.Profile.Bytes)
+		assert.False(t, result.Profile.ReceivedAt.Before(result.Profile.RequestedAt))
 	})
+
 	t.Run("does not follow redirects", func(t *testing.T) {
 		t.Parallel()
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -97,30 +104,26 @@ func TestCapture(t *testing.T) {
 		output := filepath.Join(t.TempDir(), "report.json")
 		settings := config.Profiling{Mode: "cpu", URL: server.URL, Token: strings.Repeat("a", 64), Duration: time.Second}
 		result := <-Start(context.Background(), settings, output)
-		if result.Err == nil || !strings.Contains(result.Err.Error(), "HTTP 302") {
-			t.Fatalf("expected redirect error: %+v", result)
-		}
+		require.ErrorContains(t, result.Err, "HTTP 302")
 	})
+
 	t.Run("cancellation before capture", func(t *testing.T) {
 		t.Parallel()
 		ctx, cancel := context.WithCancel(context.Background())
 		cancel()
 		result := <-Start(ctx, config.Profiling{Mode: "cpu", Duration: time.Second}, filepath.Join(t.TempDir(), "report.json"))
-		if !errors.Is(result.Err, context.Canceled) || result.Profile != nil {
-			t.Fatalf("expected canceled capture: %+v", result)
-		}
+		require.ErrorIs(t, result.Err, context.Canceled)
+		assert.Nil(t, result.Profile)
 	})
 }
 
+// compressedFixture builds a valid gzip payload for capture tests.
 func compressedFixture(t *testing.T) []byte {
 	t.Helper()
 	var buffer bytes.Buffer
 	writer := gzip.NewWriter(&buffer)
-	if _, err := writer.Write([]byte("sample profile")); err != nil {
-		t.Fatal(err)
-	}
-	if err := writer.Close(); err != nil {
-		t.Fatal(err)
-	}
+	_, err := writer.Write([]byte("sample profile"))
+	require.NoError(t, err)
+	require.NoError(t, writer.Close())
 	return buffer.Bytes()
 }

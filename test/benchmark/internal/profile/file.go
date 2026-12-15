@@ -51,7 +51,7 @@ func validateCapture(file *os.File, mode protocol.Mode, size int64) error {
 	if _, err := file.Seek(0, io.SeekStart); err != nil {
 		return err
 	}
-	if mode == protocol.Trace {
+	if mode == protocol.ModeTrace {
 		var header [16]byte
 		if _, err := io.ReadFull(file, header[:]); err != nil {
 			return err

@@ -8,6 +8,8 @@ import (
 	"time"
 
 	benchreport "github.com/containeroo/echo/test/benchmark/internal/report"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestReportComparison(t *testing.T) {
@@ -265,16 +267,14 @@ func TestPlannerDiagnosticComparison(t *testing.T) {
 }
 
 func TestProfilingWarning(t *testing.T) {
-	t.Parallel()
-	baseline, candidate := verifiedFixture(100), verifiedFixture(100)
-	candidate.Profile = &benchreport.Profile{Mode: "cpu", Duration: 20 * time.Second, Replica: 1, File: "result.cpu.pprof", Bytes: 200}
-	var output bytes.Buffer
-	if err := Compare(&output, baseline, candidate); err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(output.String(), "do not use profiled runs as throughput baselines") {
-		t.Fatal(output.String())
-	}
+	t.Run("warns about profiled baselines", func(t *testing.T) {
+		t.Parallel()
+		baseline, candidate := verifiedFixture(100), verifiedFixture(100)
+		candidate.Profile = &benchreport.Profile{Mode: "cpu", Duration: 20 * time.Second, Replica: 1, File: "result.cpu.pprof", Bytes: 200}
+		var output bytes.Buffer
+		require.NoError(t, Compare(&output, baseline, candidate))
+		assert.Contains(t, output.String(), "do not use profiled runs as throughput baselines")
+	})
 }
 
 func TestEventIndexComparison(t *testing.T) {

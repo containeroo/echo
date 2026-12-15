@@ -7,18 +7,37 @@ import "time"
 type Mode string
 
 const (
-	// CPU samples executing goroutines.
-	CPU Mode = "cpu"
-	// Allocs samples allocation deltas during the requested window.
-	Allocs Mode = "allocs"
-	// Heap snapshots sampled live memory without forcing garbage collection.
-	Heap Mode = "heap"
-	// Mutex samples contended mutex holders.
-	Mutex Mode = "mutex"
-	// Block samples synchronization blocking.
-	Block Mode = "block"
-	// Trace records runtime execution events.
-	Trace Mode = "trace"
+	// ModeCPU samples executing goroutines.
+	ModeCPU Mode = "cpu"
+	// ModeAllocs samples allocation deltas during the requested window.
+	ModeAllocs Mode = "allocs"
+	// ModeHeap snapshots sampled live memory without forcing garbage collection.
+	ModeHeap Mode = "heap"
+	// ModeMutex samples contended mutex holders.
+	ModeMutex Mode = "mutex"
+	// ModeBlock samples synchronization blocking.
+	ModeBlock Mode = "block"
+	// ModeTrace records runtime execution events.
+	ModeTrace Mode = "trace"
+)
+
+// DurationLimit returns the maximum sampling duration for the selected mode.
+func (m Mode) DurationLimit() time.Duration {
+	if m == ModeTrace {
+		return MaxTraceDuration
+	}
+
+	return MaxDuration
+}
+
+// ValidDuration checks the whole-second sampling bounds supported by pprof.
+func (m Mode) ValidDuration(duration time.Duration) bool {
+	return duration >= time.Second &&
+		duration <= m.DurationLimit() &&
+		duration%time.Second == 0
+}
+
+const (
 	// Port is the isolated fixture profiling listener port.
 	Port = 6060
 	// DefaultDuration is the default sampling window.
@@ -40,24 +59,16 @@ const (
 // Valid reports whether a supported profile was explicitly selected.
 func (m Mode) Valid() bool {
 	switch m {
-	case CPU, Allocs, Heap, Mutex, Block, Trace:
+	case ModeCPU, ModeAllocs, ModeHeap, ModeMutex, ModeBlock, ModeTrace:
 		return true
 	default:
 		return false
 	}
 }
 
-// ValidDuration checks the whole-second sampling bounds supported by pprof.
-func (m Mode) ValidDuration(duration time.Duration) bool {
-	if duration < time.Second || duration > MaxDuration || duration%time.Second != 0 {
-		return false
-	}
-	return m != Trace || duration <= MaxTraceDuration
-}
-
 // Extension distinguishes execution traces from compressed pprof data.
 func (m Mode) Extension() string {
-	if m == Trace {
+	if m == ModeTrace {
 		return ".trace"
 	}
 	return ".pprof"
