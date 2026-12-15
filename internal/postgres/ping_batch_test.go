@@ -179,7 +179,7 @@ WHERE signal_id = $1
 		require.Len(t, candidates, len(requests))
 		available := []bool{false, true, false, true}
 		for i, candidate := range candidates {
-			want, err := canRecordStandaloneSuccess(ctx, tx, candidate.state.id)
+			want, err := canRecordStandaloneSuccess(ctx, tx, candidate.state.id.String())
 			if err != nil {
 				return err
 			}

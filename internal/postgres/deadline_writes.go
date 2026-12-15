@@ -6,13 +6,14 @@ import (
 
 	"github.com/containeroo/echo/internal/signal"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 // ordinaryDeadlineSQL reads fresh schedule snapshots after acquiring the canonical signal locks.
 const ordinaryDeadlineSQL = `
 SELECT id, alerting, grace_period_ns, (` + signalExpected + `)
 FROM signals JOIN signal_state USING (id)
-WHERE id = ANY($1::text[]::uuid[])
+WHERE id = ANY($1::uuid[])
   AND pause_mode = ''
   AND NOT EXISTS (
       SELECT 1 FROM signal_runs r
@@ -32,7 +33,7 @@ WITH changed AS (
         missing_since = breach.occurred_at,
         last_failure_at = breach.occurred_at,
         failure_reason = $3
-    FROM unnest($1::text[]::uuid[], $2::timestamptz[]) AS breach(id, occurred_at)
+    FROM unnest($1::uuid[], $2::timestamptz[]) AS breach(id, occurred_at)
     WHERE s.id = breach.id
     RETURNING s.id, s.missing_since, s.last_ping, s.schedule_anchor, s.armed_at, s.cron_due
 ), events AS (
@@ -60,18 +61,18 @@ ORDER BY events.id, sr.receiver_id
 // ordinaryDeadlineBatch separates simple schedule checks from execution and pause handling.
 type ordinaryDeadlineBatch struct {
 	// handled contains signals that do not require the individual deadline path.
-	handled map[string]struct{}
+	handled map[pgtype.UUID]struct{}
 	// missingIDs identifies ordinary signals with an elapsed exact deadline.
-	missingIDs []string
+	missingIDs pgtype.FlatArray[pgtype.UUID]
 	// missingAt contains the corresponding end-of-grace timestamps.
 	missingAt []time.Time
 }
 
 // readOrdinaryDeadlines classifies locked signals using the same deadline arithmetic as individual reports.
-func readOrdinaryDeadlines(ctx context.Context, tx pgx.Tx, ids []string) (ordinaryDeadlineBatch, error) {
+func readOrdinaryDeadlines(ctx context.Context, tx pgx.Tx, ids pgtype.FlatArray[pgtype.UUID]) (ordinaryDeadlineBatch, error) {
 	batch := ordinaryDeadlineBatch{
-		handled:    make(map[string]struct{}, len(ids)),
-		missingIDs: make([]string, 0, len(ids)),
+		handled:    make(map[pgtype.UUID]struct{}, len(ids)),
+		missingIDs: make(pgtype.FlatArray[pgtype.UUID], 0, len(ids)),
 		missingAt:  make([]time.Time, 0, len(ids)),
 	}
 	rows, err := tx.Query(ctx, ordinaryDeadlineSQL, ids)
@@ -83,7 +84,7 @@ func readOrdinaryDeadlines(ctx context.Context, tx pgx.Tx, ids []string) (ordina
 	// Evaluate one fresh instant for the ordinary candidates, not the pre-lock selection cutoff.
 	now := time.Now().Truncate(time.Microsecond)
 	for rows.Next() {
-		var id string
+		var id pgtype.UUID
 		var alerting bool
 		var schedule signal.Schedule
 		var due *time.Time
@@ -100,7 +101,7 @@ func readOrdinaryDeadlines(ctx context.Context, tx pgx.Tx, ids []string) (ordina
 }
 
 // processOrdinaryDeadlines applies eligible schedule breaches without per-signal database round trips.
-func processOrdinaryDeadlines(ctx context.Context, tx pgx.Tx, ids []string) (map[string]struct{}, error) {
+func processOrdinaryDeadlines(ctx context.Context, tx pgx.Tx, ids pgtype.FlatArray[pgtype.UUID]) (map[pgtype.UUID]struct{}, error) {
 	batch, err := readOrdinaryDeadlines(ctx, tx, ids)
 	if err != nil {
 		return nil, err

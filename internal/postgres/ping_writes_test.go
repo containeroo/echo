@@ -6,6 +6,7 @@ import (
 
 	"github.com/containeroo/echo/internal/ingestion"
 	"github.com/containeroo/echo/internal/signal"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -14,13 +15,12 @@ func TestPingWrites(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 12, 10, 0, 0, 0, time.UTC)
 	writes := newPingWrites(3)
-	interval := reportState{id: "interval", schedule: signal.Schedule{ExpectedEvery: time.Hour}}
-	cron := reportState{id: "cron", schedule: signal.Schedule{Cron: "0 8 * * *", Timezone: "Europe/Zurich"}}
-	invalid := reportState{id: "invalid", schedule: signal.Schedule{Cron: "invalid", Timezone: "UTC"}}
-	require.NoError(t, writes.add(interval.id, interval.schedule, now, 3))
-	require.NoError(t, writes.add(cron.id, cron.schedule, now.Add(time.Second), 1))
-	require.Error(t, writes.add(invalid.id, invalid.schedule, now, 2))
-	assert.Equal(t, []string{"interval", "cron"}, writes.ids)
+	interval := pgtype.UUID{Bytes: [16]byte{1}, Valid: true}
+	cron := pgtype.UUID{Bytes: [16]byte{2}, Valid: true}
+	require.NoError(t, writes.add(interval, signal.Schedule{ExpectedEvery: time.Hour}, now, 3))
+	require.NoError(t, writes.add(cron, signal.Schedule{Cron: "0 8 * * *", Timezone: "Europe/Zurich"}, now.Add(time.Second), 1))
+	require.Error(t, writes.add(cron, signal.Schedule{Cron: "invalid", Timezone: "UTC"}, now, 2))
+	assert.Equal(t, pgtype.FlatArray[pgtype.UUID]{interval, cron}, writes.ids)
 	assert.Equal(t, []int32{3, 1}, writes.counts)
 	assert.Equal(t, 4, writes.events)
 	assert.Equal(t, []time.Time{now, now.Add(time.Second)}, writes.timestamps)

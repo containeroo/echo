@@ -5,12 +5,13 @@ import (
 
 	"github.com/containeroo/echo/internal/signal"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 // pingState is the minimal locked snapshot for ordinary ping ingestion.
 type pingState struct {
 	// id identifies the signal independently of its public alias.
-	id string
+	id pgtype.UUID
 	// alias is the optional public ping alias.
 	alias string
 	// digest authenticates secured signals.

@@ -8,12 +8,13 @@ import (
 
 	"github.com/containeroo/echo/internal/signal"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 // pingWrites holds aligned columns for ordinary ping groups with unique signal IDs.
 type pingWrites struct {
 	// ids contains the canonical locked signal IDs.
-	ids []string
+	ids pgtype.FlatArray[pgtype.UUID]
 	// timestamps contains the shared processing timestamp for each signal and its events.
 	timestamps []time.Time
 	// cronDue contains the next cron occurrence, or nil for interval schedules.
@@ -27,7 +28,7 @@ type pingWrites struct {
 // newPingWrites reserves space for all potential fast-path reports.
 func newPingWrites(capacity int) pingWrites {
 	return pingWrites{
-		ids:        make([]string, 0, capacity),
+		ids:        make(pgtype.FlatArray[pgtype.UUID], 0, capacity),
 		timestamps: make([]time.Time, 0, capacity),
 		cronDue:    make([]*time.Time, 0, capacity),
 		counts:     make([]int32, 0, capacity),
@@ -35,7 +36,7 @@ func newPingWrites(capacity int) pingWrites {
 }
 
 // add calculates the next deadline and appends one group of authenticated ordinary reports.
-func (w *pingWrites) add(id string, schedule signal.Schedule, now time.Time, count int) error {
+func (w *pingWrites) add(id pgtype.UUID, schedule signal.Schedule, now time.Time, count int) error {
 	nextDue, err := nextCronDue(schedule, now)
 	if err != nil {
 		return err
@@ -58,7 +59,7 @@ SET last_ping = ping.occurred_at,
     missing_since = NULL,
     last_failure_at = NULL,
     failure_reason = ''
-FROM unnest($1::text[]::uuid[], $2::timestamptz[], $3::timestamptz[])
+FROM unnest($1::uuid[], $2::timestamptz[], $3::timestamptz[])
     AS ping(signal_id, occurred_at, cron_due)
 WHERE s.id = ping.signal_id
 `
@@ -67,7 +68,7 @@ WHERE s.id = ping.signal_id
 const insertBatchPingSQL = `
 INSERT INTO signal_events (signal_id, kind, occurred_at)
 SELECT ping.signal_id, 'ping', ping.occurred_at
-FROM unnest($1::text[]::uuid[], $2::timestamptz[], $3::integer[])
+FROM unnest($1::uuid[], $2::timestamptz[], $3::integer[])
     AS ping(signal_id, occurred_at, reports)
 CROSS JOIN LATERAL generate_series(1, ping.reports)
 `

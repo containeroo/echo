@@ -134,7 +134,7 @@ func TestPingBatchGroupsPreserveLifecycle(t *testing.T) {
 
 func TestPingBatchGroupsRejectUnauthorized(t *testing.T) {
 	t.Parallel()
-	state := &pingState{id: "secured", alias: "alias", digest: security.Digest("valid")}
+	state := &pingState{alias: "alias", digest: security.Digest("valid")}
 	batch := pingBatch{
 		requests: []ingestion.Ping{{Address: "secured"}, {Address: "alias", Token: "invalid"}},
 		result:   ingestion.Result{Errors: make([]error, 2)},

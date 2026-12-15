@@ -3,11 +3,12 @@ package postgres
 import (
 	"context"
 	"errors"
-
 	"time"
+	"uuid"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/containeroo/echo/internal/ingestion"
 	"github.com/containeroo/echo/internal/security"
@@ -140,11 +141,7 @@ func (b *pingBatch) persist(ctx context.Context, tx pgx.Tx) error {
 
 // loadBatchStates locks all matching signal rows in canonical ID order across replicas.
 func loadBatchStates(ctx context.Context, tx pgx.Tx, requests []ingestion.Ping) (map[string]*pingState, error) {
-	addresses := make([]string, len(requests))
-	for i, ping := range requests {
-		addresses[i] = ping.Address
-	}
-	locked, err := lockBatchSignals(ctx, tx, addresses)
+	locked, err := lockBatchSignals(ctx, tx, requests)
 	if err != nil {
 		return nil, err
 	}
@@ -155,7 +152,7 @@ func loadBatchStates(ctx context.Context, tx pgx.Tx, requests []ingestion.Ping) 
 	// Only read the canonical IDs actually locked, using a fresh statement snapshot.
 	rows, err := tx.Query(ctx, `SELECT `+pingStateColumns+`
 FROM signals JOIN signal_state USING (id)
-WHERE id = ANY($1::text[]::uuid[])
+WHERE id = ANY($1::uuid[])
 `, locked)
 	if err != nil {
 		return nil, err
@@ -170,7 +167,7 @@ WHERE id = ANY($1::text[]::uuid[])
 		if err := scanPingState(rows, state); err != nil {
 			return nil, err
 		}
-		addBatchAddress(states, state.id, state)
+		addBatchAddress(states, state.id.String(), state)
 		if state.alias != "" {
 			addBatchAddress(states, state.alias, state)
 		}
@@ -179,28 +176,32 @@ WHERE id = ANY($1::text[]::uuid[])
 }
 
 // lockBatchSignals skips contended signals so they cannot stall unrelated batch requests.
-func lockBatchSignals(ctx context.Context, tx pgx.Tx, addresses []string) ([]string, error) {
-	ids := addresses[:0]
+func lockBatchSignals(ctx context.Context, tx pgx.Tx, requests []ingestion.Ping) (pgtype.FlatArray[pgtype.UUID], error) {
+	ids := make(pgtype.FlatArray[pgtype.UUID], 0, len(requests))
 	var aliases []string
-	for _, address := range addresses {
-		// Aliases are at most 32 bytes, so they cannot overlap a canonical UUID.
-		if signal.IsCanonicalID(address) {
-			ids = append(ids, address)
+	for _, ping := range requests {
+		// Only canonical lowercase IDs may bypass alias resolution.
+		if !signal.IsCanonicalID(ping.Address) {
+			aliases = append(aliases, ping.Address)
 			continue
 		}
-		aliases = append(aliases, address)
+		id, err := uuid.Parse(ping.Address)
+		if err != nil {
+			return nil, err
+		}
+		ids = append(ids, pgtype.UUID{Bytes: id, Valid: true})
 	}
 	rows, err := tx.Query(ctx, `
 SELECT id
 FROM signals
-WHERE id = ANY($1::text[]::uuid[]) OR ping_alias = ANY($2::text[])
+WHERE id = ANY($1::uuid[]) OR ping_alias = ANY($2::text[])
 ORDER BY id
 FOR UPDATE SKIP LOCKED
 `, ids, aliases)
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, pgx.RowTo[string])
+	return pgx.CollectRows(rows, pgx.RowTo[pgtype.UUID])
 }
 
 // addBatchAddress marks ambiguous addresses so they can use the original resolver.

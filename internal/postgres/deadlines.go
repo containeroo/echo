@@ -7,6 +7,7 @@ import (
 
 	"github.com/containeroo/echo/internal/signal"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 // dueSignalsSQL limits each indexed candidate result and locks distinct signals in ID order.
@@ -72,7 +73,7 @@ const executionAndPauseDeadlinesSQL = `
 const refreshScheduleChecksSQL = `
 UPDATE signal_state
 SET next_check_at = schedule_deadline
-WHERE id = ANY($1::text[]::uuid[])
+WHERE id = ANY($1::uuid[])
   AND next_check_at <= $2
   AND next_check_at IS DISTINCT FROM schedule_deadline
 `
@@ -106,7 +107,7 @@ func processDeadlineBatch(ctx context.Context, tx pgx.Tx, cutoff time.Time, batc
 	if err != nil {
 		return 0, err
 	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[pgtype.UUID])
 	if err != nil {
 		return 0, err
 	}
@@ -125,19 +126,19 @@ func processDeadlineBatch(ctx context.Context, tx pgx.Tx, cutoff time.Time, batc
 
 	// Only refresh checks consumed by this batch. New deadlines remain eligible
 	// for the next cycle if they elapsed while the transaction held its locks.
-	if _, err := tx.Exec(ctx, refreshScheduleChecksSQL, ids, cutoff); err != nil {
+	if _, err := tx.Exec(ctx, refreshScheduleChecksSQL, pgtype.FlatArray[pgtype.UUID](ids), cutoff); err != nil {
 		return 0, err
 	}
 	return len(ids), nil
 }
 
 // processComplexDeadlines retains execution and pause precedence for non-ordinary candidates.
-func processComplexDeadlines(ctx context.Context, tx pgx.Tx, ids []string, ordinary map[string]struct{}) error {
+func processComplexDeadlines(ctx context.Context, tx pgx.Tx, ids pgtype.FlatArray[pgtype.UUID], ordinary map[pgtype.UUID]struct{}) error {
 	for _, id := range ids {
 		if _, handled := ordinary[id]; handled {
 			continue
 		}
-		state, err := readReportState(ctx, tx, id)
+		state, err := readReportState(ctx, tx, id.String())
 		if err != nil {
 			return err
 		}

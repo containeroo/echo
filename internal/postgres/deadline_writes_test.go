@@ -100,7 +100,7 @@ func TestOrdinaryDeadlineRollback(t *testing.T) {
 	r := createReceiver(t, s, ctx, signal.Receiver{Name: "Ops", Kind: signal.ReceiverWebhook})
 	first := createSignal(t, s, ctx, signal.Record{Title: "First", ExpectedEvery: time.Hour, Receivers: []string{r.ID}})
 	second := createSignal(t, s, ctx, signal.Record{Title: "Second", ExpectedEvery: time.Hour})
-	_, err := s.db.Exec(ctx, `UPDATE signal_state SET last_ping = now() - interval '2 hours' WHERE id = ANY($1::text[]::uuid[])`, []string{first.ID, second.ID})
+	_, err := s.db.Exec(ctx, `UPDATE signal_state SET last_ping = now() - interval '2 hours' WHERE id IN ($1, $2)`, first.ID, second.ID)
 	require.NoError(t, err)
 
 	// Reject notification admission after the state and event writes have been attempted.
