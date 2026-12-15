@@ -172,17 +172,14 @@ WHERE signal_id = $1
 		batch := pingBatch{requests: requests, result: ingestion.Result{Errors: make([]error, len(requests))}}
 		candidates := batch.candidates(states)
 		require.Len(t, candidates, len(requests))
-		available, err := batchEligibility(ctx, tx, candidates)
-		if err != nil {
-			return err
-		}
-		assert.Equal(t, []bool{false, true, false, true}, available)
+		available := []bool{false, true, false, true}
 		for i, candidate := range candidates {
 			want, err := canRecordStandaloneSuccess(ctx, tx, candidate.state.id)
 			if err != nil {
 				return err
 			}
-			assert.Equal(t, want, available[i])
+			assert.Equal(t, available[i], candidate.state.standalone)
+			assert.Equal(t, want, candidate.state.standalone)
 		}
 		return nil
 	}))

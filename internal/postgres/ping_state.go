@@ -23,6 +23,8 @@ type pingState struct {
 	due *time.Time
 	// pauseMode identifies suspended monitoring.
 	pauseMode signal.PauseMode
+	// standalone indicates that no execution needs correlation after locking.
+	standalone bool
 	// candidate is the one-based index of this signal's authenticated group, or zero if absent.
 	candidate int
 }
@@ -31,13 +33,13 @@ type pingState struct {
 const pingStateColumns = `
 id, coalesce(ping_alias, ''), ping_token_hash, alerting,
 expected_every_ns, grace_period_ns, cron, timezone,
-(` + signalExpected + `), pause_mode`
+(` + signalExpected + `), pause_mode, ` + standaloneEligibility
 
 // scanPingState decodes a locked ordinary-ping snapshot into batch-owned storage.
 func scanPingState(row pgx.Row, state *pingState) error {
 	return row.Scan(
 		&state.id, &state.alias, &state.digest, &state.alerting,
 		(*int64)(&state.schedule.ExpectedEvery), (*int64)(&state.schedule.GracePeriod),
-		&state.schedule.Cron, &state.schedule.Timezone, &state.due, &state.pauseMode,
+		&state.schedule.Cron, &state.schedule.Timezone, &state.due, &state.pauseMode, &state.standalone,
 	)
 }

@@ -46,15 +46,21 @@ func canRecordStandaloneSuccess(ctx context.Context, tx pgx.Tx, id string) (bool
 
 // standaloneEligibilitySQL checks execution correlation while the signal row is locked.
 const standaloneEligibilitySQL = `
-SELECT NOT EXISTS (
+SELECT ` + standaloneEligibility + `
+FROM (VALUES ($1::uuid)) AS signals(id)
+`
+
+// standaloneEligibility excludes active executions and retained implicit expiries for signals.id.
+const standaloneEligibility = `
+NOT EXISTS (
     SELECT 1
     FROM signal_runs
-    WHERE signal_id = $1
+    WHERE signal_id = signals.id
       AND outcome = 'running'
 ) AND coalesce((
     SELECT outcome IN ('success', 'failed')
     FROM signal_runs
-    WHERE signal_id = $1
+    WHERE signal_id = signals.id
       AND run_id IS NULL
     ORDER BY id DESC
     LIMIT 1

@@ -3,7 +3,7 @@ package postgres
 import (
 	"context"
 	"errors"
-	"fmt"
+
 	"slices"
 	"time"
 
@@ -133,14 +133,7 @@ func (b *pingBatch) persist(ctx context.Context, tx pgx.Tx) error {
 		return err
 	}
 	candidates := b.candidates(states)
-	if len(candidates) == 0 {
-		return nil
-	}
-	available, err := batchEligibility(ctx, tx, candidates)
-	if err != nil {
-		return err
-	}
-	return b.writeSuccesses(ctx, tx, candidates, available)
+	return b.writeSuccesses(ctx, tx, candidates)
 }
 
 // loadBatchStates locks all matching signal rows in canonical ID order across replicas.
@@ -277,61 +270,13 @@ func hasAmbiguousBatchAddress(states map[string]*pingState, requests []ingestion
 	return false
 }
 
-// batchEligibilitySQL mirrors standaloneEligibilitySQL for a set of locked signals.
-const batchEligibilitySQL = `
-SELECT NOT EXISTS (
-    SELECT 1
-    FROM signal_runs
-    WHERE signal_id = candidate.id
-      AND outcome = 'running'
-) AND coalesce((
-    SELECT outcome IN ('success', 'failed')
-    FROM signal_runs
-    WHERE signal_id = candidate.id
-      AND run_id IS NULL
-    ORDER BY id DESC
-    LIMIT 1
-), true)
-FROM unnest($1::text[]::uuid[]) WITH ORDINALITY AS candidate(id, ordinal)
-ORDER BY candidate.ordinal
-`
-
-// batchEligibility reads execution correlation after all signal locks are acquired.
-func batchEligibility(ctx context.Context, tx pgx.Tx, candidates []pingCandidate) ([]bool, error) {
-	ids := make([]string, len(candidates))
-	for i, candidate := range candidates {
-		ids[i] = candidate.state.id
-	}
-	rows, err := tx.Query(ctx, batchEligibilitySQL, ids)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	available := make([]bool, 0, len(candidates))
-	for rows.Next() {
-		var eligible bool
-		if err := rows.Scan(&eligible); err != nil {
-			return nil, err
-		}
-		available = append(available, eligible)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	if len(available) != len(candidates) {
-		return nil, fmt.Errorf("batch eligibility returned %d results for %d candidates", len(available), len(candidates))
-	}
-	return available, nil
-}
-
 // writeSuccesses collects ordinary successes and defers lifecycle transitions to the synchronous path.
-func (b *pingBatch) writeSuccesses(ctx context.Context, tx pgx.Tx, candidates []pingCandidate, available []bool) error {
+func (b *pingBatch) writeSuccesses(ctx context.Context, tx pgx.Tx, candidates []pingCandidate) error {
 	writes := newPingWrites(len(candidates))
-	for i, candidate := range candidates {
+	for _, candidate := range candidates {
 		// All ordinary reports for this signal share a logical processing time.
 		now := time.Now().Truncate(time.Microsecond)
-		if !available[i] {
+		if !candidate.state.standalone {
 			b.deferCandidate(candidate, ingestion.FallbackExecution)
 			continue
 		}
