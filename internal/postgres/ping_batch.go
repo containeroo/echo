@@ -216,13 +216,19 @@ func beginAndLockSignals(ctx context.Context, conn *pgx.Conn, requests []ingesti
 	}
 	var batch pgx.Batch
 	batch.Queue("BEGIN")
-	batch.Queue(`
+	const lockSQL = `
 SELECT id
 FROM signals
 WHERE id = ANY($1::uuid[]) OR ping_alias = ANY($2::text[])
 ORDER BY id
-FOR UPDATE SKIP LOCKED
-`, ids, aliases)
+FOR UPDATE`
+	// A single hot signal can wait once for the entire group. Mixed batches
+	// must let independent signals proceed without waiting on a busy row.
+	query := lockSQL
+	if !samePingTarget(requests) {
+		query += " SKIP LOCKED"
+	}
+	batch.Queue(query, ids, aliases)
 
 	results := conn.SendBatch(ctx, &batch)
 	if _, err := results.Exec(); err != nil {
@@ -234,6 +240,19 @@ FOR UPDATE SKIP LOCKED
 	}
 	locked, err := pgx.CollectRows(rows, pgx.RowTo[pgtype.UUID])
 	return locked, errors.Join(err, results.Close())
+}
+
+// samePingTarget identifies repeated requests that can share a single lock wait.
+func samePingTarget(requests []ingestion.Ping) bool {
+	if len(requests) < 2 {
+		return false
+	}
+	for _, request := range requests[1:] {
+		if request.Address != requests[0].Address {
+			return false
+		}
+	}
+	return true
 }
 
 // addBatchAddress marks ambiguous addresses so they can use the original resolver.

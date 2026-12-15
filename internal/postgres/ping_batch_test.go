@@ -391,3 +391,12 @@ EXECUTE FUNCTION reject_ping_commit();
 	assert.Zero(t, result.Fallback)
 	assertBatchHistory(t, s, ctx, m.ID, 0)
 }
+
+func TestRepeatedPingTarget(t *testing.T) {
+	t.Parallel()
+	a := ingestion.Ping{Address: "first"}
+	b := ingestion.Ping{Address: "second"}
+	assert.False(t, samePingTarget([]ingestion.Ping{a}))
+	assert.False(t, samePingTarget([]ingestion.Ping{a, a, b}))
+	assert.True(t, samePingTarget([]ingestion.Ping{a, {Address: a.Address, Token: "different"}}))
+}
