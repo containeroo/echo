@@ -84,3 +84,14 @@ func TestValidateScheduleGuardClauses(t *testing.T) {
 		assert.Equal(t, "every", field.Field)
 	})
 }
+
+func BenchmarkCronReuse(b *testing.B) {
+	s := Schedule{Cron: "0 8 * * *", Timezone: "Europe/Zurich"}
+	now := time.Now()
+	b.ReportAllocs()
+	for b.Loop() {
+		if _, err := s.NextCron(now); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
