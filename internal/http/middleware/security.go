@@ -3,21 +3,24 @@ package middleware
 import (
 	"net/http"
 	"net/url"
-	"strings"
 
 	httpkitmiddleware "github.com/containeroo/httpkit/middleware"
 )
 
-// SecurityHeaders applies the browser policy or the stricter machine-report policy.
+// SecurityHeaders applies the application policy.
 func SecurityHeaders() httpkitmiddleware.Middleware {
-	browser := httpkitmiddleware.SecurityHeaders(http.Header{
+	return httpkitmiddleware.SecurityHeaders(http.Header{
 		"Content-Security-Policy": {"default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; img-src 'self' data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"},
 		"X-Content-Type-Options":  {"nosniff"},
 		"Referrer-Policy":         {"same-origin"},
 		"X-Frame-Options":         {"DENY"},
 		"Cache-Control":           {"no-store"},
 	})
-	machine := httpkitmiddleware.SecurityHeaders(http.Header{
+}
+
+// IngestionHeaders applies the machine policy to every response on the reporting listener.
+func IngestionHeaders() httpkitmiddleware.Middleware {
+	return httpkitmiddleware.SecurityHeaders(http.Header{
 		"Content-Security-Policy": {"default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"},
 		"X-Content-Type-Options":  {"nosniff"},
 		"Referrer-Policy":         {"no-referrer"},
@@ -25,19 +28,6 @@ func SecurityHeaders() httpkitmiddleware.Middleware {
 		"Cache-Control":           {"no-store"},
 	})
 
-	return func(next http.Handler) http.Handler {
-		browserHandler := browser(next)
-		machineHandler := machine(next)
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			// The deployment prefix has already been stripped. Use the stricter
-			// policy for the ping namespace, including redirects and errors.
-			if r.URL.Path == "/ping" || strings.HasPrefix(r.URL.Path, "/ping/") {
-				machineHandler.ServeHTTP(w, r)
-				return
-			}
-			browserHandler.ServeHTTP(w, r)
-		})
-	}
 }
 
 // RejectCrossSiteWrites requires a valid public origin for state-changing browser requests.

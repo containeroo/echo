@@ -77,7 +77,7 @@ func Run(ctx context.Context, args []string, assets fs.FS, version string, stdou
 	workers := infrastructure.StartWorkers(ctx, flags.Roles, logger)
 	defer workers.Close()
 
-	if err := bootstrap.RunHTTP(ctx, flags.Server, serverConfig, logger); err != nil {
+	if err := bootstrap.RunHTTP(ctx, flags, serverConfig, logger); err != nil {
 		setupLogger.Error("run server error",
 			"event", "server_run_failed",
 			"error", err,

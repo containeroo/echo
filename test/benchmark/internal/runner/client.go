@@ -14,7 +14,7 @@ func loadListeners(config benchconfig.Config) []string {
 	}
 	urls := make([]string, len(config.Replicas))
 	for i, replica := range config.Replicas {
-		urls[i] = "http://" + replica.Container + ":8080"
+		urls[i] = "http://" + replica.Container + ":8082"
 	}
 	return urls
 }

@@ -33,23 +33,20 @@ func (b browserRegistrar) Handle(pattern string, handler http.Handler) {
 func newApplication(config Config) http.Handler {
 	mux := http.NewServeMux()
 
-	if !config.DisableServer {
-		mux.Handle("GET /theme.css", http.HandlerFunc(config.Pages.ThemeStylesheet))
-		mux.Handle("GET /static/icons/{name}", http.HandlerFunc(config.Pages.CatalogIcon))
-		mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServer(http.FS(config.Static))))
-		registerBrowserRoutes(mux, config)
-		if config.Tokens != nil {
-			registerAPIRoutes(mux, config)
-			mux.Handle("GET /api/openapi.yaml", apiAuthentication(config)(endpoint.OpenAPI(config.Pages)))
-		}
+	mux.Handle("GET /theme.css", http.HandlerFunc(config.Pages.ThemeStylesheet))
+	mux.Handle("GET /static/icons/{name}", http.HandlerFunc(config.Pages.CatalogIcon))
+	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServer(http.FS(config.Static))))
+	registerBrowserRoutes(mux, config)
+	if config.Tokens != nil {
+		registerAPIRoutes(mux, config)
+		mux.Handle("GET /api/openapi.yaml", apiAuthentication(config)(endpoint.OpenAPI(config.Pages)))
 	}
-	if !config.DisableIngestion {
-		registerPingRoutes(mux, config)
-	}
+	return instrumentHTTP(mux, config, middleware.SecurityHeaders())
+}
 
-	middlewares := []httpkitmiddleware.Middleware{
-		middleware.SecurityHeaders(),
-	}
+// instrumentHTTP wraps each public mux independently with the shared HTTP policy.
+func instrumentHTTP(mux *http.ServeMux, config Config, headers httpkitmiddleware.Middleware) http.Handler {
+	middlewares := []httpkitmiddleware.Middleware{headers}
 
 	if config.AccessLog {
 		middlewares = append(middlewares, httpkitmiddleware.AccessLog(config.Logger,
@@ -103,14 +100,4 @@ func browserMiddleware(config Config) func(http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 		})
 	}
-}
-
-// registerPingRoutes exposes machine reports independently of browser and API authentication.
-func registerPingRoutes(mux *http.ServeMux, config Config) {
-	limit := newPingLimiter(config.PingRateLimit, config.PingConcurrency)
-	mux.Handle("/ping/{id}", limit.wrap(endpoint.Ping(config.Signals)))
-	mux.Handle("/ping/{id}/fail", limit.wrap(endpoint.Fail(config.Signals)))
-	mux.Handle("/ping/{id}/{action}", limit.wrap(endpoint.ExecutionPing(config.Signals)))
-	mux.HandleFunc("/ping/", http.NotFound)
-	mux.HandleFunc("/ping", http.NotFound)
 }

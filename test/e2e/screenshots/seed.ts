@@ -53,7 +53,7 @@ export async function seedScreenshots(
   await seedHistory(stack);
 
   const failure = await page.request.post(
-    `${stack.origin}/ping/nightly-snapshots/7`,
+    `${stack.ingestionOrigin}/ping/nightly-snapshots/7`,
     {
       headers: { "Content-Type": "text/plain" },
       data: "Snapshot aborted: insufficient space on destination filesystem.",
@@ -61,7 +61,7 @@ export async function seedScreenshots(
   );
   expect(failure.status()).toBe(200);
   const start = await page.request.post(
-    `${stack.origin}/ping/search-index/start?rid=${randomUUID()}`,
+    `${stack.ingestionOrigin}/ping/search-index/start?rid=${randomUUID()}`,
   );
   expect(start.status()).toBe(200);
 

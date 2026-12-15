@@ -147,7 +147,7 @@ start_replicas() {
         --env "ECHO_PROFILE__TOKEN=$profile_token"
     fi
     docker run --detach --name "$app" --network "$name" "$@" \
-      --publish 127.0.0.1::8080 --publish 127.0.0.1::8081 \
+      --publish 127.0.0.1::8082 --publish 127.0.0.1::8081 \
       --env ECHO__DATABASE_URL='postgres://postgres:test@postgres:5432/postgres?sslmode=disable' \
       --env ECHO__DATABASE_MAX_CONNS="$pool_per_replica" \
       --env ECHO__SETUP_TOKEN="$setup_token" \
@@ -162,13 +162,13 @@ start_replicas() {
       --env ECHO__SCHEDULER_BATCH_SIZE="$scheduler_batch_size" \
       --env ECHO__ROLES="$role" \
       "$image" >/dev/null
-    app_address=$(docker port "$app" 8080/tcp)
+    ingestion_address=$(docker port "$app" 8082/tcp)
     management_address=$(docker port "$app" 8081/tcp)
     if [ "$profile_mode" != off ] && [ "$replica" -eq 1 ]; then
       profile_address=$(docker port "$app" 6060/tcp)
       profile_url="http://$profile_address"
     fi
-    base="http://$app_address"
+    base="http://$ingestion_address"
     management="http://$management_address"
 
     attempts=0

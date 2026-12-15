@@ -53,7 +53,7 @@ test("signal overview and activity", async ({
   ).toHaveAttribute("href", /\/view\?tab=overview$/);
 
   const copy = page.getByRole("button", { name: "Copy ping URL", exact: true });
-  const preferred = `${stack.origin}/ping/database-backup`;
+  const preferred = `${stack.ingestionOrigin}/ping/database-backup`;
   await expect(copy).toContainText(preferred);
   await copy.focus();
   await copy.press("Enter");
@@ -127,7 +127,7 @@ test("load more activity and reset pagination on filter changes", async ({
 }) => {
   for (let index = 0; index < 40; index++) {
     const response = await page.request.post(
-      `${stack.origin}/ping/database-backup`,
+      `${stack.ingestionOrigin}/ping/database-backup`,
     );
     expect(response.status()).toBe(200);
   }

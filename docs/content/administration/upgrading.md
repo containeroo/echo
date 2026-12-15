@@ -1,5 +1,7 @@
 # Upgrading
 
+The application listener no longer accepts reports. Route the `/ping` subtree under any configured route prefix to the ingestion listener (default port 8082), or update clients to use the new address. Generated ping links inherit `ECHO__PUBLIC_URL`. Set `ECHO__INGESTION_PUBLIC_URL` on server replicas when reports use a different host or port.
+
 Echo is under active development. This version requires a fresh PostgreSQL database; databases initialized with earlier development schemas cannot be upgraded automatically.
 
 Stop all Echo processes and initialize a new empty database before starting this version. Echo creates its schema at startup. All replicas sharing a database must run the same version and use the same receiver encryption key.

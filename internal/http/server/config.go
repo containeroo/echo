@@ -25,7 +25,7 @@ type Metrics interface {
 
 // Config composes application, authentication and HTTP infrastructure dependencies.
 type Config struct {
-	// RoutePrefix is applied only to application routes.
+	// RoutePrefix is applied to application and ingestion routes.
 	RoutePrefix string
 	// PublicURL is the browser-visible address used for same-origin validation.
 	PublicURL string

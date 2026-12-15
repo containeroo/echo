@@ -303,9 +303,11 @@ func TestNewPagesConfig(t *testing.T) {
 	t.Run("prefix is applied once", func(t *testing.T) {
 		t.Parallel()
 		cfg := testPagesConfig(t, "/echo", slog.Default(), "https://echo.example.org/echo/")
+		cfg.IngestionPublicURL = "https://reports.example.org"
 		pages, err := NewPages(cfg)
 		require.NoError(t, err)
 		require.Equal(t, "https://echo.example.org/echo", pages.publicURL)
+		require.Equal(t, "https://reports.example.org/echo", pages.pingBase)
 	})
 }
 

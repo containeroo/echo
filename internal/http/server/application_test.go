@@ -40,7 +40,7 @@ func TestAccessLog(t *testing.T) {
 		r.Header.Set("Authorization", "Bearer header-secret")
 		r.Header.Set("Cookie", "session=cookie-secret")
 		w := httptest.NewRecorder()
-		handlers.Application.ServeHTTP(w, r)
+		handlers.Ingestion.ServeHTTP(w, r)
 
 		require.Equal(t, http.StatusUnauthorized, w.Code)
 
@@ -65,7 +65,7 @@ func TestAccessLog(t *testing.T) {
 		output.Reset()
 
 		w := httptest.NewRecorder()
-		handlers.Application.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/hb/ping/watchdog", nil))
+		handlers.Ingestion.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/hb/ping/watchdog", nil))
 
 		require.Equal(t, http.StatusOK, w.Code)
 		assert.NotContains(t, output.String(), "request_complete")
@@ -225,7 +225,7 @@ func TestApplicationMetrics(t *testing.T) {
 			},
 		})
 		w := httptest.NewRecorder()
-		handlers.Application.ServeHTTP(
+		handlers.Ingestion.ServeHTTP(
 			w,
 			httptest.NewRequest(http.MethodPost, "/hb/ping/private-signal", nil),
 		)
@@ -315,7 +315,7 @@ func TestFailureMessageRoutes(t *testing.T) {
 
 		handlers, repo := routeFixture(t)
 		w := httptest.NewRecorder()
-		handlers.Application.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/hb/ping/backup/fail", strings.NewReader("Disk full")))
+		handlers.Ingestion.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/hb/ping/backup/fail", strings.NewReader("Disk full")))
 		require.Equal(t, http.StatusOK, w.Code)
 		assert.Equal(t, "backup", repo.received)
 		assert.Equal(t, protocol.RunFailure, repo.run.Action)
@@ -327,7 +327,7 @@ func TestFailureMessageRoutes(t *testing.T) {
 
 		handlers, repo := routeFixture(t)
 		w := httptest.NewRecorder()
-		handlers.Application.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/hb/ping/backup/fail", nil))
+		handlers.Ingestion.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/hb/ping/backup/fail", nil))
 		require.Equal(t, http.StatusOK, w.Code)
 		assert.Equal(t, "backup", repo.received)
 		assert.Equal(t, protocol.RunFailure, repo.run.Action)
@@ -339,10 +339,10 @@ func TestFailureMessageRoutes(t *testing.T) {
 
 		handlers, repo := routeFixture(t)
 		w := httptest.NewRecorder()
-		handlers.Application.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/hb/ping/backup/7", strings.NewReader(strings.Repeat("x", protocol.MaxMessageBytes+1))))
+		handlers.Ingestion.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/hb/ping/backup/7", strings.NewReader(strings.Repeat("x", protocol.MaxMessageBytes+1))))
 		assert.Equal(t, http.StatusRequestEntityTooLarge, w.Code)
 		w = httptest.NewRecorder()
-		handlers.Application.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/hb/ping/backup/fail", strings.NewReader("\x00")))
+		handlers.Ingestion.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/hb/ping/backup/fail", strings.NewReader("\x00")))
 		assert.Equal(t, http.StatusBadRequest, w.Code)
 		assert.Empty(t, repo.received)
 		assert.Empty(t, repo.failed)
@@ -361,19 +361,19 @@ func TestExecutionRoutes(t *testing.T) {
 		const token = "0123456789abcdef0123456789abcdef"
 		r.Header.Set("Authorization", "Bearer "+token)
 		w := httptest.NewRecorder()
-		handlers.Application.ServeHTTP(w, r)
+		handlers.Ingestion.ServeHTTP(w, r)
 		require.Equal(t, http.StatusOK, w.Code)
 		assert.Equal(t, "backup", repo.received)
 		assert.Equal(t, token, repo.token)
 		assert.Equal(t, protocol.RunReport{Action: protocol.RunStart, ID: rid}, repo.run)
 		w = httptest.NewRecorder()
-		handlers.Application.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/hb/ping/backup/9?rid="+rid, nil))
+		handlers.Ingestion.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/hb/ping/backup/9?rid="+rid, nil))
 		require.Equal(t, http.StatusOK, w.Code)
 		assert.Equal(t, protocol.RunFailure, repo.run.Action)
 		require.NotNil(t, repo.run.ExitCode)
 		assert.Equal(t, 9, *repo.run.ExitCode)
 		w = httptest.NewRecorder()
-		handlers.Application.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/hb/ping/backup?rid="+rid, nil))
+		handlers.Ingestion.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/hb/ping/backup?rid="+rid, nil))
 		require.Equal(t, http.StatusOK, w.Code)
 		assert.Equal(t, protocol.RunSuccess, repo.run.Action)
 	})
@@ -383,10 +383,10 @@ func TestExecutionRoutes(t *testing.T) {
 
 		handlers, repo := routeFixture(t)
 		w := httptest.NewRecorder()
-		handlers.Application.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/hb/ping/backup/start?rid=invalid", nil))
+		handlers.Ingestion.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/hb/ping/backup/start?rid=invalid", nil))
 		assert.Equal(t, http.StatusBadRequest, w.Code)
 		w = httptest.NewRecorder()
-		handlers.Application.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/hb/ping/backup/256", nil))
+		handlers.Ingestion.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/hb/ping/backup/256", nil))
 		assert.Equal(t, http.StatusBadRequest, w.Code)
 		assert.Empty(t, repo.received)
 	})
@@ -396,7 +396,7 @@ func TestExecutionRoutes(t *testing.T) {
 
 		handlers, repo := routeFixture(t)
 		w := httptest.NewRecorder()
-		handlers.Application.ServeHTTP(w, httptest.NewRequest(http.MethodHead, "/hb/ping/backup/start", nil))
+		handlers.Ingestion.ServeHTTP(w, httptest.NewRequest(http.MethodHead, "/hb/ping/backup/start", nil))
 		assert.Equal(t, http.StatusMethodNotAllowed, w.Code)
 		assert.Empty(t, repo.received)
 	})
@@ -413,7 +413,7 @@ func TestExecutionUpdateRoutes(t *testing.T) {
 		const token = "0123456789abcdef0123456789abcdef"
 		r.Header.Set("Authorization", "Bearer "+token)
 		w := httptest.NewRecorder()
-		handlers.Application.ServeHTTP(w, r)
+		handlers.Ingestion.ServeHTTP(w, r)
 		require.Equal(t, http.StatusOK, w.Code)
 		assert.Equal(t, "backup", repo.received)
 		assert.Equal(t, token, repo.token)
@@ -424,7 +424,7 @@ func TestExecutionUpdateRoutes(t *testing.T) {
 		t.Parallel()
 		handlers, repo := routeFixture(t)
 		w := httptest.NewRecorder()
-		handlers.Application.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/hb/ping/backup/heartbeat", nil))
+		handlers.Ingestion.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/hb/ping/backup/heartbeat", nil))
 		assert.Equal(t, http.StatusBadRequest, w.Code)
 		assert.Empty(t, repo.received)
 	})

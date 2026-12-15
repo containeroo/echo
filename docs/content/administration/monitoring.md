@@ -8,7 +8,7 @@
 | `/readyz`  | Readiness                   |
 | `/metrics` | Optional Prometheus metrics |
 
-Enable Prometheus instrumentation with `--metrics` or `ECHO__METRICS=true`. By default metrics are disabled and `/metrics` returns HTTP 404. Health and readiness remain available. Local development and the Kubernetes example enable metrics; the Compose example accepts `ECHO__METRICS=true` in its environment (the management port remains internal). Scrape the management listener, never the application listener. The route prefix applies only to application routes.
+Enable Prometheus instrumentation with `--metrics` or `ECHO__METRICS=true`. By default metrics are disabled and `/metrics` returns HTTP 404. Health and readiness remain available. Local development and the Kubernetes example enable metrics; the Compose example accepts `ECHO__METRICS=true` in its environment (the management port remains internal). Scrape the management listener, never the application listener. The route prefix applies to application and ingestion routes.
 
 Echo owns a private Prometheus registry, including Go runtime and process collectors, plus these application metrics:
 

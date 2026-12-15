@@ -45,8 +45,10 @@ type Pages struct {
 	icons *icon.Catalog
 	// secrets supplies safe credential metadata for receiver editors.
 	secrets secret.MetadataReader
-	// publicURL is the browser-visible base URL used to display copyable ping addresses.
+	// publicURL is the browser-visible base URL used for REST API examples.
 	publicURL string
+	// pingBase is the public reporting address including the route prefix.
+	pingBase string
 	// groups provides navigation and live authorization metadata.
 	groups navigationReader
 	// presets holds the editable notification template catalog.
@@ -75,6 +77,8 @@ type PagesConfig struct {
 	Prefix string
 	// PublicURL is the browser-visible base URL.
 	PublicURL string
+	// IngestionPublicURL is the external reporting address.
+	IngestionPublicURL string
 	// Mode selects the authentication mechanism.
 	Mode appkitauth.Mode
 	// Logger records rendering failures.
@@ -125,6 +129,7 @@ func NewPages(cfg PagesConfig) (*Pages, error) {
 		store:     cfg.Store,
 		groups:    cfg.Groups,
 		secrets:   cfg.Secrets,
+		pingBase:  pagePublicURL(cfg.IngestionPublicURL, cfg.Prefix),
 		publicURL: pagePublicURL(cfg.PublicURL, cfg.Prefix),
 		templates: templates,
 		prefix:    cfg.Prefix,
@@ -165,13 +170,10 @@ func (p *Pages) render(r *http.Request, w http.ResponseWriter, status int, view 
 	data.Theme = p.accountTheme(r.Context(), data.User)
 	data.Version = p.version
 	data.Prefix = p.prefix
-	data.PingBase = p.publicURL
+	data.PingBase = p.pingBase
+	data.APIBase = p.publicURL
 
 	w.Header().Set("Cache-Control", "private, no-store")
-
-	if data.PingBase == "" {
-		data.PingBase = p.prefix
-	}
 
 	data.Mode = p.mode
 

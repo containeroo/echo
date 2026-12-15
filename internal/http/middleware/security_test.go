@@ -97,7 +97,7 @@ func TestSecurityHeaders(t *testing.T) {
 func TestMachineSecurityHeaders(t *testing.T) {
 	t.Parallel()
 
-	handler := SecurityHeaders()(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	handler := IngestionHeaders()(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNotFound)
 	}))
 
@@ -114,12 +114,12 @@ func TestMachineSecurityHeaders(t *testing.T) {
 		assert.Equal(t, "DENY", w.Header().Get("X-Frame-Options"))
 	})
 
-	t.Run("similar browser paths keep the browser policy", func(t *testing.T) {
+	t.Run("unknown ingestion paths keep the machine policy", func(t *testing.T) {
 		t.Parallel()
 
 		w := httptest.NewRecorder()
 		handler.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/ping-settings", nil))
-		assert.Contains(t, w.Header().Get("Content-Security-Policy"), "script-src 'self'")
-		assert.Equal(t, "same-origin", w.Header().Get("Referrer-Policy"))
+		assert.NotContains(t, w.Header().Get("Content-Security-Policy"), "script-src 'self'")
+		assert.Equal(t, "no-referrer", w.Header().Get("Referrer-Policy"))
 	})
 }

@@ -52,7 +52,7 @@ case "$1" in
       *) exit 1 ;;
     esac
     case "$3" in
-      8080/tcp) printf '127.0.0.1:%s80\n' "$port" ;;
+      8082/tcp) printf '127.0.0.1:%s82\n' "$port" ;;
       8081/tcp) printf '127.0.0.1:%s81\n' "$port" ;;
       6060/tcp) printf '127.0.0.1:%s60\n' "$port" ;;
       *) exit 1 ;;

@@ -17,10 +17,12 @@ export ECHO__RECEIVER_ENCRYPTION_KEY="$(openssl rand -base64 24)"
 
 docker run -d --name echo --restart unless-stopped \
   -p 127.0.0.1:8080:8080 \
+  -p 127.0.0.1:8082:8082 \
   -e ECHO__DATABASE_URL \
   -e ECHO__SETUP_TOKEN \
   -e ECHO__RECEIVER_ENCRYPTION_KEY \
   -e ECHO__PUBLIC_URL=http://localhost:8080 \
+  -e ECHO__INGESTION_PUBLIC_URL=http://localhost:8082 \
   ghcr.io/containeroo/echo:latest
 ```
 
@@ -39,7 +41,7 @@ If you do not already have PostgreSQL, use the [Docker Compose example](administ
 With this schedule, Echo expects a successful report every 24 hours and allows another 30 minutes before marking the signal Missing. New signals wait for their first ping unless you choose **Save and start now**. Use **Test** on the saved receiver to check delivery without affecting monitoring history.
 
 ```sh
-PING_URL='http://localhost:8080/ping/<generated-uuid>'
+PING_URL='http://localhost:8082/ping/<generated-uuid>'
 curl --fail -X POST "$PING_URL"
 ```
 

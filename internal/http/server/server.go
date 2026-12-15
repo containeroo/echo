@@ -1,22 +1,30 @@
-// Package server provides Echo's passive application and management HTTP adapters.
+// Package server assembles Echo's independent HTTP handlers.
 package server
 
 import (
 	"net/http"
 
-	appkithttpserver "github.com/containeroo/appkit/httpserver"
+	"github.com/containeroo/httpkit/prefix"
 )
 
-// New composes the route trees without owning application infrastructure.
-func New(config Config) appkithttpserver.Handlers {
-	var application http.Handler
-	if !config.DisableServer || !config.DisableIngestion {
-		application = newApplication(config)
-	}
+// Handlers contains one isolated route tree per listener.
+type Handlers struct {
+	// Application serves the browser and management API.
+	Application http.Handler
+	// Ingestion accepts machine reports.
+	Ingestion http.Handler
+	// Management exposes unprefixed operational endpoints.
+	Management http.Handler
+}
 
-	return appkithttpserver.New(appkithttpserver.Config{
-		Application: application,
-		Management:  newManagement(config),
-		RoutePrefix: config.RoutePrefix,
-	})
+// New mounts only the public routes enabled by the selected roles.
+func New(config Config) Handlers {
+	handlers := Handlers{Management: newManagement(config)}
+	if !config.DisableServer {
+		handlers.Application = prefix.MountUnderPrefixWithOptions(newApplication(config), config.RoutePrefix, prefix.WithRedirectRewriting())
+	}
+	if !config.DisableIngestion {
+		handlers.Ingestion = prefix.MountUnderPrefixWithOptions(newIngestion(config), config.RoutePrefix, prefix.WithRedirectRewriting())
+	}
+	return handlers
 }

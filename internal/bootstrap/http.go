@@ -2,12 +2,14 @@ package bootstrap
 
 import (
 	"context"
+	"errors"
 	"io/fs"
 	"log/slog"
+	"net/http"
 	"slices"
 
-	appkitconfig "github.com/containeroo/appkit/config"
-	appkithttpserver "github.com/containeroo/appkit/httpserver"
+	"github.com/containeroo/httpkit/grace"
+	kitserver "github.com/containeroo/httpkit/server"
 
 	"github.com/containeroo/echo/internal/cli"
 	"github.com/containeroo/echo/internal/http/server"
@@ -58,19 +60,35 @@ func newHTTPConfig(cfg cli.Flags, infrastructure *Infrastructure, logger *slog.L
 	}
 }
 
-// RunHTTP serves the selected application and management handlers through AppKit.
-func RunHTTP(ctx context.Context, cfg appkitconfig.Server, config server.Config, logger *slog.Logger) error {
+// RunHTTP starts the selected listeners and shuts them down together on failure.
+func RunHTTP(ctx context.Context, cfg cli.Flags, config server.Config, logger *slog.Logger) error {
 	handlers := server.New(config)
-	if handlers.Application == nil {
-		cfg.ListenAddress = ""
+	var listeners []kitserver.Listener
+	add := func(name, address string, handler http.Handler) {
+		listeners = append(listeners, kitserver.Listener{
+			Address: address,
+			Handler: handler,
+			Logger:  logger.With("server", name),
+			Options: []grace.Option{grace.WithMaxHeaderValueCount(100)},
+		})
 	}
-
-	return appkithttpserver.Run(
-		ctx,
-		cfg.ListenAddress,
-		cfg.ManagementListenAddress,
-		handlers,
-		logger.With("server", "application"),
-		logger.With("server", "management"),
-	)
+	if handlers.Application != nil {
+		if cfg.Server.ListenAddress == "" {
+			return errors.New("application listen address is required")
+		}
+		add("application", cfg.Server.ListenAddress, handlers.Application)
+	}
+	if handlers.Ingestion != nil {
+		if cfg.IngestionListenAddress == nil {
+			return errors.New("ingestion listen address is required")
+		}
+		add("ingestion", cfg.IngestionListenAddress.String(), handlers.Ingestion)
+	}
+	if cfg.Server.ManagementListenAddress != "" {
+		add("management", cfg.Server.ManagementListenAddress, handlers.Management)
+	}
+	if len(listeners) == 0 {
+		return errors.New("at least one HTTP listener is required")
+	}
+	return kitserver.Run(ctx, listeners...)
 }

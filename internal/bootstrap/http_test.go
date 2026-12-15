@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	appkitconfig "github.com/containeroo/appkit/config"
+	"github.com/containeroo/echo/internal/cli"
 	"github.com/containeroo/echo/internal/http/server"
 	"github.com/containeroo/echo/internal/signal"
 	"github.com/stretchr/testify/assert"
@@ -64,14 +65,15 @@ func TestHTTPRoleHandlers(t *testing.T) {
 		assert.Equal(t, http.StatusNotFound, w.Code)
 	})
 
-	t.Run("ingestion has independent application and management handlers", func(t *testing.T) {
+	t.Run("ingestion has independent reporting and management handlers", func(t *testing.T) {
 		t.Parallel()
 		handlers := server.New(server.Config{
 			DisableServer: true,
 			Logger:        logger,
 			Signals:       &signal.Service{},
 		})
-		assert.NotNil(t, handlers.Application)
+		assert.Nil(t, handlers.Application)
+		assert.NotNil(t, handlers.Ingestion)
 		assert.NotNil(t, handlers.Management)
 	})
 }
@@ -81,9 +83,9 @@ func TestRunHTTP(t *testing.T) {
 
 	t.Run("worker without management listener does not bind application address", func(t *testing.T) {
 		t.Parallel()
-		err := RunHTTP(t.Context(), appkitconfig.Server{
+		err := RunHTTP(t.Context(), cli.Flags{Server: appkitconfig.Server{
 			ListenAddress: "127.0.0.1:0",
-		}, server.Config{
+		}}, server.Config{
 			DisableServer:    true,
 			DisableIngestion: true,
 			Logger:           slog.Default(),
@@ -91,15 +93,15 @@ func TestRunHTTP(t *testing.T) {
 		require.ErrorContains(t, err, "at least one HTTP listener")
 	})
 
-	t.Run("ingestion requires application address", func(t *testing.T) {
+	t.Run("ingestion requires its own address", func(t *testing.T) {
 		t.Parallel()
-		err := RunHTTP(t.Context(), appkitconfig.Server{
+		err := RunHTTP(t.Context(), cli.Flags{Server: appkitconfig.Server{
 			ManagementListenAddress: "127.0.0.1:0",
-		}, server.Config{
+		}}, server.Config{
 			DisableServer: true,
 			Logger:        slog.Default(),
 			Signals:       &signal.Service{},
 		}, slog.Default())
-		require.ErrorContains(t, err, "application listen address")
+		require.ErrorContains(t, err, "ingestion listen address")
 	})
 }

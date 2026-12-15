@@ -287,7 +287,7 @@
     <summary>Using your API token</summary>
     <div class="advanced-content">
       <p class="muted">Set ECHO_API_TOKEN in your environment, then send it as a bearer credential. Your token permissions and scope apply to every request.</p>
-      <pre><code>curl --fail-with-body '{{.PingBase}}/api/v1/groups' \
+      <pre><code>curl --fail-with-body '{{.APIBase}}/api/v1/groups' \
   -H "Authorization: Bearer $ECHO_API_TOKEN"</code></pre>
       <a
         class="row-link"

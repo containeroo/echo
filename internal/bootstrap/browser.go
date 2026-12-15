@@ -33,18 +33,19 @@ func newBrowserHTTPConfig(
 	}
 
 	pages, err := endpoint.NewPages(endpoint.PagesConfig{
-		Assets:    assets,
-		Prefix:    cfg.Server.RoutePrefix,
-		PublicURL: cfg.Server.PublicURL,
-		Mode:      identity.Mode(),
-		Logger:    logger.With("component", "pages"),
-		Store:     infrastructure.store,
-		Groups:    infrastructure.store,
-		Secrets:   infrastructure.store,
-		Themes:    palettes,
-		Presets:   infrastructure.presets,
-		Icons:     infrastructure.icons,
-		Version:   version,
+		Assets:             assets,
+		Prefix:             cfg.Server.RoutePrefix,
+		PublicURL:          cfg.Server.PublicURL,
+		IngestionPublicURL: cfg.IngestionPublicURL,
+		Mode:               identity.Mode(),
+		Logger:             logger.With("component", "pages"),
+		Store:              infrastructure.store,
+		Groups:             infrastructure.store,
+		Secrets:            infrastructure.store,
+		Themes:             palettes,
+		Presets:            infrastructure.presets,
+		Icons:              infrastructure.icons,
+		Version:            version,
 	})
 	if err != nil {
 		return server.Config{}, fmt.Errorf("parse UI templates: %w", err)

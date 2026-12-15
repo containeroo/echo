@@ -108,9 +108,11 @@ func NewStreaming(config Config, process StreamingProcessor, observer Observer) 
 	if err := config.Validate(); err != nil {
 		return nil, err
 	}
+
 	if config.Size == 0 || process == nil {
 		return nil, errors.New("enabled ingestion configuration and processor are required")
 	}
+
 	ctx, cancel := context.WithCancel(context.Background())
 	q := &Queue{
 		config:   config,
@@ -122,14 +124,17 @@ func NewStreaming(config Config, process StreamingProcessor, observer Observer) 
 		cancel:   cancel,
 		done:     make(chan struct{}),
 	}
+
 	var workers sync.WaitGroup
 	for range config.Workers {
 		workers.Go(func() { q.run(ctx) })
 	}
+
 	go func() {
 		workers.Wait()
 		close(q.done)
 	}()
+
 	return q, nil
 }
 
@@ -138,11 +143,13 @@ func (q *Queue) Submit(ctx context.Context, ping Ping) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+
 	req := request{ping: ping, queuedAt: time.Now(), result: q.replies.Get().(chan error)}
 	if err := q.admit(ctx, req); err != nil {
 		q.replies.Put(req.result)
 		return err
 	}
+
 	// After admission, caller cancellation cannot roll back a batch shared with other clients.
 	select {
 	case err := <-req.result:
@@ -158,9 +165,11 @@ func (q *Queue) Submit(ctx context.Context, ping Ping) error {
 func (q *Queue) admit(ctx context.Context, req request) error {
 	q.mu.Lock()
 	defer q.mu.Unlock()
+
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+
 	if !q.closed {
 		select {
 		case q.pending <- req:
@@ -168,9 +177,11 @@ func (q *Queue) admit(ctx context.Context, req request) error {
 		default:
 		}
 	}
+
 	if q.observer != nil {
 		q.observer.Reject()
 	}
+
 	return ErrUnavailable
 }
 
@@ -179,6 +190,7 @@ func (q *Queue) Close() {
 	if q == nil {
 		return
 	}
+
 	q.closeOnce.Do(func() {
 		q.mu.Lock()
 		q.closed = true
@@ -200,15 +212,17 @@ func (q *Queue) Close() {
 func (q *Queue) run(ctx context.Context) {
 	batch := make([]request, 0, q.config.Size)
 	pings := make([]Ping, q.config.Size)
+
+	// NewTimer starts immediately. Keep it idle until a batch needs more requests.
 	timer := time.NewTimer(q.config.Delay)
 	timer.Stop()
-	defer timer.Stop()
 
 	for {
 		batch = q.nextBatch(ctx, batch[:0], timer)
 		if len(batch) == 0 {
 			return
 		}
+
 		q.execute(ctx, batch, pings[:len(batch)])
 		// Do not retain request credentials or completion channels while idle.
 		clear(batch)
@@ -225,19 +239,28 @@ func (q *Queue) nextBatch(ctx context.Context, batch []request, timer *time.Time
 	if !ok {
 		return nil
 	}
+
 	batch = q.collect(ctx, append(batch, first), timer)
 	q.adjustWindow(len(batch))
+
 	return batch
 }
 
 // adjustWindow shortens sparse batches and restores the configured budget as traffic grows.
 func (q *Queue) adjustWindow(size int) {
+	// Between the sparse and busy thresholds, keep the current window.
 	switch {
 	case size == q.config.Size:
+		// A full batch restores the entire configured window for the next batch.
 		q.window = q.config.Delay
+
 	case size <= q.config.Size/8:
+		// At most one-eighth full, halve the window. Keep at least the
+		// larger of MinBatchDelay and one-eighth of the configured delay.
 		q.window = max(MinBatchDelay, q.config.Delay/8, q.window/2)
+
 	case size >= q.config.Size/2:
+		// At half capacity (rounded down) or above, double the window up to the configured delay.
 		q.window = min(q.config.Delay, q.window*2)
 	}
 }
@@ -249,15 +272,21 @@ func (q *Queue) collect(ctx context.Context, batch []request, timer *time.Timer)
 	for range ready {
 		batch = append(batch, <-q.pending)
 	}
+
 	if len(batch) == q.config.Size {
 		return batch
 	}
+
+	// Time spent in the queue counts against the first request's batching window.
 	remaining := q.window - time.Since(batch[0].queuedAt)
 	if remaining <= 0 {
 		return batch
 	}
+
+	// Arm the timer only for the remaining wait. Stop it even if the batch fills early.
 	timer.Reset(remaining)
 	defer timer.Stop()
+
 	for len(batch) < q.config.Size {
 		select {
 		case <-ctx.Done():
@@ -283,16 +312,19 @@ func (q *Queue) execute(ctx context.Context, batch []request, pings []Ping) {
 			q.observer.ObserveQueueWait(started.Sub(req.queuedAt))
 		}
 	}
+
 	complete := func(index int, err error) {
 		if index < 0 || index >= len(batch) {
 			return
 		}
 		batch[index].complete(err)
 	}
+
 	result := q.processBatch(ctx, pings, complete)
 	if q.observer != nil {
 		q.observer.ObserveBatch(len(batch), result, time.Since(started))
 	}
+
 	for i, err := range result.Errors {
 		batch[i].complete(err)
 	}
@@ -312,12 +344,15 @@ func (q *Queue) processBatch(ctx context.Context, pings []Ping, complete func(in
 	if err := ctx.Err(); err != nil {
 		return failedResult(len(pings), err)
 	}
+
 	batchCtx, cancel := context.WithTimeout(ctx, batchTimeout)
 	defer cancel()
+
 	result := q.process(batchCtx, pings, complete)
 	if len(result.Errors) != len(pings) {
 		return failedResult(len(pings), errors.New("invalid ingestion processor result"))
 	}
+
 	return result
 }
 
@@ -327,5 +362,6 @@ func failedResult(size int, err error) Result {
 	for i := range result.Errors {
 		result.Errors[i] = err
 	}
+
 	return result
 }

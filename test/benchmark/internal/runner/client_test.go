@@ -24,7 +24,7 @@ func TestLoadListeners(t *testing.T) {
 		remote := config
 		remote.Workload.ClientNetwork = "fixture"
 		urls := loadListeners(remote)
-		if urls[0] != "http://fixture-app-1:8080" || urls[1] != "http://fixture-app-2:8080" {
+		if urls[0] != "http://fixture-app-1:8082" || urls[1] != "http://fixture-app-2:8082" {
 			t.Fatal(urls)
 		}
 	})

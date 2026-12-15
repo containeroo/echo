@@ -18,11 +18,11 @@ test("opt into failure diagnostics and display them as plain text", async ({
     .getByRole("button", { name: "Copy ping URL", exact: true })
     .getAttribute("data-copy");
   if (!ping) throw new Error("Missing signal ping URL");
-  const path = new URL(ping).pathname;
+  expect(new URL(ping).origin).toBe(stack.ingestionOrigin);
   const message = "Disk full <b>diagnostic</b>";
   expect(
     (
-      await page.request.post(`${stack.origin}${path}/7`, {
+      await page.request.post(`${ping}/7`, {
         data: message,
         headers: { "Content-Type": "text/plain" },
       })

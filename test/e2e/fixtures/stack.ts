@@ -30,6 +30,7 @@ export interface EchoStack {
   execPostgres: (sql: string) => Promise<void>;
   origin: string;
   setupToken: string;
+  ingestionOrigin: string;
   directOrigin: string;
   issuer?: string;
 }
@@ -117,6 +118,7 @@ export async function withEchoStack(
     throw new Error("Playwright global setup has not run");
   const project = `echo-playwright-${randomBytes(PROJECT_SUFFIX_BYTES).toString("hex")}`;
   const port = await freePort();
+  const ingestionPort = await freePort(port);
   const stack: EchoStack = {
     execPostgres: (sql) =>
       compose(
@@ -138,11 +140,13 @@ export async function withEchoStack(
         sql,
       ),
     origin: `http://127.0.0.1:${port}`,
+    ingestionOrigin: `http://127.0.0.1:${ingestionPort}`,
     directOrigin: `http://127.0.0.1:${port}`,
     setupToken: randomBytes(CREDENTIAL_BYTES).toString("hex"),
   };
   const env: NodeJS.ProcessEnv = {
     ...process.env,
+    INGESTION_PORT: String(ingestionPort),
     SCREENSHOT_PORT: String(port),
     SCREENSHOT_SETUP_TOKEN: stack.setupToken,
     SCREENSHOT_ENCRYPTION_KEY: randomBytes(RECEIVER_KEY_RANDOM_BYTES).toString(
@@ -154,12 +158,12 @@ export async function withEchoStack(
   let started = false;
   try {
     if (mode === "proxy") {
-      const proxyPort = await freePort(port);
+      const proxyPort = await freePort(port, ingestionPort);
       stack.origin = `http://127.0.0.1:${proxyPort}`;
       env.E2E_PROXY_PORT = String(proxyPort);
     }
     if (mode === "oidc") {
-      const keycloakPort = await freePort(port, 8080, 8081);
+      const keycloakPort = await freePort(port, ingestionPort, 8080, 8081, 8082);
       stack.issuer = `http://127.0.0.1:${keycloakPort}/realms/echo-e2e`;
       env.E2E_KEYCLOAK_PORT = String(keycloakPort);
       env.E2E_OIDC_ISSUER = stack.issuer;

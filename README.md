@@ -63,10 +63,12 @@ export ECHO__RECEIVER_ENCRYPTION_KEY="$(openssl rand -base64 24)"
 
 docker run -d --name echo --restart unless-stopped \
   -p 127.0.0.1:8080:8080 \
+  -p 127.0.0.1:8082:8082 \
   -e ECHO__DATABASE_URL \
   -e ECHO__SETUP_TOKEN \
   -e ECHO__RECEIVER_ENCRYPTION_KEY \
   -e ECHO__PUBLIC_URL=http://localhost:8080 \
+  -e ECHO__INGESTION_PUBLIC_URL=http://localhost:8082 \
   ghcr.io/containeroo/echo:latest
 ```
 
@@ -78,7 +80,7 @@ Open [http://localhost:8080/setup](http://localhost:8080/setup), create your adm
 
 ```sh
 # Replace with your signal's ping URL.
-PING_URL="http://localhost:8080/ping/<id>"
+PING_URL="http://localhost:8082/ping/<id>"
 
 # Report success.
 curl --fail -X POST "$PING_URL"

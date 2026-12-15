@@ -25,6 +25,8 @@ type pageView interface {
 type layoutData struct {
 	// PingBase is the absolute or prefix-relative base URL for public pings.
 	PingBase string
+	// APIBase is the external REST API base.
+	APIBase string
 	// Groups lists the groups visible to the current account.
 	Groups []group.Group
 	// GroupID identifies the selected group, if any.

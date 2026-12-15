@@ -25,17 +25,17 @@ test("track concurrent runs and display execution statistics", async ({
     .getByRole("button", { name: "Copy ping URL", exact: true })
     .getAttribute("data-copy");
   if (!ping) throw new Error("Missing signal ping URL");
-  const path = new URL(ping).pathname;
+  expect(new URL(ping).origin).toBe(stack.ingestionOrigin);
   const rid = randomUUID();
   const other = randomUUID();
   expect(
     (
-      await page.request.post(`${stack.origin}${path}/start?rid=${rid}`)
+      await page.request.post(`${ping}/start?rid=${rid}`)
     ).status(),
   ).toBe(200);
   expect(
     (
-      await page.request.post(`${stack.origin}${path}/start?rid=${other}`)
+      await page.request.post(`${ping}/start?rid=${other}`)
     ).status(),
   ).toBe(200);
   await page
@@ -48,10 +48,10 @@ test("track concurrent runs and display execution statistics", async ({
   const history = page.getByRole("region", { name: "Execution history" });
   await expect(history.getByText("Running", { exact: true })).toHaveCount(2);
   expect(
-    (await page.request.post(`${stack.origin}${path}/9?rid=${other}`)).status(),
+    (await page.request.post(`${ping}/9?rid=${other}`)).status(),
   ).toBe(200);
   expect(
-    (await page.request.post(`${stack.origin}${path}/0?rid=${rid}`)).status(),
+    (await page.request.post(`${ping}/0?rid=${rid}`)).status(),
   ).toBe(200);
   // Advance the actual browser refresh timer without waiting ten real seconds.
   await page.waitForLoadState("load");
@@ -78,7 +78,7 @@ test("track concurrent runs and display execution statistics", async ({
   const later = randomUUID();
   expect(
     (
-      await page.request.post(`${stack.origin}${path}/start?rid=${later}`)
+      await page.request.post(`${ping}/start?rid=${later}`)
     ).status(),
   ).toBe(200);
   await page.waitForLoadState("load");
@@ -109,7 +109,7 @@ test("show an execution empty state", async ({
   await expect(history.locator(".execution-statistics")).toHaveCount(0);
   await expect(
     history.getByRole("button", { name: "Copy start URL" }),
-  ).toHaveAttribute("data-copy", `${stack.origin}/ping/weekly-report/start`);
+  ).toHaveAttribute("data-copy", `${stack.ingestionOrigin}/ping/weekly-report/start`);
   await expect(history.getByRole("img", { name: /Runtime chart/ })).toHaveCount(
     0,
   );

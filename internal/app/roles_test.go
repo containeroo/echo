@@ -27,6 +27,8 @@ type roleProcess struct {
 	roles string
 	// address is the application listener address, even for worker-only roles.
 	address string
+	// ingestion is the dedicated report address.
+	ingestion string
 	// management is the operational listener address.
 	management string
 	// command owns the subprocess.
@@ -58,12 +60,12 @@ func TestDistributedRoles(t *testing.T) {
 	defer cancel()
 
 	db, isolatedURL := roleDatabase(t, ctx, databaseURL)
-	addresses := roleAddresses(t, 10)
-	server := startRoleProcess(t, ctx, isolatedURL, "server", addresses[0], addresses[1])
-	ingestion := startRoleProcess(t, ctx, isolatedURL, "ingestion", addresses[2], addresses[3])
-	worker := startRoleProcess(t, ctx, isolatedURL, "scheduler,dispatcher,maintenance", addresses[4], addresses[5])
-	first := startRoleProcess(t, ctx, isolatedURL, "server,ingestion,scheduler,dispatcher,maintenance", addresses[6], addresses[7])
-	second := startRoleProcess(t, ctx, isolatedURL, "server,ingestion,scheduler,dispatcher,maintenance", addresses[8], addresses[9])
+	addresses := roleAddresses(t, 15)
+	server := startRoleProcess(t, ctx, isolatedURL, "server", addresses[0], addresses[1], addresses[10])
+	ingestion := startRoleProcess(t, ctx, isolatedURL, "ingestion", addresses[2], addresses[3], addresses[11])
+	worker := startRoleProcess(t, ctx, isolatedURL, "scheduler,dispatcher,maintenance", addresses[4], addresses[5], addresses[12])
+	first := startRoleProcess(t, ctx, isolatedURL, "server,ingestion,scheduler,dispatcher,maintenance", addresses[6], addresses[7], addresses[13])
+	second := startRoleProcess(t, ctx, isolatedURL, "server,ingestion,scheduler,dispatcher,maintenance", addresses[8], addresses[9], addresses[14])
 	processes := []*roleProcess{server, ingestion, worker, first, second}
 
 	client := &http.Client{Timeout: time.Second}
@@ -156,7 +158,7 @@ func roleAddresses(t *testing.T, count int) []string {
 }
 
 // startRoleProcess launches the real application in a subprocess and registers bounded cleanup.
-func startRoleProcess(t *testing.T, ctx context.Context, databaseURL, roles, address, management string) *roleProcess {
+func startRoleProcess(t *testing.T, ctx context.Context, databaseURL, roles, address, management, ingestion string) *roleProcess {
 	t.Helper()
 
 	args := []string{
@@ -165,6 +167,7 @@ func startRoleProcess(t *testing.T, ctx context.Context, databaseURL, roles, add
 		"--setup-token", "first-setup-token-at-least-32-characters",
 		"--roles", roles,
 		"--listen-address", address,
+		"--ingestion-listen-address", ingestion,
 		"--management-listen-address", management,
 		"--metrics",
 	}
@@ -180,6 +183,7 @@ func startRoleProcess(t *testing.T, ctx context.Context, databaseURL, roles, add
 	process := &roleProcess{
 		roles:      roles,
 		address:    address,
+		ingestion:  ingestion,
 		management: management,
 		command:    command,
 		done:       make(chan struct{}),
@@ -285,7 +289,7 @@ RETURNING id
 func verifyRoleRoutes(t *testing.T, ctx context.Context, client *http.Client, db *pgx.Conn, server, ingestion, worker *roleProcess, signalID string) {
 	t.Helper()
 
-	status, _, err := roleRequest(ctx, client, http.MethodPost, ingestion.address, "/ping/"+signalID)
+	status, _, err := roleRequest(ctx, client, http.MethodPost, ingestion.ingestion, "/ping/"+signalID)
 	require.NoError(t, err)
 	require.Equal(t, http.StatusOK, status)
 
@@ -297,7 +301,7 @@ WHERE id = $1
 `, signalID).Scan(&lastPing))
 	require.NotNil(t, lastPing)
 
-	status, _, err = roleRequest(ctx, client, http.MethodGet, ingestion.address, "/")
+	status, _, err = roleRequest(ctx, client, http.MethodGet, ingestion.ingestion, "/")
 	require.NoError(t, err)
 	require.Equal(t, http.StatusNotFound, status)
 

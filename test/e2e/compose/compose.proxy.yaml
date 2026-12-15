@@ -11,7 +11,7 @@ services:
       ECHO__TRUSTED_GROUP_HEADERS: X-E2E-Verified-Groups
       ECHO__ALLOWED_GROUPS: echo-users
     ports:
-      - "127.0.0.1:${E2E_PROXY_PORT:?}:8082"
+      - "127.0.0.1:${E2E_PROXY_PORT:?}:8090"
 
   proxy:
     image: node:24-alpine

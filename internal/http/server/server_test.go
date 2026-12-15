@@ -86,6 +86,45 @@ func TestOptionalMetrics(t *testing.T) {
 	})
 }
 
+func TestListenerIsolation(t *testing.T) {
+	t.Parallel()
+	t.Run("application rejects reports", func(t *testing.T) {
+		t.Parallel()
+		handlers, repo := routeFixture(t)
+		w := httptest.NewRecorder()
+		handlers.Application.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/hb/ping/watchdog", nil))
+		assert.GreaterOrEqual(t, w.Code, 400)
+		assert.Empty(t, repo.received)
+	})
+
+	t.Run("ingestion rejects setup", func(t *testing.T) {
+		t.Parallel()
+		handlers, repo := routeFixture(t)
+		w := httptest.NewRecorder()
+		handlers.Ingestion.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/hb/setup", nil))
+		assert.Equal(t, http.StatusNotFound, w.Code)
+		assert.Empty(t, repo.received)
+	})
+
+	t.Run("ingestion rejects health checks", func(t *testing.T) {
+		t.Parallel()
+		handlers, repo := routeFixture(t)
+		w := httptest.NewRecorder()
+		handlers.Ingestion.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/healthz", nil))
+		assert.Equal(t, http.StatusNotFound, w.Code)
+		assert.Empty(t, repo.received)
+	})
+
+	t.Run("ingestion rejects unprefixed reports", func(t *testing.T) {
+		t.Parallel()
+		handlers, repo := routeFixture(t)
+		w := httptest.NewRecorder()
+		handlers.Ingestion.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/ping/watchdog", nil))
+		assert.Equal(t, http.StatusNotFound, w.Code)
+		assert.Empty(t, repo.received)
+	})
+}
+
 func TestRoutes(t *testing.T) {
 	t.Parallel()
 
@@ -118,7 +157,7 @@ func TestRoutes(t *testing.T) {
 
 		handlers, repo := routeFixture(t)
 		w := httptest.NewRecorder()
-		handlers.Application.ServeHTTP(w, httptest.NewRequest("POST", "/hb/ping/watchdog", nil))
+		handlers.Ingestion.ServeHTTP(w, httptest.NewRequest("POST", "/hb/ping/watchdog", nil))
 
 		require.Equal(t, 200, w.Code)
 		require.Equal(t, "OK\n", w.Body.String())
@@ -134,7 +173,7 @@ func TestRoutes(t *testing.T) {
 
 		handlers, repo := routeFixture(t)
 		w := httptest.NewRecorder()
-		handlers.Application.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/hb/ping/watchdog", nil))
+		handlers.Ingestion.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/hb/ping/watchdog", nil))
 
 		require.Equal(t, http.StatusOK, w.Code)
 		assert.Equal(t, "OK\n", w.Body.String())
@@ -148,7 +187,7 @@ func TestRoutes(t *testing.T) {
 		handlers, repo := routeFixture(t)
 		repo.err = signal.ErrUnknown
 		w := httptest.NewRecorder()
-		handlers.Application.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/hb/ping/unknown", nil))
+		handlers.Ingestion.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/hb/ping/unknown", nil))
 
 		require.Equal(t, http.StatusNotFound, w.Code)
 		assert.Equal(t, "Not found\n", w.Body.String())
@@ -160,7 +199,7 @@ func TestRoutes(t *testing.T) {
 
 		handlers, repo := routeFixture(t)
 		w := httptest.NewRecorder()
-		handlers.Application.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/hb/ping/", nil))
+		handlers.Ingestion.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/hb/ping/", nil))
 
 		require.Equal(t, http.StatusNotFound, w.Code)
 		assert.Equal(t, "text/plain; charset=utf-8", w.Header().Get("Content-Type"))
@@ -172,7 +211,7 @@ func TestRoutes(t *testing.T) {
 
 		handlers, repo := routeFixture(t)
 		w := httptest.NewRecorder()
-		handlers.Application.ServeHTTP(w, httptest.NewRequest(http.MethodHead, "/hb/ping/watchdog", nil))
+		handlers.Ingestion.ServeHTTP(w, httptest.NewRequest(http.MethodHead, "/hb/ping/watchdog", nil))
 
 		require.Equal(t, http.StatusMethodNotAllowed, w.Code)
 		assert.Equal(t, "GET, POST", w.Header().Get("Allow"))
@@ -184,7 +223,7 @@ func TestRoutes(t *testing.T) {
 
 		handlers, repo := routeFixture(t)
 		w := httptest.NewRecorder()
-		handlers.Application.ServeHTTP(w, httptest.NewRequest(http.MethodDelete, "/hb/ping/watchdog", nil))
+		handlers.Ingestion.ServeHTTP(w, httptest.NewRequest(http.MethodDelete, "/hb/ping/watchdog", nil))
 
 		require.Equal(t, http.StatusMethodNotAllowed, w.Code)
 		assert.Equal(t, "Method not allowed\n", w.Body.String())
@@ -197,7 +236,7 @@ func TestRoutes(t *testing.T) {
 		handlers, repo := routeFixture(t)
 		repo.err = signal.ErrUnauthorized
 		w := httptest.NewRecorder()
-		handlers.Application.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/hb/ping/watchdog", nil))
+		handlers.Ingestion.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/hb/ping/watchdog", nil))
 
 		require.Equal(t, http.StatusUnauthorized, w.Code)
 		assert.Equal(t, "Unauthorized\n", w.Body.String())
@@ -210,7 +249,7 @@ func TestRoutes(t *testing.T) {
 		handlers, repo := routeFixture(t)
 		repo.err = context.DeadlineExceeded
 		w := httptest.NewRecorder()
-		handlers.Application.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/hb/ping/watchdog", nil))
+		handlers.Ingestion.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/hb/ping/watchdog", nil))
 
 		require.Equal(t, http.StatusServiceUnavailable, w.Code)
 		assert.Equal(t, "Ping unavailable\n", w.Body.String())
@@ -261,15 +300,15 @@ func TestRoutes(t *testing.T) {
 	})
 }
 
-// routeFixture constructs both listeners and their request recorder.
-func routeFixture(t *testing.T) (routeHandlers, *recorder) {
+// routeFixture constructs all listeners and their request recorder.
+func routeFixture(t *testing.T) (Handlers, *recorder) {
 	t.Helper()
 
 	return routeFixtureWithLogging(t, slog.Default(), false)
 }
 
 // routeFixtureWithLogging constructs the listeners with explicit access log settings.
-func routeFixtureWithLogging(t *testing.T, logger *slog.Logger, accessLog bool) (routeHandlers, *recorder) {
+func routeFixtureWithLogging(t *testing.T, logger *slog.Logger, accessLog bool) (Handlers, *recorder) {
 	t.Helper()
 
 	identity, err := auth.New(
@@ -300,11 +339,5 @@ func routeFixtureWithLogging(t *testing.T, logger *slog.Logger, accessLog bool) 
 		Identity:    identity,
 		Signals:     repo,
 	})
-	return routeHandlers{Application: handlers.Application, Management: handlers.Management}, repo
-}
-
-// routeHandlers exposes both listeners to routing tests.
-type routeHandlers struct {
-	Application http.Handler
-	Management  http.Handler
+	return handlers, repo
 }

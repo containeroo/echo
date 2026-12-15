@@ -12,14 +12,14 @@ test("pause a signal until the next ping and resume manually", async ({
     .getByRole("button", { name: "Copy ping URL", exact: true })
     .getAttribute("data-copy");
   if (!ping) throw new Error("Missing signal ping URL");
-  const path = new URL(ping).pathname;
+  expect(new URL(ping).origin).toBe(stack.ingestionOrigin);
   await page.getByLabel("Pause duration").selectOption("manual");
   await page.getByRole("button", { name: "Pause", exact: true }).click();
   await expect(page.locator(".signal-detail-title .status")).toHaveText(
     "Paused",
   );
   expect(
-    (await page.request.post(`${stack.origin}${path}/fail`)).status(),
+    (await page.request.post(`${ping}/fail`)).status(),
   ).toBe(200);
   await page.reload();
   await expect(page.locator(".signal-detail-title .status")).toHaveText(
@@ -34,7 +34,7 @@ test("pause a signal until the next ping and resume manually", async ({
   await expect(page.locator(".signal-detail-title .status")).toHaveText(
     "Paused",
   );
-  expect((await page.request.post(`${stack.origin}${path}`)).status()).toBe(
+  expect((await page.request.post(ping)).status()).toBe(
     200,
   );
   // Execution tests cover automatic refresh; verify persisted resume state directly.

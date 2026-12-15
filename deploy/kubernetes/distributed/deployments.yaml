@@ -112,7 +112,7 @@ spec:
                 name: echo
           ports:
             - name: http
-              containerPort: 8080
+              containerPort: 8082
             - name: management
               containerPort: 8081
           startupProbe:

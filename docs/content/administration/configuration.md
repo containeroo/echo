@@ -10,9 +10,11 @@ Incoming ping traffic can be bounded per Echo instance with `--ping-rate-limit` 
 | ----------------------------- | --------------------------------- | ---------------------------------------------------------------------------- |
 | `--listen-address`            | `ECHO__LISTEN_ADDRESS`            | Application listener, default `127.0.0.1:8080`                               |
 | `--management-listen-address` | `ECHO__MANAGEMENT_LISTEN_ADDRESS` | Operational listener, default `127.0.0.1:8081`                               |
+| `--ingestion-listen-address`  | `ECHO__INGESTION_LISTEN_ADDRESS`  | Reporting listener, default `127.0.0.1:8082`                                 |
+| `--ingestion-public-url`      | `ECHO__INGESTION_PUBLIC_URL`      | Base URL for generated ping links, defaults to `--public-url`                |
 | `--public-url`                | `ECHO__PUBLIC_URL`                | Browser-visible URL, default `http://127.0.0.1:8080`                         |
 | `--metrics`                   | `ECHO__METRICS`                   | Optional Prometheus instrumentation (disabled by default)                    |
-| `--route-prefix`              | `ECHO__ROUTE_PREFIX`              | Optional application path prefix                                             |
+| `--route-prefix`              | `ECHO__ROUTE_PREFIX`              | Shared application and ingestion path prefix                                 |
 | `--database-url`              | `ECHO__DATABASE_URL`              | PostgreSQL connection URL                                                    |
 | `--database-max-conns`        | `ECHO__DATABASE_MAX_CONNS`        | Maximum connections; zero selects driver defaults                            |
 | `--database-min-idle-conns`   | `ECHO__DATABASE_MIN_IDLE_CONNS`   | Minimum idle connections                                                     |

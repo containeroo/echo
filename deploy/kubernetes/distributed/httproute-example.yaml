@@ -17,7 +17,7 @@ spec:
             value: /ping
       backendRefs:
         - name: echo-ingestion
-          port: 8080
+          port: 8082
     - matches:
         - path:
             type: PathPrefix

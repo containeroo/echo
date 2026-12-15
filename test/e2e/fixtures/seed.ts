@@ -114,7 +114,7 @@ async function createSignal(
 }
 
 // Populate the real application through its documented API and ping endpoints.
-export async function seed(page: Page, { origin }: EchoStack): Promise<void> {
+export async function seed(page: Page, { origin, ingestionOrigin }: EchoStack): Promise<void> {
   const infrastructure = identifier(
     await create(page, origin, "/api/v1/admin/groups", {
       name: "Infrastructure",
@@ -226,12 +226,12 @@ export async function seed(page: Page, { origin }: EchoStack): Promise<void> {
     const headers: Record<string, string> = signal.ping_token
       ? { Authorization: `Bearer ${signal.ping_token}` }
       : {};
-    const ping = await page.request.post(`${origin}${saved.ping_path}`, {
+    const ping = await page.request.post(`${ingestionOrigin}${saved.ping_path}`, {
       headers,
     });
     assert.equal(ping.status(), 200, `Ping ${signal.ping_alias}`);
     if (status === "missing") {
-      const fail = await page.request.post(`${origin}${saved.ping_path}/fail`, {
+      const fail = await page.request.post(`${ingestionOrigin}${saved.ping_path}/fail`, {
         headers,
       });
       assert.equal(fail.status(), 200, `Fail ${signal.ping_alias}`);

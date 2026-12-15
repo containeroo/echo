@@ -17,7 +17,7 @@ import (
 func TestIngestionOnlyRoutes(t *testing.T) {
 	t.Parallel()
 	repo := &recorder{}
-	handler := newApplication(Config{DisableServer: true, Logger: slog.Default(), Signals: repo})
+	handler := newIngestion(Config{Logger: slog.Default(), Signals: repo})
 	w := httptest.NewRecorder()
 	handler.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/ping/watchdog", nil))
 	require.Equal(t, http.StatusOK, w.Code)
@@ -38,7 +38,7 @@ func TestFailureRoutes(t *testing.T) {
 		token := "0123456789abcdef0123456789abcdef"
 		r.Header.Set("Authorization", "Bearer "+token)
 		w := httptest.NewRecorder()
-		handlers.Application.ServeHTTP(w, r)
+		handlers.Ingestion.ServeHTTP(w, r)
 
 		require.Equal(t, http.StatusOK, w.Code)
 		assert.Equal(t, "OK\n", w.Body.String())
@@ -55,7 +55,7 @@ func TestFailureRoutes(t *testing.T) {
 
 		handlers, repo := routeFixture(t)
 		w := httptest.NewRecorder()
-		handlers.Application.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/hb/ping/backup/fail", nil))
+		handlers.Ingestion.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/hb/ping/backup/fail", nil))
 
 		assert.Equal(t, http.StatusOK, w.Code)
 		assert.Equal(t, "backup", repo.received)
@@ -68,7 +68,7 @@ func TestFailureRoutes(t *testing.T) {
 
 		handlers, repo := routeFixture(t)
 		w := httptest.NewRecorder()
-		handlers.Application.ServeHTTP(w, httptest.NewRequest(http.MethodHead, "/hb/ping/backup/fail", nil))
+		handlers.Ingestion.ServeHTTP(w, httptest.NewRequest(http.MethodHead, "/hb/ping/backup/fail", nil))
 
 		assert.Equal(t, http.StatusMethodNotAllowed, w.Code)
 		assert.Equal(t, "GET, POST", w.Header().Get("Allow"))
@@ -81,7 +81,7 @@ func TestFailureRoutes(t *testing.T) {
 		handlers, repo := routeFixture(t)
 		repo.err = signal.ErrUnknown
 		w := httptest.NewRecorder()
-		handlers.Application.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/hb/ping/unknown/fail", nil))
+		handlers.Ingestion.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/hb/ping/unknown/fail", nil))
 
 		assert.Equal(t, http.StatusNotFound, w.Code)
 		assert.Equal(t, "Not found\n", w.Body.String())
@@ -93,7 +93,7 @@ func TestFailureRoutes(t *testing.T) {
 		handlers, repo := routeFixture(t)
 		repo.err = signal.ErrUnauthorized
 		w := httptest.NewRecorder()
-		handlers.Application.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/hb/ping/backup/fail", nil))
+		handlers.Ingestion.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/hb/ping/backup/fail", nil))
 
 		assert.Equal(t, http.StatusUnauthorized, w.Code)
 		assert.Contains(t, w.Header().Get("WWW-Authenticate"), "Bearer")
@@ -105,7 +105,7 @@ func TestFailureRoutes(t *testing.T) {
 		handlers, repo := routeFixture(t)
 		repo.err = context.DeadlineExceeded
 		w := httptest.NewRecorder()
-		handlers.Application.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/hb/ping/backup/fail", nil))
+		handlers.Ingestion.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/hb/ping/backup/fail", nil))
 
 		assert.Equal(t, http.StatusServiceUnavailable, w.Code)
 		assert.Equal(t, "Ping unavailable\n", w.Body.String())

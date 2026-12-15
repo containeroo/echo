@@ -1,6 +1,6 @@
 # Deployment
 
-Echo requires PostgreSQL. The application and management listeners are independent; only the application listener is mounted below the optional route prefix.
+Echo requires PostgreSQL. The application (8080) and ingestion (8082) listeners share the optional route prefix. Management (8081) always serves unprefixed routes.
 
 ## Runtime roles
 
@@ -13,7 +13,7 @@ By default each Echo process runs every role: `server`, `ingestion`, `scheduler`
 ./echo --roles=dispatcher
 ```
 
-Use the same Echo version, database and receiver encryption key for all components. Server processes expose browser and API routes; ingestion processes expose ping and execution-report routes. Route both `/ping` and `/ping/` beneath any configured application prefix to ingestion, and route the remaining application paths to server. A process with both roles serves both route sets. Every process exposes its management listener; worker-only processes do not start an application listener. Readiness checks PostgreSQL and, for dispatcher roles, an active notification subscription. A scheduler standby is ready without holding leadership.
+Use the same Echo version, database and receiver encryption key for all components. Server processes expose browser and API routes; ingestion processes expose ping and execution-report routes. Route both `/ping` and `/ping/` beneath any configured application prefix to ingestion, and route the remaining application paths to server. A process with both roles listens on separate ports. Every process exposes its management listener; worker-only processes do not start an application listener. Readiness checks PostgreSQL and, for dispatcher roles, an active notification subscription. A scheduler standby is ready without holding leadership.
 
 Exactly one scheduler holds the scheduler advisory lock; additional scheduler replicas provide failover. Dispatcher replicas independently claim durable notification work, so their configured delivery-worker counts add together. Delivery remains at least once. Maintenance instances coordinate through their separate database lock. Each dispatcher and scheduler uses a dedicated PostgreSQL listener connection in addition to its connection pool; maintenance uses a dedicated connection while running. Size database connection budgets for all replicas and pools as well as these extra connections.
 
@@ -95,6 +95,7 @@ POSTGRES_PASSWORD=$(openssl rand -hex 32)
 ECHO__SETUP_TOKEN=$(openssl rand -hex 32)
 ECHO__RECEIVER_ENCRYPTION_KEY=$(openssl rand -base64 24)
 ECHO__PUBLIC_URL=http://localhost:8080
+ECHO__INGESTION_PUBLIC_URL=http://localhost:8082
 ECHO_IMAGE_TAG=latest
 EOF
 )
@@ -108,7 +109,7 @@ docker compose -f docker-compose.yaml up -d
 
 Open `http://localhost:8080/setup` and use the setup token in `.env` to create the first administrator. Follow [Getting started](../getting-started.md#create-the-first-signal) to configure your first signal.
 
-For production, set `ECHO__PUBLIC_URL` to your HTTPS address and put Echo behind a reverse proxy. The example uses an internal, unencrypted PostgreSQL connection on the private Compose network; configure database TLS if your environment requires it. Set `ECHO_BIND_ADDRESS` and `ECHO_PORT` in `.env` only if you need to change the host binding, and keep the public URL consistent. Set `ECHO_POSTGRES_PORT` to change the host database port if needed; its binding remains loopback-only. Do not expose the database or management listener publicly.
+For production, set `ECHO__PUBLIC_URL` to your external HTTPS address. Remove the local `ECHO__INGESTION_PUBLIC_URL` override when your reverse proxy routes `/ping` on the same host. Set it explicitly for a dedicated ingestion address. The example uses an internal, unencrypted PostgreSQL connection on the private Compose network; configure database TLS if your environment requires it. Set `ECHO_BIND_ADDRESS` and `ECHO_PORT` in `.env` only if you need to change the host binding, and keep the public URL consistent. Set `ECHO_POSTGRES_PORT` to change the host database port if needed; its binding remains loopback-only. Do not expose the database or management listener publicly.
 
 To upgrade, back up PostgreSQL and the encryption key, change `ECHO_IMAGE_TAG`, then run:
 
@@ -142,7 +143,7 @@ After creating the namespace and Secret, apply the combined example with `kubect
 
 Generate the receiver encryption key once with `openssl rand -base64 24` (exactly 32 ASCII bytes) and the setup token separately with `openssl rand -hex 32` (64 hexadecimal characters; minimum 32 bytes until setup is complete). Store the generated 32-character encryption key literally and reuse it across restarts and replicas. See [Receiver encryption key](configuration.md#receiver-encryption-key) for the required format and backup considerations. Do not commit real credentials. Configure database TLS as required by your PostgreSQL deployment.
 
-The sample Deployment uses three replicas, ports 8080 and 8081, and management probes on `/healthz` and `/readyz`. The application Service exposes port 8080. Configure an internal monitoring Service or equivalent scrape discovery for port 8081 if required. Do not route the management listener publicly.
+The sample Deployment uses three replicas, ports 8080, 8081 and 8082, and management probes on `/healthz` and `/readyz`. The Service exposes ports 8080 and 8082. For a shared hostname, route the `/ping` path prefix to 8082 and other requests to 8080. For a dedicated hostname, set `ECHO__INGESTION_PUBLIC_URL` to that origin (for example, `https://ping.example.com`) and forward it to 8082. Configure an internal monitoring Service or equivalent scrape discovery for port 8081 if required. Do not route the management listener publicly.
 
 ## Multiple replicas
 

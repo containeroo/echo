@@ -2,7 +2,9 @@
 package cli
 
 import (
+	"cmp"
 	"errors"
+	"fmt"
 	"net"
 	"strconv"
 	"time"
@@ -15,6 +17,7 @@ import (
 	"github.com/containeroo/echo/internal/maintenance"
 	"github.com/containeroo/echo/internal/security"
 	"github.com/containeroo/echo/internal/signal"
+	"github.com/containeroo/echo/pkg/urlpolicy"
 )
 
 const (
@@ -22,6 +25,8 @@ const (
 	defaultListenPort = 8080
 	// defaultManagementPort is the default operational listener port.
 	defaultManagementPort = 8081
+	// defaultIngestionPort accepts machine reports.
+	defaultIngestionPort = 8082
 	// defaultSessionLifetime sets the default browser session lifetime.
 	defaultSessionLifetime = 30 * 24 * time.Hour
 	// pingLimitDisabled disables optional per-process ping protection.
@@ -49,6 +54,10 @@ const (
 type Flags struct {
 	// Server contains the application and management listeners, route prefix and public URL.
 	Server appkitconfig.Server
+	// IngestionListenAddress binds the dedicated reporting listener.
+	IngestionListenAddress *net.TCPAddr
+	// IngestionPublicURL supplies the external base for generated reporting URLs.
+	IngestionPublicURL string
 	// Authentication contains the selected mode and session lifetime.
 	Authentication appkitconfig.Authentication
 	// Proxy contains trusted peer and identity header settings.
@@ -145,6 +154,24 @@ func registerServerFlags(tf *tinyflags.FlagSet, flags *Flags) func() {
 		ListenAddress:           &net.TCPAddr{IP: localhost, Port: defaultListenPort},
 		ManagementListenAddress: &net.TCPAddr{IP: localhost, Port: defaultManagementPort},
 		PublicURL:               "http://" + net.JoinHostPort(localhost.String(), strconv.Itoa(defaultListenPort)),
+	})
+
+	tf.TCPAddrVar(&flags.IngestionListenAddress, "ingestion-listen-address", &net.TCPAddr{IP: localhost, Port: defaultIngestionPort}, "Address on which signal reports are accepted").
+		Section(appkitconfig.SectionServer)
+	tf.StringVar(&flags.IngestionPublicURL, "ingestion-public-url", "", "External base URL for signal reports (defaults to --public-url)").
+		Section(appkitconfig.SectionServer).
+		Placeholder("URL").
+		Validate(tinyflags.MinLength(1)).
+		Finalize(func(value string) string {
+			return cmp.Or(value, flags.Server.PublicURL)
+		}).
+		FinalizeDefaultValue()
+
+	tf.Validate(func() error {
+		if _, err := urlpolicy.ParseBase(flags.IngestionPublicURL); err != nil {
+			return fmt.Errorf("invalid ingestion public URL: %w", err)
+		}
+		return nil
 	})
 
 	tf.BoolVar(&flags.Metrics, "metrics", false, "Expose Prometheus metrics on the management listener").
