@@ -75,6 +75,8 @@ type Queue struct {
 	observer Observer
 	// pending contains admitted requests not yet collected by a worker.
 	pending chan request
+	// replies reuses empty response channels after the caller consumes the only reply.
+	replies sync.Pool
 	// mu serializes admission against shutdown and channel closure.
 	mu sync.Mutex
 	// closed prevents admission after shutdown starts.
@@ -111,6 +113,7 @@ func NewStreaming(config Config, process StreamingProcessor, observer Observer) 
 		process:  process,
 		observer: observer,
 		pending:  make(chan request, config.QueueSize),
+		replies:  sync.Pool{New: func() any { return make(chan error, 1) }},
 		cancel:   cancel,
 		done:     make(chan struct{}),
 	}
@@ -130,15 +133,18 @@ func (q *Queue) Submit(ctx context.Context, ping Ping) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	req := request{ping: ping, queuedAt: time.Now(), result: make(chan error, 1)}
+	req := request{ping: ping, queuedAt: time.Now(), result: q.replies.Get().(chan error)}
 	if err := q.admit(ctx, req); err != nil {
+		q.replies.Put(req.result)
 		return err
 	}
 	// After admission, caller cancellation cannot roll back a batch shared with other clients.
 	select {
 	case err := <-req.result:
+		q.replies.Put(req.result)
 		return err
 	case <-ctx.Done():
+		// The worker may still send a result. Leave this channel for garbage collection.
 		return ctx.Err()
 	}
 }

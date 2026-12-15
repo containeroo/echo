@@ -129,6 +129,9 @@ func TestQueueCallerCancellation(t *testing.T) {
 	release := make(chan struct{})
 	committed := make(chan struct{})
 	queue, err := New(config, func(ctx context.Context, pings []Ping) Result {
+		if pings[0].Address == "next" {
+			return failedResult(1, ErrUnavailable)
+		}
 		close(started)
 		select {
 		case <-release:
@@ -162,7 +165,21 @@ func TestQueueCallerCancellation(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("caller did not cancel")
 	}
+	// A later caller must never receive the canceled request's pending reply.
+	next := make(chan error, 1)
+	go func() { next <- queue.Submit(t.Context(), Ping{Address: "next"}) }()
+	deadline := time.After(time.Second)
+	for len(queue.pending) == 0 {
+		select {
+		case <-deadline:
+			t.Fatal("second request not admitted")
+		case <-time.After(time.Millisecond):
+		}
+	}
 	once.Do(func() { close(release) })
+	if err := <-next; !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("unexpected second reply: %v", err)
+	}
 	queue.Close()
 	select {
 	case <-committed:
@@ -254,5 +271,25 @@ func TestStreamingCompletion(t *testing.T) {
 	}
 	if len(second) != 1 || <-second != streamed {
 		t.Fatal("expected only the first streamed reply")
+	}
+}
+
+func BenchmarkQueueSubmit(b *testing.B) {
+	config := DefaultConfig()
+	config.Size = 1
+	config.Workers = 1
+	result := Result{Errors: []error{nil}, Committed: 1}
+	q, err := New(config, func(context.Context, []Ping) Result {
+		return result
+	}, nil)
+	if err != nil {
+		b.Fatal(err)
+	}
+	defer q.Close()
+	b.ReportAllocs()
+	for b.Loop() {
+		if err := q.Submit(b.Context(), Ping{Address: "benchmark"}); err != nil {
+			b.Fatal(err)
+		}
 	}
 }
