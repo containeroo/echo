@@ -16,6 +16,11 @@ import (
 	"github.com/containeroo/echo/pkg/protocol"
 )
 
+// processPingBatch commits independent ordinary successes together and handles complex reports separately.
+func (s *Store) processPingBatch(ctx context.Context, requests []ingestion.Ping) ingestion.Result {
+	return s.processPingBatchStreaming(ctx, requests, func(int, error) {})
+}
+
 func TestPingBatch(t *testing.T) {
 	t.Parallel()
 	t.Run("valid and invalid reports remain independent", func(t *testing.T) {
@@ -347,7 +352,7 @@ func TestPingBatchAmbiguousFallback(t *testing.T) {
 		result:   ingestion.Result{Errors: make([]error, 2)},
 	}
 	assert.Empty(t, batch.candidates(map[string]*pingState{"ambiguous": nil}))
-	assert.Equal(t, []int{0, 1}, batch.fallback)
+	assert.Equal(t, []bool{true, true}, batch.fallback)
 	assert.Equal(t, ingestion.FallbackCounts{ingestion.FallbackAmbiguousAddress: 2}, batch.fallbackReasons)
 	assert.Zero(t, batch.result.Fallback)
 	assert.Zero(t, batch.result.FallbackReasons.Total())

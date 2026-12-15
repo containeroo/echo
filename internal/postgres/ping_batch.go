@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 
-	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -52,16 +51,11 @@ type pingBatch struct {
 	// result records outcomes in request order.
 	result ingestion.Result
 	// fallback identifies requests requiring the original transactional path.
-	fallback []int
+	fallback []bool
 	// fallbackReasons records tentative routing decisions until the shared transaction commits.
 	fallbackReasons ingestion.FallbackCounts
 	// committed is the tentative count of ordinary pings written in the transaction.
 	committed int
-}
-
-// processPingBatch commits independent ordinary successes together and handles complex reports separately.
-func (s *Store) processPingBatch(ctx context.Context, requests []ingestion.Ping) ingestion.Result {
-	return s.processPingBatchStreaming(ctx, requests, func(int, error) {})
 }
 
 // processPingBatchStreaming publishes committed fast-path results before potentially slow fallbacks.
@@ -75,47 +69,55 @@ func (s *Store) processPingBatchStreaming(ctx context.Context, requests []ingest
 		return failedPingBatch(batch.result, err)
 	}
 	if err := batch.persist(ctx, tx); err != nil {
-		// Only retry a failed statement after a confirmed rollback. A commit error
-		// can be ambiguous and must never trigger an automatic retry.
-		var databaseError *pgconn.PgError
-		if rollbackErr := tx.Rollback(ctx); rollbackErr != nil || ctx.Err() != nil || !errors.As(err, &databaseError) {
+		if !rollbackAllowsRetry(ctx, tx, err) {
 			return failedPingBatch(batch.result, err)
 		}
-		result := ingestion.Result{
-			Errors:   make([]error, len(requests)),
-			Fallback: len(requests),
-			FallbackReasons: ingestion.FallbackCounts{
-				ingestion.FallbackRollback: len(requests),
-			},
+		// Discard every tentative decision, including authentication errors.
+		batch = pingBatch{requests: requests, result: batch.result}
+		for i := range requests {
+			batch.deferPing(i, ingestion.FallbackRollback)
 		}
-		for i, ping := range requests {
-			result.Errors[i] = s.ReportExecution(ctx, ping.Address, ping.Token, protocol.RunReport{Action: protocol.RunSuccess})
-			complete(i, result.Errors[i])
-		}
-		return result
+		return s.finishPingBatch(ctx, &batch, complete)
 	}
+
+	// An ambiguous commit must never be retried.
 	if err := tx.Commit(ctx); err != nil {
 		return failedPingBatch(batch.result, err)
 	}
-	batch.result.Committed = batch.committed
-	batch.result.Fallback = batch.fallbackReasons.Total()
-	batch.result.FallbackReasons = batch.fallbackReasons
-	deferred := make([]bool, len(requests))
-	for _, i := range batch.fallback {
-		deferred[i] = true
+	return s.finishPingBatch(ctx, &batch, complete)
+}
+
+// rollbackAllowsRetry always rolls back and permits replay only after a confirmed PostgreSQL statement failure.
+func rollbackAllowsRetry(ctx context.Context, tx pgx.Tx, cause error) bool {
+	if err := tx.Rollback(ctx); err != nil {
+		return false
 	}
-	for i, err := range batch.result.Errors {
-		if !deferred[i] {
+	var databaseError *pgconn.PgError
+	return ctx.Err() == nil && errors.As(cause, &databaseError)
+}
+
+// finishPingBatch releases settled requests before retrying deferred reports in arrival order.
+func (s *Store) finishPingBatch(ctx context.Context, batch *pingBatch, complete func(int, error)) ingestion.Result {
+	result := batch.result
+	result.Committed = batch.committed
+	result.Fallback = batch.fallbackReasons.Total()
+	result.FallbackReasons = batch.fallbackReasons
+
+	for i, err := range result.Errors {
+		if batch.fallback == nil || !batch.fallback[i] {
 			complete(i, err)
 		}
 	}
-	slices.Sort(batch.fallback)
-	for _, i := range batch.fallback {
-		ping := requests[i]
-		batch.result.Errors[i] = s.ReportExecution(ctx, ping.Address, ping.Token, protocol.RunReport{Action: protocol.RunSuccess})
-		complete(i, batch.result.Errors[i])
+
+	for i, deferred := range batch.fallback {
+		if !deferred {
+			continue
+		}
+		ping := batch.requests[i]
+		result.Errors[i] = s.ReportExecution(ctx, ping.Address, ping.Token, protocol.RunReport{Action: protocol.RunSuccess})
+		complete(i, result.Errors[i])
 	}
-	return batch.result
+	return result
 }
 
 // failedPingBatch does not acknowledge any request after an uncertain transaction.
@@ -212,7 +214,10 @@ func addBatchAddress(states map[string]*pingState, address string, state *pingSt
 
 // deferPing records one tentative synchronous routing decision for an original request.
 func (b *pingBatch) deferPing(index int, reason ingestion.FallbackReason) {
-	b.fallback = append(b.fallback, index)
+	if b.fallback == nil {
+		b.fallback = make([]bool, len(b.requests))
+	}
+	b.fallback[index] = true
 	b.fallbackReasons[reason]++
 }
 
