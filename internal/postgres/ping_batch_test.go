@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -170,7 +171,11 @@ WHERE signal_id = $1
 
 	requests := []ingestion.Ping{{Address: expired.ID}, {Address: empty.ID}, {Address: active.ID}, {Address: terminal.ID}}
 	require.NoError(t, pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
-		states, err := loadBatchStates(ctx, tx, requests)
+		rows, err := tx.Query(ctx, "SELECT id FROM signals ORDER BY id FOR UPDATE")
+		require.NoError(t, err)
+		locked, err := pgx.CollectRows(rows, pgx.RowTo[pgtype.UUID])
+		require.NoError(t, err)
+		states, err := loadBatchStates(ctx, tx.Conn(), locked)
 		if err != nil {
 			return err
 		}
@@ -356,4 +361,33 @@ func TestPingBatchAmbiguousFallback(t *testing.T) {
 	assert.Equal(t, ingestion.FallbackCounts{ingestion.FallbackAmbiguousAddress: 2}, batch.fallbackReasons)
 	assert.Zero(t, batch.result.Fallback)
 	assert.Zero(t, batch.result.FallbackReasons.Total())
+}
+
+func TestPingBatchCommitFailure(t *testing.T) {
+	t.Parallel()
+	s := testStore(t)
+	ctx := scoped(t, "admin", createGroup(t, s, "Commit failure"))
+	m := createSignal(t, s, ctx, signal.Record{Title: "Deferred failure", ExpectedEvery: time.Hour})
+	_, err := s.db.Exec(ctx, `
+CREATE FUNCTION reject_ping_commit() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    RAISE EXCEPTION 'reject ping at commit';
+END;
+$$;
+CREATE CONSTRAINT TRIGGER reject_ping
+AFTER INSERT ON signal_events
+DEFERRABLE INITIALLY DEFERRED
+FOR EACH ROW WHEN (NEW.kind = 'ping')
+EXECUTE FUNCTION reject_ping_commit();
+`)
+	require.NoError(t, err)
+
+	pings := []ingestion.Ping{{Address: m.ID}}
+	result := s.processPingBatchStreaming(ctx, pings, func(int, error) {
+		t.Error("published an outcome before commit succeeded")
+	})
+	require.ErrorContains(t, result.Errors[0], "reject ping at commit")
+	assert.Zero(t, result.Committed)
+	assert.Zero(t, result.Fallback)
+	assertBatchHistory(t, s, ctx, m.ID, 0)
 }

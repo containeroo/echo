@@ -65,32 +65,55 @@ func (s *Store) processPingBatchStreaming(ctx context.Context, requests []ingest
 		requests: requests,
 		result:   ingestion.Result{Errors: make([]error, len(requests))},
 	}
-	tx, err := s.db.Begin(ctx)
-	if err != nil {
-		return failedPingBatch(batch.result, err)
-	}
-	if err := batch.persist(ctx, tx); err != nil {
-		if !rollbackAllowsRetry(ctx, tx, err) {
-			return failedPingBatch(batch.result, err)
-		}
-		// Discard every tentative decision, including authentication errors.
-		batch = pingBatch{requests: requests, result: batch.result}
-		for i := range requests {
-			batch.deferPing(i, ingestion.FallbackRollback)
-		}
-		return s.finishPingBatch(ctx, &batch, complete)
-	}
-
-	// An ambiguous commit must never be retried.
-	if err := tx.Commit(ctx); err != nil {
+	if err := s.commitPingBatch(ctx, &batch); err != nil {
 		return failedPingBatch(batch.result, err)
 	}
 	return s.finishPingBatch(ctx, &batch, complete)
 }
 
-// rollbackAllowsRetry always rolls back and permits replay only after a confirmed PostgreSQL statement failure.
-func rollbackAllowsRetry(ctx context.Context, tx pgx.Tx, cause error) bool {
-	if err := tx.Rollback(ctx); err != nil {
+// commitPingBatch releases the pinned connection before any individual fallbacks acquire their own.
+func (s *Store) commitPingBatch(ctx context.Context, batch *pingBatch) error {
+	pooled, err := s.db.Acquire(ctx)
+	if err != nil {
+		return err
+	}
+	defer pooled.Release()
+
+	conn := pooled.Conn()
+	if err := batch.persist(ctx, conn); err != nil {
+		if !rollbackAllowsRetry(ctx, conn, err) {
+			return err
+		}
+		batch.retryAll()
+		return nil
+	}
+
+	// Never retry an ambiguous commit or acknowledge an aborted transaction.
+	tag, err := conn.Exec(ctx, "COMMIT")
+	if err != nil {
+		return err
+	}
+	if tag.String() != "COMMIT" {
+		return pgx.ErrTxCommitRollback
+	}
+	return nil
+}
+
+// retryAll replaces tentative routing decisions after a confirmed rollback.
+func (b *pingBatch) retryAll() {
+	*b = pingBatch{requests: b.requests, result: b.result}
+	for i := range b.requests {
+		b.deferPing(i, ingestion.FallbackRollback)
+	}
+}
+
+// rollbackAllowsRetry permits replay only after PostgreSQL confirms rollback of an open transaction.
+func rollbackAllowsRetry(ctx context.Context, conn *pgx.Conn, cause error) bool {
+	if conn.PgConn().TxStatus() == 'I' {
+		return false
+	}
+	tag, err := conn.Exec(ctx, "ROLLBACK")
+	if err != nil || tag.String() != "ROLLBACK" {
 		return false
 	}
 	var databaseError *pgconn.PgError
@@ -130,27 +153,27 @@ func failedPingBatch(result ingestion.Result, err error) ingestion.Result {
 }
 
 // persist resolves and locks the targets before checking execution eligibility and writing ordinary successes in bulk.
-func (b *pingBatch) persist(ctx context.Context, tx pgx.Tx) error {
-	states, err := loadBatchStates(ctx, tx, b.requests)
+func (b *pingBatch) persist(ctx context.Context, conn *pgx.Conn) error {
+	locked, err := beginAndLockSignals(ctx, conn, b.requests)
+	if err != nil {
+		return err
+	}
+	states, err := loadBatchStates(ctx, conn, locked)
 	if err != nil {
 		return err
 	}
 	candidates := b.candidates(states)
-	return b.writeSuccesses(ctx, tx, candidates)
+	return b.writeSuccesses(ctx, conn, candidates)
 }
 
-// loadBatchStates locks all matching signal rows in canonical ID order across replicas.
-func loadBatchStates(ctx context.Context, tx pgx.Tx, requests []ingestion.Ping) (map[string]*pingState, error) {
-	locked, err := lockBatchSignals(ctx, tx, requests)
-	if err != nil {
-		return nil, err
-	}
+// loadBatchStates reads only the signals locked by the preceding statement.
+func loadBatchStates(ctx context.Context, conn *pgx.Conn, locked pgtype.FlatArray[pgtype.UUID]) (map[string]*pingState, error) {
 	if len(locked) == 0 {
 		return nil, nil
 	}
 	// A preceding report may have changed state while the lock statement waited.
 	// Only read the canonical IDs actually locked, using a fresh statement snapshot.
-	rows, err := tx.Query(ctx, `SELECT `+pingStateColumns+`
+	rows, err := conn.Query(ctx, `SELECT `+pingStateColumns+`
 FROM signals JOIN signal_state USING (id)
 WHERE id = ANY($1::uuid[])
 `, locked)
@@ -158,9 +181,9 @@ WHERE id = ANY($1::uuid[])
 		return nil, err
 	}
 	defer rows.Close()
-	states := make(map[string]*pingState, len(requests)*2)
+	states := make(map[string]*pingState, len(locked)*2)
 	// Allocate snapshots together; addresses referencing the same signal share its snapshot.
-	snapshots := make([]pingState, 0, len(requests))
+	snapshots := make([]pingState, 0, len(locked))
 	for rows.Next() {
 		snapshots = append(snapshots, pingState{})
 		state := &snapshots[len(snapshots)-1]
@@ -175,8 +198,8 @@ WHERE id = ANY($1::uuid[])
 	return states, rows.Err()
 }
 
-// lockBatchSignals skips contended signals so they cannot stall unrelated batch requests.
-func lockBatchSignals(ctx context.Context, tx pgx.Tx, requests []ingestion.Ping) (pgtype.FlatArray[pgtype.UUID], error) {
+// beginAndLockSignals pipelines BEGIN and ordered locking while skipping contended signals.
+func beginAndLockSignals(ctx context.Context, conn *pgx.Conn, requests []ingestion.Ping) (pgtype.FlatArray[pgtype.UUID], error) {
 	ids := make(pgtype.FlatArray[pgtype.UUID], 0, len(requests))
 	var aliases []string
 	for _, ping := range requests {
@@ -191,17 +214,26 @@ func lockBatchSignals(ctx context.Context, tx pgx.Tx, requests []ingestion.Ping)
 		}
 		ids = append(ids, pgtype.UUID{Bytes: id, Valid: true})
 	}
-	rows, err := tx.Query(ctx, `
+	var batch pgx.Batch
+	batch.Queue("BEGIN")
+	batch.Queue(`
 SELECT id
 FROM signals
 WHERE id = ANY($1::uuid[]) OR ping_alias = ANY($2::text[])
 ORDER BY id
 FOR UPDATE SKIP LOCKED
 `, ids, aliases)
-	if err != nil {
-		return nil, err
+
+	results := conn.SendBatch(ctx, &batch)
+	if _, err := results.Exec(); err != nil {
+		return nil, errors.Join(err, results.Close())
 	}
-	return pgx.CollectRows(rows, pgx.RowTo[pgtype.UUID])
+	rows, err := results.Query()
+	if err != nil {
+		return nil, errors.Join(err, results.Close())
+	}
+	locked, err := pgx.CollectRows(rows, pgx.RowTo[pgtype.UUID])
+	return locked, errors.Join(err, results.Close())
 }
 
 // addBatchAddress marks ambiguous addresses so they can use the original resolver.
@@ -277,7 +309,7 @@ func hasAmbiguousBatchAddress(states map[string]*pingState, requests []ingestion
 }
 
 // writeSuccesses collects ordinary successes and defers lifecycle transitions to the synchronous path.
-func (b *pingBatch) writeSuccesses(ctx context.Context, tx pgx.Tx, candidates []pingCandidate) error {
+func (b *pingBatch) writeSuccesses(ctx context.Context, conn *pgx.Conn, candidates []pingCandidate) error {
 	writes := newPingWrites(len(candidates))
 	for _, candidate := range candidates {
 		// All ordinary reports for this signal share a logical processing time.
@@ -294,7 +326,7 @@ func (b *pingBatch) writeSuccesses(ctx context.Context, tx pgx.Tx, candidates []
 			return err
 		}
 	}
-	if err := writes.persist(ctx, tx); err != nil {
+	if err := writes.persist(ctx, conn); err != nil {
 		return err
 	}
 	b.committed = writes.events

@@ -74,7 +74,7 @@ CROSS JOIN LATERAL generate_series(1, ping.reports)
 `
 
 // persist pipelines two set-based statements and verifies that every intended report was written.
-func (w *pingWrites) persist(ctx context.Context, tx pgx.Tx) error {
+func (w *pingWrites) persist(ctx context.Context, conn *pgx.Conn) error {
 	if len(w.ids) == 0 {
 		return nil
 	}
@@ -83,7 +83,7 @@ func (w *pingWrites) persist(ctx context.Context, tx pgx.Tx) error {
 	// Separate statements let monitoring-start triggers finish before ordinary activity is inserted.
 	batch.Queue(updateBatchSuccessSQL, w.ids, w.timestamps, w.cronDue)
 	batch.Queue(insertBatchPingSQL, w.ids, w.timestamps, w.counts)
-	results := tx.SendBatch(ctx, &batch)
+	results := conn.SendBatch(ctx, &batch)
 	if err := verifyPingWrite(results, "update signals", len(w.ids)); err != nil {
 		return errors.Join(err, results.Close())
 	}
