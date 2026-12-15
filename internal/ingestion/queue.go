@@ -234,21 +234,28 @@ func (q *Queue) execute(ctx context.Context, batch []request, pings []Ping) {
 			q.observer.ObserveQueueWait(started.Sub(req.queuedAt))
 		}
 	}
-	completed := make([]bool, len(batch))
 	complete := func(index int, err error) {
-		if index < 0 || index >= len(batch) || completed[index] {
+		if index < 0 || index >= len(batch) {
 			return
 		}
-		completed[index] = true
-		batch[index].result <- err
+		batch[index].complete(err)
 	}
 	result := q.processBatch(ctx, pings, complete)
 	if q.observer != nil {
 		q.observer.ObserveBatch(len(batch), result, time.Since(started))
 	}
 	for i, err := range result.Errors {
-		complete(i, err)
+		batch[i].complete(err)
 	}
+}
+
+// complete consumes the worker's channel reference so final results cannot repeat a streamed reply.
+func (r *request) complete(err error) {
+	if r.result == nil {
+		return
+	}
+	r.result <- err
+	r.result = nil
 }
 
 // processBatch prevents canceled shutdown work from reaching storage and bounds each processing attempt.

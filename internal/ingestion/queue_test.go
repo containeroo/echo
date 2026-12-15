@@ -229,3 +229,30 @@ func TestCollectionTimerReuse(t *testing.T) {
 		t.Fatal("collection returned before the new deadline")
 	}
 }
+
+func TestStreamingCompletion(t *testing.T) {
+	t.Parallel()
+
+	streamed := errors.New("streamed")
+	final := errors.New("final")
+	q := Queue{
+		process: func(_ context.Context, _ []Ping, complete func(int, error)) Result {
+			complete(-1, nil)
+			complete(2, nil)
+			complete(1, streamed)
+			complete(1, nil)
+			return Result{Errors: []error{final, nil}}
+		},
+	}
+	first := make(chan error, 3)
+	second := make(chan error, 3)
+	batch := []request{{result: first}, {result: second}}
+	q.execute(t.Context(), batch, make([]Ping, len(batch)))
+
+	if len(first) != 1 || <-first != final {
+		t.Fatal("expected one final reply")
+	}
+	if len(second) != 1 || <-second != streamed {
+		t.Fatal("expected only the first streamed reply")
+	}
+}
