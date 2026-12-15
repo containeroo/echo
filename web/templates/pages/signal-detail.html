@@ -24,7 +24,7 @@
               "
             ></i>{{.Status.Label}}</span>
           {{if .Late}}<span class="execution-late">Late · within grace</span>{{end}}
-          {{if .SlowCount}}<small class="execution-warning">{{.SlowCount}} slow</small>{{end}}{{if .RunningCount}}<span class="execution-running">{{.RunningCount}} running{{if .RunningSince}} · <time data-run-elapsed datetime="{{.RunningSince.UTC.Format "2006-01-02T15:04:05Z07:00"}}">{{.ElapsedRuntime .ObservedAt}}</time>{{end}}</span>{{end}}
+          {{if .RuntimeDegraded}}<small class="execution-warning">Degraded runtime</small>{{end}}{{if .SlowCount}}<small class="execution-warning">{{.SlowCount}} slow</small>{{end}}{{if .RunningCount}}<span class="execution-running">{{.RunningCount}} running{{if .RunningSince}} · <time data-run-elapsed datetime="{{.RunningSince.UTC.Format "2006-01-02T15:04:05Z07:00"}}">{{.ElapsedRuntime .ObservedAt}}</time>{{end}}</span>{{end}}
         </div>
         <div data-signal-live="reason">
           {{if eq .Status "paused"}}
@@ -308,6 +308,8 @@
                 <td>{{if .ExitCode}}{{.ExitCode}}{{else}}—{{end}}</td>
                 <td>
                   <span class="execution-{{.Outcome}}">{{.Outcome.Label}}</span>
+                  {{if .RuntimeAnomaly}}<small class="execution-warning">Runtime anomaly</small>{{end}}
+                  {{with .RuntimeBaseline}}<small class="execution-runtime muted">Baseline: {{compactDuration .}}</small>{{end}}
                   {{if .WarnedAt}}<small class="execution-warning" title="{{fmtTime .WarnedAt}}">Runtime warning</small>{{end}}
                   {{if .TimeoutReason}}<small class="execution-runtime muted">{{.TimeoutReason}}</small>{{end}}
                   {{if .LastHeartbeatAt}}<small class="execution-runtime muted">Heartbeat: {{fmtTime .LastHeartbeatAt}}</small>{{end}}
@@ -354,6 +356,7 @@
       <span>{{len .ChartPoints}} of {{.Statistics.Measured}} measured</span>
       <span class="duration-median">Median <strong>{{compactDuration .Statistics.Median}}</strong></span>
       <span class="duration-p95">P95 <strong>{{compactDuration .Statistics.P95}}</strong></span>
+      {{if .HasBaseline}}<span class="duration-baseline">Runtime baseline</span>{{end}}
     </div>
     <div class="duration-plot">
       <div class="duration-scale muted"><span>{{compactDuration .ChartMaximum}}</span><span>0s</span></div>
@@ -365,8 +368,9 @@
             <line class="duration-median" x1="10" x2="590" y1="{{.DurationY .Statistics.Median}}" y2="{{.DurationY .Statistics.Median}}" />
           {{end}}
           <polyline class="execution-line" points="{{.RuntimeChartLine}}" fill="none" stroke-width="2" />
+          {{if .HasBaseline}}<path class="duration-baseline-line" data-duration-baseline d="{{.BaselineChartPath}}" fill="none" />{{end}}
           {{range .ChartPoints}}
-            <circle class="execution-point execution-{{.Outcome}}" cx="{{.X}}" cy="{{.Y}}" r="2"><title>{{fmtTime .At}} · {{compactDuration .Duration}} · {{.Outcome.Label}}</title></circle>
+            <circle class="execution-point execution-{{.Outcome}}{{if .RuntimeAnomaly}} execution-anomaly{{end}}" cx="{{.X}}" cy="{{.Y}}" r="2" {{if .RuntimeBaseline}}data-baseline-y="{{.BaselineY}}"{{end}}><title>{{fmtTime .At}} · {{compactDuration .Duration}} · {{.Outcome.Label}}{{with .RuntimeBaseline}} · Baseline {{compactDuration .}}{{end}}{{if .RuntimeAnomaly}} · Runtime anomaly{{end}}</title></circle>
           {{end}}
         </svg>
         <div class="execution-chart-labels muted"><span>{{.Range}} ago</span><span>Now</span></div>

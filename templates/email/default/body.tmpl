@@ -5,3 +5,6 @@ Group: {{ .GroupName }}
 Status: {{ .EventLabel }}
 At: {{ .Timestamp }}
 Since last ping: {{ .Since | formatDuration }}
+{{if or (eq .Status "runtime_degraded") (eq .Status "runtime_recovered")}}
+Runtime: {{ .Reason }}
+{{end}}

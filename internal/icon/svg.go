@@ -93,8 +93,10 @@ func (s *svgState) start(name xml.Name) error {
 	if s.depth == 0 && !validSVGRoot(s.count, name) {
 		return errors.New("SVG requires one root in the SVG namespace")
 	}
+
 	s.depth++
 	s.count++
+
 	if s.depth > maxSVGDepth || s.count > maxSVGElements {
 		return errors.New("SVG is too complex")
 	}
@@ -103,5 +105,7 @@ func (s *svgState) start(name xml.Name) error {
 
 // validSVGRoot requires the first and only top-level element to be SVG.
 func validSVGRoot(count int, name xml.Name) bool {
-	return count == 0 && name.Local == "svg" && name.Space == svgNamespace
+	return count == 0 &&
+		name.Local == "svg" &&
+		name.Space == svgNamespace
 }

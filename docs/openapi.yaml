@@ -1303,6 +1303,19 @@ components:
         runtime_warning:
           type: string
           description: Optional Go duration before a non-failing runtime warning; omitted or 0s disables it. Must be below max_runtime when both are enabled.
+        degradation_percent:
+          type: integer
+          minimum: 0
+          maximum: 10000
+          description: Required percentage increase over the median of up to 30 preceding measured successes (minimum 10). Hold the comparison baseline during an anomalous streak; zero or omitted disables detection.
+        degradation_minimum:
+          type: string
+          description: Additional absolute increase required as a Go duration. Both thresholds must be met; omitted or 0s disables the absolute floor.
+        degradation_consecutive:
+          type: integer
+          minimum: 0
+          maximum: 30
+          description: Consecutive anomalous measured successes required before alerting. Zero or omitted uses 3.
         heartbeat_timeout:
           type: string
           description: Optional Go duration without a correlated liveness report; omitted or 0s disables it.
@@ -1380,12 +1393,29 @@ components:
         runtime_warning:
           type: string
           description: Optional Go duration before a non-failing runtime warning; omitted or 0s disables it. Must be below max_runtime when both are enabled.
+        degradation_percent:
+          type: integer
+          minimum: 0
+          maximum: 10000
+          description: Required percentage increase over the median of up to 30 preceding measured successes (minimum 10). Hold the comparison baseline during an anomalous streak; zero or omitted disables detection.
+        degradation_minimum:
+          type: string
+          description: Additional absolute increase required as a Go duration. Both thresholds must be met; omitted or 0s disables the absolute floor.
+        degradation_consecutive:
+          type: integer
+          minimum: 0
+          maximum: 30
+          description: Consecutive anomalous measured successes required before alerting. Zero or omitted uses 3.
         heartbeat_timeout:
           type: string
           description: Optional Go duration without a correlated liveness report; omitted or 0s disables it.
         progress_timeout:
           type: string
           description: Optional Go duration without explicit correlated progress; omitted or 0s disables it.
+        runtime_degraded:
+          type: boolean
+          readOnly: true
+          description: Active completed-runtime degradation warning, independent of signal health; omitted when false.
         slow_count:
           type: integer
           minimum: 0
@@ -1459,6 +1489,8 @@ components:
             - missing
             - restored
             - runtime_warning
+            - runtime_degraded
+            - runtime_recovered
         at:
           type: string
           format: date-time

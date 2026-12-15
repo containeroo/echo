@@ -519,6 +519,12 @@ func sampleEventAt(kind signal.EventKind, test bool, at time.Time) signal.Event 
 	if kind == signal.EventRuntimeWarning {
 		event.Reason = "Runtime warning threshold exceeded"
 	}
+	if kind == signal.EventRuntimeDegraded {
+		event.Reason = "Runtime 75s; comparison baseline 30s"
+	}
+	if kind == signal.EventRuntimeRecovered {
+		event.Reason = "Runtime 30s; comparison baseline 30s"
+	}
 	if kind == signal.EventRestored {
 		outageStart := at.Add(-sampleDowntime)
 		lastPing = at

@@ -1,5 +1,5 @@
 {{- $color := .Vars.status_color_missing | default "#A30200" -}}
-{{- if eq .Status "restored" -}}
+{{- if or (eq .Status "restored") (eq .Status "runtime_recovered") -}}
   {{- $color = .Vars.status_color_restored | default "#2EB67D" -}}
 {{- end -}}
 {{- if .Test -}}

@@ -7,5 +7,6 @@
   "since": {{ .Since | formatDuration | json }},
   "test": {{ .Test | json }},
   "timestamp": {{ .Timestamp | json }},
-  "signal_id": {{ .SignalID | json }}
+  "signal_id": {{ .SignalID | json }}{{ if or (eq .Status "runtime_degraded") (eq .Status "runtime_recovered") }},
+  "reason": {{ .Reason | json }}{{ end }}
 }

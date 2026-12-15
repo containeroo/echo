@@ -368,3 +368,30 @@ func TestSuccessSummaries(t *testing.T) {
 		assert.NotContains(t, string(body), "success_summaries")
 	})
 }
+
+func TestSignalAPIDegradation(t *testing.T) {
+	t.Parallel()
+	t.Run("policy round trip and separate warning status", func(t *testing.T) {
+		t.Parallel()
+		var input signalInput
+		require.NoError(t, json.Unmarshal([]byte(`{"title":"Backup","every":"24h","degradation_percent":50,"degradation_minimum":"10s","degradation_consecutive":3}`), &input))
+		record, err := input.record("")
+		require.NoError(t, err)
+		assert.Equal(t, signal.DegradationPolicy{Percent: 50, Minimum: 10 * time.Second, Consecutive: 3}, record.Degradation)
+		record.RuntimeDegraded = true
+		record.Status = signal.Active
+		view := signalView(record)
+		assert.Equal(t, 50, view.DegradationPercent)
+		assert.Equal(t, "10s", view.DegradationMinimum)
+		assert.Equal(t, 3, view.DegradationConsecutive)
+		assert.True(t, view.RuntimeDegraded)
+		assert.Equal(t, signal.Active, view.Status)
+	})
+	t.Run("invalid thresholds use their own field errors", func(t *testing.T) {
+		t.Parallel()
+		_, err := (signalInput{Title: "Backup", Every: "24h", DegradationPercent: -1}).record("")
+		var field *signal.FieldError
+		require.ErrorAs(t, err, &field)
+		assert.Equal(t, "degradation_percent", field.Field)
+	})
+}

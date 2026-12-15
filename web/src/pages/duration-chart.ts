@@ -6,6 +6,9 @@ export function initDurationChart(root: ParentNode, spacing = "run"): void {
   const plot = chart.querySelector<HTMLElement>("[data-duration-plot]")!;
   const svg = plot.querySelector("svg")!;
   const line = svg.querySelector("polyline")!;
+  const baseline = svg.querySelector<SVGPathElement>(
+    "[data-duration-baseline]",
+  );
   const points = Array.from(svg.querySelectorAll("circle"));
   const labels = plot.querySelectorAll(".execution-chart-labels span");
   const select = chart.querySelector("select")!;
@@ -38,6 +41,7 @@ export function initDurationChart(root: ParentNode, spacing = "run"): void {
       return `${x},${point.cy.baseVal.value}`;
     });
     line.setAttribute("points", coords.join(" "));
+    if (baseline) baseline.setAttribute("d", baselinePath(points));
     labels[0]!.textContent = byRun ? "Oldest shown" : timeStart;
     labels[1]!.textContent = byRun ? "Latest" : "Now";
   }
@@ -101,4 +105,21 @@ export function initDurationChart(root: ParentNode, spacing = "run"): void {
     }
     event.preventDefault();
   });
+}
+
+// Keep historical comparison baselines aligned with their execution points in both spacing modes.
+function baselinePath(points: SVGCircleElement[]): string {
+  let previous = false;
+  const parts: string[] = [];
+  for (const point of points) {
+    const y = point.dataset.baselineY;
+    if (y === undefined) {
+      previous = false;
+      continue;
+    }
+    const x = point.cx.baseVal.value;
+    parts.push(previous ? `L${x},${y}` : `M${x},${y} h0.01`);
+    previous = true;
+  }
+  return parts.join(" ");
 }

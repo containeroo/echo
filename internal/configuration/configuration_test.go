@@ -1,6 +1,7 @@
 package configuration
 
 import (
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -76,5 +77,28 @@ func TestExecutionApply(t *testing.T) {
 		}
 		require.ErrorContains(t, e.apply(&record), "progress-timeout")
 		assert.Equal(t, signal.Record{MaxRuntime: time.Hour}, record)
+	})
+}
+
+func TestExecutionDegradation(t *testing.T) {
+	t.Parallel()
+	t.Run("maps deployment configuration", func(t *testing.T) {
+		t.Parallel()
+		var record signal.Record
+		e := Execution{DegradationPercent: 50, DegradationMinimum: "10s", DegradationConsecutive: 3}
+		require.NoError(t, e.apply(&record))
+		assert.Equal(t, signal.DegradationPolicy{Percent: 50, Minimum: 10 * time.Second, Consecutive: 3}, record.Degradation)
+	})
+	t.Run("omitted settings do not change legacy configuration fingerprints", func(t *testing.T) {
+		t.Parallel()
+		encoded, err := json.Marshal(Execution{})
+		require.NoError(t, err)
+		assert.NotContains(t, string(encoded), "Degradation")
+	})
+	t.Run("invalid threshold does not modify the record", func(t *testing.T) {
+		t.Parallel()
+		record := signal.Record{MaxRuntime: time.Hour}
+		require.Error(t, (Execution{MaxRuntime: "2h", DegradationMinimum: "invalid"}).apply(&record))
+		assert.Equal(t, time.Hour, record.MaxRuntime)
 	})
 }

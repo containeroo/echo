@@ -28,6 +28,8 @@ type reportState struct {
 	heartbeatTimeout time.Duration
 	// progressTimeout is the explicit progress timeout for newly started runs.
 	progressTimeout time.Duration
+	// degradation is the policy for completed runtime detection.
+	degradation signal.DegradationPolicy
 	// due is the next scheduled check-in.
 	due *time.Time
 	// missingSince is the beginning of the current outage.
@@ -53,6 +55,7 @@ const reportStateColumns = `
 id, alerting, expected_every_ns, grace_period_ns, cron, timezone,
        max_runtime_ns, ping_token_hash, missing_since, last_failure_at,
        pause_mode, paused_at, pause_until, failure_messages, success_summaries, runtime_warning_ns, heartbeat_timeout_ns, progress_timeout_ns,
+       degradation_percent, degradation_minimum_ns, degradation_consecutive,
        (` + signalExpected + `)`
 
 // loadReportState locks one signal by permanent ID or, for incoming reports, by its alias.
@@ -89,7 +92,8 @@ func scanReportState(row pgx.Row) (reportState, error) {
 		(*int64)(&state.schedule.GracePeriod), &state.schedule.Cron, &state.schedule.Timezone,
 		(*int64)(&state.maxRuntime), &state.digest, &state.missingSince, &state.lastFailure,
 		&state.pauseMode, &state.pausedAt, &state.pauseUntil, &state.failureMessages, &state.successSummaries,
-		(*int64)(&state.runtimeWarning), (*int64)(&state.heartbeatTimeout), (*int64)(&state.progressTimeout), &state.due,
+		(*int64)(&state.runtimeWarning), (*int64)(&state.heartbeatTimeout), (*int64)(&state.progressTimeout),
+		&state.degradation.Percent, (*int64)(&state.degradation.Minimum), &state.degradation.Consecutive, &state.due,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return reportState{}, signal.ErrUnknown
@@ -247,7 +251,7 @@ func completeRun(ctx context.Context, tx pgx.Tx, state *reportState, run signal.
 	if run.StartedAt == nil {
 		return reportSuccess(ctx, tx, state, now, report.ExecutionSummary)
 	}
-	return completeStartedRun(ctx, tx, state, *run.StartedAt, now, report.ExecutionSummary)
+	return completeMeasuredRun(ctx, tx, state, run, now, report.ExecutionSummary)
 }
 
 // insertRunCompletionSQL inserts a terminal execution without a preceding start.

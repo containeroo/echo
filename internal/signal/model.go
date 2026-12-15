@@ -47,6 +47,10 @@ type Record struct {
 	HeartbeatTimeout time.Duration
 	// ProgressTimeout limits the time without an explicit execution progress report.
 	ProgressTimeout time.Duration
+	// Degradation configures optional completed-runtime anomaly detection.
+	Degradation DegradationPolicy
+	// RuntimeDegraded reports the persisted performance warning independently of health.
+	RuntimeDegraded bool `json:"-"`
 	// SlowCount counts running executions past their warning threshold.
 	SlowCount int64 `json:"-"`
 	// FailureMessages enables retention of short diagnostics submitted with failed reports.
@@ -115,9 +119,9 @@ type ReceiverMetadata struct {
 	Kind ReceiverKind
 	// Icon is a catalog identifier or custom; empty uses the receiver kind.
 	Icon string
-	// SkipMissing suppresses missing and runtime warning notifications.
+	// SkipMissing suppresses missing, runtime warning and degradation notifications.
 	SkipMissing bool
-	// SkipRestored suppresses notifications for restored transitions.
+	// SkipRestored suppresses health restoration and runtime recovery notifications.
 	SkipRestored bool
 }
 
@@ -143,9 +147,9 @@ type Receiver struct {
 	Icon string
 	// IconData carries uploaded image bytes on writes only.
 	IconData []byte `json:"-"`
-	// SkipMissing suppresses missing and runtime warning notifications.
+	// SkipMissing suppresses missing, runtime warning and degradation notifications.
 	SkipMissing bool
-	// SkipRestored suppresses notifications for restored transitions.
+	// SkipRestored suppresses health restoration and runtime recovery notifications.
 	SkipRestored bool
 	// KeepSigningKey preserves the persisted webhook key during an explicit edit.
 	KeepSigningKey bool `json:"-"`
@@ -255,6 +259,10 @@ func (e Event) Label() string {
 		return "Missing"
 	case EventRuntimeWarning:
 		return "Slow execution"
+	case EventRuntimeDegraded:
+		return "Runtime degraded"
+	case EventRuntimeRecovered:
+		return "Runtime recovered"
 	case EventRestored:
 		return "Signal restored"
 	case EventPaused:

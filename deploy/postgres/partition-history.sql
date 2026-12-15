@@ -1,13 +1,13 @@
--- Offline, optional conversion for Echo schema 003. Run as the schema owner.
+-- Offline, optional conversion for Echo schema 004. Run as the schema owner.
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 LOCK TABLE signal_events, deliveries, notification_deliveries IN ACCESS EXCLUSIVE MODE;
 
 DO $$
 BEGIN
-    IF (SELECT max(version) FROM echo_schema_migrations) <> 3 OR
+    IF (SELECT max(version) FROM echo_schema_migrations) <> 4 OR
        (SELECT relkind FROM pg_class WHERE oid = 'signal_events'::regclass) <> 'r' THEN
-        RAISE EXCEPTION 'Expected an unpartitioned Echo schema at version 003';
+        RAISE EXCEPTION 'Expected an unpartitioned Echo schema at version 004';
     END IF;
 END
 $$;

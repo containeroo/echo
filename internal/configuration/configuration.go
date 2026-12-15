@@ -178,6 +178,12 @@ type Execution struct {
 	HeartbeatTimeout string `yaml:"heartbeat-timeout"`
 	// ProgressTimeout limits the gap between explicit progress reports.
 	ProgressTimeout string `yaml:"progress-timeout"`
+	// DegradationPercent enables runtime degradation detection when positive.
+	DegradationPercent int `yaml:"degradation-percent" json:",omitempty"`
+	// DegradationMinimum is the minimum absolute increase.
+	DegradationMinimum string `yaml:"degradation-minimum" json:",omitempty"`
+	// DegradationConsecutive controls the alert streak.
+	DegradationConsecutive int `yaml:"degradation-consecutive" json:",omitempty"`
 	// SuccessSummaries enables successful execution summaries.
 	SuccessSummaries bool `yaml:"success-summaries"`
 	// FailureMessages enables failed execution diagnostics.
@@ -261,10 +267,17 @@ func (e Execution) apply(m *signal.Record) error {
 		return err
 	}
 
+	degradation, err := e.degradationPolicy()
+	if err != nil {
+		return err
+	}
+
 	m.MaxRuntime = maxRuntime
 	m.RuntimeWarning = runtimeWarning
 	m.HeartbeatTimeout = heartbeatTimeout
 	m.ProgressTimeout = progressTimeout
+
+	m.Degradation = degradation
 
 	return nil
 }
@@ -312,4 +325,18 @@ func ReceiverReference(group, reference string) (string, string) {
 	}
 
 	return group, reference
+}
+
+// degradationPolicy parses deployment-owned performance thresholds.
+func (e Execution) degradationPolicy() (signal.DegradationPolicy, error) {
+	minimum, err := duration(e.DegradationMinimum, "degradation-minimum")
+	if err != nil {
+		return signal.DegradationPolicy{}, err
+	}
+	policy := signal.DegradationPolicy{
+		Percent:     e.DegradationPercent,
+		Minimum:     minimum,
+		Consecutive: e.DegradationConsecutive,
+	}
+	return policy, policy.Validate()
 }

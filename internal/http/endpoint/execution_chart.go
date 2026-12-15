@@ -27,6 +27,8 @@ type executionChartPoint struct {
 	X float64
 	// Y is the vertical SVG coordinate.
 	Y float64
+	// BaselineY projects the recorded comparison median on the same scale.
+	BaselineY float64
 }
 
 // executionHistoryView combines execution statistics with a browser-only chart projection.
@@ -35,6 +37,8 @@ type executionHistoryView struct {
 	signal.ExecutionHistory
 	// ChartPoints contains chart coordinates without modifying the underlying measurements.
 	ChartPoints []executionChartPoint
+	// HasBaseline reports whether any chart point has a recorded comparison.
+	HasBaseline bool
 	// ChartMaximum is the upper bound for the points and whole-window reference lines.
 	ChartMaximum time.Duration
 }
@@ -49,17 +53,25 @@ func newExecutionHistoryView(history signal.ExecutionHistory, from time.Time) ex
 
 	for _, point := range history.Points {
 		view.ChartMaximum = max(view.ChartMaximum, point.Duration)
+		if point.RuntimeBaseline != nil {
+			view.ChartMaximum = max(view.ChartMaximum, *point.RuntimeBaseline)
+			view.HasBaseline = true
+		}
 	}
 
 	// Avoid zero denominators for an empty or zero-duration window.
 	window := float64(max(time.Nanosecond, history.Now.Sub(from)))
 	for _, point := range history.Points {
 		fraction := float64(point.At.Sub(from)) / window
-		view.ChartPoints = append(view.ChartPoints, executionChartPoint{
+		projected := executionChartPoint{
 			RunPoint: point,
 			X:        chartLeft + (chartRight-chartLeft)*min(1, max(0, fraction)),
 			Y:        view.DurationY(point.Duration),
-		})
+		}
+		if point.RuntimeBaseline != nil {
+			projected.BaselineY = view.DurationY(*point.RuntimeBaseline)
+		}
+		view.ChartPoints = append(view.ChartPoints, projected)
 	}
 
 	return view
@@ -80,4 +92,24 @@ func (v executionHistoryView) RuntimeChartLine() string {
 		points = append(points, fmt.Sprintf("%.2f,%.2f", point.X, point.Y))
 	}
 	return strings.Join(points, " ")
+}
+
+// BaselineChartPath joins adjacent recorded baselines without inventing values for missing samples.
+func (v executionHistoryView) BaselineChartPath() string {
+	parts := make([]string, 0, len(v.ChartPoints))
+	previous := false
+	for _, point := range v.ChartPoints {
+		if point.RuntimeBaseline == nil {
+			previous = false
+			continue
+		}
+		if !previous {
+			// A tiny segment with a round cap keeps isolated measurements visible.
+			parts = append(parts, fmt.Sprintf("M%.2f,%.2f h0.01", point.X, point.BaselineY))
+			previous = true
+			continue
+		}
+		parts = append(parts, fmt.Sprintf("L%.2f,%.2f", point.X, point.BaselineY))
+	}
+	return strings.Join(parts, " ")
 }

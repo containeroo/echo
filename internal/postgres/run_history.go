@@ -96,7 +96,7 @@ FROM terminal
 // recentRuns selects running executions first, followed by the latest terminal runs in the window.
 func recentRuns(ctx context.Context, tx pgx.Tx, id string, from, until time.Time) ([]signal.Run, error) {
 	rows, err := tx.Query(ctx, `
-SELECT id, coalesce(run_id::text, ''), started_at, finished_at, deadline, exit_code, outcome, failure_message, execution_summary, warning_deadline, warned_at, last_heartbeat_at, last_progress_at, heartbeat_deadline, progress_deadline, progress_message, timeout_reason
+SELECT id, coalesce(run_id::text, ''), started_at, finished_at, deadline, exit_code, outcome, failure_message, execution_summary, warning_deadline, warned_at, last_heartbeat_at, last_progress_at, heartbeat_deadline, progress_deadline, progress_message, timeout_reason, runtime_baseline_ns, runtime_anomaly
 FROM signal_runs
 WHERE signal_id = $1 AND (outcome = 'running' OR finished_at BETWEEN $2 AND $3)
 ORDER BY finished_at DESC NULLS FIRST, started_at DESC NULLS LAST, id DESC
@@ -107,7 +107,9 @@ LIMIT $4
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (signal.Run, error) {
 		var r signal.Run
-		err := row.Scan(&r.ID, &r.RunID, &r.StartedAt, &r.FinishedAt, &r.Deadline, &r.ExitCode, &r.Outcome, &r.FailureMessage, &r.ExecutionSummary, &r.WarningDeadline, &r.WarnedAt, &r.LastHeartbeatAt, &r.LastProgressAt, &r.HeartbeatDeadline, &r.ProgressDeadline, &r.ProgressMessage, &r.TimeoutReason)
+		var baseline *int64
+		err := row.Scan(&r.ID, &r.RunID, &r.StartedAt, &r.FinishedAt, &r.Deadline, &r.ExitCode, &r.Outcome, &r.FailureMessage, &r.ExecutionSummary, &r.WarningDeadline, &r.WarnedAt, &r.LastHeartbeatAt, &r.LastProgressAt, &r.HeartbeatDeadline, &r.ProgressDeadline, &r.ProgressMessage, &r.TimeoutReason, &baseline, &r.RuntimeAnomaly)
+		r.RuntimeBaseline = runtimeBaselineDuration(baseline)
 		return r, err
 	})
 }
@@ -115,7 +117,7 @@ LIMIT $4
 // runPoints selects recent measured completions without including censored timeout durations.
 func runPoints(ctx context.Context, tx pgx.Tx, id string, from, until time.Time) ([]signal.RunPoint, error) {
 	rows, err := tx.Query(ctx, `
-SELECT finished_at, (extract(epoch FROM (finished_at - started_at)) * 1000000)::bigint, outcome
+SELECT finished_at, (extract(epoch FROM (finished_at - started_at)) * 1000000)::bigint, outcome, runtime_baseline_ns, runtime_anomaly
 FROM signal_runs
 WHERE signal_id = $1 AND finished_at BETWEEN $2 AND $3 AND started_at IS NOT NULL AND outcome NOT IN ('timed_out', 'stalled')
 ORDER BY finished_at DESC, id DESC LIMIT $4
@@ -126,10 +128,21 @@ ORDER BY finished_at DESC, id DESC LIMIT $4
 	points, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (signal.RunPoint, error) {
 		var point signal.RunPoint
 		var micros int64
-		err := row.Scan(&point.At, &micros, &point.Outcome)
+		var baseline *int64
+		err := row.Scan(&point.At, &micros, &point.Outcome, &baseline, &point.RuntimeAnomaly)
+		point.RuntimeBaseline = runtimeBaselineDuration(baseline)
 		point.Duration = (time.Duration(micros) * time.Microsecond).Round(time.Millisecond)
 		return point, err
 	})
 	slices.Reverse(points)
 	return points, err
+}
+
+// runtimeBaselineDuration rounds the recorded comparison for display like the measured runtimes.
+func runtimeBaselineDuration(value *int64) *time.Duration {
+	if value == nil {
+		return nil
+	}
+	duration := time.Duration(*value).Round(time.Millisecond)
+	return &duration
 }

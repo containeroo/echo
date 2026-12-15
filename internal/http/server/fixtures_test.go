@@ -27,6 +27,7 @@ func testIconCatalog(t *testing.T) *icon.Catalog {
 // testPagesConfig assembles page dependencies with the requested routing prefix.
 func testPagesConfig(t *testing.T, prefix string, logger *slog.Logger, publicURL string) endpoint.PagesConfig {
 	t.Helper()
+
 	palettes, err := themes.Load(themes.Files, "")
 	require.NoError(t, err)
 	presets, err := templates.Load(nil)

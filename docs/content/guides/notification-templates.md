@@ -24,7 +24,7 @@ For example, set `channel` to `${slack-channel}` and use `{{ .Vars.channel | jso
 | `.Description`                                     | Current signal description                                                                                                      |
 | `.Labels`                                          | Current signal key/value labels                                                                                                 |
 | `.Title`                                           | Rendered title in the body; original signal title while rendering the title template                                            |
-| `.Status`, `.Kind`                                 | `missing`, `restored` or `runtime_warning` for notifications                                                                    |
+| `.Status`, `.Kind`                                 | `missing`, `restored`, `runtime_warning`, `runtime_degraded` or `runtime_recovered` for notifications                           |
 | `.EventLabel`                                      | Default human-readable event label                                                                                              |
 | `.Test`                                            | Boolean indicating a simulated event                                                                                            |
 | `.Vars`                                            | Receiver-specific string variables                                                                                              |
@@ -59,7 +59,7 @@ The body receives the result:
 {"text": {{ .Title | json }}, "test": {{ .Test | json }}}
 ```
 
-Echo prefixes the rendered title with `[TEST]` for simulated events unless it already has that prefix. Use the **Preview** controls to render unsaved title, body and variables against representative Missing, Restored or Slow execution data, optionally with `.Test` enabled. Preview substitutes sample values for secret references and never reads credentials or contacts the receiver. The Test action sends using saved settings; see [Receivers](receiver.md).
+Echo prefixes the rendered title with `[TEST]` for simulated events unless it already has that prefix. Use the **Preview** controls to render unsaved title, body and variables against representative Missing, Restored, Slow execution, Runtime degraded or Runtime recovered data, optionally with `.Test` enabled. Preview substitutes sample values for secret references and never reads credentials or contacts the receiver. The Test action sends using saved settings; see [Receivers](receiver.md).
 
 To include a diagnostic in a JSON webhook body, explicitly escape it with the JSON helper:
 
@@ -153,3 +153,5 @@ For email presets, use `email:` instead of `webhook:` with optional `host`, `por
 ### Runtime warning events
 
 A signal with an enabled runtime warning threshold sends a `runtime_warning` event to its enabled assigned receivers that accept Missing notifications. `.EventLabel` is `Slow execution`, `.Reason` describes the exceeded threshold, and `.OutageStart` is unset. Runtime warnings do not represent an outage or restoration. Use the Slow execution preview and test controls to check any custom template that assumes there are only two notification statuses. Existing templates are not rewritten.
+
+Automatic runtime degradation detection emits `runtime_degraded` and `runtime_recovered` separately from Missing and Restored. The event label and reason describe the measured runtime and comparison baseline; outage fields remain unset. Degradation follows Missing receiver preferences and runtime recovery follows Restored preferences. Both event kinds are available in Preview and Test; custom templates should handle them explicitly. Existing saved templates are not rewritten.

@@ -69,3 +69,23 @@ func TestExecutionHistoryView(t *testing.T) {
 		assert.Empty(t, view.RuntimeChartLine())
 	})
 }
+
+func TestExecutionBaselineChart(t *testing.T) {
+	t.Parallel()
+	from := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	baseline := time.Minute
+	history := signal.ExecutionHistory{
+		Now: from.Add(3 * time.Hour),
+		Points: []signal.RunPoint{
+			{At: from, Duration: time.Second, RuntimeBaseline: &baseline},
+			{At: from.Add(time.Hour), Duration: time.Second},
+			{At: from.Add(2 * time.Hour), Duration: 2 * time.Second, RuntimeBaseline: &baseline},
+			{At: from.Add(3 * time.Hour), Duration: 3 * time.Second, RuntimeBaseline: &baseline},
+		},
+	}
+	view := newExecutionHistoryView(history, from)
+	assert.True(t, view.HasBaseline)
+	assert.Equal(t, time.Minute, view.ChartMaximum)
+	assert.Equal(t, "M10.00,10.00 h0.01 M396.67,10.00 h0.01 L590.00,10.00", view.BaselineChartPath())
+	assert.Empty(t, newExecutionHistoryView(signal.ExecutionHistory{}, from).BaselineChartPath())
+}

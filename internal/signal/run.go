@@ -84,6 +84,10 @@ type Run struct {
 	ProgressDeadline *time.Time
 	// ProgressMessage stores only the latest non-empty progress message.
 	ProgressMessage string
+	// RuntimeBaseline is the rolling or held comparison median used to evaluate this completion.
+	RuntimeBaseline *time.Duration
+	// RuntimeAnomaly flags a completion above the configured performance thresholds.
+	RuntimeAnomaly bool
 	// TimeoutReason distinguishes runtime, heartbeat and progress expiry.
 	TimeoutReason string
 }
@@ -139,6 +143,10 @@ type RunPoint struct {
 	Duration time.Duration
 	// Outcome identifies the completion result.
 	Outcome RunOutcome
+	// RuntimeBaseline is the recorded comparison median, if available.
+	RuntimeBaseline *time.Duration
+	// RuntimeAnomaly identifies a slower-than-expected measured success.
+	RuntimeAnomaly bool
 }
 
 // ExecutionHistory contains bounded execution rows and whole-window statistics.

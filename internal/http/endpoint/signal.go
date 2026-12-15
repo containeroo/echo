@@ -125,6 +125,11 @@ func signalFromForm(id string, form url.Values) (signal.Record, string, error) {
 		return signal.Record{}, "", err
 	}
 
+	degradation, err := degradationFromForm(form)
+	if err != nil {
+		return signal.Record{}, "", err
+	}
+
 	secure := form.Get("secure") == "on"
 
 	token, err := pingTokenFromForm(form, secure)
@@ -161,6 +166,7 @@ func signalFromForm(id string, form url.Values) (signal.Record, string, error) {
 		Schedule:          schedule,
 		MaxRuntime:        limits.MaxRuntime,
 		RuntimeWarning:    limits.RuntimeWarning,
+		Degradation:       degradation,
 		HeartbeatTimeout:  limits.HeartbeatTimeout,
 		ProgressTimeout:   limits.ProgressTimeout,
 		FailureMessages:   form.Get("failure_messages") == "on",

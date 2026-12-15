@@ -250,6 +250,9 @@ spec:
   execution:
     max-runtime: 2h
     runtime-warning: 30m
+    degradation-percent: 50
+    degradation-minimum: 10s
+    degradation-consecutive: 3
     heartbeat-timeout: 2m
     progress-timeout: 10m
     failure-messages: true
@@ -260,6 +263,8 @@ spec:
   labels:
     environment: production
 ```
+
+The optional degradation fields enable [automatic runtime degradation detection](../guides/signal.md#automatic-runtime-degradation-detection). A zero or omitted percentage disables it; both percentage and duration thresholds must be met.
 
 Unqualified receiver keys resolve within the signal's group; `global.` selects global receivers. All referenced receivers must be declared in the directory. Durations use Go duration syntax. `start-immediately: true` arms only a newly created signal; updates and adoption do not rearm existing signals. Omitting `ping-alias` leaves only the UUID-based ping URL, as in the cron example.
 

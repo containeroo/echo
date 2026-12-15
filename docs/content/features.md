@@ -29,24 +29,25 @@ See [Signals](guides/signal.md) for schedules, ping endpoints, authentication an
 
 See [Execution monitoring](guides/signal.md#execution-monitoring) and [Optional failure messages](guides/signal.md#optional-failure-messages) for report examples.
 
-| Feature                     | Description                                                                                              |
-| --------------------------- | -------------------------------------------------------------------------------------------------------- |
-| Execution start             | Open an execution with a start report; success-only jobs do not need to change.                          |
-| Execution completion        | Close a run with a success or failure report.                                                            |
-| Numeric exit codes          | Report successful exit code 0 or failure codes 1–255.                                                    |
-| Runtime tracking            | Measure elapsed server-side time between start and completion.                                           |
-| Concurrent executions       | Correlate overlapping runs using explicit UUID run IDs.                                                  |
-| Duplicate-report protection | Ignore repeated start or terminal reports for retained correlated execution IDs.                         |
-| Start-based scheduling      | Monitor the next expected start independently of earlier running executions.                             |
-| Runtime warnings            | Notify on unusually slow executions without changing signal health or counting downtime.                 |
-| Maximum runtime             | Mark an execution timed out and its signal Missing when its hard deadline expires.                       |
-| Heartbeat monitoring        | Detect stalled executions when liveness reports stop.                                                    |
-| Progress monitoring         | Detect lack of progress even when heartbeat reports continue.                                            |
-| Progress messages           | Retain the latest nonempty optional progress message on a run.                                           |
-| Failure diagnostics         | Opt in to storing bounded plain-text messages from failed POST reports.                                  |
-| Success summaries           | Opt in to storing bounded plain-text messages from explicit successful `/0` POST reports.                |
-| Execution history           | Inspect running and terminal executions, outcomes, timings and diagnostics.                              |
-| Execution statistics        | Inspect success rates, runtime charts, averages, median, p95, minimum and maximum over selected windows. |
+| Feature                     | Description                                                                                                                |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Execution start             | Open an execution with a start report; success-only jobs do not need to change.                                            |
+| Execution completion        | Close a run with a success or failure report.                                                                              |
+| Numeric exit codes          | Report successful exit code 0 or failure codes 1–255.                                                                      |
+| Runtime tracking            | Measure elapsed server-side time between start and completion.                                                             |
+| Concurrent executions       | Correlate overlapping runs using explicit UUID run IDs.                                                                    |
+| Duplicate-report protection | Ignore repeated start or terminal reports for retained correlated execution IDs.                                           |
+| Start-based scheduling      | Monitor the next expected start independently of earlier running executions.                                               |
+| Runtime warnings            | Notify on unusually slow executions without changing signal health or counting downtime.                                   |
+| Runtime degradation         | Opt-in rolling-median detection of slower successful executions, consecutive-anomaly alerts, recovery and chart baselines. |
+| Maximum runtime             | Mark an execution timed out and its signal Missing when its hard deadline expires.                                         |
+| Heartbeat monitoring        | Detect stalled executions when liveness reports stop.                                                                      |
+| Progress monitoring         | Detect lack of progress even when heartbeat reports continue.                                                              |
+| Progress messages           | Retain the latest nonempty optional progress message on a run.                                                             |
+| Failure diagnostics         | Opt in to storing bounded plain-text messages from failed POST reports.                                                    |
+| Success summaries           | Opt in to storing bounded plain-text messages from explicit successful `/0` POST reports.                                  |
+| Execution history           | Inspect running and terminal executions, outcomes, timings and diagnostics.                                                |
+| Execution statistics        | Inspect success rates, runtime charts, averages, median, p95, minimum and maximum over selected windows.                   |
 
 Diagnostic text is limited to 2048 UTF-8 bytes per supported report. Ordinary ping bodies are ignored, and Echo does not automatically collect stdout or stderr. Heartbeat and progress monitoring require explicit run IDs; neither advances the signal schedule. Duplicate protection is limited to retained execution records, not arbitrary unkeyed pings.
 

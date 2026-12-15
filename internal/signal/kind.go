@@ -27,6 +27,10 @@ const (
 	EventMissing EventKind = "missing"
 	// EventRuntimeWarning records a slow execution without changing signal health.
 	EventRuntimeWarning EventKind = "runtime_warning"
+	// EventRuntimeDegraded records a consecutive completed-runtime anomaly warning.
+	EventRuntimeDegraded EventKind = "runtime_degraded"
+	// EventRuntimeRecovered records a return to the configured runtime range.
+	EventRuntimeRecovered EventKind = "runtime_recovered"
 	// EventRestored records a transition out of missing.
 	EventRestored EventKind = "restored"
 	// EventPaused records suspension without a restoration notification.
@@ -39,7 +43,7 @@ const (
 
 // Notifies reports whether the event can trigger or simulate a notification.
 func (k EventKind) Notifies() bool {
-	return k == EventMissing || k == EventRestored || k == EventRuntimeWarning
+	return k == EventMissing || k == EventRestored || k == EventRuntimeWarning || k == EventRuntimeDegraded || k == EventRuntimeRecovered
 }
 
 // ReportKind identifies an accepted incoming signal report.

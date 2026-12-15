@@ -265,13 +265,13 @@ func TestReceiver(test func(context.Context, string, signal.EventKind) error, p 
 		}
 
 		if err := parseForm(w, r, maxFormBodySize); err != nil {
-			p.formProblem(r, w, http.StatusBadRequest, "Choose Missing or Signal restored.", nil)
+			p.formProblem(r, w, http.StatusBadRequest, "Choose a notification event.", nil)
 			return
 		}
 
 		kind := signal.EventKind(r.PostForm.Get("event"))
 		if !kind.Notifies() {
-			p.formProblem(r, w, http.StatusBadRequest, "Choose Missing or Signal restored.", nil)
+			p.formProblem(r, w, http.StatusBadRequest, "Choose a notification event.", nil)
 			return
 		}
 		err := test(r.Context(), r.PathValue("id"), kind)

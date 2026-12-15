@@ -4094,11 +4094,19 @@ input[type="checkbox"]:disabled {
   font-weight: 600;
   font-size: 0.78rem;
 }
-.event-runtime_warning {
+.event-runtime_warning,
+.event-runtime_degraded {
   color: var(--echo-warning);
 }
-.event-runtime_warning .dot {
+.event-runtime_warning .dot,
+.event-runtime_degraded .dot {
   background: var(--echo-warning);
+}
+.event-runtime_recovered {
+  color: var(--echo-success);
+}
+.event-runtime_recovered .dot {
+  background: var(--echo-success);
 }
 #signal-status .execution-running,
 #signal-status .execution-late,
@@ -4173,6 +4181,19 @@ input[type="checkbox"]:disabled {
 }
 .duration-p95 {
   --guide: var(--echo-warning);
+}
+.duration-baseline {
+  --guide: var(--echo-success);
+}
+.duration-baseline-line {
+  stroke: var(--echo-success);
+  stroke-width: 2;
+  stroke-dasharray: 3 3;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.execution-point.execution-anomaly {
+  color: var(--echo-warning);
 }
 .duration-legend span:not(:first-child)::before {
   content: "";

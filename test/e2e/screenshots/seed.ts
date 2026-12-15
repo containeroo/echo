@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { expect, type Page } from "@playwright/test";
 import { seed, setup } from "../fixtures/seed";
+import { reportMeasuredRun } from "../fixtures/execution";
 import type { EchoStack } from "../fixtures/stack";
 
 // Open a seeded signal from the all-groups dashboard.
@@ -18,11 +19,18 @@ async function configureSignal(
   page: Page,
   title: string,
   runtime: string,
+  degradation = false,
 ): Promise<void> {
   await openSignal(page, title);
   await page.getByRole("link", { name: "Edit signal", exact: true }).click();
   await page.getByText("Execution monitoring", { exact: true }).click();
   await page.locator('input[name="max_runtime"]').fill(runtime);
+  if (degradation) {
+    await page.getByText("Runtime degradation", { exact: true }).click();
+    await page.locator('input[name="degradation_percent"]').fill("50");
+    await page.locator('input[name="degradation_minimum"]').fill("10s");
+    await page.locator('input[name="degradation_consecutive"]').fill("3");
+  }
   await page.getByRole("switch", { name: "Store failure messages" }).check();
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.locator("#signal-editor")).toHaveCount(0);
@@ -47,10 +55,14 @@ export async function seedScreenshots(
 ): Promise<void> {
   await setup(page, stack);
   await seed(page, stack);
-  await configureSignal(page, "Database backup", "2h");
+  await configureSignal(page, "Database backup", "2h", true);
   await configureSignal(page, "Nightly snapshots", "1h");
   await configureSignal(page, "Search index", "20m");
   await seedHistory(stack);
+  const backupPing = `${stack.ingestionOrigin}/ping/database-backup`;
+  for (const seconds of [480, 540, 600]) {
+    await reportMeasuredRun(page, stack, backupPing, seconds);
+  }
 
   const failure = await page.request.post(
     `${stack.ingestionOrigin}/ping/nightly-snapshots/7`,

@@ -252,31 +252,54 @@
       <details class="advanced-settings">
         <summary>Execution monitoring</summary>
         <div class="advanced-content">
+          <p class="muted">Monitor running executions with runtime limits, early warnings, heartbeat and progress timeouts. All time limits are optional.</p>
           <label>
             Maximum runtime
             <input name="max_runtime" placeholder="2h" value="{{with .SignalEdit}}{{if .MaxRuntime}}{{.MaxRuntime}}{{end}}{{end}}" aria-describedby="runtime-help" />
-            <small id="runtime-help">Optional. Time allowed between start and completion pings. Leave empty to disable runtime alerts.</small>
+            <small id="runtime-help">Mark missing if a run exceeds this duration. Blank disables the limit.</small>
           </label>
           <label>
             Runtime warning
             <input name="runtime_warning" placeholder="30m" value="{{with .SignalEdit}}{{if .RuntimeWarning}}{{.RuntimeWarning}}{{end}}{{end}}" />
-            <small>Warn once per execution using assigned Missing-enabled receivers. Does not change signal health; must be below maximum runtime when configured.</small>
+            <small>Warn once per run via Missing-enabled receivers without changing health. Must be below any maximum runtime.</small>
           </label>
           <label>
             Heartbeat timeout
             <input name="heartbeat_timeout" placeholder="2m" value="{{with .SignalEdit}}{{if .HeartbeatTimeout}}{{.HeartbeatTimeout}}{{end}}{{end}}" />
-            <small>Mark missing when a correlated execution stops reporting liveness.</small>
+            <small>Mark missing when a correlated run stops sending heartbeats.</small>
           </label>
           <label>
             Progress timeout
             <input name="progress_timeout" placeholder="10m" value="{{with .SignalEdit}}{{if .ProgressTimeout}}{{.ProgressTimeout}}{{end}}{{end}}" />
-            <small>Mark missing without explicit progress. Heartbeats alone do not renew this deadline.</small>
+            <small>Mark missing without explicit progress. Heartbeats do not reset this timeout.</small>
           </label>
           <label class="check">
             <input type="checkbox" role="switch" name="success_summaries" {{if and .SignalEdit .SignalEdit.SuccessSummaries}}checked{{end}} />
             Store execution summaries
           </label>
           <small>Accept optional plain text (up to 2 KiB) with successful /0 POST reports. Do not send credentials or full logs.</small>
+        </div>
+      </details>
+      <details class="advanced-settings">
+        <summary>Runtime degradation</summary>
+        <div class="advanced-content">
+          <p class="muted">Detect unusually slow successful executions using the median of up to 30 previous measured successes (at least 10). The baseline stays fixed during an anomalous streak until a normal measured success.</p>
+          <label>
+            Runtime increase (%)
+            <input type="number" min="0" max="10000" step="1" name="degradation_percent" placeholder="50" value="{{with .SignalEdit}}{{if .Degradation.Percent}}{{.Degradation.Percent}}{{end}}{{end}}" />
+            <small>Blank or 0 disables detection.</small>
+          </label>
+          <label>
+            Minimum runtime increase
+            <input name="degradation_minimum" placeholder="10s" value="{{with .SignalEdit}}{{if .Degradation.Minimum}}{{.Degradation.Minimum}}{{end}}{{end}}" />
+            <small>Both thresholds must be met. Blank or 0s disables this minimum.</small>
+          </label>
+          <label>
+            Consecutive anomalies
+            <input type="number" name="degradation_consecutive" min="0" max="30" step="1" placeholder="3" value="{{with .SignalEdit}}{{if .Degradation.Consecutive}}{{.Degradation.Consecutive}}{{end}}{{end}}" />
+            <small>Notify after this many slow successful runs; blank or 0 uses 3.</small>
+          </label>
+          <small>Notify once per degradation episode and again on recovery. Signal health is unchanged.</small>
         </div>
       </details>
       <div

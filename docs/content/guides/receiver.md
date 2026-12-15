@@ -20,7 +20,7 @@ Configure the SMTP host, port, sender, recipients and optional username/password
 
 ## Notification events and appearance
 
-Receivers notify on both Missing and Signal restored by default. Use Notify on to choose Missing only, Restored only, or both. New transitions respect these settings; existing queued deliveries are not changed. History is unaffected.
+Receivers notify on both Missing and Signal restored by default. Use Notify on to choose Missing only, Restored only, or both. Missing includes runtime warnings and degradation alerts; Restored includes runtime recovery alerts. New transitions respect these settings; existing queued deliveries are not changed. History is unaffected.
 
 Choose an optional icon from the embedded catalog, additional administrator-installed icons, or upload an image in the receiver editor. Icons are cosmetic and appear wherever the receiver is shown; they do not change delivery behaviour or payloads. Signals themselves have no icons.
 
@@ -34,7 +34,7 @@ Administrators can add catalog SVGs using `--icon-directory` (see [Configuration
 
 Use **Test** beside a saved receiver or in its edit dialog to send one notification immediately. It uses the saved destination, templates, secret references and signing key, including the configured HTTP method or SMTP settings. Group members and managers can test receivers in their group; only instance administrators can test global receivers.
 
-Choose Missing or Signal restored in the Test dialog. Tests always use saved settings; save edits first to test the new configuration. Test notifications carry the corresponding actual event status and `.Test = true`, a `[TEST]` rendered title/email subject, and `X-Echo-Test: true` on webhook requests. A custom webhook body may omit the title; the header still distinguishes tests. The test ignores notification preferences, does not change signal state or history, and does not enqueue or retry deliveries. The result reflects configured response acceptance, not whether a person received or read the notification. A failed or interrupted request may still have reached its destination.
+Choose Missing, Signal restored, Slow execution, Runtime degraded or Runtime recovered in the Test dialog. Tests always use saved settings; save edits first to test the new configuration. Test notifications carry the corresponding actual event status and `.Test = true`, a `[TEST]` rendered title/email subject, and `X-Echo-Test: true` on webhook requests. A custom webhook body may omit the title; the header still distinguishes tests. The test ignores notification preferences, does not change signal state or history, and does not enqueue or retry deliveries. The result reflects configured response acceptance, not whether a person received or read the notification. A failed or interrupted request may still have reached its destination.
 
 ## Response validation
 

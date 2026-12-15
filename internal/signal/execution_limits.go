@@ -14,5 +14,5 @@ func (m Record) ValidateExecutionLimits() error {
 	if m.ProgressTimeout < 0 {
 		return InvalidField("progress_timeout", "Progress timeout must be zero or greater.")
 	}
-	return nil
+	return m.Degradation.Validate()
 }

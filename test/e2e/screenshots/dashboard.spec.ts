@@ -111,6 +111,14 @@ test("documentation screenshots", async ({ page, stack }) => {
   await expect(runtime).toBeVisible();
   await expect(runtime).toHaveValue("2h0m0s");
   await expect(runtime).toBeDisabled();
+  const degradationPercent = inspection.locator(
+    'input[name="degradation_percent"]',
+  );
+  await expect(degradationPercent).toBeHidden();
+  await inspection.getByText("Runtime degradation", { exact: true }).click();
+  await expect(degradationPercent).toBeVisible();
+  await expect(degradationPercent).toHaveValue("50");
+  await expect(degradationPercent).toBeDisabled();
   await expect(
     page.getByRole("switch", { name: "Store failure messages" }),
   ).toBeChecked();
@@ -122,7 +130,10 @@ test("documentation screenshots", async ({ page, stack }) => {
     .getByRole("link", { name: "Executions", exact: true })
     .click();
   const executions = page.getByRole("region", { name: "Execution history" });
-  await expect(executions.locator(".execution-table tbody tr")).toHaveCount(14);
+  await expect(executions.locator(".execution-table tbody tr")).toHaveCount(17);
+  await expect(
+    executions.getByText("Runtime baseline", { exact: true }),
+  ).toBeVisible();
   await executions.getByRole("link", { name: "7d", exact: true }).click();
   await expect(
     executions.getByRole("img", { name: /Runtime chart/ }),

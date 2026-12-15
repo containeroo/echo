@@ -30,6 +30,8 @@ func TestEventKind(t *testing.T) {
 		assert.True(t, EventMissing.Notifies())
 		assert.True(t, EventRestored.Notifies())
 		assert.True(t, EventRuntimeWarning.Notifies())
+		assert.True(t, EventRuntimeDegraded.Notifies())
+		assert.True(t, EventRuntimeRecovered.Notifies())
 		assert.False(t, EventStarted.Notifies())
 		assert.False(t, EventPing.Notifies())
 		assert.False(t, EventFailure.Notifies())

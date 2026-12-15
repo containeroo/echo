@@ -30,6 +30,12 @@ type signalInput struct {
 	MaxRuntime string `json:"max_runtime"`
 	// RuntimeWarning is the optional runtime warning threshold.
 	RuntimeWarning string `json:"runtime_warning,omitempty"`
+	// DegradationPercent enables detection when positive.
+	DegradationPercent int `json:"degradation_percent,omitempty"`
+	// DegradationMinimum is the absolute runtime increase as a Go duration.
+	DegradationMinimum string `json:"degradation_minimum,omitempty"`
+	// DegradationConsecutive controls the required anomaly streak.
+	DegradationConsecutive int `json:"degradation_consecutive,omitempty"`
 	// HeartbeatTimeout is the optional liveness timeout.
 	HeartbeatTimeout string `json:"heartbeat_timeout,omitempty"`
 	// ProgressTimeout is the optional explicit progress timeout.
@@ -61,6 +67,10 @@ func (i signalInput) record(id string) (signal.Record, error) {
 	if err != nil {
 		return signal.Record{}, err
 	}
+	degradation, err := degradationPolicy(i.DegradationPercent, i.DegradationMinimum, i.DegradationConsecutive)
+	if err != nil {
+		return signal.Record{}, err
+	}
 	digest, err := i.pingDigest()
 	if err != nil {
 		return signal.Record{}, err
@@ -75,6 +85,7 @@ func (i signalInput) record(id string) (signal.Record, error) {
 		Schedule:          schedule,
 		MaxRuntime:        limits.MaxRuntime,
 		RuntimeWarning:    limits.RuntimeWarning,
+		Degradation:       degradation,
 		HeartbeatTimeout:  limits.HeartbeatTimeout,
 		ProgressTimeout:   limits.ProgressTimeout,
 		FailureMessages:   i.FailureMessages,
@@ -169,10 +180,18 @@ type signalResponse struct {
 	MaxRuntime string `json:"max_runtime"`
 	// RuntimeWarning is the optional runtime warning threshold.
 	RuntimeWarning string `json:"runtime_warning,omitempty"`
+	// DegradationPercent enables detection when positive.
+	DegradationPercent int `json:"degradation_percent,omitempty"`
+	// DegradationMinimum is the absolute runtime increase as a Go duration.
+	DegradationMinimum string `json:"degradation_minimum,omitempty"`
+	// DegradationConsecutive controls the required anomaly streak.
+	DegradationConsecutive int `json:"degradation_consecutive,omitempty"`
 	// HeartbeatTimeout is the optional liveness timeout.
 	HeartbeatTimeout string `json:"heartbeat_timeout,omitempty"`
 	// ProgressTimeout is the optional explicit progress timeout.
 	ProgressTimeout string `json:"progress_timeout,omitempty"`
+	// RuntimeDegraded indicates an active completed-runtime warning.
+	RuntimeDegraded bool `json:"runtime_degraded,omitempty"`
 	// SlowCount counts running executions past their warning threshold.
 	SlowCount int64 `json:"slow_count,omitempty"`
 	// FailureMessages reports whether failure diagnostics are retained.
@@ -208,33 +227,37 @@ func signalView(r signal.Record) signalResponse {
 	}
 
 	return signalResponse{
-		Managed:             r.Managed,
-		ID:                  r.ID,
-		GroupID:             r.GroupID,
-		Title:               r.Title,
-		Description:         r.Description,
-		Labels:              labels,
-		PingAlias:           r.PingAlias,
-		PingPath:            r.PingPath(),
-		PermanentPingPath:   "/ping/" + r.ID,
-		Every:               every,
-		Cron:                r.Cron,
-		Timezone:            r.Timezone,
-		GracePeriod:         r.GracePeriod.String(),
-		MaxRuntime:          r.MaxRuntime.String(),
-		RuntimeWarning:      optionalDuration(r.RuntimeWarning),
-		HeartbeatTimeout:    optionalDuration(r.HeartbeatTimeout),
-		ProgressTimeout:     optionalDuration(r.ProgressTimeout),
-		SlowCount:           r.SlowCount,
-		FailureMessages:     r.FailureMessages,
-		SuccessSummaries:    r.SuccessSummaries,
-		LastPing:            r.LastPing,
-		Status:              r.Status,
-		PauseMode:           r.PauseMode,
-		PauseUntil:          r.PauseUntil,
-		Secure:              r.Secure,
-		ReceiverIDs:         r.Receivers,
-		DisabledReceiverIDs: append([]string{}, r.DisabledReceivers...),
+		Managed:                r.Managed,
+		ID:                     r.ID,
+		GroupID:                r.GroupID,
+		Title:                  r.Title,
+		Description:            r.Description,
+		Labels:                 labels,
+		PingAlias:              r.PingAlias,
+		PingPath:               r.PingPath(),
+		PermanentPingPath:      "/ping/" + r.ID,
+		Every:                  every,
+		Cron:                   r.Cron,
+		Timezone:               r.Timezone,
+		GracePeriod:            r.GracePeriod.String(),
+		MaxRuntime:             r.MaxRuntime.String(),
+		RuntimeWarning:         optionalDuration(r.RuntimeWarning),
+		DegradationPercent:     r.Degradation.Percent,
+		DegradationMinimum:     optionalDuration(r.Degradation.Minimum),
+		DegradationConsecutive: r.Degradation.Consecutive,
+		RuntimeDegraded:        r.RuntimeDegraded,
+		HeartbeatTimeout:       optionalDuration(r.HeartbeatTimeout),
+		ProgressTimeout:        optionalDuration(r.ProgressTimeout),
+		SlowCount:              r.SlowCount,
+		FailureMessages:        r.FailureMessages,
+		SuccessSummaries:       r.SuccessSummaries,
+		LastPing:               r.LastPing,
+		Status:                 r.Status,
+		PauseMode:              r.PauseMode,
+		PauseUntil:             r.PauseUntil,
+		Secure:                 r.Secure,
+		ReceiverIDs:            r.Receivers,
+		DisabledReceiverIDs:    append([]string{}, r.DisabledReceivers...),
 	}
 }
 

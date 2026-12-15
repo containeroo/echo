@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { test, expect } from "../fixtures/echo";
+import { reportMeasuredRun } from "../fixtures/execution";
 
 // Install the clock before the dashboard fixture navigates to the application.
 test.beforeEach(async ({ page }) => {
@@ -121,5 +122,94 @@ test("show an execution empty state", async ({
   );
   await expect(history.getByRole("img", { name: /Runtime chart/ })).toHaveCount(
     0,
+  );
+});
+
+// Use the editor and real completion reports; only the initial measurements are seeded.
+test("detect degraded runtime without marking a successful signal missing", async ({
+  page,
+  stack,
+  dashboard: _dashboard,
+}) => {
+  await page
+    .getByRole("link", { name: "Database backup", exact: true })
+    .click();
+  await page.getByRole("link", { name: "Edit signal", exact: true }).click();
+  const editor = page.getByRole("dialog", { name: "Edit signal" });
+  const monitoring = editor.getByText("Execution monitoring", { exact: true });
+  const degradation = editor.getByText("Runtime degradation", { exact: true });
+  const runtime = editor.locator('input[name="max_runtime"]');
+  const percent = editor.locator('input[name="degradation_percent"]');
+  const minimum = editor.locator('input[name="degradation_minimum"]');
+  const consecutive = editor.locator('input[name="degradation_consecutive"]');
+  await expect(runtime).toBeHidden();
+  await expect(percent).toBeHidden();
+  await monitoring.click();
+  await expect(runtime).toBeVisible();
+  await expect(percent).toBeHidden();
+  await degradation.click();
+  await expect(percent).toBeVisible();
+  await monitoring.click();
+  await expect(runtime).toBeHidden();
+  await expect(percent).toBeVisible();
+  await percent.fill("50");
+  await minimum.fill("10s");
+  await consecutive.fill("2");
+  // Collapsing the section must not omit its settings from the submitted form.
+  await degradation.click();
+  await expect(percent).toBeHidden();
+  await editor.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.locator("#signal-editor")).toHaveCount(0);
+  await page.getByRole("link", { name: "Edit signal", exact: true }).click();
+  await degradation.click();
+  await expect(percent).toHaveValue("50");
+  await expect(minimum).toHaveValue("10s");
+  await expect(consecutive).toHaveValue("2");
+  await editor.getByRole("button", { name: "Close signal editor" }).click();
+  await expect(page.locator("#signal-editor")).toHaveCount(0);
+  const ping = await page
+    .getByRole("button", { name: "Copy ping URL", exact: true })
+    .getAttribute("data-copy");
+  if (!ping) throw new Error("Missing signal ping URL");
+  await stack.execPostgres(`
+INSERT INTO signal_runs (signal_id, run_id, started_at, finished_at, outcome, exit_code)
+SELECT id, gen_random_uuid(), now() - make_interval(mins => n) - interval '30 seconds',
+    now() - make_interval(mins => n), 'success', 0
+FROM signals CROSS JOIN generate_series(1,10) AS n
+WHERE ping_alias = 'database-backup';
+`);
+  await reportMeasuredRun(page, stack, ping, 75);
+  await reportMeasuredRun(page, stack, ping, 90);
+  await page.reload();
+  await expect(page.locator(".signal-detail-title .status")).toHaveText(
+    "Active",
+  );
+  await expect(
+    page.getByText("Degraded runtime", { exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole("navigation", { name: "Signal details" })
+    .getByRole("link", { name: "Executions", exact: true })
+    .click();
+  const history = page.getByRole("region", { name: "Execution history" });
+  await expect(
+    history.locator(".execution-table .execution-warning"),
+  ).toHaveCount(2);
+  await expect(history.locator(".execution-success").first()).toBeVisible();
+  const chart = history.getByRole("region", { name: "Execution duration" });
+  await expect(
+    chart.getByText("Runtime baseline", { exact: true }),
+  ).toBeVisible();
+  const baseline = chart.locator("[data-duration-baseline]");
+  await expect(baseline).toHaveAttribute("d", /M.*L/);
+  await chart.getByRole("combobox").selectOption("time");
+  await expect(baseline).toHaveAttribute("d", /M.*L/);
+  await reportMeasuredRun(page, stack, ping, 30);
+  await page.reload();
+  await expect(page.getByText("Degraded runtime", { exact: true })).toHaveCount(
+    0,
+  );
+  await expect(page.locator(".signal-detail-title .status")).toHaveText(
+    "Active",
   );
 });

@@ -15,7 +15,7 @@ Echo succeeds [Heartbeats](https://github.com/containeroo/heartbeats) with durab
 ## Features
 
 - **Signal monitoring** — Interval and timezone-aware cron schedules, configurable grace periods, failure reporting, pauses and recovery detection.
-- **Execution monitoring** — Start and completion reports, exit codes, runtime warnings, heartbeats and progress tracking.
+- **Execution monitoring** — Start and completion reports, exit codes, runtime warnings, automatic runtime degradation detection, heartbeats and progress tracking.
 - **Execution diagnostics** — Optional failure messages, success summaries and progress messages.
 - **Notifications** — Webhook and email receivers, popular integration presets, customizable templates and durable delivery with retries.
 - **History and availability** — Execution history, activity timelines, downtime statistics and notification diagnostics.
