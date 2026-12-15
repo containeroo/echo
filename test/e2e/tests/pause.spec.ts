@@ -18,9 +18,7 @@ test("pause a signal until the next ping and resume manually", async ({
   await expect(page.locator(".signal-detail-title .status")).toHaveText(
     "Paused",
   );
-  expect(
-    (await page.request.post(`${ping}/fail`)).status(),
-  ).toBe(200);
+  expect((await page.request.post(`${ping}/fail`)).status()).toBe(200);
   await page.reload();
   await expect(page.locator(".signal-detail-title .status")).toHaveText(
     "Paused",
@@ -34,9 +32,7 @@ test("pause a signal until the next ping and resume manually", async ({
   await expect(page.locator(".signal-detail-title .status")).toHaveText(
     "Paused",
   );
-  expect((await page.request.post(ping)).status()).toBe(
-    200,
-  );
+  expect((await page.request.post(ping)).status()).toBe(200);
   // Execution tests cover automatic refresh; verify persisted resume state directly.
   await page.reload();
   await expect(page.locator(".signal-detail-title .status")).toHaveText(

@@ -1,9 +1,12 @@
+import { initDurationChart } from "./duration-chart";
+
 // Match the dashboard refresh interval without reloading the selected page.
 const SIGNAL_DETAIL_REFRESH_INTERVAL_MS = 10_000;
 
 // Update live signal details without replacing configuration controls or activity filters.
 export function initSignalDetail(): void {
   if (!document.querySelector("[data-signal-detail]")) return;
+  initDurationChart(document);
   const feedback = document.querySelector<HTMLElement>(
     "[data-execution-refresh]",
   );
@@ -151,7 +154,11 @@ function replaceLiveSection(current: HTMLElement, next: HTMLElement): void {
     message.open = openMessages.has(message.dataset.failureMessageId);
   }
   const scrollLeft = current.querySelector(".table-scroll")?.scrollLeft ?? 0;
+  const spacing = current.querySelector<HTMLSelectElement>(
+    "[data-duration-chart] select",
+  )?.value;
   current.replaceChildren(...next.childNodes);
+  initDurationChart(current, spacing);
   const table = current.querySelector(".table-scroll");
   if (table) table.scrollLeft = scrollLeft;
   if (summaryFocused) {

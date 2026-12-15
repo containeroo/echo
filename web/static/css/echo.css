@@ -4145,19 +4145,94 @@ input[type="checkbox"]:disabled {
 .execution-chart svg {
   display: block;
   width: 100%;
-  max-height: 210px;
+  height: clamp(130px, 18vw, 220px);
+  cursor: crosshair;
+}
+.execution-chart h3 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+.execution-chart select {
+  width: auto;
+  padding-block: 0.25rem;
+}
+.duration-legend,
+.duration-reading {
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+}
+.duration-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+  margin-block: 0.65rem;
+  color: var(--echo-muted);
+}
+.duration-median {
+  --guide: var(--echo-muted);
+}
+.duration-p95 {
+  --guide: var(--echo-warning);
+}
+.duration-legend span:not(:first-child)::before {
+  content: "";
+  display: inline-block;
+  width: 1.2rem;
+  margin-right: 0.35rem;
+  vertical-align: middle;
+  border-top: 2px dashed var(--guide);
+}
+.duration-plot {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+}
+.duration-scale {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: calc(100% - 1.25rem);
+  padding-block: 0.3rem;
+  font-size: 0.75rem;
+  text-align: right;
+}
+.execution-chart line {
+  stroke: var(--guide);
+  stroke-dasharray: 5 4;
+  vector-effect: non-scaling-stroke;
+}
+.duration-reading {
+  margin-top: 0.55rem;
+  text-align: center;
+}
+[data-duration-plot]:focus-visible {
+  outline: 2px solid var(--echo-accent);
+  outline-offset: 3px;
+}
+.execution-point.is-selected {
+  r: 4px;
+  stroke-width: 3;
 }
 .execution-axis {
   stroke: var(--echo-border);
   stroke-width: 1;
 }
+.execution-line,
+.execution-axis,
+.execution-point {
+  vector-effect: non-scaling-stroke;
+}
 .execution-line {
   stroke: var(--echo-accent);
 }
+/* Keep small markers visible when the time axis shrinks. */
 .execution-point {
+  stroke: currentColor;
+  stroke-width: 4;
   fill: currentColor;
 }
 .execution-chart-labels {
+  line-height: 1.25rem;
   display: flex;
   justify-content: space-between;
   font-size: 0.8rem;

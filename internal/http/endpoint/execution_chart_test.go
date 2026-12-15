@@ -44,6 +44,24 @@ func TestExecutionHistoryView(t *testing.T) {
 		assert.Zero(t, view.ChartMaximum)
 	})
 
+	t.Run("whole-window p95 exceeds all recent points", func(t *testing.T) {
+		t.Parallel()
+		history := signal.ExecutionHistory{
+			Statistics: signal.RunStatistics{
+				Median: time.Second,
+				P95:    4 * time.Second,
+			},
+			Points: []signal.RunPoint{{Duration: 2 * time.Second}},
+		}
+
+		view := newExecutionHistoryView(history, time.Time{})
+		require.Len(t, view.ChartPoints, 1)
+		assert.Equal(t, 4*time.Second, view.ChartMaximum)
+		assert.Equal(t, chartTop, view.DurationY(history.Statistics.P95))
+		assert.Equal(t, 85.0, view.DurationY(history.Statistics.Median))
+		assert.Equal(t, 60.0, view.ChartPoints[0].Y)
+	})
+
 	t.Run("empty snapshot", func(t *testing.T) {
 		t.Parallel()
 		view := newExecutionHistoryView(signal.ExecutionHistory{}, time.Time{})

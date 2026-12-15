@@ -163,7 +163,13 @@ export async function withEchoStack(
       env.E2E_PROXY_PORT = String(proxyPort);
     }
     if (mode === "oidc") {
-      const keycloakPort = await freePort(port, ingestionPort, 8080, 8081, 8082);
+      const keycloakPort = await freePort(
+        port,
+        ingestionPort,
+        8080,
+        8081,
+        8082,
+      );
       stack.issuer = `http://127.0.0.1:${keycloakPort}/realms/echo-e2e`;
       env.E2E_KEYCLOAK_PORT = String(keycloakPort);
       env.E2E_OIDC_ISSUER = stack.issuer;

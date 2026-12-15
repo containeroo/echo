@@ -294,17 +294,7 @@
       {{end}}
     {{end}}
     {{if .Executions.ChartPoints}}
-      <div class="execution-chart">
-        <div class="signal-section-heading"><h3>Runtime over time</h3><small class="muted">Scale: 0 – {{.Executions.ChartMaximum}}</small></div>
-        <svg viewBox="0 0 600 120" role="img" aria-label="Runtime chart showing the latest measured completions">
-          <path class="execution-axis" d="M10 10V110H590 M10 60H590" fill="none" />
-          <polyline class="execution-line" points="{{.Executions.RuntimeChartLine}}" fill="none" stroke-width="2" />
-          {{range .Executions.ChartPoints}}
-            <circle class="execution-point execution-{{.Outcome}}" cx="{{.X}}" cy="{{.Y}}" r="3.5"><title>{{fmtTime .At}} · {{.Duration}} · {{.Outcome.Label}}</title></circle>
-          {{end}}
-        </svg>
-        <div class="execution-chart-labels muted"><span>{{.Executions.Range}} ago</span><span>Now</span></div>
-      </div>
+      {{template "duration-chart" .Executions}}
     {{end}}
       <div class="table-scroll">
         <table class="execution-table">
@@ -348,5 +338,40 @@
       </div>
     {{end}}
     </div>
+  </section>
+{{end}}
+
+{{define "duration-chart"}}
+  <section class="execution-chart" aria-label="Execution duration" data-duration-chart>
+    <div class="signal-section-heading">
+      <h3>Execution duration</h3>
+      <select aria-label="Duration chart spacing" hidden>
+        <option value="run">By run</option>
+        <option value="time">By time</option>
+      </select>
+    </div>
+    <div class="duration-legend">
+      <span>{{len .ChartPoints}} of {{.Statistics.Measured}} measured</span>
+      <span class="duration-median">Median <strong>{{compactDuration .Statistics.Median}}</strong></span>
+      <span class="duration-p95">P95 <strong>{{compactDuration .Statistics.P95}}</strong></span>
+    </div>
+    <div class="duration-plot">
+      <div class="duration-scale muted"><span>{{compactDuration .ChartMaximum}}</span><span>0s</span></div>
+      <div data-duration-plot>
+        <svg viewBox="0 0 600 120" preserveAspectRatio="none" role="img" aria-label="Runtime chart showing the latest measured completions">
+          <path class="execution-axis" d="M10 10H590 M10 60H590 M10 110H590" fill="none" />
+          {{if .ChartMaximum}}
+            <line class="duration-p95" x1="10" x2="590" y1="{{.DurationY .Statistics.P95}}" y2="{{.DurationY .Statistics.P95}}" />
+            <line class="duration-median" x1="10" x2="590" y1="{{.DurationY .Statistics.Median}}" y2="{{.DurationY .Statistics.Median}}" />
+          {{end}}
+          <polyline class="execution-line" points="{{.RuntimeChartLine}}" fill="none" stroke-width="2" />
+          {{range .ChartPoints}}
+            <circle class="execution-point execution-{{.Outcome}}" cx="{{.X}}" cy="{{.Y}}" r="2"><title>{{fmtTime .At}} · {{compactDuration .Duration}} · {{.Outcome.Label}}</title></circle>
+          {{end}}
+        </svg>
+        <div class="execution-chart-labels muted"><span>{{.Range}} ago</span><span>Now</span></div>
+      </div>
+    </div>
+    <div class="duration-reading" data-duration-reading hidden></div>
   </section>
 {{end}}
