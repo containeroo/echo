@@ -59,4 +59,6 @@ Open **History** to inspect the transitions and notification attempts. Notificat
 
 ## Next steps
 
+Use [echoctl](echoctl/overview.md) to monitor real workloads without writing your own reporting wrapper.
+
 Read [Signals](guides/signal.md), [Receivers](guides/receiver.md) and [Secrets](guides/secrets.md). For a persistent deployment, follow [Deployment](administration/deployment.md) and back up the database and encryption key.

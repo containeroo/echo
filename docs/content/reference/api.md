@@ -1,5 +1,7 @@
 # REST API
 
+For declarative resource management from the command line, see [echoctl](../echoctl/declarative.md).
+
 ## Interactive reference
 
 Browse the [API reference](api-reference.md) for the complete REST API contract, including available operations, request and response schemas, authentication and code examples. The public reference is read-only and does not send API requests.

@@ -8,7 +8,7 @@ Echo is a self-hosted monitoring platform for scheduled jobs, backups, scripts a
 
 Echo succeeds [Heartbeats](https://github.com/containeroo/heartbeats) with durable PostgreSQL storage, flexible schedules and group-based access.
 
-[Documentation](https://containeroo.github.io/echo/) · [REST API](docs/openapi.yaml)
+[Documentation](https://containeroo.github.io/echo/) · [echoctl](https://containeroo.github.io/echo/echoctl/overview/) · [REST API](docs/openapi.yaml)
 
 ![Echo signals dashboard with example signals](docs/assets/dashboard.png)
 
@@ -25,9 +25,9 @@ Echo succeeds [Heartbeats](https://github.com/containeroo/heartbeats) with durab
 
 See the [complete feature list](https://containeroo.github.io/echo/features/) for details.
 
-## Go client
+## Command-line client and Go SDK
 
-Use `github.com/containeroo/echo/pkg/client` for signal reporting from Go applications or [echoctl](https://github.com/containeroo/echoctl) to wrap commands. `pkg/protocol` provides the shared reporting contract. See [Go SDK](docs/content/reference/go-sdk.md).
+Use [echoctl](https://github.com/containeroo/echoctl) to monitor commands, send execution reports or manage resources declaratively. See the [echoctl documentation](https://containeroo.github.io/echo/echoctl/overview/). For Go applications, use `github.com/containeroo/echo/pkg/client` and the shared reporting contract in `pkg/protocol`. See [Go SDK](docs/content/reference/go-sdk.md).
 
 ## Performance
 

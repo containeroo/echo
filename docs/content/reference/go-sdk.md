@@ -1,6 +1,6 @@
 # Go SDK
 
-Echo exports `github.com/containeroo/echo/pkg/protocol` and `github.com/containeroo/echo/pkg/client` for Go integrations. They do not import server state, database code or scheduler logic. The module uses Go 1.27. Pin an Echo release containing these packages.
+Echo exports `github.com/containeroo/echo/pkg/protocol` and `github.com/containeroo/echo/pkg/client` for Go integrations. They do not import server state, database code or scheduler logic. The module uses Go 1.27. Pin an Echo release containing these packages. For shell scripts and other executables, use [echoctl](../echoctl/overview.md), which uses the same SDK.
 
 ```go
 import (

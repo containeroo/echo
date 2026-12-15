@@ -129,6 +129,8 @@ The optional notification-template variable `.FailureMessage` is separate from `
 
 ## Execution monitoring
 
+Use [echoctl](../echoctl/reporting.md) to wrap a command and report its execution lifecycle automatically, or send the following reports directly.
+
 ### Execution summaries
 
 Enable **Store execution summaries** in the Execution monitoring section to retain an optional short success summary (disabled by default). Failure diagnostics continue to use the independent **Store failure messages** setting. Submit raw UTF-8 text with an explicit `/0` POST completion, for example:

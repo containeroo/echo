@@ -24,6 +24,7 @@ Monitor schedules and individual executions, detect stalled jobs, retain diagnos
 - [Deployment](administration/deployment.md): Docker Compose, Kubernetes and multiple replicas.
 - [History and availability](guides/history.md): investigate missed signals and notification attempts.
 - [Authentication](administration/authentication.md): configure local accounts, OIDC or a trusted proxy.
+- [echoctl](echoctl/overview.md): monitor commands and manage resources from the command line.
 - [REST API](reference/api.md): manage Echo programmatically.
 
 Echo is designed for self-hosting. Review the [configuration](administration/configuration.md) and [authentication](administration/authentication.md) before exposing a deployment to other users.

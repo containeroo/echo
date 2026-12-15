@@ -25,6 +25,10 @@ nav:
       - Groups and permissions: guides/groups.md
       - Secrets: guides/secrets.md
       - API tokens: guides/api-tokens.md
+  - echoctl:
+      - Overview: echoctl/overview.md
+      - Reporting: echoctl/reporting.md
+      - Declarative configuration: echoctl/declarative.md
   - Administration:
       - Configuration: administration/configuration.md
       - Resource configuration: administration/resource-configuration.md
