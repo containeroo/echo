@@ -78,9 +78,9 @@ function compose(
   mode: AuthMode,
   ...args: string[]
 ): Promise<void> {
-  const files = ["-f", "test/playwright/compose.yaml"];
+  const files = ["-f", "test/e2e/compose.yaml"];
   if (mode !== "local")
-    files.push("-f", `test/playwright/compose.${mode}.yaml`);
+    files.push("-f", `test/e2e/compose.${mode}.yaml`);
   return docker(
     ["compose", ...files, "-p", project, ...args],
     env,
@@ -225,7 +225,7 @@ async function prepareRealm(
   secret: string,
 ): Promise<string> {
   const template = await readFile(
-    join(root, "test/playwright/realm/echo-e2e.json"),
+    join(root, "test/e2e/realm/echo-e2e.json"),
     "utf8",
   );
   const realm = template

@@ -18,11 +18,7 @@ on:
       - ".golangci.yaml"
       - "go.mod"
       - "go.sum"
-      - "test/playwright/**"
-      - "test/reliability.sh"
-      - "test/benchmark/**"
-      - "test/integration/**"
-      - "test/hookglass.yaml"
+      - "test/**"
       - "Dockerfile"
       - ".dockerignore"
       - ".github/workflows/tests.yml"
@@ -66,7 +62,7 @@ jobs:
           cache: npm
           cache-dependency-path: |
             web/package-lock.json
-            test/playwright/package-lock.json
+            test/e2e/package-lock.json
 
       - name: Run checks and reliability tests
         run: make check test-reliability
@@ -83,6 +79,6 @@ jobs:
         with:
           node-version: "26"
           cache: npm
-          cache-dependency-path: test/playwright/package-lock.json
+          cache-dependency-path: test/e2e/package-lock.json
       - name: Run authentication browser tests
         run: make test-e2e-auth

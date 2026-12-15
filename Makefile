@@ -16,7 +16,7 @@ KUMBUKA_CLI_ASSET ?= kumbuka-cli_{version}_{os}_{arch}.tar.gz
 NPM ?= npm
 NPX ?= npx
 WEB_NODE_DEPS := web/node_modules/.echo-installed
-PLAYWRIGHT_NODE_DEPS := test/playwright/node_modules/.echo-installed
+PLAYWRIGHT_NODE_DEPS := test/e2e/node_modules/.echo-installed
 FRONTEND_BUNDLE := web/static/js/app.js web/static/js/scalar.js web/static/js/api-reference.js
 FRONTEND_STAMP := web/static/js/.echo-built
 FRONTEND_SOURCES := $(shell find web/src -type f -o -type d)
@@ -60,7 +60,7 @@ GOLANGCI_LINT := bin/golangci-lint
 
 BINARY ?= echo
 COMMAND ?= ./cmd/echo
-GO_PACKAGES := ./cmd/... ./internal/... ./pkg/... ./docs/... ./icons/... ./templates/... ./web/... ./test/benchmark/... ./test/profile/... ./test/integration/...
+GO_PACKAGES := ./cmd/... ./internal/... ./pkg/... ./docs/... ./icons/... ./templates/... ./web/... ./test/...
 BUILD_VERSION ?= dev
 LDFLAGS ?= -s -w -X main.Version=$(BUILD_VERSION)
 RUN_ARGS ?= "--config-directory=./deploy/configuration/"
@@ -193,7 +193,7 @@ test-backend: vet ## Run backend unit tests.
 	go test -covermode=atomic -count=1 -parallel=4 -timeout=5m $(GO_PACKAGES)
 
 .PHONY: test-reliability
-test-reliability: ## Run race-enabled tests against an isolated PostgreSQL database.
+test-reliability: frontend ## Run race-enabled tests against an isolated PostgreSQL database.
 	sh test/reliability.sh
 
 .PHONY: test-frontend
@@ -221,23 +221,23 @@ include test/benchmark/benchmark.mk
 
 .PHONY: screenshots
 screenshots: playwright typecheck-playwright ## Generate documentation screenshots against an isolated Echo stack.
-	$(NPM) --prefix test/playwright run screenshots
+	$(NPM) --prefix test/e2e run screenshots
 
 .PHONY: playwright
 playwright: $(PLAYWRIGHT_NODE_DEPS) ## Install Playwright Chromium.
-	$(NPM) --prefix test/playwright run install:browser
+	$(NPM) --prefix test/e2e run install:browser
 
 .PHONY: test-e2e
 test-e2e: playwright typecheck-playwright ## Run browser integration tests (E2E_ARGS for filters and options).
-	$(NPM) --prefix test/playwright run test:e2e -- $(E2E_ARGS)
+	$(NPM) --prefix test/e2e run test:e2e -- $(E2E_ARGS)
 
 .PHONY: test-e2e-auth
 test-e2e-auth: playwright typecheck-playwright ## Run trusted-proxy and Keycloak OIDC browser integration tests.
-	$(NPM) --prefix test/playwright run test:e2e -- proxy-auth.spec.ts oidc-auth.spec.ts $(E2E_ARGS)
+	$(NPM) --prefix test/e2e run test:e2e -- proxy-auth.spec.ts oidc-auth.spec.ts $(E2E_ARGS)
 
 .PHONY: test-e2e-ui
 test-e2e-ui: playwright typecheck-playwright ## Open the interactive Playwright test runner.
-	$(NPM) --prefix test/playwright run test:e2e:ui -- $(E2E_ARGS)
+	$(NPM) --prefix test/e2e run test:e2e:ui -- $(E2E_ARGS)
 
 ##@ Frontend
 
@@ -245,8 +245,8 @@ $(WEB_NODE_DEPS): web/package.json web/package-lock.json
 	$(NPM) --prefix web ci --include=dev
 	@touch "$@"
 
-$(PLAYWRIGHT_NODE_DEPS): test/playwright/package.json test/playwright/package-lock.json
-	$(NPM) --prefix test/playwright ci --include=dev
+$(PLAYWRIGHT_NODE_DEPS): test/e2e/package.json test/e2e/package-lock.json
+	$(NPM) --prefix test/e2e ci --include=dev
 	@touch "$@"
 
 .PHONY: node-deps
@@ -276,7 +276,7 @@ typecheck: $(WEB_NODE_DEPS) typecheck-playwright ## Check frontend and Playwrigh
 
 .PHONY: typecheck-playwright
 typecheck-playwright: $(PLAYWRIGHT_NODE_DEPS) ## Type-check the browser test code.
-	$(NPM) --prefix test/playwright run typecheck
+	$(NPM) --prefix test/e2e run typecheck
 
 .PHONY: web
 web: frontend ## Build embedded frontend assets.
@@ -295,7 +295,7 @@ fmt-go: ## Format Go code.
 
 .PHONY: fmt-web
 fmt-web: ## Format CSS and TypeScript source.
-	$(NPX) prettier --write "web/static/css/*.css" "web/src/**/*.ts" "test/playwright/**/*.ts"
+	$(NPX) prettier --write "web/static/css/*.css" "web/src/**/*.ts" "test/e2e/**/*.ts"
 
 .PHONY: modernize
 modernize: frontend ## Preview Go modernization opportunities.

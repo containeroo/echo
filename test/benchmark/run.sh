@@ -43,14 +43,14 @@ trap 'exit 143' TERM
 # Capture checkout state separately so a failed integrity check identifies the changed component.
 capture_source_state() {
   mkdir -p "$1" || return 1
-  git rev-parse HEAD > "$1/revision" || return 1
-  git status --porcelain --untracked-files=all > "$1/status" || return 1
-  git diff HEAD --binary --no-ext-diff --no-textconv --no-color > "$1/tracked-diff" || return 1
-  git ls-files --others --exclude-standard -z > "$1/untracked-paths" || return 1
+  git rev-parse HEAD >"$1/revision" || return 1
+  git status --porcelain --untracked-files=all >"$1/status" || return 1
+  git diff HEAD --binary --no-ext-diff --no-textconv --no-color >"$1/tracked-diff" || return 1
+  git ls-files --others --exclude-standard -z >"$1/untracked-paths" || return 1
   # Avoid invoking shasum without file arguments when the checkout has no untracked files.
-  : > "$1/untracked-content" || return 1
+  : >"$1/untracked-content" || return 1
   if [ -s "$1/untracked-paths" ]; then
-    xargs -0 shasum -a 256 -- < "$1/untracked-paths" > "$1/untracked-content" || return 1
+    xargs -0 shasum -a 256 -- <"$1/untracked-paths" >"$1/untracked-content" || return 1
   fi
 }
 

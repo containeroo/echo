@@ -9,7 +9,7 @@ trap 'exit 1' HUP INT TERM
 mkdir -p "$test_dir/bin" "$test_dir/work"
 
 # The build mock installs a load generator that records its arguments and exit status.
-cat > "$test_dir/bin/go" <<'MOCK'
+cat >"$test_dir/bin/go" <<'MOCK'
 #!/bin/sh
 set -eu
 if [ "$1" = run ]; then
@@ -33,7 +33,7 @@ chmod +x "$3"
 MOCK
 
 # The Docker mock records fixture inputs and emits the same ID/readiness shape as the real commands.
-cat > "$test_dir/bin/docker" <<'MOCK'
+cat >"$test_dir/bin/docker" <<'MOCK'
 #!/bin/sh
 set -eu
 printf 'docker %s\n' "$*" >> "$TRACE"
@@ -78,17 +78,17 @@ case "$1" in
 esac
 MOCK
 
-cat > "$test_dir/bin/curl" <<'MOCK'
+cat >"$test_dir/bin/curl" <<'MOCK'
 #!/bin/sh
 printf 'echo_worker_leader 1\n'
 MOCK
 
 # Never invoke the real credential generator or inspect the checkout's revision in a mock run.
-cat > "$test_dir/bin/openssl" <<'MOCK'
+cat >"$test_dir/bin/openssl" <<'MOCK'
 #!/bin/sh
 printf 'mock-benchmark-credential\n'
 MOCK
-cat > "$test_dir/bin/git" <<'MOCK'
+cat >"$test_dir/bin/git" <<'MOCK'
 #!/bin/sh
 case "$1" in
   rev-parse) printf 'mock-revision\n' ;;
@@ -127,13 +127,13 @@ run_fixture() {
   expected=$1
   shift
   rm -f "$test_dir/trace.changed"
-  : > "$test_dir/trace"
-  printf original > "$test_dir/trace.untracked"
-  : > "$test_dir/stdout"
+  : >"$test_dir/trace"
+  printf original >"$test_dir/trace.untracked"
+  : >"$test_dir/stdout"
   actual=0
   env -i PATH="$test_dir/bin:$PATH" TMPDIR="$test_dir/work" TRACE="$test_dir/trace" \
     BENCH_SIGNALS=2 BENCH_RESULTS_DIR="$test_dir/results with spaces" \
-    "$@" > "$test_dir/stdout" 2>&1 || actual=$?
+    "$@" >"$test_dir/stdout" 2>&1 || actual=$?
   [ "$actual" -eq "$expected" ] || fail "expected exit $expected, got $actual"
   [ -z "$(ls -A "$test_dir/work")" ] || fail 'temporary fixture was not removed'
 }
@@ -164,7 +164,7 @@ argument --memory-per-process 512m
 argument --output "$test_dir/results with spaces/combined.json"
 contains "$test_dir/trace" '--summary=true'
 argument --outage-signals 0
-contains "$test_dir/trace" 'docker build --file test/benchmark/Dockerfile.client'
+contains "$test_dir/trace" 'docker build --file test/benchmark/Dockerfile'
 [ "$(grep -c 'ECHO__ROLES=server,ingestion,scheduler,dispatcher,maintenance' "$test_dir/trace")" -eq 4 ] || fail 'expected four combined processes'
 
 run_fixture 0 make -f "$benchmark_dir/benchmark.mk" benchmark-distributed
@@ -179,7 +179,7 @@ argument --memory-per-process 512m
 argument --output "$test_dir/results with spaces/distributed.json"
 contains "$test_dir/trace" '--summary=true'
 argument --outage-signals 0
-contains "$test_dir/trace" 'docker build --file test/benchmark/Dockerfile.client'
+contains "$test_dir/trace" 'docker build --file test/benchmark/Dockerfile'
 [ "$(grep -c 'ECHO__ROLES=ingestion ' "$test_dir/trace")" -eq 2 ] || fail 'expected two ingestion processes'
 contains "$test_dir/trace" 'ECHO__ROLES=server '
 contains "$test_dir/trace" 'ECHO__ROLES=scheduler,dispatcher,maintenance'
@@ -215,7 +215,7 @@ contains "$test_dir/trace" 'wal_compression=lz4 -c max_wal_size=16GB'
 contains "$test_dir/trace" 'track_wal_io_timing=on'
 contains "$test_dir/trace" '--analyze-after-warmup=true'
 contains "$test_dir/trace" '--diagnostics-interval'
-contains "$test_dir/trace" 'docker build --file test/benchmark/Dockerfile.client'
+contains "$test_dir/trace" 'docker build --file test/benchmark/Dockerfile'
 [ "$(grep -c 'ECHO__ROLES=ingestion ' "$test_dir/trace")" -eq 4 ] || fail 'expected four throughput ingestion processes'
 [ "$(grep -c 'ECHO__ROLES=server ' "$test_dir/trace")" -eq 1 ] || fail 'expected one throughput server'
 [ "$(grep -c 'ECHO__ROLES=scheduler,dispatcher,maintenance ' "$test_dir/trace")" -eq 1 ] || fail 'expected one throughput worker'
@@ -245,7 +245,7 @@ argument --duration 12s
 argument --warmup 3s
 argument --concurrency 32
 argument --output "$test_dir/results with spaces/custom.json"
-excludes "$test_dir/trace" 'Dockerfile.client'
+excludes "$test_dir/trace" 'test/benchmark/Dockerfile'
 
 # The existing generic targets keep their workload defaults and outage semantics.
 run_fixture 0 make -f "$benchmark_dir/benchmark.mk" benchmark-ping BENCH_OUTAGE_SIGNALS=9
@@ -302,7 +302,7 @@ contains "$test_dir/trace" 'mock-revision'
 excludes "$test_dir/trace" 'CREATE INDEX signal_events_retention_brin'
 excludes "$test_dir/stdout" '[Round'
 excludes "$test_dir/trace" '--client-network'
-excludes "$test_dir/trace" 'Dockerfile.client'
+excludes "$test_dir/trace" 'test/benchmark/Dockerfile'
 
 # The synchronous baseline remains available despite the enabled default.
 run 0 BENCH_INGESTION_BATCH_SIZE=0
@@ -358,7 +358,7 @@ new_line=$(grep -n 'history_age_days=0' "$test_dir/trace" | cut -d: -f1)
 
 # Docker-native load mode forwards its network and image while retaining host-side observers.
 run 0 BENCH_CLIENT_LOCATION=docker BENCH_LAYOUT=split BENCH_REPLICAS=3 BENCH_DB_CONNECTIONS=12 BENCH_DIAGNOSTICS=true
-contains "$test_dir/trace" 'docker build --file test/benchmark/Dockerfile.client'
+contains "$test_dir/trace" 'docker build --file test/benchmark/Dockerfile'
 contains "$test_dir/trace" '--client-network'
 contains "$test_dir/trace" '--client-image'
 contains "$test_dir/trace" '--client-container'

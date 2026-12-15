@@ -54,7 +54,9 @@ round=${BENCH_ROUND:-}
 # Bound fixture size and concurrency before allocating Docker resources.
 bounded_integer() {
   case "$2" in
-    ''|*[!0-9]*) printf '%s must be an integer\n' "$1" >&2; exit 2 ;;
+  '' | *[!0-9]*)
+    printf '%s must be an integer\n' "$1" >&2; exit 2
+    ;;
   esac
   if ! [ "$2" -ge "$3" ] || ! [ "$2" -le "$4" ]; then
     printf '%s must be between %s and %s\n' "$1" "$3" "$4" >&2
@@ -65,16 +67,20 @@ bounded_integer() {
 # Validate an explicit boolean without silently accepting typos.
 boolean() {
   case "$2" in
-    true|false) ;;
-    *) printf '%s must be true or false\n' "$1" >&2; exit 2 ;;
+  true | false) ;;
+  *)
+    printf '%s must be true or false\n' "$1" >&2; exit 2
+    ;;
   esac
 }
 
 # Check workload settings before allocating resources.
 validate_workload() {
   case "$client_location" in
-    host|docker) ;;
-    *) printf 'BENCH_CLIENT_LOCATION must be host or docker\n' >&2; exit 2 ;;
+  host | docker) ;;
+  *)
+    printf 'BENCH_CLIENT_LOCATION must be host or docker\n' >&2; exit 2
+    ;;
   esac
   bounded_integer BENCH_SCHEDULER_BATCH_SIZE "$scheduler_batch_size" 1 1024
   bounded_integer BENCH_EXPECTED_BATCH_SIZE "$expected_batch_size" 0 1000000
@@ -88,14 +94,20 @@ validate_deployment() {
   bounded_integer BENCH_DB_CONNECTIONS "$db_connections" 4 90
   boolean BENCH_KEEP_DATABASE "$keep_database"
   case "$wal_compression" in
-    ''|off|on|pglz|lz4|zstd) ;;
-    *) printf 'Invalid BENCH_WAL_COMPRESSION\n' >&2; exit 2 ;;
+  '' | off | on | pglz | lz4 | zstd) ;;
+  *)
+    printf 'Invalid BENCH_WAL_COMPRESSION\n' >&2; exit 2
+    ;;
   esac
   bounded_integer BENCH_REPLICAS "$replicas" 1 16
   case "$layout" in
-    combined) ;;
-    split) if [ "$replicas" -lt 3 ]; then printf 'split layout requires at least three Echo processes\n' >&2; exit 2; fi ;;
-    *) printf 'BENCH_LAYOUT must be combined or split\n' >&2; exit 2 ;;
+  combined) ;;
+  split) if [ "$replicas" -lt 3 ]; then
+    printf 'split layout requires at least three Echo processes\n' >&2; exit 2
+  fi ;;
+  *)
+    printf 'BENCH_LAYOUT must be combined or split\n' >&2; exit 2
+    ;;
   esac
   if [ $((db_connections % replicas)) -ne 0 ] || [ $((db_connections / replicas)) -lt 4 ]; then
     printf 'The total pool budget must divide evenly with at least four connections per replica\n' >&2
@@ -110,8 +122,10 @@ validate_history() {
   bounded_integer BENCH_HISTORY_PER_SIGNAL "$history_per_signal" 0 1000
   bounded_integer BENCH_EXPIRED_HISTORY_PER_SIGNAL "$expired_history_per_signal" 0 1000
   case "$event_age_index" in
-    btree|brin) ;;
-    *) printf 'BENCH_EVENT_AGE_INDEX must be btree or brin\n' >&2; exit 2 ;;
+  btree | brin) ;;
+  *)
+    printf 'BENCH_EVENT_AGE_INDEX must be btree or brin\n' >&2; exit 2
+    ;;
   esac
   if [ "$expired_history_per_signal" -gt 0 ] && [ "$ping_history_limit" -gt 0 ]; then
     printf 'Expired-history fixtures require BENCH_PING_HISTORY_LIMIT=0 to isolate age pruning\n' >&2; exit 2
@@ -148,13 +162,17 @@ validate_diagnostics() {
 # Validate the optional runtime profile before allocating fixture resources.
 validate_profile() (
   case "$profile_mode" in
-    off) return ;;
-    cpu|allocs|heap|mutex|block|trace) ;;
-    *) printf 'BENCH_PROFILE must be off, cpu, allocs, heap, mutex, block or trace\n' >&2; exit 2 ;;
+  off) return ;;
+  cpu | allocs | heap | mutex | block | trace) ;;
+  *)
+    printf 'BENCH_PROFILE must be off, cpu, allocs, heap, mutex, block or trace\n' >&2; exit 2
+    ;;
   esac
   case "$profile_duration" in
-    *s) profile_seconds=${profile_duration%s} ;;
-    *) printf 'BENCH_PROFILE_DURATION must be whole seconds (for example 20s)\n' >&2; exit 2 ;;
+  *s) profile_seconds=${profile_duration%s} ;;
+  *)
+    printf 'BENCH_PROFILE_DURATION must be whole seconds (for example 20s)\n' >&2; exit 2
+    ;;
   esac
   maximum=60
   if [ "$profile_mode" = trace ]; then maximum=10; fi
@@ -164,9 +182,11 @@ validate_profile() (
 # Validate the optional suite position before allocating fixture resources.
 validate_round() (
   case "$round" in
-    '') return ;;
-    */*) ;;
-    *) printf 'BENCH_ROUND must have the form current/total (for example 1/6)\n' >&2; exit 2 ;;
+  '') return ;;
+  */*) ;;
+  *)
+    printf 'BENCH_ROUND must have the form current/total (for example 1/6)\n' >&2; exit 2
+    ;;
   esac
   current=${round%/*}
   total=${round##*/}
@@ -194,6 +214,8 @@ validate_config() {
 validate_output() {
   boolean BENCH_SUMMARY "$summary"
   case "$output" in
-    .|..|*/*) printf 'BENCH_OUTPUT must be a filename within %s\n' "$results_dir" >&2; exit 2 ;;
+  . | .. | */*)
+    printf 'BENCH_OUTPUT must be a filename within %s\n' "$results_dir" >&2; exit 2
+    ;;
   esac
 }

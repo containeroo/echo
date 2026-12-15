@@ -7,8 +7,8 @@ import (
 
 	"github.com/containeroo/tinyflags"
 
-	"github.com/containeroo/echo/test/benchmark/internal/benchmark"
 	benchconfig "github.com/containeroo/echo/test/benchmark/internal/config"
+	"github.com/containeroo/echo/test/benchmark/internal/runner"
 )
 
 const (
@@ -38,7 +38,7 @@ func Register(root *tinyflags.Command, stdout io.Writer) {
 	config := registerFlags(command)
 
 	command.Run(func(ctx context.Context) error {
-		return benchmark.Run(ctx, *config, stdout)
+		return runner.Run(ctx, *config, stdout)
 	})
 }
 

@@ -42,30 +42,38 @@ type dockerStat struct {
 // Sample collects Docker statistics until the measured phase finishes.
 func Sample(ctx context.Context, containers Containers) (map[string]benchreport.ResourceUsage, error) {
 	samples := make(map[string]benchreport.ResourceUsage)
+
 	if len(containers.Echo) == 0 {
 		return samples, nil
 	}
+
 	ticker := time.NewTicker(resourceSampleInterval)
 	defer ticker.Stop()
+
 	for ctx.Err() == nil {
 		args := []string{"stats", "--no-stream", "--format", "{{json .}}", containers.Postgres}
 		args = append(args, containers.Echo...)
+
 		output, err := Output(ctx, args...)
 		if ctx.Err() != nil {
 			return samples, nil
 		}
+
 		if err != nil {
 			return nil, err
 		}
+
 		if err := mergeDockerStats(samples, output, containers); err != nil {
 			return nil, err
 		}
+
 		select {
 		case <-ctx.Done():
 			return samples, nil
 		case <-ticker.C:
 		}
 	}
+
 	return samples, nil
 }
 
@@ -74,6 +82,7 @@ func mergeDockerStats(samples map[string]benchreport.ResourceUsage, output []byt
 	seen := make(map[string]bool)
 	var echoCPU float64
 	var echoMemory int64
+
 	scanner := bufio.NewScanner(bytes.NewReader(output))
 	for scanner.Scan() {
 		var stat dockerStat
@@ -101,15 +110,19 @@ func mergeDockerStats(samples map[string]benchreport.ResourceUsage, output []byt
 		}
 		recordResourceSample(samples, role, cpu, memory)
 	}
+
 	if err := scanner.Err(); err != nil {
 		return err
 	}
+
 	if len(seen) != 1+len(containers.Echo) {
 		return errors.New("incomplete Docker stats sample")
 	}
+
 	if len(containers.Echo) > 1 {
 		recordResourceSample(samples, "echo", echoCPU, echoMemory)
 	}
+
 	return nil
 }
 
@@ -128,6 +141,7 @@ func dockerRole(containers Containers, name string) (string, error) {
 	if name == containers.Postgres {
 		return "postgres", nil
 	}
+
 	for i, container := range containers.Echo {
 		if name == container {
 			if len(containers.Echo) == 1 {
@@ -136,6 +150,7 @@ func dockerRole(containers Containers, name string) (string, error) {
 			return fmt.Sprintf("echo-%d", i+1), nil
 		}
 	}
+
 	return "", errors.New("unexpected Docker stats container")
 }
 
@@ -145,6 +160,7 @@ func (s dockerStat) values() (float64, int64, error) {
 	if err != nil || cpu < 0 || math.IsNaN(cpu) || math.IsInf(cpu, 0) {
 		return 0, 0, fmt.Errorf("invalid Docker CPU sample: %q", s.CPUPercent)
 	}
+
 	memory, err := parseMemoryBytes(s.MemoryUsage)
 	return cpu, memory, err
 }
@@ -153,14 +169,17 @@ func (s dockerStat) values() (float64, int64, error) {
 func parseMemoryBytes(value string) (int64, error) {
 	usage, _, _ := strings.Cut(value, "/")
 	usage = strings.TrimSpace(usage)
+
 	split := strings.IndexFunc(usage, func(r rune) bool { return (r < '0' || r > '9') && r != '.' })
 	if split <= 0 {
 		return 0, fmt.Errorf("invalid Docker memory sample: %q", value)
 	}
+
 	number, err := strconv.ParseFloat(usage[:split], 64)
 	if err != nil {
 		return 0, err
 	}
+
 	multiplier, ok := map[string]float64{
 		"B":   1,
 		"kB":  1000,
@@ -173,8 +192,10 @@ func parseMemoryBytes(value string) (int64, error) {
 		"GiB": 1073741824,
 		"TiB": 1099511627776,
 	}[strings.TrimSpace(usage[split:])]
+
 	if !ok || number < 0 || number*multiplier >= math.Exp2(63) {
 		return 0, fmt.Errorf("invalid Docker memory unit or size: %q", value)
 	}
+
 	return int64(math.Round(number * multiplier)), nil
 }

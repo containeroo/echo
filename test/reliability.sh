@@ -22,7 +22,7 @@ if [ -z "${ECHO_TEST_DATABASE_URL:-}" ]; then
     --name "$container" \
     --publish 127.0.0.1::5432 \
     --env POSTGRES_PASSWORD=test \
-    postgres:18 >/dev/null
+    postgres:19 >/dev/null
 
   # The image's temporary initialization server listens only on a Unix socket.
   # Wait for TCP readiness so tests cannot race database initialization.
@@ -49,4 +49,9 @@ if [ "${1:-}" = "--coverage" ]; then
   exit
 fi
 
-go test -race -count=1 -parallel=4 -timeout=5m ./test/integration/... ./internal/signal ./internal/postgres ./internal/notification
+go test -race -count=1 -parallel=4 -timeout=5m \
+  ./internal/app \
+  ./internal/http/auth \
+  ./internal/signal \
+  ./internal/postgres \
+  ./internal/notification

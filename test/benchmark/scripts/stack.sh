@@ -62,7 +62,7 @@ build_images() {
     profile_token=$(openssl rand -hex 32)
   fi
   if [ "$client_location" = docker ]; then
-    docker build --file test/benchmark/Dockerfile.client --tag "$client_image" .
+    docker build --file test/benchmark/Dockerfile --tag "$client_image" .
   fi
   docker network create "$name" >/dev/null
 }

@@ -1,5 +1,5 @@
-// Package benchmark orchestrates measurement and verifies committed results.
-package benchmark
+// Package runner orchestrates measurement and verifies committed results.
+package runner
 
 import (
 	"context"
