@@ -154,7 +154,7 @@ make benchmark-ping \
 
 For the split example, use `make benchmark-throughput` as described in [High-throughput benchmark](#high-throughput-benchmark). These commands may produce different results and require substantial disposable database storage.
 
-See [Performance](performance.md) for the complete ingestion delay and scheduler batch-size comparisons, charts, CPU and storage efficiency, and the reasoning behind the application defaults. The scheduler comparison used the same split layout and revision, but a 180-second measurement with 512 concurrent clients, 100,000 healthy signals and another 100,000 overdue signals.
+See [Benchmark methodology](performance.md#benchmark-methodology) for the measurement boundaries, acknowledgement and database verification contract, and latency interpretation. [Performance](performance.md) also documents the historical environment, ingestion delay and scheduler batch-size comparisons, charts, CPU and storage efficiency, and the reasoning behind the application defaults. The scheduler comparison used the same split layout and revision, but a 180-second measurement with 512 concurrent clients, 100,000 healthy signals and another 100,000 overdue signals.
 
 To repeat the scheduler comparison on the current checkout:
 

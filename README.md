@@ -31,20 +31,22 @@ Use [echoctl](https://github.com/containeroo/echoctl) to monitor commands, send 
 
 ## Performance
 
-- **25,300 pings/sec** with a single Echo process.
-- **90,939 pings/sec** with four ingestion replicas (six Echo processes in total).
-- **100,000 overdue signals** processed in under 9 seconds, including fixture admission.
-- Durable PostgreSQL transactions without additional message brokers.
+Echo is designed for high-throughput, durable signal monitoring using PostgreSQL without additional message brokers.
 
-Reproduce the high-throughput workload on your own hardware with Docker, Go, curl and OpenSSL installed:
+| Benchmark                                    |       Throughput | p99 latency |
+| :------------------------------------------- | ---------------: | ----------: |
+| Single Echo process                          | 25,300 pings/sec |       23 ms |
+| Four ingestion replicas (six Echo processes) | 90,939 pings/sec |       28 ms |
+
+The distributed benchmark uses 100,000 signals, 10 million pre-existing history events and 1,024 concurrent HTTP clients with persistent connections. Every acknowledged ordinary ping is committed to PostgreSQL before the HTTP response is returned. The benchmark verifies HTTP acknowledgements against per-replica commit counters and persisted ping history. A separate scheduler benchmark processed 100,000 overdue signals in under 9 seconds, including fixture admission.
+
+Reproduce the high-throughput workload using Docker, Go, curl and OpenSSL:
 
 ```sh
 make benchmark-throughput
 ```
 
-The 60-second measurement verifies committed pings, prints a compact summary and saves `test/benchmark/results/throughput.json`. The disposable fixture seeds 10 million history events, so allow sufficient disk space and Docker resources. The peak throughput was measured on revision `19dc9cd`; results on the current checkout may differ. Use `make benchmark-throughput BENCH_SUMMARY=false` for full console diagnostics.
-
-See [Performance](docs/content/reference/performance.md) for benchmark results, hardware specifications, configuration profiles and tuning recommendations. These are local benchmark highlights, not production capacity guarantees.
+The 60-second measurement drains outstanding requests before calculating throughput and saves a verified JSON report to `test/benchmark/results/throughput.json`. Allow sufficient disk space for the disposable fixture. See [Performance](docs/content/reference/performance.md) for the benchmark environment, measurement methodology, detailed results and tuning recommendations.
 
 ## Getting started
 
