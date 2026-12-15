@@ -12,7 +12,6 @@ import (
 	"github.com/containeroo/echo/internal/group"
 	"github.com/containeroo/echo/internal/security"
 	"github.com/containeroo/echo/internal/signal"
-	"github.com/containeroo/echo/pkg/protocol"
 )
 
 // Dashboard renders configured signals and their current states.
@@ -282,30 +281,20 @@ type pingReporter interface {
 
 // Ping records ordinary successes through the queue and forwards correlated reports to execution tracking.
 func Ping(repo pingReporter) http.HandlerFunc {
-	ordinary := pingHandler(func(r *http.Request, id, token string) error {
-		return repo.Ping(r.Context(), id, token)
-	})
-
-	correlated := executionPing(repo, "")
-	invalid := pingHandler(func(*http.Request, string, string) error { return protocol.ErrInvalidRun })
-
-	return func(w http.ResponseWriter, r *http.Request) {
+	return pingHandler(func(r *http.Request, id, token string) error {
 		if r.URL.RawQuery == "" {
-			ordinary(w, r)
-			return
+			return repo.Ping(r.Context(), id, token)
 		}
 
-		values, err := url.ParseQuery(r.URL.RawQuery)
+		report, err := runReportFromRequest(r, "")
 		if err != nil {
-			invalid(w, r)
-			return
+			return err
 		}
-		if values.Has(protocol.RunIDQuery) {
-			correlated(w, r)
-			return
+		if report.ID == "" {
+			return repo.Ping(r.Context(), id, token)
 		}
-		ordinary(w, r)
-	}
+		return repo.ReportExecution(r.Context(), id, token, report)
+	})
 }
 
 // Fail records explicit failure reports, with or without an execution ID or diagnostic body.
