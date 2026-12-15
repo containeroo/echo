@@ -135,12 +135,12 @@ Set `ECHO__HISTORY_RETENTION`, `ECHO__NOTIFICATION_RETENTION`, `ECHO__MAINTENANC
 
 Ordinary success reports share a PostgreSQL transaction by default. The batching settings below apply per ingestion-capable process.
 
-| Flag | Environment variable | Default | Range |
-| --- | --- | --- | --- |
-| `--ingestion-batch-size` | `ECHO__INGESTION_BATCH_SIZE` | `64` | 0–128; zero disables batching |
-| `--ingestion-batch-delay` | `ECHO__INGESTION_BATCH_DELAY` | `2ms` | 1µs–100ms |
-| `--ingestion-workers` | `ECHO__INGESTION_WORKERS` | `2` | 1–32 |
-| `--ingestion-queue-size` | `ECHO__INGESTION_QUEUE_SIZE` | `4096` | 1–65536; at least one full batch |
+| Flag                      | Environment variable          | Default | Range                            |
+| ------------------------- | ----------------------------- | ------- | -------------------------------- |
+| `--ingestion-batch-size`  | `ECHO__INGESTION_BATCH_SIZE`  | `64`    | 0–128; zero disables batching    |
+| `--ingestion-batch-delay` | `ECHO__INGESTION_BATCH_DELAY` | `2ms`   | 1µs–100ms                        |
+| `--ingestion-workers`     | `ECHO__INGESTION_WORKERS`     | `2`     | 1–32                             |
+| `--ingestion-queue-size`  | `ECHO__INGESTION_QUEUE_SIZE`  | `4096`  | 1–65536; at least one full batch |
 
 The collection delay starts when a worker dequeues the first request and does not bound total request latency; a full batch can start processing before the delay expires. Choose the worker count with the available database pool in mind. The supplied Compose and Kubernetes examples use these defaults. Set the batch size to `0` to retain the individual synchronous path. See [Performance](../reference/performance.md#recommended-defaults) for the benchmark comparisons and rationale behind the defaults, and [Ingestion tuning](deployment.md#ingestion-tuning) for deployment guidance.
 
