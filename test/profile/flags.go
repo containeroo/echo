@@ -25,7 +25,7 @@ func parseFlags() (Flags, error) {
 	var mode string
 
 	tf := tinyflags.NewFlagSet("profile", tinyflags.ContinueOnError)
-	tf.EnvPrefix("ECHO_PROFILE")
+	tf.EnvPrefix("ECHO_PROFILE_")
 	tf.NoPositional()
 	tf.StringVar(&flags.Address, "listen-address", net.JoinHostPort("", strconv.Itoa(protocol.Port)), "Private profiling listener")
 	tf.StringVar(&mode, "mode", "", "Runtime profile mode")

@@ -48,6 +48,8 @@ echoctl run --capture-stderr -- /usr/local/bin/backup.sh
 
 When explicitly enabled, echoctl retains the last 2048 bytes of stderr, removes invalid UTF-8 and control characters other than normal text whitespace, and reports the resulting text only on failure. Child stderr is still streamed to the terminal or caller. Enable failure messages on the signal in Echo to retain and deliver the diagnostic. Captured output may contain credentials or personal information; echoctl does not automatically redact secrets. Do not enable capture for workloads that print sensitive information.
 
+After the direct child exits, echoctl waits briefly for inherited output pipes to close. Background descendants that keep those pipes open may have their remaining output truncated; echoctl reports the output-drain failure without changing the direct child's exit status.
+
 ## Commands
 
 | Command                   | Purpose                                           |

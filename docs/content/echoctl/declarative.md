@@ -93,6 +93,8 @@ Echoctl stores IDs of resources it creates in `.echoctl-state.json` (or the path
 
 Before sending a creation request, echoctl atomically records a pending entry. If the response is lost or saving the returned ID fails, later plans and applies stop rather than retrying the POST blindly. Inspect Echo using the browser or `export`. If the resource was created, recover its exact ID in the pending state entry and remove `pending`; if you have confirmed that no resource was created, remove the pending entry. Back up the state file before manual recovery. Never guess a resource ID. If an interrupted process leaves a `.lock` directory, remove it only after confirming no apply is running. Deleting state may lead to duplicate resources; it is not a reset or a way to adopt existing resources.
 
+Echoctl also records a deletion before sending it. If the result is uncertain, rerun the same prune: an absent resource is recorded as deleted, and a still-present UUID-addressed resource can be retried. If a secret with the same name exists, echoctl stops because the name may have been reused. Inspect the secret and state before manually resolving that entry; do not retry a deletion until you have confirmed ownership. State files are limited to 2 MiB, including deletion tombstones. Use separate state files for independent stacks to leave room for future operations.
+
 ## Explicit pruning
 
 Removing a resource from `resources` alone never deletes it. To delete a resource previously created by this state, remove its desired definition and list its local key under `prune`:
