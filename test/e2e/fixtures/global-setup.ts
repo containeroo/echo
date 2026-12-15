@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { docker } from "./fixtures/docker";
+import { docker } from "./docker";
 
 // Build one uniquely tagged image and share a port reservation directory across workers.
 export default async function globalSetup(): Promise<() => Promise<void>> {

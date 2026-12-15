@@ -9,9 +9,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/containeroo/echo/pkg/ascii"
 	"github.com/containeroo/echo/internal/icon"
 	"github.com/containeroo/echo/internal/security"
+	"github.com/containeroo/echo/pkg/ascii"
 )
 
 const (

@@ -7,7 +7,7 @@ export default defineConfig({
   testDir: ".",
   outputDir: "../../test-results",
   timeout: TEST_TIMEOUT_MS,
-  globalSetup: "./global-setup.ts",
+  globalSetup: "./fixtures/global-setup.ts",
   // Keep CI memory usage bounded while allowing faster local runs.
   workers: process.env.CI ? 2 : 4,
   fullyParallel: true,

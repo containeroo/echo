@@ -19,9 +19,9 @@ import (
 	"github.com/containeroo/notifykit/templates"
 	"github.com/containeroo/tmplfuncs"
 
-	"github.com/containeroo/echo/pkg/ascii"
 	"github.com/containeroo/echo/internal/security"
 	"github.com/containeroo/echo/internal/signal"
+	"github.com/containeroo/echo/pkg/ascii"
 	presets "github.com/containeroo/echo/templates"
 )
 
