@@ -1,4 +1,4 @@
-package main
+package fixture
 
 import (
 	"bytes"
@@ -35,7 +35,7 @@ func TestEnsureAdministrator(t *testing.T) {
 		t.Parallel()
 		fixture := &adminFixture{required: true}
 		var output bytes.Buffer
-		require.NoError(t, ensureAdministrator(t.Context(), fixture, &output))
+		require.NoError(t, EnsureAdministrator(t.Context(), fixture, &output))
 		assert.Equal(t, "admin", fixture.username)
 		_, password, found := strings.Cut(output.String(), "Password: ")
 		require.True(t, found)
@@ -49,7 +49,7 @@ func TestEnsureAdministrator(t *testing.T) {
 		t.Parallel()
 		fixture := &adminFixture{hash: "existing-hash"}
 		var output bytes.Buffer
-		require.NoError(t, ensureAdministrator(t.Context(), fixture, &output))
+		require.NoError(t, EnsureAdministrator(t.Context(), fixture, &output))
 		assert.Empty(t, fixture.username)
 		assert.Equal(t, "existing-hash", fixture.hash)
 		assert.NotContains(t, output.String(), "Password:")

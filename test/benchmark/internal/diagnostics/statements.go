@@ -9,8 +9,8 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/containeroo/echo/test/benchmark/internal/docker"
 	"github.com/containeroo/echo/test/benchmark/internal/report"
+	"github.com/containeroo/echo/test/internal/docker"
 )
 
 // statementLimit bounds the SQL text retained in a benchmark report.

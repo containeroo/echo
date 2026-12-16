@@ -12,6 +12,7 @@ COPY pkg/ pkg/
 COPY icons/ icons/
 COPY test/benchmark/cmd/ test/benchmark/cmd/
 COPY test/benchmark/internal/ test/benchmark/internal/
+COPY test/internal/docker/ test/internal/docker/
 COPY test/profile/protocol/ test/profile/protocol/
 
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \

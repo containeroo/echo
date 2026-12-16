@@ -2,7 +2,8 @@
 # Exercise the real fixture runner with mocked external commands; never start Docker.
 set -eu
 
-benchmark_dir=$(CDPATH= cd "$(dirname "$0")/.." && pwd)
+benchmark_dir=$(CDPATH= cd "$(dirname "$0")/../.." && pwd)
+harness=${1:?missing compiled benchmark harness}
 test_dir=$(mktemp -d "${TMPDIR:-/tmp}/echo-benchmark-test.XXXXXXXX")
 trap 'rm -rf "$test_dir"' EXIT
 trap 'exit 1' HUP INT TERM
@@ -132,7 +133,7 @@ run_fixture() {
   : >"$test_dir/stdout"
   actual=0
   env -i PATH="$test_dir/bin:$PATH" TMPDIR="$test_dir/work" TRACE="$test_dir/trace" \
-    BENCH_SIGNALS=2 BENCH_RESULTS_DIR="$test_dir/results with spaces" \
+    BENCH_RUNNER="$harness" BENCH_SIGNALS=2 BENCH_RESULTS_DIR="$test_dir/results with spaces" \
     "$@" >"$test_dir/stdout" 2>&1 || actual=$?
   [ "$actual" -eq "$expected" ] || fail "expected exit $expected, got $actual"
   [ -z "$(ls -A "$test_dir/work")" ] || fail 'temporary fixture was not removed'
@@ -142,7 +143,7 @@ run_fixture() {
 run() {
   expected=$1
   shift
-  run_fixture "$expected" BENCH_OUTPUT=report.json "$@" sh "$benchmark_dir/run.sh"
+  run_fixture "$expected" BENCH_OUTPUT=report.json "$@" "$harness"
 }
 
 # Check the last value of a flag forwarded to the benchmark executable.

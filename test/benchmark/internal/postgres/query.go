@@ -8,8 +8,8 @@ import (
 	"os/exec"
 	"strings"
 
-	"github.com/containeroo/echo/test/benchmark/internal/docker"
 	benchreport "github.com/containeroo/echo/test/benchmark/internal/report"
+	"github.com/containeroo/echo/test/internal/docker"
 )
 
 // StorageSnapshot reads absolute allocation and WAL position from PostgreSQL in one statement.

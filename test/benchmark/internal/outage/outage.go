@@ -10,9 +10,9 @@ import (
 	"time"
 
 	benchconfig "github.com/containeroo/echo/test/benchmark/internal/config"
-	"github.com/containeroo/echo/test/benchmark/internal/docker"
 	"github.com/containeroo/echo/test/benchmark/internal/postgres"
 	benchreport "github.com/containeroo/echo/test/benchmark/internal/report"
+	"github.com/containeroo/echo/test/internal/docker"
 )
 
 // Settings describes the isolated scheduler outage workload.

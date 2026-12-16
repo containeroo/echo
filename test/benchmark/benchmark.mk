@@ -1,6 +1,8 @@
 ##@ Benchmarks
 
-# Export overrides; scripts/config.sh owns the shared fixture defaults.
+# Export overrides; the Go harness owns the shared fixture defaults.
+BENCH_RUNNER ?= go run ./test/benchmark/harness
+BENCH_RESULTS_DIR ?= test/benchmark/results
 
 # Workload
 export BENCH_SIGNALS BENCH_CONCURRENCY BENCH_DURATION \
@@ -37,7 +39,7 @@ benchmark-ping: ## Measure committed HTTP ping throughput against an isolated Ec
 
 .PHONY: benchmark-scheduler
 benchmark-scheduler: ## Measure overdue processing while healthy signals receive pings.
-	@BENCH_OUTAGE_SIGNALS="$${BENCH_OUTAGE_SIGNALS:-10000}" sh test/benchmark/run.sh
+	@BENCH_OUTAGE_SIGNALS="$${BENCH_OUTAGE_SIGNALS:-10000}" $(BENCH_RUNNER)
 
 benchmark-combined benchmark-distributed benchmark-throughput: BENCH_SUMMARY := $(or $(BENCH_SUMMARY),true)
 
@@ -91,13 +93,14 @@ benchmark-throughput: BENCH_OUTPUT := $(or $(BENCH_OUTPUT),throughput.json)
 benchmark-throughput: ## Reproduce the documented high-throughput workload for one minute.
 
 benchmark-ping benchmark-combined benchmark-distributed benchmark-throughput:
-	@BENCH_OUTAGE_SIGNALS=0 sh test/benchmark/run.sh
+	@BENCH_OUTAGE_SIGNALS=0 $(BENCH_RUNNER)
 
 .PHONY: benchmark-compare
 benchmark-compare: ## Compare two verified benchmark JSON reports.
-	@. ./test/benchmark/scripts/config.sh; \
-		go run ./test/benchmark/cmd compare --baseline "$$results_dir/$(BASELINE)" --candidate "$$results_dir/$(CANDIDATE)"
+	@go run ./test/benchmark/cmd compare --baseline "$(or $(BENCH_RESULTS_DIR),test/benchmark/results)/$(BASELINE)" --candidate "$(or $(BENCH_RESULTS_DIR),test/benchmark/results)/$(CANDIDATE)"
 
 .PHONY: test-benchmark-runner
 test-benchmark-runner: ## Test benchmark fixture orchestration without Docker.
-	sh test/benchmark/scripts/runner_test.sh
+	@set -eu; tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT INT TERM; \
+		go build -o "$$tmp/harness" ./test/benchmark/harness; \
+		sh test/benchmark/harness/testdata/runner.sh "$$tmp/harness"

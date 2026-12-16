@@ -8,7 +8,6 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "screenshots": "playwright test --project=screenshots",
-    "seed": "playwright test --project=demo",
     "test:e2e": "playwright test --project=e2e",
     "test:e2e:ui": "playwright test --project=e2e --ui",
     "install:browser": "playwright install chromium"

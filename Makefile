@@ -150,7 +150,11 @@ run: postgres $(OPEN_BROWSER) ## Build, start services, and run Echo.
 	$(MAKE) serve RUN_ARGS="$(RUN_ARGS)"
 
 # Local seeds use the same database, encryption key and ports as make run.
-DEMO_STATE := $(CURDIR)/bin/.demo/stack.env
+DEMO_STATE := $(CURDIR)/bin/.demo/stack.json
+SEED_PROFILE ?= demo
+SEED_RANDOM_SEED ?= 1
+SEED_REFERENCE_TIME ?=
+export SEED_PROFILE SEED_RANDOM_SEED SEED_REFERENCE_TIME
 DEMO_RECEIVER_URL ?=
 export DEMO_RECEIVER_URL
 
@@ -159,17 +163,17 @@ seed: postgres ## Populate the regular local development database with examples.
 	@DEMO_POSTGRES_PORT="$(DB_ASSIGNED_PORT)" \
 		DEMO_MANAGEMENT_PORT="$(ECHO_MANAGEMENT_ASSIGNED_PORT)" \
 		DEMO_ENCRYPTION_KEY="$${ECHO__RECEIVER_ENCRYPTION_KEY:-$$(cat .dev-receiver-key)}" \
-		go run ./test/demo
+		go run ./test/seed/cmd
 
 .PHONY: seed-isolated
-seed-isolated: playwright typecheck-playwright ## Start and seed a separate disposable Echo demo.
-	@mkdir -p "$(dir $(DEMO_STATE))"
-	@test ! -e "$(DEMO_STATE)" || { echo "Demo already exists; use make seed-down first." >&2; exit 1; }
-	@ECHO_DEMO_STATE="$(DEMO_STATE)" $(NPM) --prefix test/e2e run seed
+seed-isolated: ## Start and seed a separate disposable Echo demo.
+	@test ! -e "$(CURDIR)/bin/.demo/stack.env" || { echo "Legacy demo exists; use make seed-down first." >&2; exit 1; }
+	@go run ./test/stack/cmd demo-up "$(DEMO_STATE)"
 
 .PHONY: seed-down
 seed-down: ## Remove only a seed-isolated demo, never the regular development database.
-	@sh test/e2e/demo/down.sh "$(DEMO_STATE)"
+	@go run ./test/stack/cmd demo-down "$(DEMO_STATE)"
+	@sh test/seed/legacy-down.sh "$(CURDIR)/bin/.demo/stack.env"
 
 ##@ Build
 
@@ -222,7 +226,7 @@ test-backend: vet ## Run backend unit tests.
 
 .PHONY: test-reliability
 test-reliability: frontend ## Run race-enabled tests against an isolated PostgreSQL database.
-	sh test/reliability.sh
+	go run ./test/reliability/cmd
 
 .PHONY: test-frontend
 test-frontend: frontend typecheck-playwright ## Type-check the application and browser tests.
@@ -240,7 +244,7 @@ cover: frontend ## Display Go test coverage.
 
 .PHONY: cover-all
 cover-all: frontend ## Measure cross-package coverage with a disposable PostgreSQL database.
-	sh test/reliability.sh --coverage $(GO_PACKAGES)
+	go run ./test/reliability/cmd --coverage $(GO_PACKAGES)
 	go tool cover -html=coverage.out
 
 include test/benchmark/benchmark.mk

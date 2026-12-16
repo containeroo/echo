@@ -14,6 +14,7 @@ import (
 	"time"
 
 	benchreport "github.com/containeroo/echo/test/benchmark/internal/report"
+	shared "github.com/containeroo/echo/test/internal/docker"
 )
 
 const (
@@ -54,7 +55,7 @@ func Sample(ctx context.Context, containers Containers) (map[string]benchreport.
 		args := []string{"stats", "--no-stream", "--format", "{{json .}}", containers.Postgres}
 		args = append(args, containers.Echo...)
 
-		output, err := Output(ctx, args...)
+		output, err := shared.Output(ctx, args...)
 		if ctx.Err() != nil {
 			return samples, nil
 		}

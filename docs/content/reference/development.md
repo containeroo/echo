@@ -244,7 +244,7 @@ To isolate contention between the scheduler and an in-flight ping, run `go test 
 | `BENCH_OUTPUT`                | Generated unique name        | JSON report filename (written only after verification succeeds)      |
 | `BENCH_ROUND`                 | Empty                        | Optional suite progress label, e.g. `1/6` (current/total, 1–1000000) |
 
-The benchmark uses one Tinyflags command tree. Run `go run ./test/benchmark/cmd --help` to list commands or `go run ./test/benchmark/cmd run --help` to inspect measurement options. The private `load` subcommand serves the persistent JSON worker protocol inside Docker. The Makefile and `test/benchmark/run.sh` supply the required URLs and seeded IDs automatically. The comparison command is available at `go run ./test/benchmark/cmd compare --help`. Both commands share the verified report schema, while measurement and comparison are separate packages. Benchmark targets live in `test/benchmark/benchmark.mk`, and shared fixture defaults live in `test/benchmark/scripts/config.sh`; `run.sh` orchestrates the fixture using `scripts/` for configuration, Docker lifecycle, fixture preparation and measurement. SQL fixtures live in `sql/`, including the optional BRIN experiment shared with the PostgreSQL regression test. Run `make test-benchmark-runner` to exercise the shell orchestration with mocked external commands (no Docker required).
+The benchmark uses one Tinyflags measurement command tree. Run `go run ./test/benchmark/cmd --help` to inspect its commands. The private `load` subcommand serves the persistent JSON worker protocol inside Docker. The native Go orchestration command in `test/benchmark/harness` validates configuration, provisions the stack, prepares SQL fixtures, runs measurements and cleans up. Makefile presets remain in `test/benchmark/benchmark.mk`; comparisons use the same verified JSON report schema. Run `make test-benchmark-runner` to execute the mocked external-command regression suite against the Go orchestrator without Docker. High-volume SQL fixtures remain separate from the UI examples.
 
 ### Compare combined and split roles
 
@@ -580,7 +580,7 @@ Docker builds the frontend in a separate Node.js stage. The final runtime image 
 
 ## Browser test isolation and performance
 
-Playwright builds a uniquely tagged Echo image once in global setup and removes it in global teardown. Every test still starts its own Compose project, PostgreSQL database volume, application and browser context. Tests can run in parallel without sharing persisted application state or credentials. The suite reserves loopback ports across its workers to avoid allocating the same port twice. Docker output is quiet during ordinary stack startup and cleanup; failed commands include their output and failed tests print service logs.
+Playwright global setup builds the shared Go stack tool and uniquely tagged Echo and trusted-proxy images once, removing them in global teardown. Every test still starts its own Compose project, PostgreSQL database volume, application and browser context. Tests can run in parallel without sharing persisted application state or credentials. The suite reserves loopback ports across its workers to avoid allocating the same port twice. The Go stack tool owns Compose lifecycle, readiness, port reservations and cleanup; Playwright receives JSON endpoints and uses subprocess commands to request fixtures. Failed tests print service logs.
 
 Local runs default to four workers and CI to two. Override the count with `make test-e2e E2E_ARGS="--workers=2"` or use `E2E_ARGS="--workers=1"` for debugging. Screenshots remain non-parallel. OIDC and proxy tests retain their separate authentication stacks. If Docker runs short of memory, lower the worker count. In Playwright UI mode, rerun global setup (after global teardown) or restart the UI session after changing application code, so tests use a newly built image.
 
@@ -613,36 +613,49 @@ Keep `docs/openapi.yaml` synchronized with the actual REST routes and schemas. T
 
 Stop any running local Echo process, then run `make seed` followed by `make run`. The seed starts the same PostgreSQL service and uses the saved development ports and encryption key. A Go command applies migrations and writes the demo directly using Echo's PostgreSQL storage and execution lifecycle. It does not start an HTTP server, build frontend assets, launch Playwright or require administrator credentials. PostgreSQL remains available to `make run`.
 
-The fixture creates Demo Infrastructure and Demo Applications groups, three editable dummy webhook receivers and six signals, with 289 five-minute pings, 17 measured backup executions (including one failure and three runtime anomalies), a failed snapshot, a running search index and a paused certificate signal. Synthetic timestamps pass through the real report logic, including degradation and notification admission. Pending notifications are processed when the normal dispatcher starts. The seed inserts the fixture in one transaction. An existing complete fixture is left unchanged, while partial fixtures or conflicting names and aliases are rejected. No resources are deleted or overwritten. To refresh the examples, remove only the demo resources first and run the seed again.
+The default demo profile creates Demo Infrastructure and Demo Applications groups, three editable dummy webhook receivers and six signals, with 289 five-minute pings, 17 measured backup executions (including one failure and three runtime anomalies), a failed snapshot, a running search index and a paused certificate signal. Synthetic timestamps pass through the real report logic, including degradation and notification admission. Pending notifications are processed when the normal dispatcher starts. The seed inserts the fixture in one transaction. An existing complete fixture is left unchanged, while partial fixtures or conflicting names and aliases are rejected. No resources are deleted or overwritten. To refresh the examples, remove only the demo resources first and run the seed again.
 
 On a fresh database, the command creates `admin` with a randomly generated 16-character password and prints the credentials once. Existing accounts and passwords remain unchanged, and no password is required for seeding an initialized database. This is a local development utility, not a production bootstrap procedure.
 
 By default dummy receivers use the local management health endpoint. To inspect real webhook payloads, supply a disposable HTTP collector on your host, for example `make seed DEMO_RECEIVER_URL=http://127.0.0.1:9000/your-receiver-path`. Replace the port and path with your Hookglass endpoint. Hookglass is not provisioned automatically. A repeated seed does not update existing receiver URLs; edit them in the UI or remove the demo resources before reseeding.
 
-Use `make seed-isolated` for the former disposable Docker demo workflow. It prints its own application URL and credentials and retains a separate database. In that mode, use a container-reachable collector URL such as `http://host.docker.internal:9000/your-receiver-path`. `make seed-down` only removes the isolated demo and its volume, using the private ignored `bin/.demo/stack.env` file; it never deletes the regular development database.
+Use `make seed-isolated` for the former disposable Docker demo workflow. It prints its own application URL and credentials and retains a separate database. In that mode, use a container-reachable collector URL such as `http://host.docker.internal:9000/your-receiver-path`. `make seed-down` only removes the isolated demo and its volume, using the private ignored `bin/.demo/stack.json` file (legacy `stack.env` is supported for cleanup); it never deletes the regular development database.
+
+### Fixture profiles and test infrastructure
+
+| Profile       | Purpose                                                                                                      |
+| ------------- | ------------------------------------------------------------------------------------------------------------ |
+| `minimal`     | Six predictable browser-test signals without execution history                                               |
+| `screenshots` | Curated execution and degradation examples                                                                   |
+| `demo`        | Curated examples plus one day of historical pings (default)                                                  |
+| `large`       | 40 additional signals with 28 measured executions each, including failures and degradation/recovery patterns |
+
+Run `make seed SEED_PROFILE=large` or `make seed-isolated SEED_PROFILE=large`. Use `SEED_RANDOM_SEED` (default `1`) for deterministic duration variation and `SEED_REFERENCE_TIME` (optional RFC3339 timestamp) to anchor historical activity. With a historical reference time, live scheduler deadlines can already be overdue. Existing complete fixtures are never replaced; remove only the example groups and resources before selecting a different profile. Credentials and resource IDs are intentionally not deterministic.
+
+Shared Go test infrastructure lives under `test/internal/docker`, `test/internal/stack` and `test/internal/fixture`. The latter embeds the shared YAML resource definitions and applies activity through the trusted storage transaction API; production PostgreSQL code does not contain example definitions. `test/seed/cmd`, `test/stack/cmd`, `test/reliability/cmd` and the benchmark harness provide command entry points. Browser-specific tests and screenshots remain under `test/e2e`. The benchmark uses dedicated bulk SQL fixtures rather than UI example data. The trusted proxy is a separate test-only Go executable.
 
 ## Screenshots
 
-Run `make screenshots` from the repository root to regenerate documentation screenshots in `docs/assets/`. The dashboard image is used by the root README. It requires Node.js, npm, and Docker Compose. Playwright installs its own Chromium browser; the screenshot target does not require a separately running Echo instance.
+Run `make screenshots` from the repository root to regenerate documentation screenshots in `docs/assets/`. The dashboard image is used by the root README. It requires Go, Node.js, npm, and Docker Compose. Playwright installs its own Chromium browser; the screenshot target does not require a separately running Echo instance.
 
-The TypeScript Playwright fixtures under `test/e2e/` reuse the image built in global setup and run one screenshot test in a uniquely named Compose project with its own PostgreSQL volume and loopback port. The screenshot-specific fixture reuses the ordinary example groups, receivers and signals, then enables execution monitoring and failure diagnostics, starts an execution, reports a failure and pauses a signal through the actual application. It adds illustrative daily execution records directly to this disposable database so the runtime chart and statistics are populated without waiting for jobs to finish. The synthetic records affect execution history only; the operational events and notifications come from real reports. The ordinary E2E seed fixture is unchanged.
+The Playwright screenshot test requests the shared Go `screenshots` profile after browser setup. It reuses the YAML resource definitions and the same timestamp-aware report lifecycle as the development seeder, including measured executions, anomalies, failure diagnostics and notification admission. The browser tests use the smaller `minimal` profile. Both use independent disposable databases. TypeScript handles browser interactions, not historical data generation.
 
 Example receiver destinations point to the isolated application's own health endpoint; no external notification services are contacted. Rendering a notification preview does not send it. The fixture removes its containers and database volume when finished, leaving the development database untouched. All screenshots use the same application instance.
 
 The generated files are:
 
-| File                         | Content                                                                  |
-| ---------------------------- | ------------------------------------------------------------------------ |
-| `dashboard.png`              | Active, running, missing, waiting and paused example signals             |
-| `signal-overview.png`        | Health, availability, ping URLs and configuration link                   |
-| `signal-configuration.png`   | Signal editor with runtime monitoring and failure messages enabled       |
-| `signal-executions.png`      | Runtime chart, statistics and an expanded failure message (7-day window) |
-| `signal-activity.png`        | Operational events and a stored failure diagnostic                       |
-| `signal-paused.png`          | Paused signal and resume controls                                        |
-| `receiver-configuration.png` | Saved receiver editor                                                    |
-| `notification-preview.png`   | Rendered Slack Bot template preview                                      |
-| `history.png`                | Expanded notification delivery attempts                                  |
-| `maintenance.png`            | Housekeeping and retention settings                                      |
+| File                         | Content                                                            |
+| ---------------------------- | ------------------------------------------------------------------ |
+| `dashboard.png`              | Active, running, missing, waiting and paused example signals       |
+| `signal-overview.png`        | Health, availability, ping URLs and configuration link             |
+| `signal-configuration.png`   | Signal editor with runtime monitoring and failure messages enabled |
+| `signal-executions.png`      | Runtime chart, statistics and execution diagnostics (7-day window) |
+| `signal-activity.png`        | Operational events and a stored failure diagnostic                 |
+| `signal-paused.png`          | Paused signal and resume controls                                  |
+| `receiver-configuration.png` | Saved receiver editor                                              |
+| `notification-preview.png`   | Rendered Slack Bot template preview                                |
+| `history.png`                | Expanded notification delivery attempts                            |
+| `maintenance.png`            | Housekeeping and retention settings                                |
 
 Review the images before committing them. Each existing image is replaced only after its capture succeeds. Run `make screenshots` before building the documentation if the generated images are missing, and commit the new and updated files in `docs/assets/` together with their documentation references.
 

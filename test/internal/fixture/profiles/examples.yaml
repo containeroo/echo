@@ -1,0 +1,53 @@
+groups:
+  - Infrastructure
+  - Applications
+receivers:
+  - {group: Infrastructure, name: Slack, icon: slack}
+  - {group: Infrastructure, name: Alertmanager, icon: alertmanager}
+  - {group: Applications, name: Discord, icon: discord}
+signals:
+  - group: Infrastructure
+    spec:
+      title: Database backup
+      description: Daily backup to object storage
+      ping-alias: database-backup
+      labels: {environment: production, service: postgresql}
+      schedule: {every: 24h, grace-period: 30m}
+      receivers: [Slack]
+      execution: {max-runtime: 2h, failure-messages: true, success-summaries: true, degradation-percent: 50, degradation-minimum: 10s, degradation-consecutive: 3}
+  - group: Infrastructure
+    spec:
+      title: Kubernetes health
+      ping-alias: cluster-health
+      schedule: {every: 5m, grace-period: 2m}
+      receivers: [Alertmanager]
+  - group: Infrastructure
+    spec:
+      title: Nightly snapshots
+      description: Persistent volume snapshots
+      ping-alias: nightly-snapshots
+      labels: {environment: production, severity: critical}
+      schedule: {cron: '0 2 * * *', timezone: UTC, grace-period: 1h}
+      receivers: [Slack, Alertmanager]
+      execution: {max-runtime: 1h, failure-messages: true}
+  - group: Applications
+    spec:
+      title: Search index
+      ping-alias: search-index
+      labels: {environment: staging}
+      schedule: {every: 1h, grace-period: 10m}
+      receivers: [Discord]
+      execution: {max-runtime: 20m}
+  - group: Applications
+    spec:
+      title: Weekly report
+      ping-alias: weekly-report
+      schedule: {cron: '0 8 * * 1', timezone: UTC, grace-period: 30m}
+      receivers: [Discord]
+  - group: Applications
+    secure: true
+    spec:
+      title: Certificate renewal
+      ping-alias: cert-renewal
+      schedule: {every: 24h, grace-period: 2h}
+      receivers: [Discord]

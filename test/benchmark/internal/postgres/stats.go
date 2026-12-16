@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"maps"
 
-	"github.com/containeroo/echo/test/benchmark/internal/docker"
 	benchreport "github.com/containeroo/echo/test/benchmark/internal/report"
+	"github.com/containeroo/echo/test/internal/docker"
 )
 
 // postgresSnapshotSQL captures cumulative statistics and physical sizes without scanning user rows.

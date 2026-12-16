@@ -14,11 +14,9 @@ services:
       - "127.0.0.1:${E2E_PROXY_PORT:?}:8090"
 
   proxy:
-    image: node:24-alpine
+    image: ${ECHO_PLAYWRIGHT_PROXY_IMAGE:?Run Playwright global setup first}
+    pull_policy: never
     network_mode: service:echo
     depends_on:
       echo:
         condition: service_started
-    command: [node, /test/proxy.mjs]
-    volumes:
-      - ./proxy.mjs:/test/proxy.mjs:ro
