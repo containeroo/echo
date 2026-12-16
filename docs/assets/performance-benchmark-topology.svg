@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 460" role="img" aria-labelledby="chart-title chart-desc">
+  <title id="chart-title">High-throughput benchmark topology</title>
+  <desc id="chart-desc">One Docker load generator sends HTTP pings directly to four ingestion containers. A server container and a combined scheduler, dispatcher and maintenance container receive no measured pings. All six Echo containers connect to one PostgreSQL database.</desc>
+  <style>
+    text { font-family: system-ui, -apple-system, sans-serif; fill: #253244; text-anchor: middle; font-size: 14px; }
+    .background { fill: #ffffff; }
+    .heading { font-size: 19px; font-weight: 650; }
+    .name { font-size: 16px; font-weight: 650; }
+    .detail { fill: #526175; font-size: 13px; }
+    .neutral { fill: #f1f5f9; stroke: #94a3b8; }
+    .ingestion { fill: #e6f5f2; stroke: #0d9488; }
+    .database { fill: #eaf2ff; stroke: #5282c6; }
+    .http { fill: none; stroke: #0d9488; stroke-width: 1.6; stroke-linejoin: round; }
+    .sql { fill: none; stroke: #64748b; stroke-width: 1.5; stroke-linejoin: round; }
+    @media (prefers-color-scheme: dark) {
+      text { fill: #e2e8f0; }
+      .background { fill: #111827; }
+      .detail { fill: #a9b8ca; }
+      .neutral { fill: #202b3b; stroke: #64748b; }
+      .ingestion { fill: #123b3b; stroke: #2dd4bf; }
+      .database { fill: #1b304c; stroke: #7da9e8; }
+      .http { stroke: #2dd4bf; }
+      .sql { stroke: #94a3b8; }
+    }
+  </style>
+  <rect class="background" width="800" height="460" rx="8"/>
+  <text class="heading" x="400" y="29">High-throughput benchmark topology</text>
+
+  <!-- The client sends traffic directly to each ingestion listener. -->
+  <rect class="neutral" x="250" y="48" width="300" height="62" rx="8"/>
+  <text class="name" x="400" y="73">Load generator</text>
+  <text class="detail" x="400" y="94">1,024 concurrent HTTP clients</text>
+  <path class="http" d="M400 110 V151 M110 151 H690 M110 151 V174 M303 151 V174 M497 151 V174 M690 151 V174"/>
+  <path class="http" d="M105 167 L110 174 L115 167 M298 167 L303 174 L308 167 M492 167 L497 174 L502 167 M685 167 L690 174 L695 167"/>
+  <rect class="background" x="304" y="125" width="192" height="21"/>
+  <text class="detail" x="400" y="140">POST /ping/{uuid} · port 8082</text>
+
+  <!-- Four independent ingestion processes share the database. -->
+  <rect class="ingestion" x="24" y="176" width="172" height="78" rx="8"/>
+  <text class="name" x="110" y="201">Ingestion 1</text>
+  <text class="detail" x="110" y="220">app-1</text>
+  <text class="detail" x="110" y="239">2 batch workers</text>
+  <rect class="ingestion" x="217" y="176" width="172" height="78" rx="8"/>
+  <text class="name" x="303" y="201">Ingestion 2</text>
+  <text class="detail" x="303" y="220">app-2</text>
+  <text class="detail" x="303" y="239">2 batch workers</text>
+  <rect class="ingestion" x="411" y="176" width="172" height="78" rx="8"/>
+  <text class="name" x="497" y="201">Ingestion 3</text>
+  <text class="detail" x="497" y="220">app-3</text>
+  <text class="detail" x="497" y="239">2 batch workers</text>
+  <rect class="ingestion" x="604" y="176" width="172" height="78" rx="8"/>
+  <text class="name" x="690" y="201">Ingestion 4</text>
+  <text class="detail" x="690" y="220">app-4</text>
+  <text class="detail" x="690" y="239">2 batch workers</text>
+  <path class="sql" d="M110 254 V276 H690 V254 M303 254 V276 M497 254 V276 M400 276 V332"/>
+  <!-- A small background patch keeps the connection label legible. -->
+  <rect class="background" x="296" y="289" width="208" height="19"/>
+  <text class="detail" x="400" y="303">Durable batch transactions</text>
+
+  <!-- The server and combined background worker do not receive measured pings. -->
+  <rect class="neutral" x="24" y="326" width="200" height="104" rx="8"/>
+  <text class="name" x="124" y="351">Server</text>
+  <text class="detail" x="124" y="371">app-5</text>
+  <text class="detail" x="124" y="391">Web UI and REST API</text>
+  <text class="detail" x="124" y="410">No measured pings</text>
+  <rect class="neutral" x="576" y="326" width="200" height="104" rx="8"/>
+  <text class="name" x="676" y="351">Background worker</text>
+  <text class="detail" x="676" y="371">app-6</text>
+  <text class="detail" x="676" y="391">Scheduler · Dispatcher</text>
+  <text class="detail" x="676" y="410">Maintenance</text>
+  <path class="sql" d="M224 378 H278 M522 378 H576"/>
+  <rect class="database" x="278" y="332" width="244" height="92" rx="8"/>
+  <text class="name" x="400" y="359">PostgreSQL 19</text>
+  <text class="detail" x="400" y="381">Shared durable database</text>
+  <text class="detail" x="400" y="401">72 application pool connections</text>
+  <text class="detail" x="400" y="449">All containers run on the same isolated Docker network.</text>
+</svg>

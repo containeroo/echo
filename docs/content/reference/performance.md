@@ -40,6 +40,26 @@ PostgreSQL and the load generator consume resources in addition to the Echo cont
 
 The single-process result used 10,000 signals, 128 host-native clients, one million seeded history events, 12 application database connections, batch size 32, a 2ms delay, four ingestion workers, WAL compression disabled and 4 GB maximum WAL size. It also used PostgreSQL 19, a one-CPU/512 MiB Echo limit, 15 seconds of warmup and a 60-second measurement. See [Example results](development.md#example-results) for its reproduction command.
 
+### Benchmark topology
+
+The default `make benchmark-throughput` preset runs six Echo containers, one PostgreSQL container and one load-generator container on an isolated Docker network. Only the four ingestion containers receive measured HTTP traffic. The server and background worker remain running as separate processes against the same database.
+
+![High-throughput benchmark topology: a Docker load generator sends pings directly to four ingestion containers; the ingestion, server and background worker containers all use one PostgreSQL database.](/assets/performance-benchmark-topology.svg)
+
+| Container suffix | Runtime roles | Responsibility |
+| ---------------- | ------------- | -------------- |
+| `app-1` to `app-4` | `ingestion` | Accept ordinary pings on port 8082, resolve signals, collect bounded batches, persist state and history, and return acknowledgements after commit. Each has its own queue, two ingestion workers and database pool. |
+| `app-5` | `server` | Serves the Web UI and REST API on port 8080 and handles administration and resource configuration. It receives no measured ping traffic. |
+| `app-6` | `scheduler,dispatcher,maintenance` | Processes monitoring deadlines, claims and sends queued notifications, and performs history retention and housekeeping. These three roles share one process in the benchmark. |
+| PostgreSQL | Shared database | Stores signal configuration, runtime state, history and durable notification work. Every Echo container connects directly to this database. |
+| Load generator | Benchmark client | Runs 1,024 closed-loop HTTP workers, distributes ordinary POST requests directly across the ingestion listeners, reuses connections and records acknowledgements and latency. |
+
+Every Echo container also exposes its management listener on port 8081. The harness collects metrics from all six Echo processes and verifies that measured pings were committed only by the ingestion containers. There is no reverse proxy or external load balancer in the measured request path.
+
+The background roles are enabled, but the default workload uses healthy signals without receivers, disables ping count retention and sets the general maintenance interval to `8760h`. This is a peak ingestion benchmark, not a measurement of simultaneous notification delivery, sustained retention or production failover.
+
+To increase the number of ingestion containers, override `BENCH_REPLICAS`. The last two Echo containers retain the server and combined background roles, so `BENCH_REPLICAS=8` starts six ingestion containers. The default total application database pool budget stays at 72 connections (nine per process with eight replicas); adjust `BENCH_DB_CONNECTIONS` explicitly when a different budget is required. See [Runtime roles](../administration/deployment.md#runtime-roles) for production deployments, where each background role can also run independently.
+
 ## Benchmark methodology
 
 The following describes the current benchmark runner and its verification contract. Historical results retain their recorded revision and settings; implementation details may evolve between revisions.
