@@ -3,8 +3,6 @@ package fixture
 import (
 	_ "embed"
 	"fmt"
-	"os"
-	"strconv"
 	"time"
 
 	"github.com/containeroo/echo/internal/configuration"
@@ -82,37 +80,6 @@ func (p Profile) Valid() bool {
 		return true
 	}
 	return false
-}
-
-// EnvironmentOptions reads the development profile and optional reproducible history controls.
-func EnvironmentOptions() (Options, error) {
-	options := Options{
-		Profile: Profile(os.Getenv("SEED_PROFILE")),
-		Seed:    1,
-	}
-	if options.Profile == "" {
-		options.Profile = Demo
-	}
-	if !options.Profile.Valid() {
-		return options, fmt.Errorf("unknown seed profile %q", options.Profile)
-	}
-	if value := os.Getenv("SEED_RANDOM_SEED"); value != "" {
-		seed, err := strconv.ParseUint(value, 10, 64)
-		if err != nil {
-			return options, fmt.Errorf("invalid SEED_RANDOM_SEED: %w", err)
-		}
-
-		options.Seed = seed
-	}
-	if value := os.Getenv("SEED_REFERENCE_TIME"); value != "" {
-		now, err := time.Parse(time.RFC3339, value)
-		if err != nil {
-			return options, fmt.Errorf("invalid SEED_REFERENCE_TIME: %w", err)
-		}
-
-		options.Now = now.UTC()
-	}
-	return options, nil
 }
 
 // loadDefinitions decodes the shared resources and expands the large profile.

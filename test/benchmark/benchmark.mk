@@ -1,7 +1,7 @@
 ##@ Benchmarks
 
 # Export overrides; the Go harness owns the shared fixture defaults.
-BENCH_RUNNER ?= go run ./test/benchmark/harness
+BENCH_RUNNER ?= go run ./test/benchmark/cmd/harness
 BENCH_RESULTS_DIR ?= test/benchmark/results
 
 # Workload
@@ -97,10 +97,10 @@ benchmark-ping benchmark-combined benchmark-distributed benchmark-throughput:
 
 .PHONY: benchmark-compare
 benchmark-compare: ## Compare two verified benchmark JSON reports.
-	@go run ./test/benchmark/cmd compare --baseline "$(or $(BENCH_RESULTS_DIR),test/benchmark/results)/$(BASELINE)" --candidate "$(or $(BENCH_RESULTS_DIR),test/benchmark/results)/$(CANDIDATE)"
+	@go run ./test/benchmark/cmd/runner compare --baseline "$(or $(BENCH_RESULTS_DIR),test/benchmark/results)/$(BASELINE)" --candidate "$(or $(BENCH_RESULTS_DIR),test/benchmark/results)/$(CANDIDATE)"
 
 .PHONY: test-benchmark-runner
 test-benchmark-runner: ## Test benchmark fixture orchestration without Docker.
 	@set -eu; tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT INT TERM; \
-		go build -o "$$tmp/harness" ./test/benchmark/harness; \
-		sh test/benchmark/harness/testdata/runner.sh "$$tmp/harness"
+		go build -o "$$tmp/harness" ./test/benchmark/cmd/harness; \
+		sh test/benchmark/testdata/runner.sh "$$tmp/harness"

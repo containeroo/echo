@@ -27,6 +27,7 @@ func Read(path string) (Report, error) {
 	if err := decoder.Decode(new(any)); err != io.EOF {
 		return Report{}, errors.New("unexpected trailing benchmark report data")
 	}
+
 	if !report.verified() {
 		return Report{}, errors.New("unsupported or unverified benchmark report")
 	}

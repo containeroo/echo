@@ -18,6 +18,7 @@ func measureWithProfile(ctx context.Context, session load.Session, config benchc
 	captureCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	capture := profile.Start(captureCtx, config.Profiling, config.OutputFile)
+
 	measured, resources, err := measureWithResources(ctx, session, config)
 	// Never let unfinished profiling extend the admission window or overlap final verification.
 	cancel()

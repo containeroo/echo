@@ -244,7 +244,7 @@ To isolate contention between the scheduler and an in-flight ping, run `go test 
 | `BENCH_OUTPUT`                | Generated unique name        | JSON report filename (written only after verification succeeds)      |
 | `BENCH_ROUND`                 | Empty                        | Optional suite progress label, e.g. `1/6` (current/total, 1–1000000) |
 
-The benchmark uses one Tinyflags measurement command tree. Run `go run ./test/benchmark/cmd --help` to inspect its commands. The private `load` subcommand serves the persistent JSON worker protocol inside Docker. The native Go orchestration command in `test/benchmark/harness` validates configuration, provisions the stack, prepares SQL fixtures, runs measurements and cleans up. Makefile presets remain in `test/benchmark/benchmark.mk`; comparisons use the same verified JSON report schema. Run `make test-benchmark-runner` to execute the mocked external-command regression suite against the Go orchestrator without Docker. High-volume SQL fixtures remain separate from the UI examples.
+The benchmark uses one Tinyflags measurement command tree. Run `go run ./test/benchmark/cmd/runner --help` to inspect its commands. The private `load` subcommand serves the persistent JSON worker protocol inside Docker. The native Go orchestration command in `test/benchmark/cmd/harness` validates configuration, provisions the stack, prepares SQL fixtures, runs measurements and cleans up. Makefile presets remain in `test/benchmark/benchmark.mk`; comparisons use the same verified JSON report schema. Run `make test-benchmark-runner` to execute the mocked external-command regression suite against the Go orchestrator without Docker. High-volume SQL fixtures remain separate from the UI examples. Both benchmark executables share `test/benchmark/internal`: the harness owns environment orchestration, the runner owns workload execution, and the common packages own configuration, CLI registration, SQL fixtures, source verification, stack lifecycle and reporting. The mocked runner regression script lives in `test/benchmark/testdata/runner.sh`.
 
 ### Compare combined and split roles
 
@@ -632,7 +632,7 @@ Use `make seed-isolated` for the former disposable Docker demo workflow. It prin
 
 Run `make seed SEED_PROFILE=large` or `make seed-isolated SEED_PROFILE=large`. Use `SEED_RANDOM_SEED` (default `1`) for deterministic duration variation and `SEED_REFERENCE_TIME` (optional RFC3339 timestamp) to anchor historical activity. With a historical reference time, live scheduler deadlines can already be overdue. Existing complete fixtures are never replaced; remove only the example groups and resources before selecting a different profile. Credentials and resource IDs are intentionally not deterministic.
 
-Shared Go test infrastructure lives under `test/internal/docker`, `test/internal/stack` and `test/internal/fixture`. The latter embeds the shared YAML resource definitions and applies activity through the trusted storage transaction API; production PostgreSQL code does not contain example definitions. `test/seed/cmd`, `test/stack/cmd`, `test/reliability/cmd` and the benchmark harness provide command entry points. Browser-specific tests and screenshots remain under `test/e2e`. The benchmark uses dedicated bulk SQL fixtures rather than UI example data. The trusted proxy is a separate test-only Go executable.
+Shared Go test infrastructure lives under `test/internal/docker`, `test/internal/stack`, `test/internal/fixture` and `test/internal/profile/protocol`. Tool-specific implementations live under each tool’s own `internal/` directory; the shared profiling protocol is available to both the benchmark runner and the private profiling server. The latter embeds the shared YAML resource definitions and applies activity through the trusted storage transaction API; production PostgreSQL code does not contain example definitions. `test/seed/cmd`, `test/stack/cmd`, `test/reliability/cmd` and the benchmark harness provide command entry points. Browser-specific tests and screenshots remain under `test/e2e`. The benchmark uses dedicated bulk SQL fixtures rather than UI example data. The trusted proxy is a separate test-only Go executable.
 
 ## Screenshots
 
@@ -850,3 +850,17 @@ Benchmark fixtures initialize both relations, and the comparator reports combine
 ### Lazy scheduler check benchmarks
 
 The normal ping fixture uses a 24-hour schedule with one hour of grace. Its 60-second measurement isolates healthy ingestion and runtime index maintenance; it does not exercise recurring early scheduler checks. Inspect `public.signal_state` HOT updates, new-page updates, the schedule index allocation growth, combined signal allocation, PostgreSQL CPU and WAL bytes per acknowledged ping. The comparator recognizes both `signal_state_schedule_deadline` and its replacement `signal_state_next_check`. For outage processing under concurrent pings, run `make benchmark-scheduler` with the same load settings and a nonzero `BENCH_OUTAGE_SIGNALS`. Scheduler candidate counters include early checks that did not produce an outage, while scheduler lag continues to measure actual overdue deadlines. Verify recurring early-check and deadline transitions with the PostgreSQL reliability tests; compare longer retention-enabled runs separately.
+
+### Test tool command-line configuration
+
+The Go test tools use Tinyflags for typed CLI flags, validation and help. Existing Make targets and environment overrides (`BENCH_*`, `SEED_*`, `DEMO_*`, and `ECHO_TEST_DATABASE_URL`) retain their names. Explicit flags override environment values. The stack command uses named flags instead of the former positional subprocess protocol; the Playwright fixture invokes the same command tree.
+
+```sh
+go run ./test/stack/cmd --help
+go run ./test/stack/cmd up --help
+go run ./test/seed/cmd --help
+go run ./test/reliability/cmd --help
+go run ./test/benchmark/cmd/harness --help
+```
+
+The reliability command accepts package patterns as positional arguments only in coverage mode. Seed encryption keys and database URLs should continue to be supplied through the existing environment variables rather than command-line arguments.

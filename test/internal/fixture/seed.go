@@ -34,6 +34,7 @@ func Seed(ctx context.Context, store *postgres.Store, options Options) (bool, er
 	}
 
 	var created bool
+
 	err = store.WithResourceTransaction(ctx, func(tx *postgres.ResourceTransaction) error {
 		present, err := existingFixture(ctx, tx, d, options.GroupPrefix)
 		if err != nil {

@@ -118,6 +118,7 @@ func TestRunBenchmark(t *testing.T) {
 		config.OutputFile = filepath.Join(t.TempDir(), "result.json")
 		failure := errors.New("output unavailable")
 		output := failingOutput{err: failure}
+
 		if err := Run(t.Context(), config, output); !errors.Is(err, failure) {
 			t.Fatalf("expected output failure, got %v", err)
 		}

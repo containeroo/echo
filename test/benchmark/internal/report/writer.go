@@ -33,6 +33,7 @@ func (w *Writer) Write(p []byte) (int, error) {
 	if err == nil && n != len(p) {
 		err = io.ErrShortWrite
 	}
+
 	w.err = err
 	return n, err
 }

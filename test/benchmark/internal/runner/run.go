@@ -18,6 +18,7 @@ import (
 // Run warms the shared connection pool, measures traffic, and verifies committed reports.
 func Run(ctx context.Context, config benchconfig.Config, output io.Writer) error {
 	writer := benchreport.NewWriter(output)
+
 	err := run(ctx, config, writer)
 	outputErr := writer.Err()
 	if outputErr == nil {
@@ -26,6 +27,7 @@ func Run(ctx context.Context, config benchconfig.Config, output io.Writer) error
 	if err == nil {
 		return outputErr
 	}
+
 	return errors.Join(err, outputErr)
 }
 
@@ -64,7 +66,12 @@ func run(ctx context.Context, config benchconfig.Config, output *benchreport.Wri
 	if config.Database.AnalyzeAfterWarmup {
 		output.Println("Refreshing PostgreSQL statistics after warmup")
 
-		if _, err := postgres.Query(ctx, config.Database.Container, "ANALYZE signals; ANALYZE signal_state; ANALYZE signal_events; ANALYZE signal_runs;"); err != nil {
+		if _, err := postgres.Query(ctx, config.Database.Container, `
+ANALYZE signals;
+ANALYZE signal_state;
+ANALYZE signal_events;
+ANALYZE signal_runs;
+`); err != nil {
 			return err
 		}
 	}

@@ -10,7 +10,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/containeroo/echo/test/profile/protocol"
+	"github.com/containeroo/echo/test/internal/profile/protocol"
 )
 
 // maxCaptureBytes bounds diagnostic downloads, including traces.
@@ -24,6 +24,7 @@ func save(ctx context.Context, output string, mode protocol.Mode, body io.Reader
 	}
 
 	name := file.Name()
+
 	size, err := writeCapture(file, mode, body)
 	if err == nil {
 		err = ctx.Err()
@@ -43,6 +44,7 @@ func writeCapture(file *os.File, mode protocol.Mode, body io.Reader) (int64, err
 	if err == nil {
 		err = validateCapture(file, mode, size)
 	}
+
 	return size, errors.Join(err, file.Close())
 }
 

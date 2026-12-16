@@ -36,6 +36,7 @@ func measureWithResources(
 			err:     err,
 		}
 	}()
+
 	measured, err := measureLoad(ctx, session, config)
 	stop()
 	resources := <-done

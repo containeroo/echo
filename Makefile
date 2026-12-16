@@ -168,11 +168,11 @@ seed: postgres ## Populate the regular local development database with examples.
 .PHONY: seed-isolated
 seed-isolated: ## Start and seed a separate disposable Echo demo.
 	@test ! -e "$(CURDIR)/bin/.demo/stack.env" || { echo "Legacy demo exists; use make seed-down first." >&2; exit 1; }
-	@go run ./test/stack/cmd demo-up "$(DEMO_STATE)"
+	@go run ./test/stack/cmd demo-up --state "$(DEMO_STATE)"
 
 .PHONY: seed-down
 seed-down: ## Remove only a seed-isolated demo, never the regular development database.
-	@go run ./test/stack/cmd demo-down "$(DEMO_STATE)"
+	@go run ./test/stack/cmd demo-down --state "$(DEMO_STATE)"
 	@sh test/seed/legacy-down.sh "$(CURDIR)/bin/.demo/stack.env"
 
 ##@ Build

@@ -25,10 +25,13 @@ func TestSeedDemo(t *testing.T) {
 		t.Parallel()
 		s, db := testStore(t)
 		ctx := t.Context()
+
 		groupID, err := s.CreateGroup(ctx, "admin", "Existing group")
 		require.NoError(t, err)
+
 		hash, err := s.LookupCredential(ctx, "admin")
 		require.NoError(t, err)
+
 		created, err := Seed(ctx, s, demoOptions())
 		require.NoError(t, err)
 		require.True(t, created)
@@ -37,6 +40,7 @@ func TestSeedDemo(t *testing.T) {
 		require.NoError(t, db.QueryRow(ctx, `SELECT id FROM signals WHERE ping_alias = 'database-backup'`).Scan(&backupID))
 		var backupGroup string
 		require.NoError(t, db.QueryRow(ctx, `SELECT group_id FROM signals WHERE id = $1`, backupID).Scan(&backupGroup))
+
 		backup, err := s.Signal(group.WithScope(ctx, group.Scope{Actor: "admin", GroupID: backupGroup}), backupID)
 		require.NoError(t, err)
 		assert.Equal(t, signal.Active, backup.Status)
@@ -74,9 +78,11 @@ SELECT (SELECT count(*) FROM signal_runs WHERE signal_id = $1),
 		assert.Equal(t, 3, groups)
 		assert.Equal(t, 6, signals)
 		assert.Equal(t, 3, receivers)
+
 		original, err := s.Group(ctx, "admin", groupID)
 		require.NoError(t, err)
 		assert.Equal(t, "Existing group", original.Name)
+
 		currentHash, err := s.LookupCredential(ctx, "admin")
 		require.NoError(t, err)
 		assert.Equal(t, hash, currentHash)
@@ -86,8 +92,10 @@ SELECT (SELECT count(*) FROM signal_runs WHERE signal_id = $1),
 		t.Parallel()
 		s, db := testStore(t)
 		ctx := t.Context()
+
 		_, err := s.CreateGroup(ctx, "admin", "Demo Infrastructure")
 		require.NoError(t, err)
+
 		created, err := Seed(ctx, s, demoOptions())
 		require.ErrorContains(t, err, "conflicting")
 		assert.False(t, created)
@@ -114,24 +122,30 @@ func testStore(t *testing.T) (*postgres.Store, *pgxpool.Pool) {
 	if url == "" {
 		t.Skip("set ECHO_TEST_DATABASE_URL to test PostgreSQL")
 	}
+
 	pool, err := pgxpool.New(t.Context(), url)
 	require.NoError(t, err)
 	t.Cleanup(pool.Close)
 	schema := pgx.Identifier{"echo_fixture_" + uuid.NewV7().String()}.Sanitize()
+
 	_, err = pool.Exec(t.Context(), "CREATE SCHEMA "+schema)
 	require.NoError(t, err)
 	t.Cleanup(func() {
 		_, err := pool.Exec(context.Background(), "DROP SCHEMA "+schema+" CASCADE")
 		require.NoError(t, err)
 	})
+
 	cfg, err := pgxpool.ParseConfig(url)
 	require.NoError(t, err)
 	cfg.ConnConfig.RuntimeParams["search_path"] = schema
+
 	db, err := pgxpool.NewWithConfig(t.Context(), cfg)
 	require.NoError(t, err)
 	t.Cleanup(db.Close)
+
 	catalog, err := icon.Load("")
 	require.NoError(t, err)
+
 	store, err := postgres.New(db, "0123456789abcdef0123456789abcdef", catalog, maintenance.DefaultPolicy(), signal.DefaultRetryPolicy())
 	require.NoError(t, err)
 	require.NoError(t, store.Migrate(t.Context(), slog.Default()))
@@ -143,6 +157,7 @@ func TestProfiles(t *testing.T) {
 	t.Parallel()
 	t.Run("minimal keeps execution configuration disabled", func(t *testing.T) {
 		t.Parallel()
+
 		d, err := loadDefinitions(Minimal)
 		require.NoError(t, err)
 		require.Len(t, d.Signals, 6)
@@ -153,6 +168,7 @@ func TestProfiles(t *testing.T) {
 	})
 	t.Run("large adds unique example aliases", func(t *testing.T) {
 		t.Parallel()
+
 		d, err := loadDefinitions(Large)
 		require.NoError(t, err)
 		require.Len(t, d.Signals, 46)

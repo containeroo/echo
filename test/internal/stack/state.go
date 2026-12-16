@@ -63,6 +63,7 @@ func validName(value, prefix string, size int) bool {
 	if !ok || len(suffix) != size*2 {
 		return false
 	}
+
 	_, err := hex.DecodeString(suffix)
 	return err == nil && suffix == strings.ToLower(suffix)
 }
@@ -144,10 +145,12 @@ func freePort(directory string, excluded ...int) (int, error) {
 		if skip {
 			continue
 		}
+
 		err = os.Mkdir(filepath.Join(directory, strconv.Itoa(port)), 0700)
 		if os.IsExist(err) {
 			continue
 		}
+
 		return port, err
 	}
 	return 0, errors.New("could not reserve a loopback port")
@@ -165,6 +168,7 @@ func (s State) Persist(path string) error {
 		return err
 	}
 	defer os.Remove(file.Name()) // nolint:errcheck
+
 	_, writeErr := file.Write(data)
 
 	if err := errors.Join(writeErr, file.Close()); err != nil {

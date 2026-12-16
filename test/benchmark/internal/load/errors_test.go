@@ -13,6 +13,7 @@ func TestTransportError(t *testing.T) {
 	t.Parallel()
 	t.Run("wrapped descriptor exhaustion", func(t *testing.T) {
 		t.Parallel()
+
 		err := &url.Error{
 			Op:  "Post",
 			URL: "http://example.test/ping/secret",

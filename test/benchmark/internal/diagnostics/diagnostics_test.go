@@ -62,9 +62,11 @@ func TestStatementDifference(t *testing.T) {
 func TestStatementDifferenceRejectsReset(t *testing.T) {
 	t.Parallel()
 	before := statementSnapshot{Reset: "before"}
+
 	if _, err := statementDifference(before, statementSnapshot{Reset: "after"}); err == nil {
 		t.Fatal("expected reset error")
 	}
+
 	if _, err := statementDifference(before, statementSnapshot{Reset: "before", Dealloc: 1}); err == nil {
 		t.Fatal("expected eviction error")
 	}
@@ -74,9 +76,11 @@ func TestStatementDifferenceRejectsDecreasingCounters(t *testing.T) {
 	t.Parallel()
 	before := statementSnapshot{Reset: "same", Statements: map[string]report.StatementCost{"1": {Calls: 5}}}
 	after := statementSnapshot{Reset: "same", Statements: map[string]report.StatementCost{"1": {Calls: 4}}}
+
 	if _, err := statementDifference(before, after); err == nil {
 		t.Fatal("expected decreasing counter error")
 	}
+
 	if _, err := statementDifference(before, statementSnapshot{Reset: "same"}); err == nil {
 		t.Fatal("expected disappeared statement error")
 	}
@@ -140,6 +144,7 @@ func TestCPUDifference(t *testing.T) {
 
 func TestParseCPURejectsIncompleteAccounting(t *testing.T) {
 	t.Parallel()
+
 	if _, err := parseCPU([]byte("usage_usec 1\n"), time.Now()); err == nil {
 		t.Fatal("expected missing counter error")
 	}

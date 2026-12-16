@@ -11,7 +11,7 @@ import (
 
 	"github.com/containeroo/echo/test/benchmark/internal/config"
 	"github.com/containeroo/echo/test/benchmark/internal/report"
-	"github.com/containeroo/echo/test/profile/protocol"
+	"github.com/containeroo/echo/test/internal/profile/protocol"
 )
 
 // Result transfers the capture metadata or error to the benchmark coordinator.

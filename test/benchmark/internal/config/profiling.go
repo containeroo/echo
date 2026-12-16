@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/containeroo/echo/test/profile/protocol"
+	"github.com/containeroo/echo/test/internal/profile/protocol"
 )
 
 // Profiling configures one capture from the first ingestion replica of the isolated fixture.

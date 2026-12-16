@@ -32,6 +32,7 @@ func TestMergeDockerStats(t *testing.T) {
 	if got := samples["postgres"]; got.MeanCPUPercent != 200 || got.PeakMemoryBytes != 1073741824 {
 		t.Fatalf("unexpected PostgreSQL sample: %+v", got)
 	}
+
 	if err := mergeDockerStats(
 		samples,
 		[]byte(`{"Name":"echo-fixture","CPUPerc":"0%","MemUsage":"1MiB / 2GiB"}`),

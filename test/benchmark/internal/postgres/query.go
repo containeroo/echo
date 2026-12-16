@@ -73,6 +73,7 @@ func Query(ctx context.Context, container, query string) ([]byte, error) {
 		if ctx.Err() != nil {
 			return nil, fmt.Errorf("benchmark SQL: %w", ctx.Err())
 		}
+
 		if exit, ok := errors.AsType[*exec.ExitError](err); ok {
 			return nil, fmt.Errorf("benchmark SQL: %w: %s", err, strings.TrimSpace(string(exit.Stderr)))
 		}

@@ -111,6 +111,7 @@ func waitHTTP(ctx context.Context, url string, timeout time.Duration, accept fun
 			return false
 		}
 		defer response.Body.Close() // nolint:errcheck
+
 		body, err := io.ReadAll(io.LimitReader(response.Body, 2<<20))
 		return err == nil && response.StatusCode == http.StatusOK && accept(body)
 	})

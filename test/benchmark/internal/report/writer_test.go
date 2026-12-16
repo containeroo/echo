@@ -54,6 +54,7 @@ func TestWriter(t *testing.T) {
 		writer.Println("first")
 		writer.Printf("second: %d", 2)
 		writer.Println("third")
+
 		n, err := writer.Write([]byte("fourth"))
 		if n != 0 || !errors.Is(err, failure) || !errors.Is(writer.Err(), failure) || calls != 2 {
 			t.Fatalf("unexpected result: n=%d err=%v stored=%v calls=%d", n, err, writer.Err(), calls)

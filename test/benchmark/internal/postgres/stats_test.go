@@ -79,6 +79,7 @@ func TestPostgresDifference(t *testing.T) {
 		t.Parallel()
 		before, after := postgresFixture(t), postgresFixture(t)
 		after.Counters["wal_records"] = 0
+
 		if _, err := Difference(before, after); err == nil {
 			t.Fatal("expected reset error")
 		}
@@ -87,6 +88,7 @@ func TestPostgresDifference(t *testing.T) {
 		t.Parallel()
 		before, after := postgresFixture(t), postgresFixture(t)
 		after.Resets["wal"] = "changed"
+
 		if _, err := Difference(before, after); err == nil {
 			t.Fatal("expected reset error")
 		}
@@ -95,6 +97,7 @@ func TestPostgresDifference(t *testing.T) {
 		t.Parallel()
 		before, after := postgresFixture(t), postgresFixture(t)
 		after.Settings["wal_compression"] = "lz4"
+
 		if _, err := Difference(before, after); err == nil {
 			t.Fatal("expected configuration change error")
 		}

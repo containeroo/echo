@@ -30,6 +30,7 @@ ARG LDFLAGS="-s -w -X main.Version=${VERSION}"
 
 # Copy the Go source and templates.
 COPY test/profile/ test/profile/
+COPY test/internal/profile/ test/internal/profile/
 COPY internal/ internal/
 COPY pkg/ pkg/
 COPY docs/openapi.go docs/openapi.yaml docs/

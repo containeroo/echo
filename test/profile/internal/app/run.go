@@ -9,14 +9,14 @@ import (
 	"runtime"
 	"time"
 
+	echo "github.com/containeroo/echo/internal/app"
+	"github.com/containeroo/echo/test/internal/profile/protocol"
+	"github.com/containeroo/echo/test/profile/internal/cli"
+	"github.com/containeroo/echo/test/profile/internal/server"
+	"github.com/containeroo/echo/web"
+
 	"github.com/containeroo/httpkit/grace"
 	"golang.org/x/sync/errgroup"
-
-	echo "github.com/containeroo/echo/internal/app"
-	"github.com/containeroo/echo/test/profile/internal/cli"
-	"github.com/containeroo/echo/test/profile/protocol"
-	"github.com/containeroo/echo/test/profile/server"
-	"github.com/containeroo/echo/web"
 )
 
 // Run coordinates Echo and its optional profiling listener in the same process.

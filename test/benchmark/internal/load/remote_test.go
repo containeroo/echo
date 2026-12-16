@@ -27,6 +27,7 @@ func TestRemoteSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer session.Close() // nolint:errcheck
+
 	warm, err := session.Measure(ctx, 150*time.Millisecond, 1, false)
 	if err != nil || warm.Successful == 0 || warm.Failed() != 0 || warm.Client == nil || warm.Client.NewConnections == 0 {
 		t.Fatalf("warmup: %+v %v", warm.Client, err)
@@ -79,6 +80,7 @@ func TestRemoteFailureAccounting(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer session.Close() // nolint:errcheck
+
 	result, err := session.Measure(ctx, 100*time.Millisecond, 1, false)
 	if err != nil || result.Successful != 0 || result.Failed() == 0 || result.failures["HTTP 503"] != result.Failed() {
 		t.Fatalf("lost remote failures: %v, %v", result.failures, err)

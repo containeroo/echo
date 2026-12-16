@@ -109,9 +109,11 @@ func TestOutageReport(t *testing.T) {
 		t.Fatal(output.String())
 	}
 	candidate.Workload.OutageSignals++
+
 	if err := Compare(&output, read, candidate); err == nil {
 		t.Fatal("expected workload mismatch")
 	}
+
 	baseline.Outage.Signals--
 
 	if err := benchreport.Write(path, baseline); err != nil {
@@ -216,9 +218,11 @@ func TestConnectionBudgetComparison(t *testing.T) {
 		candidate.Workload.Signals++
 
 		var output bytes.Buffer
+
 		if err := Compare(&output, baseline, candidate); err == nil || !strings.Contains(err.Error(), "benchmark workloads differ") {
 			t.Fatalf("expected workload mismatch, got %v", err)
 		}
+
 		if output.Len() != 0 {
 			t.Fatal("incompatible reports must not produce comparison output")
 		}
@@ -298,6 +302,7 @@ func TestPlannerDiagnosticComparison(t *testing.T) {
 		t.Fatal(output.String())
 	}
 	candidate.Workload.HistoryPerSignal = 100
+
 	if err := Compare(&output, baseline, candidate); err == nil {
 		t.Fatal("expected different seeded populations to be rejected")
 	}
@@ -371,6 +376,7 @@ func TestEventIndexComparison(t *testing.T) {
 		t.Fatal(output.String())
 	}
 	candidate.Workload.ExpiredHistoryPerSignal++
+
 	if err := Compare(&output, baseline, candidate); err == nil {
 		t.Fatal("expected mismatched expired populations to be rejected")
 	}

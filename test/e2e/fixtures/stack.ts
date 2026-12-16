@@ -31,7 +31,18 @@ export async function withEchoStack(
   const path = join(directory, "state.json");
   try {
     const state = JSON.parse(
-      await tool("up", path, image, ports, mode, String(registration)),
+      await tool(
+        "up",
+        "--state",
+        path,
+        "--image",
+        image,
+        "--ports-directory",
+        ports,
+        "--auth-mode",
+        mode,
+        `--registration=${registration}`,
+      ),
     ) as Omit<EchoStack, "execPostgres" | "seed">;
     await use({
       origin: state.origin,
@@ -40,19 +51,19 @@ export async function withEchoStack(
       setupToken: state.setupToken,
       ...(state.issuer ? { issuer: state.issuer } : {}),
       execPostgres: async (sql) => {
-        await tool("sql", path, sql);
+        await tool("sql", "--state", path, `--statement=${sql}`);
       },
       seed: async (profile) => {
-        await tool("seed", path, profile);
+        await tool("seed", "--state", path, "--profile", profile);
       },
     });
-    if (failed()) await tool("logs", path).catch(() => {});
+    if (failed()) await tool("logs", "--state", path).catch(() => {});
   } catch (error) {
-    await tool("logs", path).catch(() => {});
+    await tool("logs", "--state", path).catch(() => {});
     throw error;
   } finally {
     // Preserve private state when teardown fails, so the stack can be removed manually.
-    await tool("down", path);
+    await tool("down", "--state", path);
     await rm(directory, { recursive: true, force: true });
   }
 }

@@ -36,6 +36,7 @@ func TestWait(t *testing.T) {
 		t.Parallel()
 
 		var calls int
+
 		err := Wait(t.Context(), time.Millisecond, func(context.Context) bool {
 			calls++
 			return calls == 2
@@ -51,6 +52,7 @@ func TestWait(t *testing.T) {
 		defer cancel()
 
 		var calls int
+
 		err := Wait(ctx, time.Hour, func(context.Context) bool {
 			calls++
 			cancel()

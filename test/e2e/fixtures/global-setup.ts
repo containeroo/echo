@@ -22,7 +22,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   process.env.ECHO_PLAYWRIGHT_PORTS = ports;
   return async () => {
     try {
-      await command(binary, ["image-rm", image]);
+      await command(binary, ["image-rm", "--image", image]);
     } finally {
       delete process.env.ECHO_TEST_STACK;
       delete process.env.ECHO_PLAYWRIGHT_IMAGE;

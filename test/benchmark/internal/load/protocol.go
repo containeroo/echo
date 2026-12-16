@@ -28,6 +28,7 @@ type phaseRequest struct {
 
 // phaseResponse preserves the private histogram and failures across the process boundary.
 type phaseResponse struct {
+	// Result contains the public phase measurements.
 	Result
 	// Failures contains bounded failure categories.
 	Failures map[string]int64
@@ -50,12 +51,14 @@ func ServeSession(ctx context.Context, input io.Reader, output io.Writer) error 
 
 	session := NewSession(init.URLs, init.Concurrency)
 	defer session.Close() // nolint:errcheck
+
 	if err := encoder.Encode(true); err != nil {
 		return err
 	}
 
 	for ctx.Err() == nil {
 		var phase phaseRequest
+
 		err := decoder.Decode(&phase)
 		if errors.Is(err, io.EOF) {
 			return nil

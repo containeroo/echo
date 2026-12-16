@@ -18,12 +18,14 @@ func TestCounterDeltas(t *testing.T) {
 	})
 	t.Run("counter reset", func(t *testing.T) {
 		t.Parallel()
+
 		if _, err := Deltas(map[string]float64{key: 5}, map[string]float64{key: 1}); err == nil {
 			t.Fatal("expected reset error")
 		}
 	})
 	t.Run("missing series", func(t *testing.T) {
 		t.Parallel()
+
 		if _, err := Deltas(map[string]float64{key: 5}, nil); err == nil {
 			t.Fatal("expected missing series error")
 		}
@@ -92,12 +94,14 @@ func TestFallbackReasonCounters(t *testing.T) {
 		}
 
 		deltas["echo_ingestion_fallback_pings_total"]++
+
 		if err := VerifyFallbackReasons(deltas); err == nil {
 			t.Fatal("accepted mismatched fallback counts")
 		}
 	})
 	t.Run("partial attribution", func(t *testing.T) {
 		t.Parallel()
+
 		if err := VerifyFallbackReasons(map[string]float64{FallbackReasonCounters[0]: 0}); err == nil {
 			t.Fatal("accepted incomplete reason series")
 		}

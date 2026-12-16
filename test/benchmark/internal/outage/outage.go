@@ -72,6 +72,7 @@ func Start(ctx context.Context, settings Settings, output io.Writer) <-chan Obse
 	go func() {
 		ctx, cancel := context.WithTimeout(ctx, settings.Duration)
 		defer cancel()
+
 		result, err := observeOutage(ctx, settings, output)
 		done <- Observation{
 			Result: result,

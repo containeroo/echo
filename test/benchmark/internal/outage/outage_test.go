@@ -39,9 +39,11 @@ func TestOutageProgress(t *testing.T) {
 	if result.Signals != 100 || result.PeakLagSeconds != 1.5 {
 		t.Fatalf("unexpected progress: %+v", result)
 	}
+
 	if err := recordProgress(result, []byte("99 0"), 100); err == nil {
 		t.Fatal("expected decreasing progress to fail")
 	}
+
 	if err := recordProgress(result, []byte("101 0"), 100); err == nil {
 		t.Fatal("expected excessive progress to fail")
 	}
@@ -54,9 +56,11 @@ func TestVerifyBatchCalls(t *testing.T) {
 		ExpectedBatchSize: 100,
 	}
 	counters := map[string]float64{"echo_scheduler_process_duration_seconds_count": 2}
+
 	if err := verifyBatchCalls(config, counters); err == nil {
 		t.Fatal("expected insufficient batch calls to fail")
 	}
+
 	counters["echo_scheduler_process_duration_seconds_count"] = 3
 
 	if err := verifyBatchCalls(config, counters); err != nil {
@@ -73,6 +77,7 @@ func TestVerifyBatchCalls(t *testing.T) {
 func TestOutageProgressFailure(t *testing.T) {
 	t.Parallel()
 	result := &benchreport.OutageResult{Signals: 25}
+
 	err := drainOutage(context.Background(), 100, result, io.Discard, func(context.Context) ([]byte, error) {
 		return nil, context.DeadlineExceeded
 	})

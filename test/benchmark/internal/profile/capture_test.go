@@ -13,7 +13,7 @@ import (
 	"time"
 
 	"github.com/containeroo/echo/test/benchmark/internal/config"
-	"github.com/containeroo/echo/test/profile/protocol"
+	"github.com/containeroo/echo/test/internal/profile/protocol"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -24,13 +24,16 @@ func TestSaveCapture(t *testing.T) {
 		t.Parallel()
 		output := filepath.Join(t.TempDir(), "report.json")
 		data := compressedFixture(t)
+
 		first, size, err := save(context.Background(), output, protocol.ModeCPU, bytes.NewReader(data))
 		require.NoError(t, err)
 		assert.Equal(t, int64(len(data)), size)
+
 		second, _, err := save(context.Background(), output, protocol.ModeCPU, bytes.NewReader(data))
 		require.NoError(t, err)
 		assert.NotEqual(t, first, second)
 		assert.Equal(t, ".pprof", filepath.Ext(second))
+
 		info, err := os.Stat(filepath.Join(filepath.Dir(output), first))
 		require.NoError(t, err)
 		assert.Equal(t, os.FileMode(0600), info.Mode().Perm())
@@ -38,8 +41,10 @@ func TestSaveCapture(t *testing.T) {
 	rejectCapture := func(t *testing.T, body []byte) {
 		t.Helper()
 		dir := t.TempDir()
+
 		_, _, err := save(t.Context(), filepath.Join(dir, "report.json"), protocol.ModeCPU, bytes.NewReader(body))
 		require.Error(t, err)
+
 		files, err := os.ReadDir(dir)
 		require.NoError(t, err)
 		assert.Empty(t, files)
@@ -64,6 +69,7 @@ func TestSaveCapture(t *testing.T) {
 	t.Run("trace uses its own extension", func(t *testing.T) {
 		t.Parallel()
 		output := filepath.Join(t.TempDir(), "report.json")
+
 		name, _, err := save(context.Background(), output, protocol.ModeTrace, strings.NewReader("go 1.23 trace\x00\x00\x00sample"))
 		require.NoError(t, err)
 		assert.Equal(t, ".trace", filepath.Ext(name))
@@ -132,6 +138,7 @@ func compressedFixture(t *testing.T) []byte {
 	t.Helper()
 	var buffer bytes.Buffer
 	writer := gzip.NewWriter(&buffer)
+
 	_, err := writer.Write([]byte("sample profile"))
 	require.NoError(t, err)
 	require.NoError(t, writer.Close())

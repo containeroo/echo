@@ -6,11 +6,12 @@ WORKDIR /workspace
 ARG TARGETOS
 ARG TARGETARCH
 
-COPY test/proxy/cmd/ ./
+COPY go.mod go.sum ./
+COPY test/proxy/ test/proxy/
 
 RUN --mount=type=cache,target=/root/.cache/go-build \
-  CGO_ENABLED=0 GO111MODULE=off GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH:-$(go env GOARCH)} \
-  go build -ldflags='-s -w' -o /proxy .
+  CGO_ENABLED=0 GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH:-$(go env GOARCH)} \
+  go build -ldflags='-s -w' -o /proxy ./test/proxy/cmd
 
 FROM scratch
 COPY --from=build /proxy /proxy

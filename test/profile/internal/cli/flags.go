@@ -1,10 +1,11 @@
+// Package cli parses the private profiling configuration.
 package cli
 
 import (
 	"errors"
 	"net"
 
-	"github.com/containeroo/echo/test/profile/protocol"
+	"github.com/containeroo/echo/test/internal/profile/protocol"
 	"github.com/containeroo/tinyflags"
 )
 
