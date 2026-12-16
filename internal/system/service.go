@@ -76,6 +76,7 @@ func New(targets []string, local prometheus.Gatherer, database func(context.Cont
 			return nil, errors.New("invalid system target port")
 		}
 	}
+
 	return &Service{
 		targets:  append([]string(nil), targets...),
 		local:    local,

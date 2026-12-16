@@ -1,6 +1,7 @@
 package endpoint
 
 import (
+	"cmp"
 	"fmt"
 	"math"
 	"slices"
@@ -63,18 +64,19 @@ var systemMetricLabels = map[string]string{
 	"echo_ingestion_batched_pings_total":  "Batched pings",
 	"echo_ingestion_failed_pings_total":   "Failed pings",
 	"echo_ingestion_rejected_pings_total": "Rejected pings",
-	"echo_worker_leader":                  "Scheduler leadership",
+	"echo_worker_leader":                  "Worker leadership",
 	"echo_scheduler_cycles_total":         "Scheduler cycles",
-	"echo_delivery_outcomes_total":        "Delivery outcomes",
+	"echo_delivery_outcomes_total":        "Notification outcomes",
 	"echo_maintenance_cycles_total":       "Maintenance cycles",
 }
 
 // newSystemSnapshotView converts a cached snapshot into browser presentation data.
 func newSystemSnapshotView(snapshot system.Snapshot) systemSnapshotView {
 	view := systemSnapshotView{
-		At:       snapshot.At,
-		Database: snapshot.Database,
-		Warning:  snapshot.Warning,
+		At:        snapshot.At,
+		Instances: make([]systemInstanceView, 0, len(snapshot.Instances)),
+		Database:  snapshot.Database,
+		Warning:   snapshot.Warning,
 	}
 
 	for _, instance := range snapshot.Instances {
@@ -92,6 +94,7 @@ func newSystemInstanceView(instance system.Instance) systemInstanceView {
 		Roles:    instance.Roles,
 		Version:  instance.Version,
 		Error:    instance.Error,
+		Samples:  make([]systemSampleView, 0, len(instance.Samples)),
 	}
 
 	for _, sample := range instance.Samples {
@@ -103,10 +106,7 @@ func newSystemInstanceView(instance system.Instance) systemInstanceView {
 
 // newSystemSampleView creates a readable label and retains the original metric identity.
 func newSystemSampleView(sample system.Sample) systemSampleView {
-	label := systemMetricLabels[sample.Name]
-	if label == "" {
-		label = sample.Name
-	}
+	label := cmp.Or(systemMetricLabels[sample.Name], sample.Name)
 
 	keys := make([]string, 0, len(sample.Labels))
 	for key := range sample.Labels {

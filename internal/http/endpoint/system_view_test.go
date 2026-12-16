@@ -81,6 +81,24 @@ func TestNewSystemSampleView(t *testing.T) {
 		assert.Equal(t, map[string]string{"kind": "ping", "source": "test"}, sample.Labels)
 	})
 
+	t.Run("worker leadership label", func(t *testing.T) {
+		t.Parallel()
+
+		view := newSystemSampleView(system.Sample{Name: "echo_worker_leader", Value: 1})
+
+		assert.Equal(t, "Worker leadership", view.Label)
+		assert.Equal(t, "Leader", view.Value)
+	})
+
+	t.Run("notification outcomes label", func(t *testing.T) {
+		t.Parallel()
+
+		view := newSystemSampleView(system.Sample{Name: "echo_delivery_outcomes_total", Value: 42})
+
+		assert.Equal(t, "Notification outcomes", view.Label)
+		assert.Equal(t, "echo_delivery_outcomes_total", view.Name)
+	})
+
 	t.Run("unknown metric retains its original name", func(t *testing.T) {
 		t.Parallel()
 
