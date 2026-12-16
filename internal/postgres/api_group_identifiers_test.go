@@ -144,6 +144,9 @@ func TestAPIGroupIdentifiers(t *testing.T) {
 	})
 }
 
+// groupPermissionSignalBody is a valid signal creation request used for permission checks.
+const groupPermissionSignalBody = `{"title":"Backup","every":"24h"}`
+
 func TestAPIGroupIdentifierPermissions(t *testing.T) {
 	t.Parallel()
 
@@ -161,27 +164,14 @@ func TestAPIGroupIdentifierPermissions(t *testing.T) {
 	require.NoError(t, s.CreateLocalUser(t.Context(), "alice", "hash"))
 	require.NoError(t, s.SetMembership(t.Context(), "admin", id, "alice", group.Member))
 	require.NoError(t, s.SetMembership(t.Context(), "admin", other, "alice", group.Member))
-	const signalBody = `{"title":"Backup","every":"24h"}`
 
 	t.Run("group token only accesses its own group and cannot mutate foreign resources", func(t *testing.T) {
 		token := groupAPIToken(t, s, "admin", apitoken.Input{Kind: apitoken.Group, Name: "Group", GroupID: id})
-		for _, identifier := range []string{"hq", id} {
-			base := "/groups/" + identifier
-			groupAPIRequest(t, handler, token, http.MethodGet, base+"/signals", "", http.StatusOK)
-			groupAPIRequest(t, handler, token, http.MethodPost, base+"/signals", signalBody, http.StatusCreated)
-			groupAPIRequest(t, handler, token, http.MethodGet, base+"/signals/"+foreignSignal.ID, "", http.StatusNotFound)
-			groupAPIRequest(t, handler, token, http.MethodDelete, base+"/signals/"+foreignSignal.ID, "", http.StatusNotFound)
-			groupAPIRequest(t, handler, token, http.MethodGet, base+"/receivers/"+foreignReceiver.ID, "", http.StatusNotFound)
-			groupAPIRequest(t, handler, token, http.MethodDelete, base+"/receivers/"+foreignReceiver.ID, "", http.StatusNotFound)
-			groupAPIRequest(t, handler, token, http.MethodGet, base+"/secrets/foreign", "", http.StatusNotFound)
-			groupAPIRequest(t, handler, token, http.MethodPut, base+"/secrets/foreign", `{"value":"denied"}`, http.StatusNotFound)
-			groupAPIRequest(t, handler, token, http.MethodDelete, base+"/secrets/foreign", "", http.StatusNotFound)
-			groupAPIRequest(t, handler, token, http.MethodGet, base+"/signals/"+foreignSignal.ID+"/history", "", http.StatusNotFound)
-			groupAPIRequest(t, handler, token, http.MethodPut, "/admin/groups/"+identifier, `{"name":"Denied"}`, http.StatusForbidden)
-		}
+		assertGroupTokenScope(t, handler, token, "hq", foreignSignal.ID, foreignReceiver.ID)
+		assertGroupTokenScope(t, handler, token, id, foreignSignal.ID, foreignReceiver.ID)
 		for _, identifier := range []string{"other", other, "missing"} {
 			groupAPIRequest(t, handler, token, http.MethodGet, "/groups/"+identifier+"/signals", "", http.StatusForbidden)
-			groupAPIRequest(t, handler, token, http.MethodPost, "/groups/"+identifier+"/signals", signalBody, http.StatusForbidden)
+			groupAPIRequest(t, handler, token, http.MethodPost, "/groups/"+identifier+"/signals", groupPermissionSignalBody, http.StatusForbidden)
 		}
 		_, err := s.Signal(otherScope, foreignSignal.ID)
 		require.NoError(t, err)
@@ -194,7 +184,7 @@ func TestAPIGroupIdentifierPermissions(t *testing.T) {
 		for _, identifier := range []string{"hq", id} {
 			base := "/groups/" + identifier
 			groupAPIRequest(t, handler, token, http.MethodGet, base+"/signals", "", http.StatusOK)
-			groupAPIRequest(t, handler, token, http.MethodPost, base+"/signals", signalBody, http.StatusCreated)
+			groupAPIRequest(t, handler, token, http.MethodPost, base+"/signals", groupPermissionSignalBody, http.StatusCreated)
 		}
 		for _, identifier := range []string{"other", other} {
 			groupAPIRequest(t, handler, token, http.MethodGet, "/groups/"+identifier, "", http.StatusForbidden)
@@ -203,7 +193,7 @@ func TestAPIGroupIdentifierPermissions(t *testing.T) {
 		for _, identifier := range []string{"hq", id} {
 			base := "/groups/" + identifier
 			groupAPIRequest(t, handler, token, http.MethodGet, base+"/signals", "", http.StatusOK)
-			groupAPIRequest(t, handler, token, http.MethodPost, base+"/signals", signalBody, http.StatusForbidden)
+			groupAPIRequest(t, handler, token, http.MethodPost, base+"/signals", groupPermissionSignalBody, http.StatusForbidden)
 			groupAPIRequest(t, handler, token, http.MethodGet, base+"/secrets", "", http.StatusForbidden)
 		}
 		require.NoError(t, s.SetMembership(t.Context(), "admin", id, "alice", ""))
@@ -214,14 +204,8 @@ func TestAPIGroupIdentifierPermissions(t *testing.T) {
 	t.Run("read-only group and instance tokens can read but cannot write", func(t *testing.T) {
 		groupToken := groupAPIToken(t, s, "admin", apitoken.Input{Kind: apitoken.Group, Name: "Read group", GroupID: id, ReadOnly: true})
 		instanceToken := groupAPIToken(t, s, "admin", apitoken.Input{Kind: apitoken.Instance, Name: "Read instance", ReadOnly: true})
-		for _, token := range []string{groupToken, instanceToken} {
-			for _, identifier := range []string{"hq", id} {
-				base := "/groups/" + identifier
-				groupAPIRequest(t, handler, token, http.MethodGet, base+"/signals", "", http.StatusOK)
-				groupAPIRequest(t, handler, token, http.MethodPost, base+"/signals", signalBody, http.StatusForbidden)
-				groupAPIRequest(t, handler, token, http.MethodDelete, "/admin/groups/"+identifier, "", http.StatusForbidden)
-			}
-		}
+		assertReadOnlyGroupToken(t, handler, groupToken, id)
+		assertReadOnlyGroupToken(t, handler, instanceToken, id)
 		groupAPIRequest(t, handler, instanceToken, http.MethodGet, "/groups/other/signals", "", http.StatusOK)
 		groupAPIRequest(t, handler, groupToken, http.MethodGet, "/groups/other/signals", "", http.StatusForbidden)
 	})
@@ -234,4 +218,36 @@ func TestAPIGroupIdentifierPermissions(t *testing.T) {
 			groupAPIRequest(t, handler, token, http.MethodDelete, "/admin/groups/"+identifier, "", http.StatusForbidden)
 		}
 	})
+}
+
+// assertGroupTokenScope verifies that a group token can write locally but cannot access foreign resources.
+func assertGroupTokenScope(t *testing.T, handler http.Handler, token, identifier, signalID, receiverID string) {
+	t.Helper()
+
+	base := "/groups/" + identifier
+	groupAPIRequest(t, handler, token, http.MethodGet, base+"/signals", "", http.StatusOK)
+	groupAPIRequest(t, handler, token, http.MethodPost, base+"/signals", groupPermissionSignalBody, http.StatusCreated)
+
+	groupAPIRequest(t, handler, token, http.MethodGet, base+"/signals/"+signalID, "", http.StatusNotFound)
+	groupAPIRequest(t, handler, token, http.MethodDelete, base+"/signals/"+signalID, "", http.StatusNotFound)
+	groupAPIRequest(t, handler, token, http.MethodGet, base+"/receivers/"+receiverID, "", http.StatusNotFound)
+	groupAPIRequest(t, handler, token, http.MethodDelete, base+"/receivers/"+receiverID, "", http.StatusNotFound)
+	groupAPIRequest(t, handler, token, http.MethodGet, base+"/secrets/foreign", "", http.StatusNotFound)
+	groupAPIRequest(t, handler, token, http.MethodPut, base+"/secrets/foreign", `{"value":"denied"}`, http.StatusNotFound)
+	groupAPIRequest(t, handler, token, http.MethodDelete, base+"/secrets/foreign", "", http.StatusNotFound)
+	groupAPIRequest(t, handler, token, http.MethodGet, base+"/signals/"+signalID+"/history", "", http.StatusNotFound)
+
+	groupAPIRequest(t, handler, token, http.MethodPut, "/admin/groups/"+identifier, `{"name":"Denied"}`, http.StatusForbidden)
+}
+
+// assertReadOnlyGroupToken checks that reads work and writes are forbidden through both group identifiers.
+func assertReadOnlyGroupToken(t *testing.T, handler http.Handler, token, id string) {
+	t.Helper()
+
+	for _, identifier := range []string{"hq", id} {
+		base := "/groups/" + identifier
+		groupAPIRequest(t, handler, token, http.MethodGet, base+"/signals", "", http.StatusOK)
+		groupAPIRequest(t, handler, token, http.MethodPost, base+"/signals", groupPermissionSignalBody, http.StatusForbidden)
+		groupAPIRequest(t, handler, token, http.MethodDelete, "/admin/groups/"+identifier, "", http.StatusForbidden)
+	}
 }

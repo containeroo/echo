@@ -345,23 +345,7 @@ func TestOpenAPIRouteCoverage(t *testing.T) {
 
 		inventory := make(routeInventory)
 		registerAPIRoutes(inventory, Config{Identity: &auth.Service{}, Logger: slog.Default()})
-		document, err := apidocs.Specification("")
-		require.NoError(t, err)
-
-		var spec struct {
-			Paths map[string]map[string]yaml.Node `yaml:"paths"`
-		}
-		require.NoError(t, yaml.Load(document, &spec))
-
-		documented := make(map[string]struct{})
-		for path, operations := range spec.Paths {
-			for method := range operations {
-				switch strings.ToUpper(method) {
-				case http.MethodGet, http.MethodPut, http.MethodPost, http.MethodDelete, http.MethodOptions, http.MethodHead, http.MethodPatch, http.MethodTrace:
-					documented[strings.ToUpper(method)+" /api/v1"+path] = struct{}{}
-				}
-			}
-		}
+		documented := documentedAPIRoutes(t)
 
 		require.NotEmpty(t, documented)
 		for pattern := range inventory {
@@ -388,11 +372,7 @@ func TestOpenAPIRouteCoverage(t *testing.T) {
 		document, err := apidocs.Specification("")
 		require.NoError(t, err)
 		var spec struct {
-			Paths map[string]map[string]struct {
-				Parameters []struct {
-					Ref string `yaml:"$ref"`
-				} `yaml:"parameters"`
-			} `yaml:"paths"`
+			Paths      map[string]map[string]openAPIGroupOperation `yaml:"paths"`
 			Components struct {
 				Parameters map[string]struct {
 					Name     string `yaml:"name"`
@@ -413,17 +393,57 @@ func TestOpenAPIRouteCoverage(t *testing.T) {
 		assert.Equal(t, "hq", parameter.Example)
 		assert.Contains(t, spec.Components.Schemas["Group"].Required, "slug")
 
-		for path, operations := range spec.Paths {
-			if !strings.Contains(path, "{group}") {
-				continue
-			}
-			for method, operation := range operations {
-				var refs []string
-				for _, p := range operation.Parameters {
-					refs = append(refs, p.Ref)
-				}
-				assert.Contains(t, refs, "#/components/parameters/GroupIdentifier", "%s %s", method, path)
+		assertOpenAPIGroupReferences(t, spec.Paths)
+	})
+}
+
+// documentedAPIRoutes extracts only HTTP operations from the OpenAPI path items.
+func documentedAPIRoutes(t *testing.T) map[string]struct{} {
+	t.Helper()
+
+	document, err := apidocs.Specification("")
+	require.NoError(t, err)
+	var spec struct {
+		Paths map[string]map[string]yaml.Node `yaml:"paths"`
+	}
+	require.NoError(t, yaml.Load(document, &spec))
+
+	documented := make(map[string]struct{})
+	for path, operations := range spec.Paths {
+		for method := range operations {
+			method = strings.ToUpper(method)
+			switch method {
+			case http.MethodGet, http.MethodPut, http.MethodPost, http.MethodDelete, http.MethodOptions, http.MethodHead, http.MethodPatch, http.MethodTrace:
+				documented[method+" /api/v1"+path] = struct{}{}
 			}
 		}
-	})
+	}
+	return documented
+}
+
+// openAPIGroupOperation contains the parameter references declared by one path operation.
+type openAPIGroupOperation struct {
+	// Parameters lists the operation's declared parameter references.
+	Parameters []struct {
+		// Ref identifies a reusable OpenAPI component.
+		Ref string `yaml:"$ref"`
+	} `yaml:"parameters"`
+}
+
+// assertOpenAPIGroupReferences checks that every group-scoped operation uses the shared parameter.
+func assertOpenAPIGroupReferences(t *testing.T, paths map[string]map[string]openAPIGroupOperation) {
+	t.Helper()
+
+	for path, operations := range paths {
+		if !strings.Contains(path, "{group}") {
+			continue
+		}
+		for method, operation := range operations {
+			var refs []string
+			for _, p := range operation.Parameters {
+				refs = append(refs, p.Ref)
+			}
+			assert.Contains(t, refs, "#/components/parameters/GroupIdentifier", "%s %s", method, path)
+		}
+	}
 }

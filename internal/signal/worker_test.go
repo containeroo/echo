@@ -172,11 +172,17 @@ func TestSchedulerFallbackWake(t *testing.T) {
 // idleWorkerQueue records idle probes without sharing mutable state between delivery workers.
 type idleWorkerQueue struct {
 	DeliveryStore
+	// calls counts claim attempts from concurrent delivery workers.
 	calls atomic.Int32
+	// unavailable injects a recoverable storage failure without racing with workers.
+	unavailable atomic.Bool
 }
 
 func (q *idleWorkerQueue) ClaimDelivery(context.Context) (*DeliveryClaim, error) {
 	q.calls.Add(1)
+	if q.unavailable.Load() {
+		return nil, errors.New("queue unavailable")
+	}
 	return nil, nil
 }
 
@@ -494,7 +500,8 @@ func TestDispatcherSessionReadiness(t *testing.T) {
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
 			var ready atomic.Bool
-			q := &deliveryQueueFixture{failure: errors.New("queue unavailable")}
+			q := &idleWorkerQueue{}
+			q.unavailable.Store(true)
 			subscriber := &dispatcherFixture{}
 			done := make(chan struct{})
 			go func() {
@@ -503,10 +510,14 @@ func TestDispatcherSessionReadiness(t *testing.T) {
 			}()
 			synctest.Wait()
 			assert.Equal(t, int32(1), subscriber.calls.Load())
+			assert.Equal(t, int32(1), q.calls.Load())
 			assert.False(t, ready.Load())
-			q.failure = nil
+
+			q.unavailable.Store(false)
 			time.Sleep(workerErrorRetryDelay)
 			synctest.Wait()
+			assert.Equal(t, int32(1), subscriber.calls.Load())
+			assert.Equal(t, int32(2), q.calls.Load())
 			assert.True(t, ready.Load())
 			cancel()
 			<-done

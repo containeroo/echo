@@ -55,9 +55,7 @@ func TestPingBatch(t *testing.T) {
 		c := createSignal(t, s, ctx, signal.Record{Title: "C", ExpectedEvery: time.Hour})
 		reportRun(t, s, ctx, b.ID, "", "start", "")
 		result := s.processPingBatch(ctx, []ingestion.Ping{{Address: a.ID}, {Address: a.PingAlias}, {Address: b.ID}, {Address: c.ID}})
-		for _, err := range result.Errors {
-			require.NoError(t, err)
-		}
+		requireSuccessfulPingBatch(t, result, 4)
 		assert.Equal(t, 3, result.Committed)
 		assert.Equal(t, 1, result.Fallback)
 		assert.Equal(t, ingestion.FallbackCounts{ingestion.FallbackExecution: 1}, result.FallbackReasons)
@@ -80,20 +78,12 @@ func TestPingBatch(t *testing.T) {
 		result := s.processPingBatch(ctx, []ingestion.Ping{{Address: a.ID}, {Address: b.ID}, {Address: a.ID}})
 		assert.Zero(t, result.Committed)
 		assert.Equal(t, ingestion.FallbackCounts{ingestion.FallbackRollback: 3}, result.FallbackReasons)
+		require.Len(t, result.Errors, 3)
 		for _, err := range result.Errors {
 			require.Error(t, err)
 		}
-		assertBatchHistory(t, s, ctx, a.ID, 0)
-		assertBatchHistory(t, s, ctx, b.ID, 0)
-		for _, id := range []string{a.ID, b.ID} {
-			state, err := s.Signal(ctx, id)
-			require.NoError(t, err)
-			assert.Equal(t, signal.Waiting, state.Status)
-			assert.Nil(t, state.LastPing)
-			var events int
-			require.NoError(t, s.db.QueryRow(ctx, `SELECT count(*) FROM signal_events WHERE signal_id = $1`, id).Scan(&events))
-			assert.Zero(t, events)
-		}
+		assertRolledBackPing(t, s, ctx, a.ID)
+		assertRolledBackPing(t, s, ctx, b.ID)
 	})
 	t.Run("enabled queue preserves the public Ping contract", func(t *testing.T) {
 		t.Parallel()
@@ -110,14 +100,8 @@ func TestPingBatch(t *testing.T) {
 		outcomes := make(chan error, 2)
 		go func() { outcomes <- s.Ping(ctx, a.ID, "") }()
 		go func() { outcomes <- s.Ping(ctx, b.ID, "") }()
-		for range 2 {
-			select {
-			case err := <-outcomes:
-				require.NoError(t, err)
-			case <-time.After(10 * time.Second):
-				t.Fatal("queued report did not finish")
-			}
-		}
+		requireQueuedPing(t, outcomes)
+		requireQueuedPing(t, outcomes)
 		assertBatchHistory(t, s, ctx, a.ID, 1)
 		assertBatchHistory(t, s, ctx, b.ID, 1)
 	})
@@ -131,20 +115,65 @@ func TestPingBatch(t *testing.T) {
 		results := make(chan ingestion.Result, 2)
 		go func() { results <- s.processPingBatch(ctx, []ingestion.Ping{{Address: a.ID}, {Address: b.ID}}) }()
 		go func() { results <- s.processPingBatch(ctx, []ingestion.Ping{{Address: b.ID}, {Address: a.ID}}) }()
-		for range 2 {
-			select {
-			case result := <-results:
-				for _, err := range result.Errors {
-					require.NoError(t, err)
-				}
-				assert.Equal(t, 2, result.Committed+result.Fallback)
-			case <-ctx.Done():
-				t.Fatal(ctx.Err())
-			}
-		}
+		requireOverlappingPingBatch(t, ctx, results)
+		requireOverlappingPingBatch(t, ctx, results)
 		assertBatchHistory(t, s, ctx, a.ID, 2)
 		assertBatchHistory(t, s, ctx, b.ID, 2)
 	})
+}
+
+// requireSuccessfulPingBatch verifies that every submitted report has a successful outcome.
+func requireSuccessfulPingBatch(t *testing.T, result ingestion.Result, count int) {
+	t.Helper()
+
+	require.Len(t, result.Errors, count)
+	for _, err := range result.Errors {
+		require.NoError(t, err)
+	}
+}
+
+// assertRolledBackPing verifies that a failed batch leaves no event or signal state change.
+func assertRolledBackPing(t *testing.T, s *Store, ctx context.Context, id string) {
+	t.Helper()
+
+	assertBatchHistory(t, s, ctx, id, 0)
+	state, err := s.Signal(ctx, id)
+	require.NoError(t, err)
+	assert.Equal(t, signal.Waiting, state.Status)
+	assert.Nil(t, state.LastPing)
+
+	var events int
+	require.NoError(t, s.db.QueryRow(ctx, `
+SELECT count(*)
+FROM signal_events
+WHERE signal_id = $1
+`, id).Scan(&events))
+	assert.Zero(t, events)
+}
+
+// requireQueuedPing waits for a public Ping call to finish within the test deadline.
+func requireQueuedPing(t *testing.T, outcomes <-chan error) {
+	t.Helper()
+
+	select {
+	case err := <-outcomes:
+		require.NoError(t, err)
+	case <-time.After(10 * time.Second):
+		t.Fatal("queued report did not finish")
+	}
+}
+
+// requireOverlappingPingBatch checks that both reports in a concurrent batch were handled.
+func requireOverlappingPingBatch(t *testing.T, ctx context.Context, results <-chan ingestion.Result) {
+	t.Helper()
+
+	select {
+	case result := <-results:
+		requireSuccessfulPingBatch(t, result, 2)
+		assert.Equal(t, 2, result.Committed+result.Fallback)
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
 }
 
 func TestBatchEligibility(t *testing.T) {
