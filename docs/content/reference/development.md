@@ -609,6 +609,18 @@ The Pages workflow builds documentation on pull requests and deploys it from the
 
 Keep `docs/openapi.yaml` synchronized with the actual REST routes and schemas. The route coverage test records the real API registrations and compares them with the specification in both directions. The same YAML is embedded in Echo and served at `/api/openapi.yaml` with the deployment-specific server URL. Update documentation when a change alters behaviour, flags, permissions or deployment requirements.
 
+## Interactive demo data
+
+Stop any running local Echo process, then run `make seed` followed by `make run`. The seed starts the same PostgreSQL service and uses the saved development ports and encryption key. A Go command applies migrations and writes the demo directly using Echo's PostgreSQL storage and execution lifecycle. It does not start an HTTP server, build frontend assets, launch Playwright or require administrator credentials. PostgreSQL remains available to `make run`.
+
+The fixture creates Demo Infrastructure and Demo Applications groups, three editable dummy webhook receivers and six signals, with 289 five-minute pings, 17 measured backup executions (including one failure and three runtime anomalies), a failed snapshot, a running search index and a paused certificate signal. Synthetic timestamps pass through the real report logic, including degradation and notification admission. Pending notifications are processed when the normal dispatcher starts. The seed inserts the fixture in one transaction. An existing complete fixture is left unchanged, while partial fixtures or conflicting names and aliases are rejected. No resources are deleted or overwritten. To refresh the examples, remove only the demo resources first and run the seed again.
+
+On a fresh database, the command creates `admin` with a randomly generated 16-character password and prints the credentials once. Existing accounts and passwords remain unchanged, and no password is required for seeding an initialized database. This is a local development utility, not a production bootstrap procedure.
+
+By default dummy receivers use the local management health endpoint. To inspect real webhook payloads, supply a disposable HTTP collector on your host, for example `make seed DEMO_RECEIVER_URL=http://127.0.0.1:9000/your-receiver-path`. Replace the port and path with your Hookglass endpoint. Hookglass is not provisioned automatically. A repeated seed does not update existing receiver URLs; edit them in the UI or remove the demo resources before reseeding.
+
+Use `make seed-isolated` for the former disposable Docker demo workflow. It prints its own application URL and credentials and retains a separate database. In that mode, use a container-reachable collector URL such as `http://host.docker.internal:9000/your-receiver-path`. `make seed-down` only removes the isolated demo and its volume, using the private ignored `bin/.demo/stack.env` file; it never deletes the regular development database.
+
 ## Screenshots
 
 Run `make screenshots` from the repository root to regenerate documentation screenshots in `docs/assets/`. The dashboard image is used by the root README. It requires Node.js, npm, and Docker Compose. Playwright installs its own Chromium browser; the screenshot target does not require a separately running Echo instance.

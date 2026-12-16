@@ -24,9 +24,9 @@ const PROJECT_SUFFIX_BYTES = 6;
 // AuthMode selects the authentication infrastructure for a disposable stack.
 export type AuthMode = "local" | "proxy" | "oidc";
 
-// EchoStack identifies a disposable application instance.
+// EchoStack identifies an application instance used by development fixtures.
 export interface EchoStack {
-  // Execute SQL only in this disposable stack's PostgreSQL service.
+  // Execute fixture SQL only in the selected development PostgreSQL service.
   execPostgres: (sql: string) => Promise<void>;
   origin: string;
   setupToken: string;
@@ -107,15 +107,55 @@ async function waitForSetup(origin: string): Promise<void> {
   throw new Error("Echo did not expose the setup page within 90 seconds");
 }
 
-// Run a test against a fresh database and always remove the isolated Compose stack.
+// RetainedStack identifies the private state file for an explicitly retained demo stack.
+interface RetainedStack {
+  stateFile: string;
+  adminPassword: string;
+}
+
+// Write only generated Compose values; keep local demo credentials private.
+async function saveRetainedStack(
+  project: string,
+  env: NodeJS.ProcessEnv,
+  retain: RetainedStack,
+): Promise<void> {
+  const keys = [
+    "ECHO_PLAYWRIGHT_IMAGE",
+    "SCREENSHOT_PORT",
+    "INGESTION_PORT",
+    "SCREENSHOT_SETUP_TOKEN",
+    "SCREENSHOT_ENCRYPTION_KEY",
+  ];
+  const values = keys.map((key) => {
+    const value = env[key];
+    if (!value || value.includes("\r") || value.includes("\n"))
+      throw new Error(`Missing demo setting: ${key}`);
+    return `${key}=${value}`;
+  });
+  await writeFile(
+    retain.stateFile,
+    [
+      `COMPOSE_PROJECT_NAME=${project}`,
+      ...values,
+      `DEMO_ADMIN_PASSWORD=${retain.adminPassword}`,
+      "",
+    ].join("\n"),
+    { flag: "wx", mode: 0o600 },
+  );
+}
+
+// Run against a fresh database; only the explicitly retained demo survives success.
 export async function withEchoStack(
   use: (stack: EchoStack) => Promise<void>,
   mode: AuthMode = "local",
   registration = true,
   failed: () => boolean = () => false,
+  retain?: RetainedStack,
 ): Promise<void> {
   if (!process.env.ECHO_PLAYWRIGHT_IMAGE)
     throw new Error("Playwright global setup has not run");
+  if (retain && mode !== "local")
+    throw new Error("Only local demo stacks can be retained");
   const project = `echo-playwright-${randomBytes(PROJECT_SUFFIX_BYTES).toString("hex")}`;
   const port = await freePort();
   const ingestionPort = await freePort(port);
@@ -156,6 +196,8 @@ export async function withEchoStack(
   env.E2E_AUTH_REGISTRATION = String(registration);
   let realmDir: string | undefined;
   let started = false;
+  let stateSaved = false;
+  let retained = false;
   try {
     if (mode === "proxy") {
       const proxyPort = await freePort(port, ingestionPort);
@@ -184,11 +226,16 @@ export async function withEchoStack(
         env.E2E_OIDC_CLIENT_SECRET,
       );
     }
+    if (retain) {
+      await saveRetainedStack(project, env, retain);
+      stateSaved = true;
+    }
     started = true;
     await compose(project, env, mode, "up", "--no-build", "-d");
     await waitForSetup(stack.origin);
     if (stack.issuer) await waitForOIDC(stack.issuer);
     await use(stack);
+    retained = Boolean(retain) && !failed();
     // Playwright reports assertion failures through testInfo during fixture teardown.
     if (failed())
       await compose(
@@ -213,15 +260,19 @@ export async function withEchoStack(
     throw error;
   } finally {
     try {
-      if (started)
-        await compose(
-          project,
-          env,
-          mode,
-          "down",
-          "--volumes",
-          "--remove-orphans",
-        );
+      if (!retained) {
+        if (started)
+          await compose(
+            project,
+            env,
+            mode,
+            "down",
+            "--volumes",
+            "--remove-orphans",
+          );
+        // If teardown fails, retain the state file so make seed-down can retry it.
+        if (stateSaved && retain) await rm(retain.stateFile);
+      }
     } finally {
       if (realmDir) await rm(realmDir, { recursive: true, force: true });
     }

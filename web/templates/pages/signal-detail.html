@@ -273,6 +273,9 @@
       </nav>
     </div>
     <div class="execution-content" data-signal-live="executions">
+    {{if not .Executions.ChartPoints}}{{with .HistorySignal}}{{if and .CanEdit .Degradation.Enabled}}
+      <div class="duration-chart-actions">{{template "reset-runtime-baseline-button" $}}</div>
+    {{end}}{{end}}{{end}}
     {{if .Executions.Runs}}
     {{with .Executions.Statistics}}
       <div class="execution-statistics">
@@ -294,7 +297,7 @@
       {{end}}
     {{end}}
     {{if .Executions.ChartPoints}}
-      {{template "duration-chart" .Executions}}
+      {{template "duration-chart" .}}
     {{end}}
       <div class="table-scroll">
         <table class="execution-table">
@@ -339,6 +342,7 @@
         {{end}}
       </div>
     {{end}}
+    {{template "reset-runtime-baseline-dialog" .}}
     </div>
   </section>
 {{end}}
@@ -347,16 +351,37 @@
   <section class="execution-chart" aria-label="Execution duration" data-duration-chart>
     <div class="signal-section-heading">
       <h3>Execution duration</h3>
-      <select aria-label="Duration chart spacing" hidden>
-        <option value="run">By run</option>
-        <option value="time">By time</option>
-      </select>
+      <div class="duration-chart-actions">
+        <select aria-label="Duration chart spacing" hidden>
+          <option value="run">By run</option>
+          <option value="time">By time</option>
+        </select>
+        {{template "reset-runtime-baseline-button" .}}
+      </div>
     </div>
-    <div class="duration-legend">
+    {{with .Executions}}
+    <div class="duration-summary">
       <span>{{len .ChartPoints}} of {{.Statistics.Measured}} measured</span>
-      <span class="duration-median">Median <strong>{{compactDuration .Statistics.Median}}</strong></span>
-      <span class="duration-p95">P95 <strong>{{compactDuration .Statistics.P95}}</strong></span>
-      {{if .HasBaseline}}<span class="duration-baseline">Runtime baseline</span>{{end}}
+      <span>Median <strong>{{compactDuration .Statistics.Median}}</strong></span>
+      <span>P95 <strong>{{compactDuration .Statistics.P95}}</strong></span>
+    </div>
+    <div class="duration-legend" role="group" aria-label="Chart legend">
+      <div class="duration-legend-group" role="group" aria-label="Reference lines">
+        <span class="duration-legend-label">Reference lines</span>
+        <div class="duration-legend-items">
+          <span class="duration-median">Median</span>
+          <span class="duration-p95">P95</span>
+          {{if .HasBaseline}}<span class="duration-baseline">Runtime baseline</span>{{end}}
+        </div>
+      </div>
+      <div class="duration-legend-group" role="group" aria-label="Execution points">
+        <span class="duration-legend-label">Execution points</span>
+        <div class="duration-legend-items">
+          <span class="duration-outcome duration-success">Success</span>
+          <span class="duration-outcome duration-failed">Failed</span>
+          <span class="duration-outcome duration-anomaly">Runtime anomaly</span>
+        </div>
+      </div>
     </div>
     <div class="duration-plot">
       <div class="duration-scale muted"><span>{{compactDuration .ChartMaximum}}</span><span>0s</span></div>
@@ -377,5 +402,30 @@
       </div>
     </div>
     <div class="duration-reading" data-duration-reading hidden></div>
+    {{end}}
   </section>
+{{end}}
+
+{{define "reset-runtime-baseline-button"}}
+  {{with .HistorySignal}}{{if and .CanEdit .Degradation.Enabled}}
+    <button type="button" class="secondary-action" data-open-dialog="reset-runtime-baseline">Reset baseline</button>
+  {{end}}{{end}}
+{{end}}
+
+{{define "reset-runtime-baseline-dialog"}}
+  {{with .HistorySignal}}{{if and .CanEdit .Degradation.Enabled}}
+    <dialog class="compact-dialog" id="reset-runtime-baseline" aria-labelledby="reset-runtime-baseline-heading">
+      <h2 id="reset-runtime-baseline-heading">Reset runtime baseline?</h2>
+      <p class="muted">Clear the current degradation warning and learn from new successful executions. Existing execution history is preserved.</p>
+      <p class="muted">Detection resumes after at least 10 new measured successes. Executions already running do not contribute to the new baseline.</p>
+      <form method="post" action="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/{{.PathIdentifier}}/reset-runtime-baseline">
+        <input type="hidden" name="confirm" value="yes" />
+        <input type="hidden" name="runs" value="{{$.Executions.Range}}" />
+        <div class="dialog-actions">
+          <button type="button" class="secondary-action" data-close-dialog autofocus>Cancel</button>
+          <button type="submit" class="primary-action">Reset baseline</button>
+        </div>
+      </form>
+    </dialog>
+  {{end}}{{end}}
 {{end}}

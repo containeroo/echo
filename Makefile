@@ -149,6 +149,28 @@ run: postgres $(OPEN_BROWSER) ## Build, start services, and run Echo.
 	trap 'kill "$$browser_pid" 2>/dev/null || true' EXIT; \
 	$(MAKE) serve RUN_ARGS="$(RUN_ARGS)"
 
+# Local seeds use the same database, encryption key and ports as make run.
+DEMO_STATE := $(CURDIR)/bin/.demo/stack.env
+DEMO_RECEIVER_URL ?=
+export DEMO_RECEIVER_URL
+
+.PHONY: seed
+seed: postgres ## Populate the regular local development database with examples.
+	@DEMO_POSTGRES_PORT="$(DB_ASSIGNED_PORT)" \
+		DEMO_MANAGEMENT_PORT="$(ECHO_MANAGEMENT_ASSIGNED_PORT)" \
+		DEMO_ENCRYPTION_KEY="$${ECHO__RECEIVER_ENCRYPTION_KEY:-$$(cat .dev-receiver-key)}" \
+		go run ./test/demo
+
+.PHONY: seed-isolated
+seed-isolated: playwright typecheck-playwright ## Start and seed a separate disposable Echo demo.
+	@mkdir -p "$(dir $(DEMO_STATE))"
+	@test ! -e "$(DEMO_STATE)" || { echo "Demo already exists; use make seed-down first." >&2; exit 1; }
+	@ECHO_DEMO_STATE="$(DEMO_STATE)" $(NPM) --prefix test/e2e run seed
+
+.PHONY: seed-down
+seed-down: ## Remove only a seed-isolated demo, never the regular development database.
+	@sh test/e2e/demo/down.sh "$(DEMO_STATE)"
+
 ##@ Build
 
 .PHONY: build

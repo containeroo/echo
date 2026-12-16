@@ -695,7 +695,7 @@ JOIN signals m ON m.id = e.signal_id
 JOIN groups g ON g.id = m.group_id
 ` + where + `
 AND ($3::boolean OR m.id = $4::text::uuid)
-AND e.kind IN ('ping', 'missing', 'restored', 'runtime_warning', 'runtime_degraded', 'runtime_recovered')
+AND e.kind IN ('ping', 'missing', 'restored', 'runtime_warning', 'runtime_degraded', 'runtime_recovered', 'runtime_baseline_reset')
 ORDER BY e.id DESC
 LIMIT $5
 `

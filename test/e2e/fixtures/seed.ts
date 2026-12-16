@@ -27,7 +27,7 @@ interface ReceiverInput {
   name: string;
   kind: "webhook";
   icon: string;
-  settings: { url: string; method: "GET" };
+  settings: { url: string; method: "GET" | "POST" };
 }
 interface Example {
   group: ID;
@@ -39,8 +39,8 @@ interface Example {
 export async function setup(
   page: Page,
   { origin, setupToken }: EchoStack,
+  password = randomBytes(24).toString("hex"),
 ): Promise<void> {
-  const password = randomBytes(24).toString("hex");
   await page.goto(`${origin}/setup`);
   await page.locator("[name=setupToken]").fill(setupToken);
   await page.locator("[name=username]").fill("admin");
@@ -113,19 +113,29 @@ async function createSignal(
   };
 }
 
+// SeedOptions keeps local development examples separate from existing resources.
+export interface SeedOptions {
+  // Prefix local demo group names to avoid ordinary development groups.
+  groupPrefix?: string;
+  // Use the actual management listener when the server runs on the host.
+  healthURL?: string;
+}
+
 // Populate the real application through its documented API and ping endpoints.
 export async function seed(
   page: Page,
   { origin, ingestionOrigin }: EchoStack,
-): Promise<void> {
+  receiverURL = "",
+  options: SeedOptions = {},
+): Promise<Record<string, string>> {
   const infrastructure = identifier(
     await create(page, origin, "/api/v1/admin/groups", {
-      name: "Infrastructure",
+      name: `${options.groupPrefix ?? ""}Infrastructure`,
     }),
   );
   const applications = identifier(
     await create(page, origin, "/api/v1/admin/groups", {
-      name: "Applications",
+      name: `${options.groupPrefix ?? ""}Applications`,
     }),
   );
   const receiver = async (group: ID, name: string, icon: string): Promise<ID> =>
@@ -134,8 +144,13 @@ export async function seed(
         name,
         kind: "webhook",
         icon,
-        // Use the isolated application's read-only management endpoint, never external services.
-        settings: { url: "http://127.0.0.1:8081/healthz", method: "GET" },
+        // Tests use the local health endpoint; only the demo may explicitly opt into a webhook sink.
+        settings: receiverURL
+          ? { url: receiverURL, method: "POST" }
+          : {
+              url: options.healthURL ?? "http://127.0.0.1:8081/healthz",
+              method: "GET",
+            },
       }),
     );
   const slack = await receiver(infrastructure, "Slack", "slack");
@@ -222,8 +237,10 @@ export async function seed(
       status: "active",
     },
   ];
+  const dashboards: Record<string, string> = {};
   for (const { group, signal, status } of examples) {
     const saved = await createSignal(page, origin, group, signal);
+    dashboards[signal.title] = `/groups/${group.id}/signals`;
     if (status === "waiting") continue;
     assert.equal(saved.ping_path, `/ping/${signal.ping_alias}`);
     const headers: Record<string, string> = signal.ping_token
@@ -246,4 +263,5 @@ export async function seed(
       assert.equal(fail.status(), 200, `Fail ${signal.ping_alias}`);
     }
   }
+  return dashboards;
 }

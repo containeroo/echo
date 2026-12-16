@@ -39,7 +39,9 @@ export function initSignalDetail(): void {
     return (
       stopped ||
       document.hidden ||
-      document.querySelector("#signal-editor[open]") !== null
+      document.querySelector(
+        "#signal-editor[open], #reset-runtime-baseline[open]",
+      ) !== null
     );
   }
 

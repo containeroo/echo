@@ -14,6 +14,8 @@ Ordinary ping batching is enabled by default (64 pings, 2ms maximum collection d
 
 ## Runtime degradation detection
 
+Migration 005 adds the persistent runtime baseline reset cutoff and a non-notifying reset event. It preserves existing execution history and detector state. Stop old replicas and back up PostgreSQL before upgrading.
+
 Migration 004 adds opt-in runtime degradation settings, a small independent detector-state table, comparison metadata on completed runs and two notification event kinds. Databases on the current 001–003 migration lineage upgrade in place; no reset is required for this feature. Stop all Echo processes before upgrading to avoid mixed-version writers. Existing signals remain disabled by default. The migration builds a partial index on measured successful runs and validates the event-kind constraint, which can take time on large databases. Back up the database and schedule the upgrade accordingly.
 
 ## Optional history partitioning
@@ -22,7 +24,7 @@ For databases already on the current 001 fresh baseline and 002 receiver lease m
 
 The optional `deploy/postgres/partition-history.sql` script distributes all signal events across four hash partitions by event ID. This preserves globally unique delivery references. Per-signal and age queries can touch every partition. Test ingestion, history reads and retention on a restored copy first. Leave the default table in place unless measurements justify conversion.
 
-Use only on an unmodified schema at version 004. Back up the database, stop all Echo processes and allow disk space for a full copy, indexes and WAL. The script replaces the event table under exclusive locks. Custom grants, triggers and policies are not copied. From the repository root, connect as the schema owner with the Echo schema first in the search path.
+Use only on an unmodified schema at version 005. Back up the database, stop all Echo processes and allow disk space for a full copy, indexes and WAL. The script replaces the event table under exclusive locks. Custom grants, triggers and policies are not copied. From the repository root, connect as the schema owner with the Echo schema first in the search path.
 
 ```sh
 psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f deploy/postgres/partition-history.sql

@@ -275,6 +275,21 @@ func TestSignalDetailOverview(t *testing.T) {
 	assert.NotContains(t, body.String(), `aria-label="Signal configuration"`)
 	assert.NotContains(t, body.String(), `data-history-filters`)
 
+	// The reset is available to editors only when detection is enabled, even without retained runs.
+	body.Reset()
+	data.HistorySignal.Degradation.Percent = 50
+	require.NoError(t, p.templates["signal-detail"].ExecuteTemplate(&body, "base", data))
+	assert.Contains(t, body.String(), `data-open-dialog="reset-runtime-baseline"`)
+	assert.Contains(t, body.String(), `action="/echo/groups/hq/signals/backup/reset-runtime-baseline"`)
+	assert.Contains(t, body.String(), `name="runs" value="30d"`)
+
+	body.Reset()
+	data.HistorySignal.CanEdit = false
+	require.NoError(t, p.templates["signal-detail"].ExecuteTemplate(&body, "base", data))
+	assert.NotContains(t, body.String(), `data-open-dialog="reset-runtime-baseline"`)
+	assert.NotContains(t, body.String(), `id="reset-runtime-baseline"`)
+	data.HistorySignal.CanEdit = true
+
 	body.Reset()
 	data.DetailTab = "activity"
 	require.NoError(t, p.templates["signal-detail"].ExecuteTemplate(&body, "base", data))

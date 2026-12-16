@@ -263,6 +263,8 @@ func (e Event) Label() string {
 		return "Runtime degraded"
 	case EventRuntimeRecovered:
 		return "Runtime recovered"
+	case EventRuntimeBaselineReset:
+		return "Runtime baseline reset"
 	case EventRestored:
 		return "Signal restored"
 	case EventPaused:

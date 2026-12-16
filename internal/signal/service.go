@@ -75,6 +75,8 @@ type Operations interface {
 	ExecutionReporter
 	ExecutionQueries
 	PauseControls
+	// ResetRuntimeBaseline starts a new learning period for an authorized signal.
+	ResetRuntimeBaseline(context.Context, string) error
 	HistoryRepository
 	// Receiver loads editable settings in the receiver's authorized owning scope.
 	Receiver(context.Context, string) (Receiver, error)
@@ -137,6 +139,14 @@ func New(repo Repository, validate func(Receiver) error, metrics ReportMetrics, 
 		validateReceiver:  validate,
 		metrics:           metrics,
 	}
+}
+
+// ResetRuntimeBaseline validates the signal identifier before resetting its detector.
+func (s *Service) ResetRuntimeBaseline(ctx context.Context, id string) error {
+	if err := validateID(id); err != nil {
+		return err
+	}
+	return s.serviceOperations.ResetRuntimeBaseline(ctx, id)
 }
 
 // Ping records a successful report only after its persistence operation commits.

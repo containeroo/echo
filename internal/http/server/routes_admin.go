@@ -110,6 +110,7 @@ func registerGroupRoutes(mux routeRegistrar, config Config, access browserAccess
 	mux.Handle("POST /groups/{group}/signals", access.scoped(group.Member, endpoint.SaveSignal(config.Signals, config.Pages)))
 	mux.Handle("POST /groups/{group}/signals/{id}/pause", access.scoped(group.Member, endpoint.PauseSignal(config.Signals, config.Pages)))
 	mux.Handle("POST /groups/{group}/signals/{id}/resume", access.scoped(group.Member, endpoint.ResumeSignal(config.Signals, config.Pages)))
+	mux.Handle("POST /groups/{group}/signals/{id}/reset-runtime-baseline", access.scoped(group.Member, endpoint.ResetRuntimeBaseline(config.Signals, config.Pages)))
 	mux.Handle("POST /groups/{group}/signals/delete", access.scoped(group.Member, endpoint.DeleteSignal(config.Signals, config.Pages)))
 	mux.Handle("GET /groups/{group}/signals/move/receivers", access.scoped(group.Manager, endpoint.MoveSignalReceivers(config.Groups, config.Signals, config.Pages)))
 	mux.Handle("POST /groups/{group}/signals/move", access.scoped(group.Manager, endpoint.MoveSignal(config.Groups, config.Signals, config.Pages)))

@@ -31,6 +31,8 @@ const (
 	EventRuntimeDegraded EventKind = "runtime_degraded"
 	// EventRuntimeRecovered records a return to the configured runtime range.
 	EventRuntimeRecovered EventKind = "runtime_recovered"
+	// EventRuntimeBaselineReset records an operator starting a new learning period.
+	EventRuntimeBaselineReset EventKind = "runtime_baseline_reset"
 	// EventRestored records a transition out of missing.
 	EventRestored EventKind = "restored"
 	// EventPaused records suspension without a restoration notification.

@@ -2,7 +2,6 @@ package postgres
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"time"
 
@@ -24,11 +23,15 @@ func completeMeasuredRun(ctx context.Context, tx pgx.Tx, state *reportState, run
 
 // evaluateRuntime compares a successful measured run with its preceding successful completions.
 func evaluateRuntime(ctx context.Context, tx pgx.Tx, state *reportState, run signal.Run, now time.Time) error {
-	previous, err := readDegradation(ctx, tx, state.id)
+	previous, resetAfter, err := readDegradation(ctx, tx, state.id)
 	if err != nil {
 		return err
 	}
-	baseline, ready, err := runtimeComparisonBaseline(ctx, tx, state.id, run.ID, previous)
+	// An execution already started before the reset is history, not a new sample.
+	if run.ID <= resetAfter {
+		return nil
+	}
+	baseline, ready, err := runtimeComparisonBaseline(ctx, tx, state.id, run.ID, resetAfter, previous)
 	if err != nil || !ready {
 		return err
 	}
@@ -44,11 +47,11 @@ WHERE id = $1
 }
 
 // runtimeComparisonBaseline holds the first anomalous baseline so a sustained slowdown cannot recover merely by shifting the median.
-func runtimeComparisonBaseline(ctx context.Context, tx pgx.Tx, id string, current int64, previous signal.DegradationState) (time.Duration, bool, error) {
+func runtimeComparisonBaseline(ctx context.Context, tx pgx.Tx, id string, current, resetAfter int64, previous signal.DegradationState) (time.Duration, bool, error) {
 	if previous.Streak > 0 {
 		return previous.Reference, true, nil
 	}
-	samples, err := previousSuccessfulRuntimes(ctx, tx, id, current)
+	samples, err := previousSuccessfulRuntimes(ctx, tx, id, current, resetAfter)
 	if err != nil {
 		return 0, false, err
 	}
@@ -57,14 +60,14 @@ func runtimeComparisonBaseline(ctx context.Context, tx pgx.Tx, id string, curren
 }
 
 // previousSuccessfulRuntimes excludes the just-persisted run and reads at most thirty measured successes.
-func previousSuccessfulRuntimes(ctx context.Context, tx pgx.Tx, id string, current int64) ([]time.Duration, error) {
+func previousSuccessfulRuntimes(ctx context.Context, tx pgx.Tx, id string, current, resetAfter int64) ([]time.Duration, error) {
 	rows, err := tx.Query(ctx, `
 SELECT started_at, finished_at
 FROM signal_runs
-WHERE signal_id = $1 AND id <> $2 AND outcome = 'success'
+WHERE signal_id = $1 AND id <> $2 AND id > $4 AND outcome = 'success'
     AND started_at IS NOT NULL AND finished_at IS NOT NULL
 ORDER BY finished_at DESC, id DESC LIMIT $3
-`, id, current, signal.RuntimeBaselineWindow)
+`, id, current, signal.RuntimeBaselineWindow, resetAfter)
 	if err != nil {
 		return nil, err
 	}
@@ -75,17 +78,17 @@ ORDER BY finished_at DESC, id DESC LIMIT $3
 	})
 }
 
-// readDegradation returns the persisted streak and held comparison baseline under the signal lock.
-func readDegradation(ctx context.Context, tx pgx.Tx, id string) (signal.DegradationState, error) {
+// readDegradation reads the persisted streak and sample cutoff under the signal lock.
+func readDegradation(ctx context.Context, tx pgx.Tx, id string) (signal.DegradationState, int64, error) {
 	var previous signal.DegradationState
+	var resetAfter int64
 	err := tx.QueryRow(ctx, `
-SELECT streak, active, reference_baseline_ns
-FROM signal_degradation WHERE signal_id = $1
-`, id).Scan(&previous.Streak, &previous.Active, (*int64)(&previous.Reference))
-	if errors.Is(err, pgx.ErrNoRows) {
-		return signal.DegradationState{}, nil
-	}
-	return previous, err
+SELECT coalesce(d.streak, 0), coalesce(d.active, false),
+    coalesce(d.reference_baseline_ns, 0), s.runtime_baseline_reset_after
+FROM signals s LEFT JOIN signal_degradation d ON d.signal_id = s.id
+WHERE s.id = $1
+`, id).Scan(&previous.Streak, &previous.Active, (*int64)(&previous.Reference), &resetAfter)
+	return previous, resetAfter, err
 }
 
 // observeRuntime updates the persistent detector and enqueues only transition events while holding the signal lock.

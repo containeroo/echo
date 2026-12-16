@@ -1491,6 +1491,7 @@ components:
             - runtime_warning
             - runtime_degraded
             - runtime_recovered
+            - runtime_baseline_reset
         at:
           type: string
           format: date-time

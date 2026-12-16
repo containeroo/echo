@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { test, expect } from "../fixtures/echo";
 import { reportMeasuredRun } from "../fixtures/execution";
+import { seedScreenshots } from "../screenshots/seed";
 
 // Install the clock before the dashboard fixture navigates to the application.
 test.beforeEach(async ({ page }) => {
@@ -54,9 +55,10 @@ test("track concurrent runs and display execution statistics", async ({
   await expect(
     page.getByText("Non-zero exit code (9)", { exact: true }).first(),
   ).toBeVisible();
-  await expect(history.getByText("Failed", { exact: true })).toBeVisible();
+  const table = history.locator(".execution-table");
+  await expect(table.getByText("Failed", { exact: true })).toBeVisible();
   await expect(
-    history.getByText("Success", { exact: true }).first(),
+    table.getByText("Success", { exact: true }).first(),
   ).toBeVisible();
   await history.getByRole("link", { name: "24h", exact: true }).click();
   await expect(page).toHaveURL(/runs=24h/);
@@ -67,6 +69,15 @@ test("track concurrent runs and display execution statistics", async ({
     history.getByRole("link", { name: "24h", exact: true }),
   ).toHaveAttribute("aria-current", "true");
   const chart = history.getByRole("region", { name: "Execution duration" });
+  const legend = chart.getByRole("group", { name: "Chart legend" });
+  const references = legend.getByRole("group", { name: "Reference lines" });
+  const outcomes = legend.getByRole("group", { name: "Execution points" });
+  await expect(chart.locator(".duration-summary")).toContainText("2 of 2 measured");
+  await expect(references.getByText("Median", { exact: true })).toBeVisible();
+  await expect(references.getByText("P95", { exact: true })).toBeVisible();
+  await expect(outcomes.getByText("Success", { exact: true })).toBeVisible();
+  await expect(outcomes.getByText("Failed", { exact: true })).toBeVisible();
+  await expect(outcomes.getByText("Runtime anomaly", { exact: true })).toBeVisible();
   const spacing = chart.getByRole("combobox");
   const inspector = chart.getByRole("slider");
   await expect(spacing).toHaveValue("run");
@@ -212,4 +223,32 @@ WHERE ping_alias = 'database-backup';
   await expect(page.locator(".signal-detail-title .status")).toHaveText(
     "Active",
   );
+});
+
+// Reset through the real browser action, keeping the previously measured chart intact.
+test("reset a degraded runtime baseline without deleting history", async ({ page, stack }) => {
+  await seedScreenshots(page, stack);
+  await page.getByRole("link", { name: "Database backup", exact: true }).click();
+  await page.getByRole("navigation", { name: "Signal details" }).getByRole("link", { name: "Executions", exact: true }).click();
+  await page.getByRole("link", { name: "7d", exact: true }).click();
+  const chart = page.getByRole("region", { name: "Execution duration" });
+  const reset = chart.getByRole("button", { name: "Reset baseline" });
+  await expect(page.getByText("Degraded runtime", { exact: true })).toBeVisible();
+  const anomalies = page.locator(".execution-table .execution-warning");
+  await expect(anomalies).toHaveCount(3);
+  await reset.click();
+  const dialog = page.getByRole("dialog", { name: "Reset runtime baseline?" });
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText("Degraded runtime", { exact: true })).toBeVisible();
+  await reset.click();
+  await dialog.getByRole("button", { name: "Reset baseline" }).click();
+  await expect(page).toHaveURL(/\?runs=7d&tab=executions$/);
+  await expect(page.getByText("Degraded runtime", { exact: true })).toHaveCount(0);
+  await expect(page.locator(".signal-detail-title .status")).toHaveText("Active");
+  await expect(anomalies).toHaveCount(3);
+  await expect(chart.getByText("Runtime baseline", { exact: true })).toBeVisible();
+  await page.getByRole("navigation", { name: "Signal details" }).getByRole("link", { name: "Activity", exact: true }).click();
+  await expect(page.getByText("Runtime baseline reset", { exact: true })).toBeVisible();
+  await expect(page.getByText("Runtime recovered", { exact: true })).toHaveCount(0);
 });

@@ -32,5 +32,13 @@ export default defineConfig({
       use: { trace: "off" },
     },
     { name: "e2e", testMatch: "**/tests/*.spec.ts" },
+    {
+      name: "demo",
+      testMatch: "**/demo/*.spec.ts",
+      workers: 1,
+      fullyParallel: false,
+      timeout: 600_000,
+      retries: 0,
+    },
   ],
 });
