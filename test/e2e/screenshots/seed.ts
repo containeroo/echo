@@ -76,13 +76,25 @@ export async function seedExamples(
   const dashboard = (title: string): string =>
     options.groupPrefix ? (dashboards[title] ?? "/") : "/";
   await configureSignal(
-    page, "Database backup", "2h", true, dashboard("Database backup"),
+    page,
+    "Database backup",
+    "2h",
+    true,
+    dashboard("Database backup"),
   );
   await configureSignal(
-    page, "Nightly snapshots", "1h", false, dashboard("Nightly snapshots"),
+    page,
+    "Nightly snapshots",
+    "1h",
+    false,
+    dashboard("Nightly snapshots"),
   );
   await configureSignal(
-    page, "Search index", "20m", false, dashboard("Search index"),
+    page,
+    "Search index",
+    "20m",
+    false,
+    dashboard("Search index"),
   );
   await seedHistory(stack);
   const backupPing = `${stack.ingestionOrigin}/ping/database-backup`;
@@ -104,7 +116,9 @@ export async function seedExamples(
   expect(start.status()).toBe(200);
 
   await openSignal(
-    page, "Certificate renewal", dashboard("Certificate renewal"),
+    page,
+    "Certificate renewal",
+    dashboard("Certificate renewal"),
   );
   await page.getByLabel("Pause duration").selectOption("ping");
   await page.getByRole("button", { name: "Pause", exact: true }).click();

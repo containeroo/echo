@@ -4158,9 +4158,15 @@ input[type="checkbox"]:disabled {
   font-variant-numeric: tabular-nums;
 }
 .execution-chart {
+  --duration-median-color: light-dark(#475569, #cbd5e1);
+  --duration-p95-color: light-dark(#b45309, #fbbf24);
+  --duration-baseline-color: light-dark(#0d9488, #2dd4bf);
+  --duration-success-color: light-dark(#15803d, #4ade80);
+  --duration-failed-color: light-dark(#dc2626, #f87171);
+  --duration-anomaly-color: light-dark(#d97706, #fbbf24);
   margin-block: 1rem;
 }
-.execution-chart svg {
+.duration-plot svg {
   display: block;
   width: 100%;
   height: clamp(130px, 18vw, 220px);
@@ -4191,87 +4197,79 @@ input[type="checkbox"]:disabled {
   color: var(--echo-text);
 }
 .duration-legend {
-  display: grid;
-  gap: 0.55rem;
-  margin-block: 0.8rem;
-  padding-block: 0.65rem;
-  border-block: 1px solid var(--echo-border);
-  color: var(--echo-text);
-}
-.duration-legend-group {
-  display: grid;
-  grid-template-columns: 8rem minmax(0, 1fr);
-  align-items: baseline;
-  gap: 0.35rem 0.75rem;
-}
-.duration-legend-label {
-  font-weight: 620;
-}
-.duration-legend-items {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem 1.25rem;
+  justify-content: center;
+  align-items: center;
+  gap: 0.4rem 1rem;
+  margin-top: 0.65rem;
+  color: var(--echo-text);
 }
-.duration-legend-items > span {
+.duration-legend > span {
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
-  font-weight: 550;
+  gap: 0.3rem;
   white-space: nowrap;
 }
-@media (max-width: 600px) {
-  .duration-legend-group {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.duration-legend svg {
+  width: 28px;
+  height: 16px;
+  flex: none;
+}
+.duration-legend svg.duration-legend-marker {
+  width: 16px;
 }
 .duration-median {
-  --guide: var(--echo-muted);
+  stroke: var(--duration-median-color);
+  stroke-width: 1.5;
+  stroke-dasharray: 9 5;
+  vector-effect: non-scaling-stroke;
 }
 .duration-p95 {
-  --guide: var(--echo-warning);
-}
-.duration-baseline {
-  --guide: var(--echo-success);
-}
-.duration-baseline-line {
-  stroke: var(--echo-success);
+  stroke: var(--duration-p95-color);
   stroke-width: 2;
-  stroke-dasharray: 3 3;
+  stroke-dasharray: 1 5;
   stroke-linecap: round;
   vector-effect: non-scaling-stroke;
 }
-.execution-point.execution-anomaly {
-  color: var(--echo-warning);
+.duration-baseline-line {
+  stroke: var(--duration-baseline-color);
+  stroke-width: 3;
+  fill: none;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
 }
-.duration-legend :is(.duration-median, .duration-p95, .duration-baseline)::before {
-  content: "";
-  display: inline-block;
-  width: 1.6rem;
-  flex: none;
-  border-top: 3px dashed var(--guide);
+.duration-marker-success {
+  fill: var(--duration-success-color);
 }
-.duration-success {
-  --marker: var(--echo-success);
+.duration-marker-failed {
+  stroke: var(--duration-failed-color);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  fill: none;
 }
-.duration-failed {
-  --marker: var(--echo-danger);
+.duration-marker-anomaly {
+  fill: var(--duration-anomaly-color);
 }
-.duration-anomaly {
-  --marker: var(--echo-warning);
+/* Counteract independent plot-axis scaling so marker shapes stay proportional. */
+.execution-marker {
+  transform: scale(var(--duration-marker-x, 1), var(--duration-marker-y, 1));
 }
-.duration-outcome::before {
-  content: "";
-  display: inline-block;
-  width: 0.7rem;
-  height: 0.7rem;
-  flex: none;
-  border-radius: 50%;
-  background: var(--marker);
+.execution-selection {
+  display: none;
+  fill: none;
+  stroke: var(--echo-text);
+  stroke-width: 1;
+  opacity: 0.55;
+}
+.execution-point.is-selected .execution-selection {
+  display: block;
 }
 .duration-plot {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: start;
+  margin-top: 0.65rem;
 }
 .duration-scale {
   display: flex;
@@ -4282,11 +4280,6 @@ input[type="checkbox"]:disabled {
   font-size: 0.75rem;
   text-align: right;
 }
-.execution-chart line {
-  stroke: var(--guide);
-  stroke-dasharray: 5 4;
-  vector-effect: non-scaling-stroke;
-}
 .duration-reading {
   margin-top: 0.55rem;
   text-align: center;
@@ -4295,27 +4288,16 @@ input[type="checkbox"]:disabled {
   outline: 2px solid var(--echo-accent);
   outline-offset: 3px;
 }
-.execution-point.is-selected {
-  r: 4px;
-  stroke-width: 3;
-}
 .execution-axis {
   stroke: var(--echo-border);
   stroke-width: 1;
 }
 .execution-line,
-.execution-axis,
-.execution-point {
+.execution-axis {
   vector-effect: non-scaling-stroke;
 }
 .execution-line {
   stroke: var(--echo-accent);
-}
-/* Keep small markers visible when the time axis shrinks. */
-.execution-point {
-  stroke: currentColor;
-  stroke-width: 4;
-  fill: currentColor;
 }
 .execution-chart-labels {
   line-height: 1.25rem;
@@ -4481,7 +4463,48 @@ input[type="checkbox"]:disabled {
   min-width: 0;
 }
 
-/* Keep untrusted diagnostics readable without expanding the execution or activity table. */
+/* Open execution diagnostics independently of table layout. */
+.execution-diagnostic-link {
+  display: block;
+  margin-top: 0.35rem;
+  color: var(--echo-accent);
+  font-size: 0.8rem;
+  font-weight: 550;
+  text-align: left;
+  cursor: pointer;
+}
+.execution-diagnostic-link:is(:hover, :focus-visible) {
+  text-decoration: underline;
+}
+.execution-diagnostic-dialog {
+  width: min(40rem, calc(100% - 2rem));
+  white-space: normal;
+}
+.execution-diagnostic-dialog h2 {
+  font-size: 1.15rem;
+  font-weight: 650;
+  color: var(--echo-text);
+}
+.execution-diagnostic-dialog .execution-diagnostic-context {
+  margin: 0.55rem 0 0;
+  font-size: 0.85rem;
+}
+.execution-diagnostic-message {
+  margin: 1rem 0;
+  padding: 0.85rem;
+  border: 1px solid var(--echo-border);
+  border-radius: 0.4rem;
+  background: var(--echo-bg);
+  color: var(--echo-text);
+  font-size: 0.85rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 50dvh;
+  overflow: auto;
+}
+
+/* Keep inline activity diagnostics readable. */
 .failure-message {
   margin-top: 0.35rem;
   font-size: 0.8rem;

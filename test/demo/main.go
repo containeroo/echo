@@ -26,6 +26,7 @@ import (
 func main() {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
+
 	if err := run(ctx); err != nil {
 		fmt.Fprintln(os.Stderr, "seed:", err)
 		os.Exit(1)
@@ -38,14 +39,17 @@ func run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+
 	receiver, err := demoReceiver()
 	if err != nil {
 		return err
 	}
+
 	catalog, err := icon.Load("")
 	if err != nil {
 		return err
 	}
+
 	// Never accept an arbitrary database URL or deployment-specific database credentials.
 	databaseURL := fmt.Sprintf("postgres://echo:echo@127.0.0.1:%d/echo?sslmode=disable", port)
 	store, err := postgres.Open(ctx, databaseURL, os.Getenv("DEMO_ENCRYPTION_KEY"), 4, 0,
@@ -58,17 +62,21 @@ func run(ctx context.Context) error {
 	if err := ensureAdministrator(ctx, store, os.Stdout); err != nil {
 		return err
 	}
+
 	created, err := store.SeedDemo(ctx, receiver.URL, receiver.Method)
 	if err != nil {
 		return err
 	}
+
 	if created {
 		fmt.Println("Development database seeded with example signals, receivers and history.")
 	}
+
 	if !created {
 		fmt.Println("Demo fixture already exists; no resources or history changed.")
 	}
 	fmt.Println("Run make run to open Echo.")
+
 	return nil
 }
 
@@ -92,9 +100,11 @@ func demoReceiver() (signal.ReceiverSettings, error) {
 		settings.URL = fmt.Sprintf("http://127.0.0.1:%d/healthz", port)
 		settings.Method = "GET"
 	}
+
 	if err := notification.Validate(signal.Receiver{Kind: signal.ReceiverWebhook, Settings: settings}); err != nil {
 		return settings, errors.New("invalid demo receiver URL or settings")
 	}
+
 	return settings, nil
 }
 
@@ -113,7 +123,7 @@ func ensureAdministrator(ctx context.Context, store administratorStore, output i
 		return err
 	}
 	if !required {
-		fmt.Fprintln(output, "Existing accounts preserved; use your usual login.")
+		fmt.Fprintln(output, "Existing accounts preserved; use your usual login.") // nolint:errcheck
 		return nil
 	}
 
@@ -121,17 +131,22 @@ func ensureAdministrator(ctx context.Context, store administratorStore, output i
 	if err != nil {
 		return err
 	}
+
 	if err := accounts.ValidateCredentials("admin", password); err != nil {
 		return err
 	}
+
 	hash, err := local.HashPassword(password)
 	if err != nil {
 		return err
 	}
+
 	if err := store.CreateInitialAdministrator(ctx, "admin", hash); err != nil {
 		return err
 	}
-	fmt.Fprintf(output, "Created local administrator\nUsername: admin\nPassword: %s\n", password)
+
+	fmt.Fprintf(output, "Created local administrator\nUsername: admin\nPassword: %s\n", password) // nolint:errcheck
+
 	return nil
 }
 

@@ -141,7 +141,9 @@ test("documentation screenshots", async ({ page, stack }) => {
   const statistics = executions.locator("[data-execution-details]");
   await statistics.locator("summary").click();
   await expect(statistics).toHaveAttribute("open", "");
-  const failedRun = executions.getByRole("button", { name: "Failure message", exact: true }).first();
+  const failedRun = executions
+    .getByRole("button", { name: "Failure message", exact: true })
+    .first();
   await failedRun.click();
   const diagnostic = page.getByRole("dialog", { name: "Failure message" });
   await expect(diagnostic.locator("pre")).toBeVisible();

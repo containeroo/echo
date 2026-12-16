@@ -21,7 +21,10 @@ test("seed an interactive demo", async ({ browser }) => {
       const page = await browser.newPage({ baseURL: stack.origin });
       try {
         await seedScreenshots(page, stack, password, receiverURL);
-        const sql = await readFile(new URL("./history.sql", import.meta.url), "utf8");
+        const sql = await readFile(
+          new URL("./history.sql", import.meta.url),
+          "utf8",
+        );
         await stack.execPostgres(sql);
         console.log(`Demo Echo: ${stack.origin}/`);
         console.log(`Ingestion: ${stack.ingestionOrigin}/`);

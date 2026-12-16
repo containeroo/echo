@@ -26,14 +26,18 @@ func (s *Store) SeedDemo(ctx context.Context, receiverURL, method string) (bool,
 		if err := lockOrganization(ctx, tx); err != nil {
 			return err
 		}
+
 		present, err := demoPresent(ctx, tx)
 		if err != nil || present {
 			return err
 		}
+
 		if err := s.createDemo(ctx, tx, receiverURL, method); err != nil {
 			return err
 		}
+
 		created = true
+
 		return nil
 	})
 	return created && err == nil, err
@@ -113,23 +117,29 @@ func (s *Store) createDemo(ctx context.Context, tx pgx.Tx, receiverURL, method s
 func (s *Store) createDemoResources(ctx context.Context, tx pgx.Tx, receiverURL, method string) (demoResources, error) {
 	var r demoResources
 	var err error
+
 	r.infrastructure, err = persistGroup(ctx, tx, "", demoInfrastructureName)
 	if err != nil {
 		return r, err
 	}
+
 	r.applications, err = persistGroup(ctx, tx, "", demoApplicationsName)
 	if err != nil {
 		return r, err
 	}
+
 	r.slack, err = s.createDemoReceiver(ctx, tx, r.infrastructure, "Slack", "slack", receiverURL, method)
 	if err != nil {
 		return r, err
 	}
+
 	r.alertmanager, err = s.createDemoReceiver(ctx, tx, r.infrastructure, "Alertmanager", "alertmanager", receiverURL, method)
 	if err != nil {
 		return r, err
 	}
+
 	r.discord, err = s.createDemoReceiver(ctx, tx, r.applications, "Discord", "discord", receiverURL, method)
+
 	return r, err
 }
 
@@ -144,9 +154,11 @@ func (s *Store) createDemoReceiver(ctx context.Context, tx pgx.Tx, groupID, name
 			Method: method,
 		},
 	}
+
 	if err := signal.ValidateReceiverPreferences(r, s.icons); err != nil {
 		return "", err
 	}
+
 	return s.persistReceiver(ctx, tx, groupID, r, "")
 }
 
@@ -164,6 +176,7 @@ func demoSignals(r demoResources) ([]demoSignal, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	return []demoSignal{
 		{
 			group: r.infrastructure,

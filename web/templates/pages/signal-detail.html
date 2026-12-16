@@ -363,48 +363,54 @@
     {{with .Executions}}
     <div class="duration-summary">
       <span>{{len .ChartPoints}} of {{.Statistics.Measured}} measured</span>
-      <span>Median <strong>{{compactDuration .Statistics.Median}}</strong></span>
+      <span>Period median <strong>{{compactDuration .Statistics.Median}}</strong></span>
       <span>P95 <strong>{{compactDuration .Statistics.P95}}</strong></span>
-    </div>
-    <div class="duration-legend" role="group" aria-label="Chart legend">
-      <div class="duration-legend-group" role="group" aria-label="Reference lines">
-        <span class="duration-legend-label">Reference lines</span>
-        <div class="duration-legend-items">
-          <span class="duration-median">Median</span>
-          <span class="duration-p95">P95</span>
-          {{if .HasBaseline}}<span class="duration-baseline">Runtime baseline</span>{{end}}
-        </div>
-      </div>
-      <div class="duration-legend-group" role="group" aria-label="Execution points">
-        <span class="duration-legend-label">Execution points</span>
-        <div class="duration-legend-items">
-          <span class="duration-outcome duration-success">Success</span>
-          <span class="duration-outcome duration-failed">Failed</span>
-          <span class="duration-outcome duration-anomaly">Runtime anomaly</span>
-        </div>
-      </div>
     </div>
     <div class="duration-plot">
       <div class="duration-scale muted"><span>{{compactDuration .ChartMaximum}}</span><span>0s</span></div>
       <div data-duration-plot>
         <svg viewBox="0 0 600 120" preserveAspectRatio="none" role="img" aria-label="Runtime chart showing the latest measured completions">
           <path class="execution-axis" d="M10 10H590 M10 60H590 M10 110H590" fill="none" />
+          {{if .HasBaseline}}<path class="duration-baseline-line" data-duration-baseline d="{{.BaselineChartPath}}" fill="none" />{{end}}
           {{if .ChartMaximum}}
             <line class="duration-p95" x1="10" x2="590" y1="{{.DurationY .Statistics.P95}}" y2="{{.DurationY .Statistics.P95}}" />
             <line class="duration-median" x1="10" x2="590" y1="{{.DurationY .Statistics.Median}}" y2="{{.DurationY .Statistics.Median}}" />
           {{end}}
           <polyline class="execution-line" points="{{.RuntimeChartLine}}" fill="none" stroke-width="2" />
-          {{if .HasBaseline}}<path class="duration-baseline-line" data-duration-baseline d="{{.BaselineChartPath}}" fill="none" />{{end}}
           {{range .ChartPoints}}
-            <circle class="execution-point execution-{{.Outcome}}{{if .RuntimeAnomaly}} execution-anomaly{{end}}" cx="{{.X}}" cy="{{.Y}}" r="2" {{if .RuntimeBaseline}}data-baseline-y="{{.BaselineY}}"{{end}}><title>{{fmtTime .At}} · {{compactDuration .Duration}} · {{.Outcome.Label}}{{with .RuntimeBaseline}} · Baseline {{compactDuration .}}{{end}}{{if .RuntimeAnomaly}} · Runtime anomaly{{end}}</title></circle>
+            <g class="execution-point execution-{{.Outcome}}{{if .RuntimeAnomaly}} execution-anomaly{{end}}" data-duration-point data-x="{{.X}}" data-y="{{.Y}}" transform="translate({{.X}} {{.Y}})" {{if .RuntimeBaseline}}data-baseline-y="{{.BaselineY}}"{{end}}>
+              <title>{{fmtTime .At}} · {{compactDuration .Duration}} · {{.Outcome.Label}}{{with .RuntimeBaseline}} · Baseline {{compactDuration .}}{{end}}{{if .RuntimeAnomaly}} · Runtime anomaly{{end}}</title>
+              <g class="execution-marker">
+                <circle class="execution-selection" r="7" />
+                {{if .RuntimeAnomaly}}{{template "duration-marker" "anomaly"}}{{else if eq .Outcome "success"}}{{template "duration-marker" "success"}}{{else}}{{template "duration-marker" "failed"}}{{end}}
+              </g>
+            </g>
           {{end}}
         </svg>
         <div class="execution-chart-labels muted"><span>{{.Range}} ago</span><span>Now</span></div>
       </div>
     </div>
+    <div class="duration-legend" role="group" aria-label="Chart legend">
+      <span title="Median duration of all measured completions in the selected period."><svg viewBox="0 0 28 16" aria-hidden="true" focusable="false"><line class="duration-median" x1="1" y1="8" x2="27" y2="8" /></svg>Period median</span>
+      <span title="95th percentile of measured completion durations in the selected period."><svg viewBox="0 0 28 16" aria-hidden="true" focusable="false"><line class="duration-p95" x1="1" y1="8" x2="27" y2="8" /></svg>P95</span>
+      {{if .HasBaseline}}<span title="Historical comparison baseline used for runtime degradation detection."><svg viewBox="0 0 28 16" aria-hidden="true" focusable="false"><path class="duration-baseline-line" d="M1 8H27" /></svg>Runtime baseline</span>{{end}}
+      <span title="Successful execution without a recorded runtime anomaly."><svg class="duration-legend-marker" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><g transform="translate(8 8)">{{template "duration-marker" "success"}}</g></svg>Success</span>
+      <span title="Measured execution that failed."><svg class="duration-legend-marker" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><g transform="translate(8 8)">{{template "duration-marker" "failed"}}</g></svg>Failed</span>
+      <span title="Successful execution that exceeded its runtime deviation thresholds."><svg class="duration-legend-marker" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><g transform="translate(8 8)">{{template "duration-marker" "anomaly"}}</g></svg>Runtime anomaly</span>
+    </div>
     <div class="duration-reading" data-duration-reading hidden></div>
     {{end}}
   </section>
+{{end}}
+
+{{define "duration-marker"}}
+  {{if eq . "success"}}
+    <circle class="duration-marker-success" r="4" />
+  {{else if eq . "anomaly"}}
+    <path class="duration-marker-anomaly" d="M0 -5.5L5 4H-5Z" />
+  {{else}}
+    <path class="duration-marker-failed" d="M-3.5 -3.5L3.5 3.5M3.5 -3.5L-3.5 3.5" />
+  {{end}}
 {{end}}
 
 {{define "reset-runtime-baseline-button"}}

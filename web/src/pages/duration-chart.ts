@@ -1,6 +1,22 @@
+// Keep only the current plot observed as live refresh replaces chart elements.
+let markerObserver: ResizeObserver | undefined;
+let observedSVG: SVGSVGElement | undefined;
+
+// A measurement keeps its original time position and current projected position.
+interface DurationPoint {
+  element: SVGGElement;
+  timeX: number;
+  x: number;
+  y: number;
+}
+
 // Enhance the server-rendered time chart after initial load and each live refresh.
 export function initDurationChart(root: ParentNode, spacing = "run"): void {
   const chart = root.querySelector<HTMLElement>("[data-duration-chart]");
+  if (!observedSVG?.isConnected) {
+    markerObserver?.disconnect();
+    observedSVG = undefined;
+  }
   if (!chart) return;
 
   const plot = chart.querySelector<HTMLElement>("[data-duration-plot]")!;
@@ -9,22 +25,31 @@ export function initDurationChart(root: ParentNode, spacing = "run"): void {
   const baseline = svg.querySelector<SVGPathElement>(
     "[data-duration-baseline]",
   );
-  const points = Array.from(svg.querySelectorAll("circle"));
+  const points = Array.from(
+    svg.querySelectorAll<SVGGElement>("[data-duration-point]"),
+    (element): DurationPoint => ({
+      element,
+      timeX: Number(element.dataset.x),
+      x: Number(element.dataset.x),
+      y: Number(element.dataset.y),
+    }),
+  );
+  if (!points.length) return;
+  observeMarkerScale(svg);
   const labels = plot.querySelectorAll(".execution-chart-labels span");
   const select = chart.querySelector("select")!;
   const reading = chart.querySelector<HTMLElement>("[data-duration-reading]")!;
   const axis = svg.querySelector<SVGPathElement>(".execution-axis")!.getBBox();
-  const times = points.map((point) => point.cx.baseVal.value);
   const last = points.length - 1;
   let selected = last;
 
   // Keep a single keyboard stop even when many completions share a timestamp.
   function inspect(index: number): void {
-    points[selected]?.classList.remove("is-selected");
+    points[selected]?.element.classList.remove("is-selected");
     selected = Math.max(0, Math.min(last, index));
     const point = points[selected]!;
-    point.classList.add("is-selected");
-    const description = point.querySelector("title")!.textContent;
+    point.element.classList.add("is-selected");
+    const description = point.element.querySelector("title")!.textContent;
     const text = `Run ${selected + 1} of ${points.length} · ${description}`;
     reading.textContent = text;
     plot.setAttribute("aria-valuenow", String(selected + 1));
@@ -36,9 +61,12 @@ export function initDurationChart(root: ParentNode, spacing = "run"): void {
     const byRun = select.value === "run";
     const coords = points.map((point, index) => {
       const fraction = last ? index / last : 0.5;
-      const x = byRun ? axis.x + fraction * axis.width : times[index]!;
-      point.cx.baseVal.value = x;
-      return `${x},${point.cy.baseVal.value}`;
+      point.x = byRun ? axis.x + fraction * axis.width : point.timeX;
+      point.element.setAttribute(
+        "transform",
+        `translate(${point.x} ${point.y})`,
+      );
+      return `${point.x},${point.y}`;
     });
     line.setAttribute("points", coords.join(" "));
     if (baseline) baseline.setAttribute("d", baselinePath(points));
@@ -54,10 +82,7 @@ export function initDurationChart(root: ParentNode, spacing = "run"): void {
     let nearest = last;
     let distance = Infinity;
     points.forEach((point, index) => {
-      const center = new DOMPoint(
-        point.cx.baseVal.value,
-        point.cy.baseVal.value,
-      ).matrixTransform(matrix);
+      const center = new DOMPoint(point.x, point.y).matrixTransform(matrix);
       const dx = center.x - event.clientX;
       const dy = center.y - event.clientY;
       const score = dx * dx + dy * dy;
@@ -108,18 +133,42 @@ export function initDurationChart(root: ParentNode, spacing = "run"): void {
 }
 
 // Keep historical comparison baselines aligned with their execution points in both spacing modes.
-function baselinePath(points: SVGCircleElement[]): string {
+function baselinePath(points: DurationPoint[]): string {
   let previous = false;
   const parts: string[] = [];
   for (const point of points) {
-    const y = point.dataset.baselineY;
+    const y = point.element.dataset.baselineY;
     if (y === undefined) {
       previous = false;
       continue;
     }
-    const x = point.cx.baseVal.value;
+    const x = point.x;
     parts.push(previous ? `L${x},${y}` : `M${x},${y} h0.01`);
     previous = true;
   }
   return parts.join(" ");
+}
+
+// Undo the SVG's independent axis scaling so markers retain their screen-pixel shapes.
+function observeMarkerScale(svg: SVGSVGElement): void {
+  markerObserver?.disconnect();
+  observedSVG = svg;
+
+  function update(): void {
+    const matrix = svg.getScreenCTM();
+    if (!matrix || !matrix.a || !matrix.d) return;
+
+    svg.style.setProperty(
+      "--duration-marker-x",
+      String(1 / Math.abs(matrix.a)),
+    );
+    svg.style.setProperty(
+      "--duration-marker-y",
+      String(1 / Math.abs(matrix.d)),
+    );
+  }
+
+  update();
+  markerObserver = new ResizeObserver(update);
+  markerObserver.observe(svg);
 }

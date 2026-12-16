@@ -11,13 +11,17 @@ test("copy a run ID without moving execution columns", async ({
   await context.grantPermissions(["clipboard-read", "clipboard-write"], {
     origin: stack.origin,
   });
-  await page.getByRole("link", { name: "Database backup", exact: true }).click();
+  await page
+    .getByRole("link", { name: "Database backup", exact: true })
+    .click();
   const ping = await page
     .getByRole("button", { name: "Copy ping URL", exact: true })
     .getAttribute("data-copy");
   if (!ping) throw new Error("Missing signal ping URL");
   const rid = randomUUID();
-  expect((await page.request.post(`${ping}/start?rid=${rid}`)).status()).toBe(200);
+  expect((await page.request.post(`${ping}/start?rid=${rid}`)).status()).toBe(
+    200,
+  );
   expect((await page.request.post(`${ping}/0?rid=${rid}`)).status()).toBe(200);
   await page
     .getByRole("navigation", { name: "Signal details" })

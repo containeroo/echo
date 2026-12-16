@@ -33,7 +33,9 @@ test("opt into failure diagnostics and display them as plain text", async ({
     .getByRole("link", { name: "Executions", exact: true })
     .click();
   const history = page.getByRole("region", { name: "Execution history" });
-  const detail = history.getByRole("button", { name: "Failure message" }).first();
+  const detail = history
+    .getByRole("button", { name: "Failure message" })
+    .first();
   const table = history.locator(".execution-table");
   const bounds = await table.boundingBox();
   await detail.click();
@@ -42,7 +44,9 @@ test("opt into failure diagnostics and display them as plain text", async ({
   await expect(dialog.locator("pre")).toHaveText(message);
   await expect(dialog.locator("pre b")).toHaveCount(0);
   await expect(dialog.getByText(/Exit code: 7/)).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "Copy message" })).toHaveAttribute("data-copy", message);
+  await expect(
+    dialog.getByRole("button", { name: "Copy message" }),
+  ).toHaveAttribute("data-copy", message);
   expect(await table.boundingBox()).toEqual(bounds);
   await dialog.getByRole("button", { name: "Close", exact: true }).click();
   await expect(dialog).toBeHidden();
