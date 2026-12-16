@@ -70,7 +70,10 @@ E2E_ARGS ?=
 
 COMPOSE_PROJECT ?= $(notdir $(CURDIR))
 COMPOSE_FILE := deploy/docker-compose.yaml
+DISTRIBUTED_COMPOSE_FILE := deploy/docker-compose.distributed.yaml
 DB_CONTAINER_NAME ?= echo-db
+DEV_IMAGE ?= $(COMPOSE_PROJECT)-dev:local
+DISTRIBUTED_SERVICES := echo-server echo-ingestion echo-scheduler echo-dispatcher echo-maintenance
 
 ECHO_ASSIGNED_PORT ?= $(call dev-port,app)
 ECHO_INGESTION_ASSIGNED_PORT ?= $(call dev-port,ingestion)
@@ -78,6 +81,22 @@ INGESTION_PUBLIC_URL ?= http://127.0.0.1:$(ECHO_INGESTION_ASSIGNED_PORT)
 ECHO_MANAGEMENT_ASSIGNED_PORT ?= $(call dev-port,management)
 DB_ASSIGNED_PORT ?= $(call dev-port,postgres)
 PUBLIC_URL ?= http://127.0.0.1:$(ECHO_ASSIGNED_PORT)
+
+# Both local layouts use the same Compose project, credentials and assigned ports.
+DEV_COMPOSE = POSTGRES_PASSWORD=echo \
+	ECHO__RECEIVER_ENCRYPTION_KEY="$${ECHO__RECEIVER_ENCRYPTION_KEY:-$$(cat .dev-receiver-key)}" \
+	ECHO__SETUP_TOKEN="$(SETUP_TOKEN)" \
+	ECHO_POSTGRES_PORT="$(DB_ASSIGNED_PORT)" \
+	ECHO_PORT="$(ECHO_ASSIGNED_PORT)" \
+	ECHO_INGESTION_PORT="$(ECHO_INGESTION_ASSIGNED_PORT)" \
+	ECHO_MANAGEMENT_PORT="$(ECHO_MANAGEMENT_ASSIGNED_PORT)" \
+	ECHO__PUBLIC_URL="$(PUBLIC_URL)" \
+	ECHO__INGESTION_PUBLIC_URL="$(INGESTION_PUBLIC_URL)" \
+	ECHO_DEV_IMAGE="$(DEV_IMAGE)" \
+	ECHO_BUILD_VERSION="$(BUILD_VERSION)" \
+	docker compose -f $(COMPOSE_FILE) -f $(DISTRIBUTED_COMPOSE_FILE) -p $(COMPOSE_PROJECT)
+
+DISTRIBUTED_UP = $(DEV_COMPOSE) up --no-build --no-deps --abort-on-container-exit $(DISTRIBUTED_SERVICES)
 
 ##@ Development
 
@@ -109,13 +128,7 @@ dev-key:
 .PHONY: postgres
 postgres: ports dev-key ## Run PostgreSQL locally.
 	@echo "Starting PostgreSQL on dynamic host port: $(DB_ASSIGNED_PORT)"
-	@POSTGRES_PASSWORD=echo \
-		ECHO__RECEIVER_ENCRYPTION_KEY="$${ECHO__RECEIVER_ENCRYPTION_KEY:-$$(cat .dev-receiver-key)}" \
-		ECHO__SETUP_TOKEN="$(SETUP_TOKEN)" \
-		ECHO_POSTGRES_PORT="$(DB_ASSIGNED_PORT)" \
-		ECHO_PORT="$(ECHO_ASSIGNED_PORT)" \
-		ECHO__PUBLIC_URL="$(PUBLIC_URL)" \
-		docker compose -f $(COMPOSE_FILE) -p $(COMPOSE_PROJECT) up -d --no-deps --wait --wait-timeout 60 $(DB_CONTAINER_NAME)
+	@$(DEV_COMPOSE) up -d --no-deps --wait --wait-timeout 60 $(DB_CONTAINER_NAME)
 
 .PHONY: dev-build
 dev-build: ports frontend ## Build development assets.
@@ -149,6 +162,32 @@ run: postgres $(OPEN_BROWSER) ## Build, start services, and run Echo.
 	browser_pid=$$!; \
 	trap 'kill "$$browser_pid" 2>/dev/null || true' EXIT; \
 	$(MAKE) serve RUN_ARGS="$(RUN_ARGS)"
+
+# Build the local source once and run one container per runtime role.
+.PHONY: dev-build-distributed
+dev-build-distributed: postgres ## Build the shared local Docker image.
+	@$(DEV_COMPOSE) build echo-server
+
+.PHONY: serve-distributed
+serve-distributed: dev-build-distributed ## Run distributed Echo in the foreground without opening the browser.
+	@$(DISTRIBUTED_UP)
+
+.PHONY: run-distributed
+run-distributed: dev-build-distributed $(OPEN_BROWSER) ## Run distributed Echo in the foreground and open the browser.
+	@( \
+		for attempt in $$(seq 1 60); do \
+			if curl --fail --silent --max-time 1 --output /dev/null "http://127.0.0.1:$(ECHO_MANAGEMENT_ASSIGNED_PORT)/readyz"; then \
+				exec $(OPEN_BROWSER) "$(PUBLIC_URL)/"; \
+			fi; \
+			sleep 1; \
+		done; \
+		echo "Echo server did not become ready; inspect the role logs above." >&2; \
+	) & \
+	browser_pid=$$!; \
+	trap 'kill "$$browser_pid" 2>/dev/null || true' EXIT; \
+	trap 'exit 130' INT; \
+	trap 'exit 143' TERM; \
+	$(DISTRIBUTED_UP)
 
 # Local seeds use the same database, encryption key and ports as make run.
 DEMO_STATE := $(CURDIR)/bin/.demo/stack.json

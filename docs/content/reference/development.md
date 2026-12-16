@@ -14,6 +14,7 @@ Set `ECHO_TEST_DATABASE_URL` to exercise the PostgreSQL integration tests. CI su
 
 ```sh copy=false
 make run              # Start PostgreSQL and Echo on assigned local ports
+make run-distributed  # Start five role containers and open Echo
 make test             # Go tests and TypeScript checks
 make check            # Unit tests, frontend checks and linting
 make check-all        # All checks, PostgreSQL reliability and browser tests
@@ -28,6 +29,29 @@ make build            # Build the embedded application binary
 The development database persists in the `echo-db` named volume when the Compose project name is unchanged. Do not remove the volume or `.dev-receiver-key`. The standalone deployment uses the published image and requires explicit credentials; see [Deployment](../administration/deployment.md#docker-compose).
 
 The current `go.mod` specifies Go 1.27. Node.js 24 or later and npm are required to build from source. Use the version required by your checkout. Local development persists its receiver encryption key in `.dev-receiver-key`; do not commit that file.
+
+## Distributed local development
+
+Run the current source in five dedicated Echo containers with Docker Compose:
+
+```sh
+make run-distributed
+```
+
+The target builds a single local image, starts the five role containers in the foreground alongside the existing background PostgreSQL service, and opens the browser when the server's `/readyz` endpoint responds. Docker Compose streams the logs of all five roles to the terminal with service name prefixes. Use `make serve-distributed` to run without opening the browser. Press Ctrl+C to gracefully stop the five Echo containers; PostgreSQL remains running and its named volume is preserved. If a role container exits, Compose stops the remaining Echo roles. Re-run the startup target after source changes to rebuild the image. The role containers share the same image, development database, named volume and receiver encryption key as the local development workflow (the host-based `make run` builds a separate host binary).
+
+| Container | Role | Responsibility |
+| --- | --- | --- |
+| `echo-server` | `server` | Browser UI, REST API, declarative resource configuration and system dashboard |
+| `echo-ingestion` | `ingestion` | Ping and execution-report HTTP endpoints |
+| `echo-scheduler` | `scheduler` | Schedule, execution and pause deadlines |
+| `echo-dispatcher` | `dispatcher` | Notification delivery and retries |
+| `echo-maintenance` | `maintenance` | Retention and housekeeping |
+| `echo-db` | PostgreSQL | Shared durable database |
+
+The application, ingestion, server management and PostgreSQL ports use the existing dynamically assigned loopback bindings. All Echo containers use the assigned management port internally as well, allowing the default seeded loopback webhook to reach the dispatcher's own health endpoint. The other four management listeners are reachable only on the Compose network. Open **Administration → System** and refresh to inspect all five Echo roles through Compose DNS. `make seed` works against the same database in either layout.
+
+The distributed overlay is `deploy/docker-compose.distributed.yaml`; the regular deployment example remains unchanged. It enables debug, access logging, metrics and the system dashboard, and mounts `deploy/configuration/` read-only into the server container. Host-only `RUN_ARGS` are not applied to these containers. Stop the host Echo process before starting the distributed stack; press Ctrl+C before returning to `make run`. Do not run the published-image Compose `echo` service on the same assigned ports. Stopping the distributed roles does not delete the database or its volume. The local layout has one instance of each role, rather than the benchmark's four ingestion containers and combined background worker. The browser launch waits for server readiness only; inspect the system dashboard or foreground role logs for worker startup failures.
 
 ## Reliability tests
 

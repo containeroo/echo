@@ -1,0 +1,74 @@
+---
+# Local development overlay; use the Makefile to supply the assigned ports and credentials.
+x-echo: &echo
+  image: ${ECHO_DEV_IMAGE:-echo-dev:local}
+  pull_policy: never
+  stop_grace_period: 60s
+  depends_on:
+    echo-db:
+      condition: service_healthy
+
+x-echo-environment: &echo-environment
+  ECHO__DATABASE_URL: postgres://echo:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@echo-db:5432/echo?sslmode=disable
+  ECHO__RECEIVER_ENCRYPTION_KEY: ${ECHO__RECEIVER_ENCRYPTION_KEY:?Set ECHO__RECEIVER_ENCRYPTION_KEY}
+  ECHO__SETUP_TOKEN: ${ECHO__SETUP_TOKEN:?Set ECHO__SETUP_TOKEN}
+  ECHO__PUBLIC_URL: ${ECHO__PUBLIC_URL:-http://127.0.0.1:8080}
+  ECHO__INGESTION_PUBLIC_URL: ${ECHO__INGESTION_PUBLIC_URL:-http://127.0.0.1:8082}
+  ECHO__LISTEN_ADDRESS: ":${ECHO_PORT:-8080}"
+  ECHO__INGESTION_LISTEN_ADDRESS: ":${ECHO_INGESTION_PORT:-8082}"
+  # Match the host management port so seeded loopback webhooks work in the dispatcher.
+  ECHO__MANAGEMENT_LISTEN_ADDRESS: ":${ECHO_MANAGEMENT_PORT:-8081}"
+  ECHO__METRICS: "true"
+  ECHO__LOG_FORMAT: text
+  ECHO__DEBUG: "true"
+  ECHO__ACCESS_LOG: "true"
+
+services:
+  echo-server:
+    <<: *echo
+    build:
+      context: ..
+      args:
+        VERSION: ${ECHO_BUILD_VERSION:-dev}
+    environment:
+      <<: *echo-environment
+      ECHO__ROLES: server
+      ECHO__SYSTEM_DASHBOARD: "true"
+      ECHO__SYSTEM_TARGETS: >-
+        echo-server:${ECHO_MANAGEMENT_PORT:-8081},
+        echo-ingestion:${ECHO_MANAGEMENT_PORT:-8081},
+        echo-scheduler:${ECHO_MANAGEMENT_PORT:-8081},
+        echo-dispatcher:${ECHO_MANAGEMENT_PORT:-8081},
+        echo-maintenance:${ECHO_MANAGEMENT_PORT:-8081}
+      ECHO__CONFIG_DIRECTORY: /config/resources
+    volumes:
+      - ./configuration:/config/resources:ro
+    ports:
+      - "127.0.0.1:${ECHO_PORT:-8080}:${ECHO_PORT:-8080}"
+      - "127.0.0.1:${ECHO_MANAGEMENT_PORT:-8081}:${ECHO_MANAGEMENT_PORT:-8081}"
+
+  echo-ingestion:
+    <<: *echo
+    environment:
+      <<: *echo-environment
+      ECHO__ROLES: ingestion
+    ports:
+      - "127.0.0.1:${ECHO_INGESTION_PORT:-8082}:${ECHO_INGESTION_PORT:-8082}"
+
+  echo-scheduler:
+    <<: *echo
+    environment:
+      <<: *echo-environment
+      ECHO__ROLES: scheduler
+
+  echo-dispatcher:
+    <<: *echo
+    environment:
+      <<: *echo-environment
+      ECHO__ROLES: dispatcher
+
+  echo-maintenance:
+    <<: *echo
+    environment:
+      <<: *echo-environment
+      ECHO__ROLES: maintenance
