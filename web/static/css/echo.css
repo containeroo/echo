@@ -4481,48 +4481,7 @@ input[type="checkbox"]:disabled {
   min-width: 0;
 }
 
-/* Open execution diagnostics independently of table layout. */
-.execution-diagnostic-link {
-  display: block;
-  margin-top: 0.35rem;
-  color: var(--echo-accent);
-  font-size: 0.8rem;
-  font-weight: 550;
-  text-align: left;
-  cursor: pointer;
-}
-.execution-diagnostic-link:is(:hover, :focus-visible) {
-  text-decoration: underline;
-}
-.execution-diagnostic-dialog {
-  width: min(40rem, calc(100% - 2rem));
-  white-space: normal;
-}
-.execution-diagnostic-dialog h2 {
-  font-size: 1.15rem;
-  font-weight: 650;
-  color: var(--echo-text);
-}
-.execution-diagnostic-dialog .execution-diagnostic-context {
-  margin: 0.55rem 0 0;
-  font-size: 0.85rem;
-}
-.execution-diagnostic-message {
-  margin: 1rem 0;
-  padding: 0.85rem;
-  border: 1px solid var(--echo-border);
-  border-radius: 0.4rem;
-  background: var(--echo-bg);
-  color: var(--echo-text);
-  font-size: 0.85rem;
-  line-height: 1.5;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  max-height: 50dvh;
-  overflow: auto;
-}
-
-/* Keep inline activity diagnostics readable. */
+/* Keep untrusted diagnostics readable without expanding the execution or activity table. */
 .failure-message {
   margin-top: 0.35rem;
   font-size: 0.8rem;
