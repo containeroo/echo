@@ -41,7 +41,8 @@ func TestMaintenanceCycle(t *testing.T) {
 				return nil
 			},
 		}
-		delay := maintenanceCycle(t.Context(), store, slog.Default())
+		delay, ready := maintenanceCycle(t.Context(), store, slog.Default())
+		assert.True(t, ready)
 		assert.Positive(t, delay)
 		assert.LessOrEqual(t, delay, requestPollInterval)
 	})
@@ -60,7 +61,9 @@ func TestMaintenanceCycle(t *testing.T) {
 				return nil
 			},
 		}
-		assert.Zero(t, maintenanceCycle(t.Context(), store, slog.Default()))
+		delay, ready := maintenanceCycle(t.Context(), store, slog.Default())
+		assert.Zero(t, delay)
+		assert.True(t, ready)
 		assert.Equal(t, 1, calls)
 	})
 
@@ -77,7 +80,9 @@ func TestMaintenanceCycle(t *testing.T) {
 				return nil
 			},
 		}
-		assert.Zero(t, maintenanceCycle(t.Context(), store, slog.Default()))
+		delay, ready := maintenanceCycle(t.Context(), store, slog.Default())
+		assert.Zero(t, delay)
+		assert.True(t, ready)
 		assert.Equal(t, 1, calls)
 	})
 
@@ -91,9 +96,27 @@ func TestMaintenanceCycle(t *testing.T) {
 				return Status{}, errors.New("private connection credentials")
 			},
 		}
-		assert.Equal(t, maintenancePollRetryDelay, maintenanceCycle(t.Context(), store, logger))
+		delay, ready := maintenanceCycle(t.Context(), store, logger)
+		assert.Equal(t, maintenancePollRetryDelay, delay)
+		assert.False(t, ready)
 		assert.Contains(t, output.String(), "read maintenance deadline")
 		assert.NotContains(t, output.String(), "private connection credentials")
+	})
+
+	t.Run("failed maintenance run is not ready", func(t *testing.T) {
+		t.Parallel()
+
+		store := maintenanceStore{
+			status: func(context.Context) (Status, error) {
+				return Status{}, nil
+			},
+			run: func(context.Context) error {
+				return errors.New("maintenance failed")
+			},
+		}
+		delay, ready := maintenanceCycle(t.Context(), store, slog.Default())
+		assert.Equal(t, maintenancePollRetryDelay, delay)
+		assert.False(t, ready)
 	})
 
 	t.Run("busy maintenance backs off without an error log", func(t *testing.T) {
@@ -109,7 +132,9 @@ func TestMaintenanceCycle(t *testing.T) {
 				return ErrBusy
 			},
 		}
-		assert.Equal(t, maintenancePollRetryDelay, maintenanceCycle(t.Context(), store, logger))
+		delay, ready := maintenanceCycle(t.Context(), store, logger)
+		assert.Equal(t, maintenancePollRetryDelay, delay)
+		assert.True(t, ready)
 		assert.Empty(t, output.String())
 	})
 }
@@ -137,7 +162,7 @@ func TestRun(t *testing.T) {
 				return nil
 			},
 		}
-		Run(ctx, store, slog.Default())
+		Run(ctx, store, slog.Default(), nil)
 		assert.Equal(t, 2, reads)
 		assert.Equal(t, 1, runs)
 	})

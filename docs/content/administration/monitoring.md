@@ -10,6 +10,20 @@
 
 Enable Prometheus instrumentation with `--metrics` or `ECHO__METRICS=true`. By default metrics are disabled and `/metrics` returns HTTP 404. Health and readiness remain available. Local development and the Kubernetes example enable metrics; the Compose example accepts `ECHO__METRICS=true` in its environment (the management port remains internal). Scrape the management listener, never the application listener. The route prefix applies to application and ingestion routes.
 
+### Role-specific readiness
+
+Every enabled role must be ready for `/readyz` to return HTTP 204. When any check fails the endpoint returns HTTP 503 without exposing internal error messages. `/healthz` continues to report process liveness independently of PostgreSQL.
+
+| Role        | Additional readiness requirement                                                                                                   |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Server      | Startup completed and PostgreSQL responds.                                                                                         |
+| Ingestion   | Startup completed (including configured batching) and PostgreSQL responds.                                                         |
+| Scheduler   | A successful standby election, or an elected session with a successful deadline-processing cycle.                                  |
+| Dispatcher  | An active notification subscription and at least one delivery worker with a successful durable queue operation.                    |
+| Maintenance | A successful housekeeping deadline read when idle, completed run, or confirmation that another replica holds the maintenance lock. |
+
+All roles require a successful PostgreSQL pool ping. Worker availability is updated after durable operations and cleared when sessions or workers stop; idle workers periodically recheck their storage. A failed remote notification is not a readiness failure if the outcome can be persisted. Queue backlog, scheduler lag and maintenance duration are operational metrics rather than readiness thresholds. A combined process must satisfy every configured role; separate processes are evaluated independently.
+
 Echo owns a private Prometheus registry, including Go runtime and process collectors, plus these application metrics:
 
 | Metric                                 | Type      | Meaning / labels                                                                                                              |

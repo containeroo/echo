@@ -26,7 +26,7 @@ func (i *Infrastructure) StartWorkers(ctx context.Context, roles []cli.Role, log
 			workers.Go(func() { i.runDispatcher(workerCtx, logger) })
 		}
 		if slices.Contains(roles, cli.RoleMaintenance) {
-			workers.Go(func() { maintenance.Run(workerCtx, i.store, logger) })
+			workers.Go(func() { maintenance.Run(workerCtx, i.store, logger, i.readiness.maintenance.Store) })
 		}
 		workers.Wait()
 	}()
@@ -44,10 +44,11 @@ func (i *Infrastructure) runScheduler(ctx context.Context, logger *slog.Logger) 
 		i.metrics.InstrumentScheduler(i.store),
 		logger.With("worker", "schedule"),
 		i.metrics.SchedulerObserver(),
+		i.readiness.scheduler.Store,
 	)
 }
 
-// runDispatcher runs independent delivery workers and reports session readiness.
+// runDispatcher runs independent delivery workers and reports subscription and queue readiness.
 func (i *Infrastructure) runDispatcher(ctx context.Context, logger *slog.Logger) {
 	signal.RunDispatcher(
 		ctx,
@@ -56,6 +57,6 @@ func (i *Infrastructure) runDispatcher(ctx context.Context, logger *slog.Logger)
 		i.metrics.InstrumentSender(i.notifications.Send),
 		logger.With("worker", "dispatcher"),
 		i.deliveryWorkers,
-		i.dispatcherReady.Store,
+		i.readiness.dispatcher.Store,
 	)
 }

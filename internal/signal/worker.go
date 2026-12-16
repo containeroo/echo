@@ -52,7 +52,7 @@ type DeliveryResult struct {
 
 // SchedulerStore supplies deadline processing and elected scheduler sessions.
 type SchedulerStore interface {
-	// WithSchedulerLeadership runs a single elected scheduler session.
+	// WithSchedulerLeadership joins one elected session, or returns nil without invoking it on standby.
 	WithSchedulerLeadership(context.Context, func(context.Context, <-chan struct{})) error
 	// MarkMissing commits one batch of due monitoring changes.
 	MarkMissing(context.Context) (int, error)
@@ -74,31 +74,59 @@ type DeliverySubscriber interface {
 }
 
 // RunSchedulerWorker elects one scheduler and rereads durable deadlines after each election.
-func RunSchedulerWorker(ctx context.Context, q SchedulerStore, logger *slog.Logger, observer SchedulerObserver) {
+func RunSchedulerWorker(
+	ctx context.Context,
+	q SchedulerStore,
+	logger *slog.Logger,
+	observer SchedulerObserver,
+	onReady func(bool),
+) {
+	if onReady == nil {
+		onReady = func(bool) {}
+	}
+	defer onReady(false)
+
 	for ctx.Err() == nil {
+		elected := false
 		err := q.WithSchedulerLeadership(ctx, func(leader context.Context, schedule <-chan struct{}) {
-			runScheduler(leader, q, logger, schedule, observer)
+			elected = true
+			onReady(false)
+			defer onReady(false)
+			runScheduler(leader, q, logger, schedule, observer, onReady)
 		})
 		if ctx.Err() != nil {
 			return
 		}
+
+		// A successful election without leadership means another replica owns the scheduler.
+		onReady(err == nil && !elected)
 		if err != nil {
 			logger.Error("scheduler leadership session failed", "event", "scheduler_leadership_failed", "error_kind", security.ErrorKind(err))
 		}
+
 		waitUntil(ctx, nil, time.Now().Add(leaderRetryDelay+rand.N(leaderRetryJitter)))
 	}
 }
 
 // RunDispatcher reconnects its notification session and drains durable delivery work independently.
-func RunDispatcher(ctx context.Context, subscriber DeliverySubscriber, q DeliveryStore, send func(context.Context, Receiver, Event) error, logger *slog.Logger, workers int, onSession func(bool)) {
-	if onSession == nil {
-		onSession = func(bool) {}
+func RunDispatcher(
+	ctx context.Context,
+	subscriber DeliverySubscriber,
+	q DeliveryStore,
+	send func(context.Context, Receiver, Event) error,
+	logger *slog.Logger,
+	workers int,
+	onReady func(bool),
+) {
+	if onReady == nil {
+		onReady = func(bool) {}
 	}
+	defer onReady(false)
+
 	for ctx.Err() == nil {
 		err := subscriber.WithDeliveryNotifications(ctx, func(session context.Context, wake <-chan struct{}) {
-			onSession(true)
-			defer onSession(false)
-			runDeliveryWorkers(session, q, send, logger, wake, workers)
+			defer onReady(false)
+			runDeliveryWorkers(session, q, send, logger, wake, workers, onReady)
 		})
 		if ctx.Err() != nil {
 			return
@@ -106,17 +134,20 @@ func RunDispatcher(ctx context.Context, subscriber DeliverySubscriber, q Deliver
 		if err != nil {
 			logger.Error("dispatcher session failed", "event", "dispatcher_session_failed", "error_kind", security.ErrorKind(err))
 		}
+
 		waitUntil(ctx, nil, time.Now().Add(leaderRetryDelay+rand.N(leaderRetryJitter)))
 	}
 }
 
-// runScheduled drains ready work before waiting for a committed change or the earliest deadline.
-func runScheduled(ctx context.Context, wake <-chan struct{}, logger *slog.Logger, cycle func() (time.Time, error), onWake func(SchedulerWake)) {
-	runScheduledWithFallback(ctx, wake, logger, cycle, onWake, 0)
-}
-
 // runScheduledWithFallback optionally rereads durable work after a bounded idle period.
-func runScheduledWithFallback(ctx context.Context, wake <-chan struct{}, logger *slog.Logger, cycle func() (time.Time, error), onWake func(SchedulerWake), fallback time.Duration) {
+func runScheduledWithFallback(
+	ctx context.Context,
+	wake <-chan struct{},
+	logger *slog.Logger,
+	cycle func() (time.Time, error),
+	onWake func(SchedulerWake),
+	fallback time.Duration,
+) {
 	for ctx.Err() == nil {
 		deadline, err := cycle()
 		if ctx.Err() != nil {
@@ -233,7 +264,9 @@ func runDeliveryWorkers(
 	logger *slog.Logger,
 	wake <-chan struct{},
 	count int,
+	onReady func(bool),
 ) {
+	readiness := deliveryReadiness{onReady: onReady}
 	var workers sync.WaitGroup
 	channels := make([]chan struct{}, count)
 	for i := range channels {
@@ -248,9 +281,15 @@ func runDeliveryWorkers(
 				"event", "delivery_worker_stopped",
 			)
 
-			runScheduled(ctx, channels[i], workerLogger, func() (time.Time, error) {
-				return deliveryCycle(ctx, q, send, workerLogger)
-			}, nil)
+			queue := &readyDeliveryStore{
+				DeliveryStore: q,
+				readiness:     &readiness,
+			}
+			defer queue.report(false)
+
+			runScheduledWithFallback(ctx, channels[i], workerLogger, func() (time.Time, error) {
+				return deliveryCycle(ctx, queue, send, workerLogger)
+			}, nil, 0)
 		})
 	}
 	defer workers.Wait()

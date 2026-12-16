@@ -12,11 +12,11 @@ func Health() http.HandlerFunc {
 	}
 }
 
-// Ready verifies that the application database remains responsive.
+// Ready verifies that the configured application roles can serve their duties.
 func Ready(check func(context.Context) error) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if check != nil && check(r.Context()) != nil {
-			http.Error(w, "Database unavailable.", http.StatusServiceUnavailable)
+			http.Error(w, "Service unavailable.", http.StatusServiceUnavailable)
 			return
 		}
 

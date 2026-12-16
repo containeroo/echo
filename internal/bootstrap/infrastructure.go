@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
-	"sync/atomic"
 
 	"github.com/containeroo/echo/internal/cli"
 	"github.com/containeroo/echo/internal/icon"
@@ -29,10 +28,8 @@ type Infrastructure struct {
 	deliveryWorkers int
 	// notifications delivers both queued events and manual receiver tests.
 	notifications *notification.Sender
-	// dispatcherEnabled requires a live notification subscription for readiness.
-	dispatcherEnabled bool
-	// dispatcherReady reports an active dispatcher notification session.
-	dispatcherReady atomic.Bool
+	// readiness tracks the availability of the configured background roles.
+	readiness roleReadiness
 }
 
 // NewInfrastructure opens and migrates the configured PostgreSQL database.
@@ -100,13 +97,15 @@ func NewInfrastructure(ctx context.Context, cfg cli.Flags, logger *slog.Logger, 
 	}
 
 	return &Infrastructure{
-		deliveryWorkers:   cfg.DeliveryWorkers,
-		dispatcherEnabled: slices.Contains(cfg.Roles, cli.RoleDispatcher),
-		store:             store,
-		icons:             catalog,
-		presets:           notificationPresets,
-		metrics:           registry,
-		notifications:     sender,
+		deliveryWorkers: cfg.DeliveryWorkers,
+		readiness:       roleReadiness{
+			roles: slices.Clone(cfg.Roles),
+		},
+		store:         store,
+		icons:         catalog,
+		presets:       notificationPresets,
+		metrics:       registry,
+		notifications: sender,
 	}, nil
 }
 

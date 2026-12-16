@@ -63,9 +63,15 @@ type RequestStore interface {
 }
 
 // Run checks the persisted deadline on election and sleeps between maintenance runs.
-func Run(ctx context.Context, store Store, logger *slog.Logger) {
+func Run(ctx context.Context, store Store, logger *slog.Logger, onReady func(bool)) {
+	if onReady == nil {
+		onReady = func(bool) {}
+	}
+	defer onReady(false)
+
 	for ctx.Err() == nil {
-		delay := maintenanceCycle(ctx, store, logger)
+		delay, ready := maintenanceCycle(ctx, store, logger)
+		onReady(ready && ctx.Err() == nil)
 		if ctx.Err() != nil {
 			return
 		}
@@ -79,11 +85,11 @@ func Run(ctx context.Context, store Store, logger *slog.Logger) {
 	}
 }
 
-// maintenanceCycle runs due work or returns the delay until the next persisted deadline.
-func maintenanceCycle(ctx context.Context, store Store, logger *slog.Logger) time.Duration {
+// maintenanceCycle returns the next polling delay and whether housekeeping is available.
+func maintenanceCycle(ctx context.Context, store Store, logger *slog.Logger) (time.Duration, bool) {
 	status, err := store.MaintenanceStatus(ctx)
 	if err != nil {
-		return maintenanceRetryDelay(ctx, logger, "read maintenance deadline", err)
+		return maintenanceRetryDelay(ctx, logger, "read maintenance deadline", err), false
 	}
 	next := status.Next
 	if status.NextPing != nil && status.NextPing.Before(next) {
@@ -91,12 +97,12 @@ func maintenanceCycle(ctx context.Context, store Store, logger *slog.Logger) tim
 	}
 	delay := time.Until(next)
 	if delay > 0 {
-		return min(delay, requestPollInterval)
+		return min(delay, requestPollInterval), true
 	}
 	if err := store.RunMaintenance(ctx); err != nil {
-		return maintenanceRetryDelay(ctx, logger, "run maintenance", err)
+		return maintenanceRetryDelay(ctx, logger, "run maintenance", err), errors.Is(err, ErrBusy)
 	}
-	return 0
+	return 0, true
 }
 
 // maintenanceRetryDelay backs off after failure without logging contention or cancellation.

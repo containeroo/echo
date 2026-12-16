@@ -11,9 +11,11 @@ func (s *Service) SetSignalReceiverEnabled(ctx context.Context, id, receiver str
 	if err := validateID(id); err != nil {
 		return err
 	}
+
 	if err := validateID(receiver); err != nil {
 		return err
 	}
+
 	return s.serviceOperations.SetSignalReceiverEnabled(ctx, id, receiver, enabled)
 }
 
@@ -25,9 +27,11 @@ func (s *Service) ReportExecution(ctx context.Context, address, token string, re
 	if err := report.Validate(); err != nil {
 		return err
 	}
+
 	if err := s.serviceOperations.ReportExecution(ctx, address, token, report); err != nil {
 		return err
 	}
+
 	switch report.Action {
 	case protocol.RunStart:
 		s.metrics.RecordReport(ReportStart)
@@ -40,5 +44,6 @@ func (s *Service) ReportExecution(ctx context.Context, address, token string, re
 	case protocol.RunFailure:
 		s.metrics.RecordReport(ReportFailure)
 	}
+
 	return nil
 }

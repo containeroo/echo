@@ -118,12 +118,13 @@ func TestRunScheduled(t *testing.T) {
 			var cycles atomic.Int32
 			var wakes []SchedulerWake
 
-			go runScheduled(ctx, wake, slog.Default(), func() (time.Time, error) {
+			go runScheduledWithFallback(ctx, wake, slog.Default(), func() (time.Time, error) {
 				if cycles.Add(1) == 2 {
 					return time.Now().Add(time.Minute), nil
 				}
 				return time.Time{}, nil
-			}, func(reason SchedulerWake) { wakes = append(wakes, reason) })
+			}, func(reason SchedulerWake) { wakes = append(wakes, reason) },
+				0)
 			synctest.Wait()
 			time.Sleep(time.Hour)
 
@@ -143,7 +144,6 @@ func TestRunScheduled(t *testing.T) {
 			cancel()
 			synctest.Wait()
 		})
-
 	})
 }
 
@@ -198,7 +198,7 @@ func TestDeliveryWorkers(t *testing.T) {
 			done := make(chan struct{})
 			go func() {
 				defer close(done)
-				runDeliveryWorkers(ctx, q, nil, slog.Default(), wake, 4)
+				runDeliveryWorkers(ctx, q, nil, slog.Default(), wake, 4, nil)
 			}()
 			synctest.Wait()
 			require.Equal(t, int32(4), q.calls.Load())
@@ -250,12 +250,13 @@ func TestWorkerRetriesStorageFailure(t *testing.T) {
 		done := make(chan struct{})
 		go func() {
 			defer close(done)
-			runScheduled(ctx, nil, slog.New(slog.NewTextHandler(io.Discard, nil)), func() (time.Time, error) {
+			runScheduledWithFallback(ctx, nil, slog.New(slog.NewTextHandler(io.Discard, nil)), func() (time.Time, error) {
 				if cycles.Add(1) == 1 {
 					return time.Time{}, errors.New("database unavailable")
 				}
 				return time.Time{}, nil
-			}, func(reason SchedulerWake) { wakes = append(wakes, reason) })
+			}, func(reason SchedulerWake) { wakes = append(wakes, reason) },
+				0)
 		}()
 		synctest.Wait()
 		require.Equal(t, int32(1), cycles.Load())
@@ -286,6 +287,7 @@ func (f *scheduleQueueFixture) NextSignalDeadline(context.Context) (time.Time, e
 	f.calls = append(f.calls, "deadline")
 	return f.deadline, f.deadlineErr
 }
+
 func TestScheduleCycle(t *testing.T) {
 	t.Parallel()
 	t.Run("commits overdue transitions before computing deadline", func(t *testing.T) {
@@ -324,6 +326,8 @@ type leaderQueueFixture struct {
 	elections   atomic.Int32
 	schedules   atomic.Int32
 	electionErr error
+	standby     bool
+	markFailure atomic.Bool
 }
 
 func (f *leaderQueueFixture) WithSchedulerLeadership(ctx context.Context, run func(context.Context, <-chan struct{})) error {
@@ -331,12 +335,18 @@ func (f *leaderQueueFixture) WithSchedulerLeadership(ctx context.Context, run fu
 	if f.electionErr != nil {
 		return f.electionErr
 	}
+	if f.standby {
+		return nil
+	}
 	run(ctx, make(chan struct{}))
 	return ctx.Err()
 }
 
 func (f *leaderQueueFixture) MarkMissing(context.Context) (int, error) {
 	f.schedules.Add(1)
+	if f.markFailure.Load() {
+		return 0, errors.New("storage unavailable")
+	}
 	return 0, nil
 }
 
@@ -354,8 +364,10 @@ func TestRunSchedulerWorker(t *testing.T) {
 			q := &leaderQueueFixture{}
 			logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 			done := make(chan struct{})
-			go func() { defer close(done); RunSchedulerWorker(ctx, q, logger, nil) }()
+			var ready atomic.Bool
+			go func() { defer close(done); RunSchedulerWorker(ctx, q, logger, nil, ready.Store) }()
 			synctest.Wait()
+			assert.True(t, ready.Load())
 			assert.Equal(t, int32(1), q.elections.Load())
 			assert.Equal(t, int32(1), q.schedules.Load())
 			cancel()
@@ -365,6 +377,49 @@ func TestRunSchedulerWorker(t *testing.T) {
 			default:
 				t.Fatal("workers did not return after cancellation")
 			}
+			assert.False(t, ready.Load())
+		})
+	})
+	t.Run("healthy standby is ready without leadership", func(t *testing.T) {
+		t.Parallel()
+		synctest.Test(t, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			q := &leaderQueueFixture{standby: true}
+			var ready atomic.Bool
+			done := make(chan struct{})
+			go func() { defer close(done); RunSchedulerWorker(ctx, q, slog.Default(), nil, ready.Store) }()
+			synctest.Wait()
+			assert.True(t, ready.Load())
+			assert.Zero(t, q.schedules.Load())
+			cancel()
+			<-done
+			assert.False(t, ready.Load())
+		})
+	})
+	t.Run("failed scheduler cycle recovers and becomes ready", func(t *testing.T) {
+		t.Parallel()
+		synctest.Test(t, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			q := &leaderQueueFixture{}
+			q.markFailure.Store(true)
+			var ready atomic.Bool
+			done := make(chan struct{})
+			go func() { defer close(done); RunSchedulerWorker(ctx, q, slog.Default(), nil, ready.Store) }()
+			synctest.Wait()
+			assert.False(t, ready.Load())
+			q.markFailure.Store(false)
+			time.Sleep(workerErrorRetryDelay)
+			synctest.Wait()
+			assert.True(t, ready.Load())
+
+			q.markFailure.Store(true)
+			time.Sleep(schedulerFallbackInterval)
+			synctest.Wait()
+			assert.False(t, ready.Load())
+			cancel()
+			<-done
 		})
 	})
 	t.Run("failed election backs off before retry and cancels promptly", func(t *testing.T) {
@@ -375,7 +430,7 @@ func TestRunSchedulerWorker(t *testing.T) {
 			q := &leaderQueueFixture{electionErr: errors.New("storage unavailable")}
 			logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 			done := make(chan struct{})
-			go func() { defer close(done); RunSchedulerWorker(ctx, q, logger, nil) }()
+			go func() { defer close(done); RunSchedulerWorker(ctx, q, logger, nil, nil) }()
 			synctest.Wait()
 			require.Equal(t, int32(1), q.elections.Load())
 			time.Sleep(leaderRetryDelay - time.Nanosecond)
@@ -412,7 +467,7 @@ func (f *dispatcherFixture) WithDeliveryNotifications(ctx context.Context, run f
 
 func TestDispatcherSessionReadiness(t *testing.T) {
 	t.Parallel()
-	t.Run("readiness follows the subscription lifetime", func(t *testing.T) {
+	t.Run("readiness follows the usable subscription lifetime", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
 			ctx, cancel := context.WithCancel(t.Context())
@@ -433,6 +488,32 @@ func TestDispatcherSessionReadiness(t *testing.T) {
 			assert.False(t, ready.Load())
 		})
 	})
+	t.Run("live subscription with failed queue operations is not ready", func(t *testing.T) {
+		t.Parallel()
+		synctest.Test(t, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			var ready atomic.Bool
+			q := &deliveryQueueFixture{failure: errors.New("queue unavailable")}
+			subscriber := &dispatcherFixture{}
+			done := make(chan struct{})
+			go func() {
+				defer close(done)
+				RunDispatcher(ctx, subscriber, q, nil, slog.Default(), 1, ready.Store)
+			}()
+			synctest.Wait()
+			assert.Equal(t, int32(1), subscriber.calls.Load())
+			assert.False(t, ready.Load())
+			q.failure = nil
+			time.Sleep(workerErrorRetryDelay)
+			synctest.Wait()
+			assert.True(t, ready.Load())
+			cancel()
+			<-done
+			assert.False(t, ready.Load())
+		})
+	})
+
 	t.Run("failed connection never reports ready", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
@@ -500,14 +581,17 @@ func TestRunScheduledDrainsOverdueBatches(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
+
 		var cycles atomic.Int32
 		var wakes []SchedulerWake
-		go runScheduled(ctx, nil, slog.Default(), func() (time.Time, error) {
+
+		go runScheduledWithFallback(ctx, nil, slog.Default(), func() (time.Time, error) {
 			if cycles.Add(1) < 3 {
 				return time.Now().Add(-time.Second), nil
 			}
 			return time.Time{}, nil
-		}, func(reason SchedulerWake) { wakes = append(wakes, reason) })
+		}, func(reason SchedulerWake) { wakes = append(wakes, reason) }, 0)
+
 		synctest.Wait()
 		require.Equal(t, int32(3), cycles.Load())
 		assert.Equal(t, []SchedulerWake{WakeDeadline, WakeDeadline}, wakes)

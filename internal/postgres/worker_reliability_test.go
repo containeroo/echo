@@ -192,7 +192,7 @@ func startReliabilityScheduler(ctx context.Context, s *Store) func() {
 	go func() {
 		defer close(done)
 		logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-		signal.RunSchedulerWorker(ctx, s, logger, nil)
+		signal.RunSchedulerWorker(ctx, s, logger, nil, nil)
 	}()
 	return func() {
 		cancel()
