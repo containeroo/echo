@@ -136,6 +136,7 @@ serve: ports frontend dev-key ## Run Echo using the saved ports.
 		--metrics \
 		--database-url="postgres://echo:echo@127.0.0.1:$(DB_ASSIGNED_PORT)/echo?sslmode=disable" \
 		--setup-token="$(SETUP_TOKEN)" \
+		--system-dashboard="true" \
 		$(RUN_ARGS)
 
 .PHONY: open

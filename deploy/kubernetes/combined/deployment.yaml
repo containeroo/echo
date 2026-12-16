@@ -15,6 +15,7 @@ spec:
     metadata:
       labels:
         app: echo
+        app.kubernetes.io/name: echo
     spec:
       containers:
         - name: echo
@@ -25,6 +26,10 @@ spec:
               value: Europe/Zurich
             - name: ECHO__METRICS
               value: "true"
+            - name: ECHO__SYSTEM_DASHBOARD
+              value: "true"
+            - name: ECHO__SYSTEM_TARGETS
+              value: echo-management.echo.svc.cluster.local:8081
             - name: ECHO__INGESTION_BATCH_SIZE
               value: "64"
             - name: ECHO__INGESTION_BATCH_DELAY

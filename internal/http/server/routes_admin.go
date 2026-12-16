@@ -63,6 +63,10 @@ func registerInstanceRoutes(mux routeRegistrar, config Config, access browserAcc
 	mux.Handle("POST /admin/receivers/preview", access.global(http.HandlerFunc(endpoint.ReceiverPreview)))
 	mux.Handle("POST /admin/receivers/{id}/test", access.global(endpoint.TestReceiver(config.TestReceiver, config.Pages)))
 	mux.Handle("POST /admin/receivers/delete", access.global(endpoint.DeleteReceiver(config.Signals, config.Pages)))
+	if config.System != nil {
+		mux.Handle("GET /admin/system", access.administrator(endpoint.System(config.System, config.Pages)))
+		mux.Handle("POST /admin/system", access.administrator(endpoint.RefreshSystem(config.System, config.Pages)))
+	}
 	mux.Handle("GET /maintenance", access.administrator(endpoint.Maintenance(config.Maintenance, config.Pages)))
 	mux.Handle("POST /maintenance", access.administrator(endpoint.RunMaintenance(config.Maintenance, config.Pages)))
 }

@@ -76,6 +76,10 @@ type Flags struct {
 	Retry signal.RetryPolicy
 	// Metrics enables Prometheus exposition and instrumentation.
 	Metrics bool
+	// SystemDashboard enables administrator-only on-demand inspection.
+	SystemDashboard bool
+	// SystemTargets lists trusted management host:port addresses.
+	SystemTargets []string
 	// PingRateLimit is the per-process average accepted ping requests per second; zero disables it.
 	PingRateLimit int
 	// PingConcurrency limits in-flight ping requests per process; zero disables it.
@@ -138,6 +142,9 @@ func Parse(args []string, version string) (flags Flags, err error) {
 		return Flags{}, err
 	}
 
+	if flags.SystemDashboard && !flags.Metrics {
+		return Flags{}, fmt.Errorf("system dashboard requires metrics")
+	}
 	finalizeServer()
 	finalizeAuthentication()
 	finalizeLogging()
@@ -176,6 +183,12 @@ func registerServerFlags(tf *tinyflags.FlagSet, flags *Flags) func() {
 
 	tf.BoolVar(&flags.Metrics, "metrics", false, "Expose Prometheus metrics on the management listener").
 		Section(appkitconfig.SectionServer)
+	tf.BoolVar(&flags.SystemDashboard, "system-dashboard", false, "Enable the on-demand system dashboard").
+		Section(appkitconfig.SectionServer)
+	tf.StringSliceVar(&flags.SystemTargets, "system-targets", nil, "Management host:port targets for DNS discovery").
+		Section(appkitconfig.SectionServer).
+		Delimiter(",").
+		TrimSpace()
 	registerRoleFlags(tf, &flags.Roles)
 	tf.IntVar(&flags.PingRateLimit, "ping-rate-limit", pingLimitDisabled, "Per-instance ping requests per second (0 disables rate limiting)").
 		Section(appkitconfig.SectionServer).

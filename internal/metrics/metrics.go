@@ -18,6 +18,8 @@ type Registry struct {
 	enabled bool
 	// registry owns only explicitly registered collectors.
 	registry *prometheus.Registry
+	// database holds collectors that query shared storage.
+	database *prometheus.Registry
 	// httpRequests counts completed application requests.
 	httpRequests *prometheus.CounterVec
 	// httpDuration measures application request latency.
@@ -47,6 +49,7 @@ func NewRegistry(enabled bool, version string, snapshot func(context.Context) (s
 	r := &Registry{
 		enabled:  true,
 		registry: prometheus.NewRegistry(),
+		database: prometheus.NewRegistry(),
 		httpRequests: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: "echo_http_requests_total",
 			Help: "Completed HTTP requests by method, matched route, and response code.",
@@ -87,11 +90,14 @@ func NewRegistry(enabled bool, version string, snapshot func(context.Context) (s
 		ConstLabels: prometheus.Labels{"version": version},
 	})
 	buildInfo.Set(1)
+
 	reports := prometheus.NewCounterVec(prometheus.CounterOpts{
 		Name: "echo_signal_reports_total",
 		Help: "Successfully committed signal reports, including repeated explicit failures.",
 	}, []string{"kind"})
+
 	r.reports = make(map[signal.ReportKind]prometheus.Counter, 5)
+
 	for _, kind := range []signal.ReportKind{signal.ReportStart, signal.ReportHeartbeat, signal.ReportProgress, signal.ReportPing, signal.ReportFailure} {
 		r.reports[kind] = reports.WithLabelValues(string(kind))
 	}
@@ -107,7 +113,7 @@ func NewRegistry(enabled bool, version string, snapshot func(context.Context) (s
 		r.notificationAttempts, r.notificationDuration, r.deliveryOutcomes, r.leaseRecoveries, r.workerLeader, buildInfo,
 	)
 	if snapshot != nil {
-		r.registry.MustRegister(newCountsCollector(snapshot))
+		r.database.MustRegister(newCountsCollector(snapshot))
 	}
 
 	return r
@@ -121,7 +127,22 @@ func (r *Registry) Metrics() http.Handler {
 	if !r.isEnabled() {
 		return http.NotFoundHandler()
 	}
-	return promhttp.HandlerFor(r.registry, promhttp.HandlerOpts{})
+	instance := promhttp.HandlerFor(r.registry, promhttp.HandlerOpts{})
+	database := promhttp.HandlerFor(r.database, promhttp.HandlerOpts{})
+
+	full := promhttp.HandlerFor(prometheus.Gatherers{r.registry, r.database}, promhttp.HandlerOpts{})
+	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		switch req.URL.Query().Get("scope") {
+		case "instance":
+			instance.ServeHTTP(w, req)
+		case "database":
+			database.ServeHTTP(w, req)
+		case "":
+			full.ServeHTTP(w, req)
+		default:
+			http.Error(w, "invalid metrics scope", http.StatusBadRequest)
+		}
+	})
 }
 
 // RecordReport counts a successfully committed signal report by its fixed kind.
@@ -129,6 +150,7 @@ func (r *Registry) RecordReport(kind signal.ReportKind) {
 	if !r.isEnabled() {
 		return
 	}
+
 	if counter, ok := r.reports[kind]; ok {
 		counter.Inc()
 	}

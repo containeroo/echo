@@ -23,6 +23,8 @@ type pageView interface {
 
 // layoutData contains the shared page shell, scope, navigation and appearance.
 type layoutData struct {
+	// SystemDashboard indicates whether operational inspection is enabled.
+	SystemDashboard bool
 	// PingBase is the absolute or prefix-relative base URL for public pings.
 	PingBase string
 	// APIBase is the external REST API base.

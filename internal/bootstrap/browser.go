@@ -13,6 +13,7 @@ import (
 	"github.com/containeroo/echo/internal/http/server"
 	"github.com/containeroo/echo/internal/secret"
 	"github.com/containeroo/echo/internal/signal"
+	"github.com/containeroo/echo/internal/system"
 	themes "github.com/containeroo/themekit"
 )
 
@@ -46,6 +47,7 @@ func newBrowserHTTPConfig(
 		Presets:            infrastructure.presets,
 		Icons:              infrastructure.icons,
 		Version:            version,
+		SystemDashboard:    cfg.SystemDashboard,
 	})
 	if err != nil {
 		return server.Config{}, fmt.Errorf("parse UI templates: %w", err)
@@ -57,6 +59,13 @@ func newBrowserHTTPConfig(
 	}
 
 	sendTest := infrastructure.metrics.InstrumentTestSender(infrastructure.notifications.SendTest)
+
+	if cfg.SystemDashboard {
+		config.System, err = system.New(cfg.SystemTargets, infrastructure.metrics.InstanceGatherer(), infrastructure.store.OperationalSnapshot)
+		if err != nil {
+			return server.Config{}, err
+		}
+	}
 
 	config.PublicURL = cfg.Server.PublicURL
 	config.Static = static

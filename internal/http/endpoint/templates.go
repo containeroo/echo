@@ -68,6 +68,8 @@ func pageNavigation(view pageView) (activeNav, workspaceContext string) {
 		return "", "Instance / Groups"
 	case "users":
 		return "", "Instance / Users"
+	case "system":
+		return "", "Instance / System"
 	case "maintenance":
 		return "", "Instance / Maintenance"
 	default:
@@ -88,9 +90,11 @@ func tokenPageNavigation(view pageView) (string, string) {
 	if view.layout().GroupID != "" {
 		return "settings", ""
 	}
+
 	if tokens, ok := view.(*tokenData); ok && tokens.TokenKind == apitoken.AllKinds {
 		return "", "Instance / API tokens"
 	}
+
 	return "", "Account / API tokens"
 }
 

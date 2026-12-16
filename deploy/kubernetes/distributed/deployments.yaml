@@ -31,6 +31,10 @@ spec:
               value: https://echo.example.com
             - name: ECHO__METRICS
               value: "true"
+            - name: ECHO__SYSTEM_DASHBOARD
+              value: "true"
+            - name: ECHO__SYSTEM_TARGETS
+              value: echo-management.echo.svc.cluster.local:8081
             - name: ECHO__DATABASE_MAX_CONNS
               value: "4"
           envFrom:

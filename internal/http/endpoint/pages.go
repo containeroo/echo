@@ -41,6 +41,8 @@ type ThemePreferences interface {
 
 // Pages renders server-controlled data into escaped administrator HTML pages.
 type Pages struct {
+	// systemDashboard controls navigation visibility.
+	systemDashboard bool
 	// icons is the immutable receiver icon catalog.
 	icons *icon.Catalog
 	// secrets supplies safe credential metadata for receiver editors.
@@ -71,6 +73,8 @@ type Pages struct {
 
 // PagesConfig contains startup-loaded presentation assets and their dependencies.
 type PagesConfig struct {
+	// SystemDashboard enables the system navigation entry.
+	SystemDashboard bool
 	// Assets contains the embedded HTML templates.
 	Assets fs.FS
 	// Prefix is the optional application route prefix.
@@ -122,19 +126,20 @@ func NewPages(cfg PagesConfig) (*Pages, error) {
 	}
 
 	return &Pages{
-		presets:   cfg.Presets,
-		icons:     cfg.Icons,
-		version:   cfg.Version,
-		catalog:   cfg.Themes,
-		store:     cfg.Store,
-		groups:    cfg.Groups,
-		secrets:   cfg.Secrets,
-		pingBase:  pagePublicURL(cfg.IngestionPublicURL, cfg.Prefix),
-		publicURL: pagePublicURL(cfg.PublicURL, cfg.Prefix),
-		templates: templates,
-		prefix:    cfg.Prefix,
-		mode:      cfg.Mode,
-		logger:    cfg.Logger,
+		systemDashboard: cfg.SystemDashboard,
+		presets:         cfg.Presets,
+		icons:           cfg.Icons,
+		version:         cfg.Version,
+		catalog:         cfg.Themes,
+		store:           cfg.Store,
+		groups:          cfg.Groups,
+		secrets:         cfg.Secrets,
+		pingBase:        pagePublicURL(cfg.IngestionPublicURL, cfg.Prefix),
+		publicURL:       pagePublicURL(cfg.PublicURL, cfg.Prefix),
+		templates:       templates,
+		prefix:          cfg.Prefix,
+		mode:            cfg.Mode,
+		logger:          cfg.Logger,
 	}, nil
 }
 
@@ -169,6 +174,7 @@ func (p *Pages) render(r *http.Request, w http.ResponseWriter, status int, view 
 	data := view.layout()
 	data.Theme = p.accountTheme(r.Context(), data.User)
 	data.Version = p.version
+	data.SystemDashboard = p.systemDashboard
 	data.Prefix = p.prefix
 	data.PingBase = p.pingBase
 	data.APIBase = p.publicURL

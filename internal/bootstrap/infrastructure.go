@@ -81,6 +81,11 @@ func NewInfrastructure(ctx context.Context, cfg cli.Flags, logger *slog.Logger, 
 	sender.SetPublicURL(cfg.Server.PublicURL, cfg.Server.RoutePrefix)
 
 	registry := metrics.NewRegistry(cfg.Metrics, version, store.OperationalSnapshot)
+	roles := make([]string, 0, len(cfg.Roles))
+	for _, role := range cfg.Roles {
+		roles = append(roles, string(role))
+	}
+	registry.RegisterInstance(roles)
 	registry.RegisterPool(store.PoolStats)
 	if slices.Contains(cfg.Roles, cli.RoleMaintenance) {
 		store.SetMaintenanceObserver(registry.MaintenanceObserver())

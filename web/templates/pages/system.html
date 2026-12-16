@@ -1,0 +1,39 @@
+{{define "content"}}
+  <h1>System</h1>
+  <section class="panel maintenance-card">
+    <header class="panel-heading">
+      <h2>Operational snapshot</h2>
+      <form method="post" action="{{.Prefix}}/admin/system">
+        <button class="primary-action">Refresh</button>
+      </form>
+    </header>
+    <div class="maintenance-body">
+      <p class="muted">Manual refresh only. Results are cached for 10 seconds per server.</p>
+      {{if .Snapshot.At.IsZero}}<p>No snapshot collected yet.</p>{{else}}
+        <p>Collected: {{fmtTime .Snapshot.At}}</p>
+        {{with .Snapshot.Warning}}<p>{{.}}</p>{{end}}
+        <h2>Instances ({{len .Snapshot.Instances}})</h2>
+        {{range .Snapshot.Instances}}
+          <details>
+            <summary>{{if .Hostname}}{{.Hostname}} — {{end}}{{.Address}} · {{if .Error}}{{.Error}}{{else}}{{.Roles}} · {{.Version}}{{end}}</summary>
+            {{if not .Error}}<dl>{{range .Samples}}<dt>{{.Name}}</dt><dd>{{.Value}}</dd>{{end}}</dl>{{end}}
+          </details>
+        {{else}}<p>No instances discovered.</p>{{end}}
+        <h2>Shared database</h2>
+        {{with .Snapshot.Database}}
+          <dl>
+            <dt>Signals</dt><dd>{{.Signals}}</dd>
+            <dt>Alerting</dt><dd>{{.Alerting}}</dd>
+            <dt>Pending deliveries</dt><dd>{{.Pending}}</dd>
+            <dt>In-flight deliveries</dt><dd>{{.Inflight}}</dd>
+            <dt>Expired leases</dt><dd>{{.ExpiredLeases}}</dd>
+            <dt>Scheduler lag (seconds)</dt><dd>{{.SchedulerLagSeconds}}</dd>
+            <dt>Queue age (seconds)</dt><dd>{{.QueueAgeSeconds}}</dd>
+            <dt>Delivered</dt><dd>{{.Delivered}}</dd>
+            <dt>Exhausted</dt><dd>{{.Exhausted}}</dd>
+          </dl>
+        {{else}}<p>Database statistics unavailable.</p>{{end}}
+      {{end}}
+    </div>
+  </section>
+{{end}}

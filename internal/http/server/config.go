@@ -13,6 +13,7 @@ import (
 	"github.com/containeroo/echo/internal/maintenance"
 	"github.com/containeroo/echo/internal/secret"
 	"github.com/containeroo/echo/internal/signal"
+	"github.com/containeroo/echo/internal/system"
 )
 
 // Metrics supplies optional exposition and application request instrumentation.
@@ -71,4 +72,6 @@ type Config struct {
 	TestReceiver func(context.Context, string, signal.EventKind) error
 	// Maintenance provides access to database housekeeping operations.
 	Maintenance maintenance.RequestStore
+	// System provides optional on-demand operational inspection.
+	System *system.Service
 }

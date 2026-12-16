@@ -80,6 +80,7 @@
               </a>
               <a href="{{.Prefix}}/admin/api-tokens">{{template "ui-key"}}<span>API tokens</span>
               </a>
+              {{if .SystemDashboard}}<a href="{{.Prefix}}/admin/system">{{template "ui-wrench"}}<span>System</span></a>{{end}}
               <a href="{{.Prefix}}/maintenance">{{template "ui-wrench"}}<span>Maintenance</span>
               </a>
             </div>
