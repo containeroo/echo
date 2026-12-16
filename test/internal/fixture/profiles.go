@@ -70,7 +70,7 @@ type signalDefinition struct {
 
 // exampleYAML is the single source of the six curated resource definitions.
 //
-//go:embed profiles/examples.yaml
+//go:embed examples.yaml
 var exampleYAML []byte
 
 // Valid reports whether the profile is supported.

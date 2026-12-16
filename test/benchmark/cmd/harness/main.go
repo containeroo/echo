@@ -7,7 +7,7 @@ import (
 	"os"
 	"os/exec"
 
-	"github.com/containeroo/echo/test/benchmark/internal/cli"
+	cli "github.com/containeroo/echo/test/benchmark/internal/cli/harness"
 )
 
 // main runs the benchmark harness and preserves its exit status.

@@ -4,7 +4,8 @@ set -eu
 
 benchmark_dir=$(CDPATH= cd "$(dirname "$0")/.." && pwd)
 harness=${1:?missing compiled benchmark harness}
-test_dir=$(mktemp -d "${TMPDIR:-/tmp}/echo-benchmark-test.XXXXXXXX")
+temp_root=$(CDPATH= cd "${TMPDIR:-/tmp}" && pwd -P)
+test_dir=$(mktemp -d "${temp_root%/}/echo-benchmark-test.XXXXXXXX")
 trap 'rm -rf "$test_dir"' EXIT
 trap 'exit 1' HUP INT TERM
 mkdir -p "$test_dir/bin" "$test_dir/work"
@@ -374,29 +375,29 @@ contains "$test_dir/stdout" 'Load generator location: docker'
 run 7 BENCH_CLIENT_LOCATION=docker MOCK_LOAD_EXIT=7
 contains "$test_dir/trace" 'docker image rm echo-benchmark-client:'
 contains "$test_dir/trace" 'docker rm -fv echo-benchmark.'
-run 2 BENCH_CLIENT_LOCATION=invalid
+run 1 BENCH_CLIENT_LOCATION=invalid
 contains "$test_dir/stdout" 'BENCH_CLIENT_LOCATION'
 [ ! -s "$test_dir/trace" ] || fail 'invalid client location started fixture'
 
 # Invalid options fail before building anything or allocating Docker resources.
-run 2 BENCH_SCHEDULER_BATCH_SIZE=0
+run 1 BENCH_SCHEDULER_BATCH_SIZE=0
 [ ! -s "$test_dir/trace" ] || fail 'invalid scheduler batch size started fixture'
-run 2 BENCH_SCHEDULER_BATCH_SIZE=1025
+run 1 BENCH_SCHEDULER_BATCH_SIZE=1025
 [ ! -s "$test_dir/trace" ] || fail 'invalid scheduler batch size started fixture'
-run 2 BENCH_ROUND=7/6
+run 1 BENCH_ROUND=7/6
 contains "$test_dir/stdout" 'current must not exceed total'
 [ ! -s "$test_dir/trace" ] || fail 'invalid round started fixture'
-run 2 BENCH_EXPIRED_HISTORY_PER_SIGNAL=10 BENCH_PING_HISTORY_LIMIT=100
+run 1 BENCH_EXPIRED_HISTORY_PER_SIGNAL=10 BENCH_PING_HISTORY_LIMIT=100
 contains "$test_dir/stdout" 'isolate age pruning'
 [ ! -s "$test_dir/trace" ] || fail 'invalid retention started fixture'
-run 2 BENCH_OUTPUT=../outside.json
-run 2 BENCH_SUMMARY=invalid
+run 1 BENCH_OUTPUT=../outside.json
+run 1 BENCH_SUMMARY=invalid
 [ ! -s "$test_dir/trace" ] || fail 'invalid output started fixture'
-run 2 BENCH_LAYOUT=split BENCH_REPLICAS=2
+run 1 BENCH_LAYOUT=split BENCH_REPLICAS=2
 [ ! -s "$test_dir/trace" ] || fail 'invalid split layout started fixture'
-run 2 BENCH_WAL_COMPRESSION=invalid
+run 1 BENCH_WAL_COMPRESSION=invalid
 [ ! -s "$test_dir/trace" ] || fail 'invalid WAL compression started fixture'
-run 2 BENCH_DIAGNOSTICS=maybe
+run 1 BENCH_DIAGNOSTICS=maybe
 [ ! -s "$test_dir/trace" ] || fail 'invalid boolean started fixture'
 
 # Failure preserves the original exit status and removes the database even when retention was requested.

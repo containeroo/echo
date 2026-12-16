@@ -1,5 +1,5 @@
-// Package cli defines the benchmark command tree and dispatches individual commands.
-package cli
+// Package runner defines the benchmark command tree and dispatches individual commands.
+package runner
 
 import (
 	"context"

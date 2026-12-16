@@ -5,7 +5,7 @@ import (
 	"context"
 	"os"
 
-	"github.com/containeroo/echo/test/benchmark/internal/cli"
+	cli "github.com/containeroo/echo/test/benchmark/internal/cli/runner"
 )
 
 // Version identifies the benchmark build.
