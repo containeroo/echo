@@ -65,7 +65,7 @@ SELECT $1, 'ping', now() FROM generate_series(1, 10)
 
 	// A worker restart keeps the adaptive deadline and backoff.
 	savedPingDeadline := *status.NextPing
-	require.NoError(t, s.rescheduleMaintenance(ctx))
+	require.NoError(t, s.InitializeMaintenance(ctx))
 	status, err = s.MaintenanceStatus(ctx)
 	require.NoError(t, err)
 	require.NotNil(t, status.NextPing)
@@ -74,7 +74,7 @@ SELECT $1, 'ping', now() FROM generate_series(1, 10)
 	// Make the count schedule due without sleeping. An empty sweep backs off.
 	_, err = s.db.Exec(ctx, `UPDATE maintenance_status SET next_ping_run = now() WHERE singleton`)
 	require.NoError(t, err)
-	// rescheduleMaintenance may shorten the general interval, so read its persisted value first.
+	// InitializeMaintenance may shorten the general interval, so read its persisted value first.
 	status, err = s.MaintenanceStatus(ctx)
 	require.NoError(t, err)
 	generalDeadline = status.Next
@@ -164,7 +164,7 @@ func TestAdaptiveRetentionContinuation(t *testing.T) {
 	assert.Equal(t, time.Second, next.pingDelay)
 
 	// An interrupted running pass leaves its claimed deadline due for a successor.
-	require.NoError(t, s.rescheduleMaintenance(ctx))
+	require.NoError(t, s.InitializeMaintenance(ctx))
 	reclaimed, err := s.claimMaintenance(ctx, conn.Conn())
 	require.NoError(t, err)
 	assert.Equal(t, next, reclaimed)
@@ -187,7 +187,7 @@ WHERE singleton
 	require.NoError(t, err)
 	assert.Nil(t, status.NextPing)
 	assert.Nil(t, status.Started)
-	require.NoError(t, s.rescheduleMaintenance(ctx))
+	require.NoError(t, s.InitializeMaintenance(ctx))
 	var next *time.Time
 	var seconds int
 	require.NoError(t, s.db.QueryRow(ctx, `
@@ -195,4 +195,49 @@ SELECT next_ping_run, ping_delay_seconds FROM maintenance_status WHERE singleton
 `).Scan(&next, &seconds))
 	assert.Nil(t, next)
 	assert.Equal(t, 60, seconds)
+}
+
+func TestMaintenanceRequestPreservesWorkerPolicy(t *testing.T) {
+	t.Parallel()
+
+	t.Run("requesting process cannot disable the ping schedule", func(t *testing.T) {
+		t.Parallel()
+
+		s := testStore(t)
+		ctx := t.Context()
+		_, err := s.db.Exec(ctx, `
+UPDATE maintenance_status
+SET next_run = now() + interval '1 hour', next_ping_run = now() + interval '1 hour'
+WHERE singleton
+`)
+		require.NoError(t, err)
+
+		s.maintenancePolicy.PingHistoryLimit = 0
+		require.NoError(t, s.RequestMaintenance(ctx))
+
+		var generalDue, pingDue bool
+		err = s.db.QueryRow(ctx, `
+SELECT next_run <= now(), coalesce(next_ping_run <= now(), false)
+FROM maintenance_status WHERE singleton
+`).Scan(&generalDue, &pingDue)
+		require.NoError(t, err)
+		assert.True(t, generalDue)
+		assert.True(t, pingDue)
+	})
+
+	t.Run("requesting process cannot enable the ping schedule", func(t *testing.T) {
+		t.Parallel()
+
+		s := testStore(t)
+		ctx := t.Context()
+
+		require.NoError(t, s.RequestMaintenance(ctx))
+
+		var next *time.Time
+		err := s.db.QueryRow(ctx, `
+SELECT next_ping_run FROM maintenance_status WHERE singleton
+`).Scan(&next)
+		require.NoError(t, err)
+		assert.Nil(t, next)
+	})
 }

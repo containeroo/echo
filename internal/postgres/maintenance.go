@@ -21,8 +21,8 @@ const (
 	pingRetentionMaxDelay = time.Minute
 )
 
-// rescheduleMaintenance applies shorter configured intervals without postponing due or running work.
-func (s *Store) rescheduleMaintenance(ctx context.Context) error {
+// InitializeMaintenance applies the maintenance role policy without postponing due or running work.
+func (s *Store) InitializeMaintenance(ctx context.Context) error {
 	_, err := s.db.Exec(ctx, `
 UPDATE maintenance_status
 SET next_run = least(next_run, now() + $1::bigint * interval '1 microsecond'),
@@ -67,15 +67,15 @@ WHERE singleton
 	return status, err
 }
 
-// RequestMaintenance persists an idempotent request without performing housekeeping.
+// RequestMaintenance makes persisted schedules due without applying the requesting process's policy.
 func (s *Store) RequestMaintenance(ctx context.Context) error {
 	_, err := s.db.Exec(ctx, `
 UPDATE maintenance_status
 SET requested = true, next_run = least(next_run, now()),
-    next_ping_run = CASE WHEN $1::boolean THEN least(next_ping_run, now()) END,
+    next_ping_run = CASE WHEN next_ping_run IS NOT NULL THEN least(next_ping_run, now()) END,
     state = CASE WHEN state = 'running' THEN state ELSE 'scheduled' END
 WHERE singleton AND NOT requested
-`, s.maintenancePolicy.PingHistoryLimit > 0)
+`)
 	return err
 }
 
@@ -92,12 +92,7 @@ func (s *Store) RunMaintenance(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	defer func() {
-		closing, cancel := context.WithTimeout(context.Background(), connectionCloseTimeout)
-		defer cancel()
-
-		_ = conn.Close(closing)
-	}()
+	defer closeWorkerConnection(conn)
 
 	var locked bool
 	if err := conn.QueryRow(ctx, `

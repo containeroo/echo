@@ -40,14 +40,14 @@ make run-distributed
 
 The target builds a single local image, starts the five role containers in the foreground alongside the existing background PostgreSQL service, and opens the browser when the server's `/readyz` endpoint responds. Docker Compose streams the logs of all five roles to the terminal with service name prefixes. Use `make serve-distributed` to run without opening the browser. Press Ctrl+C to gracefully stop the five Echo containers; PostgreSQL remains running and its named volume is preserved. If a role container exits, Compose stops the remaining Echo roles. Re-run the startup target after source changes to rebuild the image. The role containers share the same image, development database, named volume and receiver encryption key as the local development workflow (the host-based `make run` builds a separate host binary).
 
-| Container | Role | Responsibility |
-| --- | --- | --- |
-| `echo-server` | `server` | Browser UI, REST API, declarative resource configuration and system dashboard |
-| `echo-ingestion` | `ingestion` | Ping and execution-report HTTP endpoints |
-| `echo-scheduler` | `scheduler` | Schedule, execution and pause deadlines |
-| `echo-dispatcher` | `dispatcher` | Notification delivery and retries |
-| `echo-maintenance` | `maintenance` | Retention and housekeeping |
-| `echo-db` | PostgreSQL | Shared durable database |
+| Container          | Role          | Responsibility                                                                |
+| ------------------ | ------------- | ----------------------------------------------------------------------------- |
+| `echo-server`      | `server`      | Browser UI, REST API, declarative resource configuration and system dashboard |
+| `echo-ingestion`   | `ingestion`   | Ping and execution-report HTTP endpoints                                      |
+| `echo-scheduler`   | `scheduler`   | Schedule, execution and pause deadlines                                       |
+| `echo-dispatcher`  | `dispatcher`  | Notification delivery and retries                                             |
+| `echo-maintenance` | `maintenance` | Retention and housekeeping                                                    |
+| `echo-db`          | PostgreSQL    | Shared durable database                                                       |
 
 The application, ingestion, server management and PostgreSQL ports use the existing dynamically assigned loopback bindings. All Echo containers use the assigned management port internally as well, allowing the default seeded loopback webhook to reach the dispatcher's own health endpoint. The other four management listeners are reachable only on the Compose network. Open **Administration → System** and refresh to inspect all five Echo roles through Compose DNS. `make seed` works against the same database in either layout.
 
@@ -72,7 +72,7 @@ ECHO_TEST_DATABASE_URL='postgres://postgres:test@127.0.0.1:5432/postgres?sslmode
 
 With a nonempty `ECHO_TEST_DATABASE_URL`, the target does not invoke Docker or manage the supplied database. The tests create and drop isolated schemas. CI uses this override with its PostgreSQL service. Never point the tests at a production database. Coverage includes delivery contention, ordering across shared receivers, lease expiry and fencing, interrupted sends, cancellation during network I/O, concurrent reports and leader election. Deterministic HTTP fixtures simulate slow and fast destinations without relying on an external network service.
 
-The distributed-role test in `internal/app/roles_test.go` starts independent Echo subprocesses sharing one isolated schema, checks HTTP route isolation and durable ingestion, then verifies scheduler failover and graceful shutdown. The worker recovery test starts the Go test binary as a separate process running the production worker loop against the same isolated schema, kills it after a local webhook receives its request, and verifies that a successor recovers the abandoned delivery, retries a rejected response and sends the queued restoration in order. The test shortens the persisted lease deadline and retry delay to keep the suite fast; it does not replace the worker timers with sleeps. Another worker test exercises runtime expiration, late completion and recovery through real webhook delivery. The suite also loads successive YAML configurations while execution progress is being reported and checks that existing runs retain their original limits. Mutation tests verify that pauses, signal transfers and deletion invalidate outstanding claims, and that subsequent retry attempts use updated receiver settings.
+The distributed-role test in `internal/app/roles_test.go` starts one independent subprocess per runtime role plus a combined replica sharing one isolated schema, checks HTTP route isolation and durable ingestion, then verifies scheduler failover and graceful shutdown. The worker recovery test starts the Go test binary as a separate process running the production worker loop against the same isolated schema, kills it after a local webhook receives its request, and verifies that a successor recovers the abandoned delivery, retries a rejected response and sends the queued restoration in order. The test shortens the persisted lease deadline and retry delay to keep the suite fast; it does not replace the worker timers with sleeps. Another worker test exercises runtime expiration, late completion and recovery through real webhook delivery. The suite also loads successive YAML configurations while execution progress is being reported and checks that existing runs retain their original limits. Mutation tests verify that pauses, signal transfers and deletion invalidate outstanding claims, and that subsequent retry attempts use updated receiver settings.
 
 For an optional signed webhook interoperability test, use [Hookglass](https://github.com/gi8lino/hookglass) with support for the `{method}` and `{request-target}` HMAC placeholders. Echo provides the matching configuration in `test/hookglass.yaml`.
 

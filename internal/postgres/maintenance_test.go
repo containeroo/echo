@@ -170,7 +170,7 @@ SET state = 'scheduled', next_run = now() + interval '2 days'
 WHERE singleton
 `)
 		require.NoError(t, err)
-		require.NoError(t, store.rescheduleMaintenance(ctx))
+		require.NoError(t, store.InitializeMaintenance(ctx))
 
 		var shortened bool
 		require.NoError(t, s.db.QueryRow(ctx, `
@@ -189,7 +189,7 @@ SET state = 'scheduled', next_run = now() - interval '1 hour'
 WHERE singleton
 RETURNING next_run
 `).Scan(&previous))
-		require.NoError(t, store.rescheduleMaintenance(ctx))
+		require.NoError(t, store.InitializeMaintenance(ctx))
 
 		status, err := store.MaintenanceStatus(ctx)
 		require.NoError(t, err)
@@ -204,7 +204,7 @@ SET state = 'running', next_run = now() + interval '2 days'
 WHERE singleton
 RETURNING next_run
 `).Scan(&previous))
-		require.NoError(t, store.rescheduleMaintenance(ctx))
+		require.NoError(t, store.InitializeMaintenance(ctx))
 
 		status, err := store.MaintenanceStatus(ctx)
 		require.NoError(t, err)

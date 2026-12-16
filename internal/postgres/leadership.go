@@ -14,6 +14,14 @@ const (
 	connectionCloseTimeout = 3 * time.Second
 )
 
+// closeWorkerConnection releases a dedicated PostgreSQL session even after shutdown cancellation.
+func closeWorkerConnection(conn *pgx.Conn) {
+	ctx, cancel := context.WithTimeout(context.Background(), connectionCloseTimeout)
+	defer cancel()
+
+	_ = conn.Close(ctx)
+}
+
 // WithSchedulerLeadership runs the scheduler under a dedicated PostgreSQL session advisory lock.
 func (s *Store) WithSchedulerLeadership(ctx context.Context, run func(context.Context, <-chan struct{})) error {
 	// Keep the advisory lock and schedule subscription on the same dedicated session.
@@ -21,12 +29,7 @@ func (s *Store) WithSchedulerLeadership(ctx context.Context, run func(context.Co
 	if err != nil {
 		return err
 	}
-	defer func() {
-		closeCtx, cancel := context.WithTimeout(context.Background(), connectionCloseTimeout)
-		defer cancel()
-
-		_ = conn.Close(closeCtx)
-	}()
+	defer closeWorkerConnection(conn)
 
 	var acquired bool
 	err = conn.QueryRow(ctx, `
@@ -36,51 +39,11 @@ SELECT pg_try_advisory_lock($1::int, 'signals'::regclass::oid::int)
 		return err
 	}
 
-	// Subscribe before workers read deadlines so a concurrent commit cannot be lost between reading and waiting.
-	if _, err = conn.Exec(ctx, `
-LISTEN echo_schedule
-`); err != nil {
+	if _, err := conn.Exec(ctx, `LISTEN echo_schedule`); err != nil {
 		return err
 	}
 
-	leader, cancel := context.WithCancel(ctx)
-	schedule := make(chan struct{}, 1)
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		// A returned worker callback must also wake the listener and release leadership.
-		defer cancel()
-		run(leader, schedule)
-	}()
-	defer func() {
-		// Stop workers before releasing the dedicated session lock on close.
-		cancel()
-		<-done
-	}()
-
-	return listenScheduleNotifications(ctx, leader, conn, schedule)
-}
-
-// listenScheduleNotifications forwards committed changes until the leader session ends.
-func listenScheduleNotifications(ctx, leader context.Context, conn *pgx.Conn, schedule chan<- struct{}) error {
-	for {
-		_, err := conn.WaitForNotification(leader)
-		if err != nil {
-			// Parent cancellation is a shutdown; callback completion is a normal session exit.
-			if ctx.Err() != nil {
-				return ctx.Err()
-			}
-			if leader.Err() != nil {
-				return nil
-			}
-			return err
-		}
-
-		select {
-		case schedule <- struct{}{}:
-		default: // a queued wakeup already covers this change; workers reread durable state
-		}
-	}
+	return runNotificationSession(ctx, conn, run)
 }
 
 // WithDeliveryNotifications subscribes one dispatcher to committed queue changes without taking leadership.
@@ -89,26 +52,38 @@ func (s *Store) WithDeliveryNotifications(ctx context.Context, run func(context.
 	if err != nil {
 		return err
 	}
-	defer func() {
-		closeCtx, cancel := context.WithTimeout(context.Background(), connectionCloseTimeout)
-		defer cancel()
-		_ = conn.Close(closeCtx)
-	}()
+	defer closeWorkerConnection(conn)
+
 	if _, err := conn.Exec(ctx, `LISTEN echo_delivery`); err != nil {
 		return err
 	}
+
+	return runNotificationSession(ctx, conn, run)
+}
+
+// runNotificationSession joins the worker before the caller releases its dedicated connection.
+func runNotificationSession(ctx context.Context, conn *pgx.Conn, run func(context.Context, <-chan struct{})) error {
+	// LISTEN is already committed: work arriving during the initial durable read cannot lose its wakeup.
 	worker, cancel := context.WithCancel(ctx)
 	wake := make(chan struct{}, 1)
 	done := make(chan struct{})
+
 	go func() {
 		defer close(done)
 		defer cancel()
 		run(worker, wake)
 	}()
+
 	defer func() {
 		cancel()
 		<-done
 	}()
+
+	return listenNotifications(ctx, worker, conn, wake)
+}
+
+// listenNotifications coalesces wakeups until cancellation, callback completion or session loss.
+func listenNotifications(ctx, worker context.Context, conn *pgx.Conn, wake chan<- struct{}) error {
 	for {
 		if _, err := conn.WaitForNotification(worker); err != nil {
 			if ctx.Err() != nil {
@@ -119,9 +94,10 @@ func (s *Store) WithDeliveryNotifications(ctx context.Context, run func(context.
 			}
 			return err
 		}
+
 		select {
 		case wake <- struct{}{}:
-		default:
+		default: // the worker will reread durable state after consuming the pending wakeup
 		}
 	}
 }

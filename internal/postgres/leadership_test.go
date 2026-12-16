@@ -183,3 +183,18 @@ WHERE id = $1
 		require.FailNow(t, "leader did not shut down")
 	}
 }
+
+func TestDeliverySubscriptionCallbackExit(t *testing.T) {
+	t.Parallel()
+
+	s := testStore(t)
+	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+	defer cancel()
+
+	called := false
+	err := s.WithDeliveryNotifications(ctx, func(context.Context, <-chan struct{}) {
+		called = true
+	})
+	require.NoError(t, err)
+	assert.True(t, called)
+}

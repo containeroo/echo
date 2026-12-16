@@ -60,22 +60,26 @@ func TestDistributedRoles(t *testing.T) {
 	defer cancel()
 
 	db, isolatedURL := roleDatabase(t, ctx, databaseURL)
-	addresses := roleAddresses(t, 15)
-	server := startRoleProcess(t, ctx, isolatedURL, "server", addresses[0], addresses[1], addresses[10])
-	ingestion := startRoleProcess(t, ctx, isolatedURL, "ingestion", addresses[2], addresses[3], addresses[11])
-	worker := startRoleProcess(t, ctx, isolatedURL, "scheduler,dispatcher,maintenance", addresses[4], addresses[5], addresses[12])
-	first := startRoleProcess(t, ctx, isolatedURL, "server,ingestion,scheduler,dispatcher,maintenance", addresses[6], addresses[7], addresses[13])
-	second := startRoleProcess(t, ctx, isolatedURL, "server,ingestion,scheduler,dispatcher,maintenance", addresses[8], addresses[9], addresses[14])
-	processes := []*roleProcess{server, ingestion, worker, first, second}
+	addresses := roleAddresses(t, 18)
+	server := startRoleProcess(t, ctx, isolatedURL, "server", addresses[0], addresses[1], addresses[2])
+	ingestion := startRoleProcess(t, ctx, isolatedURL, "ingestion", addresses[3], addresses[4], addresses[5])
+	scheduler := startRoleProcess(t, ctx, isolatedURL, "scheduler", addresses[6], addresses[7], addresses[8])
+	dispatcher := startRoleProcess(t, ctx, isolatedURL, "dispatcher", addresses[9], addresses[10], addresses[11])
+	maintenance := startRoleProcess(t, ctx, isolatedURL, "maintenance", addresses[12], addresses[13], addresses[14])
+	combined := startRoleProcess(t, ctx, isolatedURL, "server,ingestion,scheduler,dispatcher,maintenance", addresses[15], addresses[16], addresses[17])
+	processes := []*roleProcess{server, ingestion, scheduler, dispatcher, maintenance, combined}
 
 	client := &http.Client{Timeout: time.Second}
 	defer client.CloseIdleConnections()
 	waitForRoleReadiness(t, ctx, client, processes)
 
 	signalID := seedRoleSignal(t, ctx, db)
-	verifyRoleRoutes(t, ctx, client, db, server, ingestion, worker, signalID)
+	verifyRoleRoutes(t, ctx, client, db, server, ingestion, signalID)
+	verifyWorkerListeners(t, ctx, scheduler)
+	verifyWorkerListeners(t, ctx, dispatcher)
+	verifyWorkerListeners(t, ctx, maintenance)
 
-	candidates := []*roleProcess{worker, first, second}
+	candidates := []*roleProcess{scheduler, combined}
 	leader := waitForRoleLeader(t, ctx, client, candidates)
 	stopRoleProcess(t, ctx, leader)
 
@@ -286,7 +290,7 @@ RETURNING id
 }
 
 // verifyRoleRoutes checks durable ingestion and the application listener boundaries.
-func verifyRoleRoutes(t *testing.T, ctx context.Context, client *http.Client, db *pgx.Conn, server, ingestion, worker *roleProcess, signalID string) {
+func verifyRoleRoutes(t *testing.T, ctx context.Context, client *http.Client, db *pgx.Conn, server, ingestion *roleProcess, signalID string) {
 	t.Helper()
 
 	status, _, err := roleRequest(ctx, client, http.MethodPost, ingestion.ingestion, "/ping/"+signalID)
@@ -308,12 +312,24 @@ WHERE id = $1
 	status, _, err = roleRequest(ctx, client, http.MethodPost, server.address, "/ping/"+signalID)
 	require.NoError(t, err)
 	require.NotEqual(t, http.StatusOK, status)
+}
 
-	connection, err := (&net.Dialer{Timeout: 100 * time.Millisecond}).DialContext(ctx, "tcp", worker.address)
+// verifyWorkerListeners ensures each dedicated worker exposes only management HTTP.
+func verifyWorkerListeners(t *testing.T, ctx context.Context, worker *roleProcess) {
+	t.Helper()
+
+	dialer := &net.Dialer{Timeout: 100 * time.Millisecond}
+	connection, err := dialer.DialContext(ctx, "tcp", worker.address)
 	if err == nil {
 		_ = connection.Close()
 	}
-	require.Error(t, err, "worker-only role must not open the application listener")
+	require.Error(t, err, "%s must not open the application listener", worker.roles)
+
+	connection, err = dialer.DialContext(ctx, "tcp", worker.ingestion)
+	if err == nil {
+		_ = connection.Close()
+	}
+	require.Error(t, err, "%s must not open the ingestion listener", worker.roles)
 }
 
 // waitForRoleLeader waits for a scheduler candidate to acquire leadership.

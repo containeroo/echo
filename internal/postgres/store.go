@@ -58,7 +58,7 @@ func New(
 	}, nil
 }
 
-// Open connects to PostgreSQL, applies migrations and initializes maintenance scheduling.
+// Open connects to PostgreSQL and applies migrations without starting role-specific work.
 func Open(
 	ctx context.Context,
 	url, key string,
@@ -122,7 +122,7 @@ func databasePoolConfig(url string, maxConns, minIdleConns int32) (*pgxpool.Conf
 	return config, nil
 }
 
-// initialize checks connectivity, applies migrations and restores the maintenance schedule.
+// initialize checks connectivity and applies migrations.
 func (s *Store) initialize(ctx context.Context, logger *slog.Logger) error {
 	if err := s.PingDatabase(ctx); err != nil {
 		return fmt.Errorf("connect database: %w", err)
@@ -130,10 +130,6 @@ func (s *Store) initialize(ctx context.Context, logger *slog.Logger) error {
 
 	if err := s.Migrate(ctx, logger); err != nil {
 		return fmt.Errorf("migrate database: %w", err)
-	}
-
-	if err := s.rescheduleMaintenance(ctx); err != nil {
-		return fmt.Errorf("initialize maintenance schedule: %w", err)
 	}
 
 	return nil

@@ -98,7 +98,7 @@ func (s *Service) Latest() Snapshot {
 // Refresh admits at most one collection and reuses recent results.
 func (s *Service) Refresh(ctx context.Context) Snapshot {
 	s.mu.Lock()
-	if s.collecting || time.Since(s.latest.At) < refreshInterval {
+	if ctx.Err() != nil || s.collecting || time.Since(s.latest.At) < refreshInterval {
 		result := s.latest
 		s.mu.Unlock()
 		return result
@@ -107,18 +107,21 @@ func (s *Service) Refresh(ctx context.Context) Snapshot {
 	s.collecting = true
 	s.mu.Unlock()
 
-	ctx, cancel := context.WithTimeout(ctx, collectionTimeout)
+	collectionCtx, cancel := context.WithTimeout(ctx, collectionTimeout)
 	defer cancel()
 
-	result := s.collect(ctx)
+	result := s.collect(collectionCtx)
 	result.At = time.Now()
 
 	s.mu.Lock()
-	s.latest = result
-	s.collecting = false
-	s.mu.Unlock()
+	defer s.mu.Unlock()
 
-	return result
+	s.collecting = false
+	// A disconnected browser must not replace a valid shared snapshot or throttle the next refresh.
+	if ctx.Err() == nil {
+		s.latest = result
+	}
+	return s.latest
 }
 
 // collect reads instance metrics and shared database state independently.

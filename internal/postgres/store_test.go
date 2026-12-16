@@ -194,6 +194,7 @@ func TestDatabasePoolConfig(t *testing.T) {
 		assert.NotContains(t, err.Error(), "private-password")
 	})
 }
+
 func TestStoreInitialize(t *testing.T) {
 	t.Parallel()
 	t.Run("existing migrated schema initializes without losing data", func(t *testing.T) {
@@ -208,5 +209,39 @@ func TestStoreInitialize(t *testing.T) {
 		status, err := store.MaintenanceStatus(t.Context())
 		require.NoError(t, err)
 		assert.False(t, status.Next.IsZero())
+	})
+
+	t.Run("opening storage leaves maintenance schedules unchanged", func(t *testing.T) {
+		t.Parallel()
+
+		store := testStore(t)
+		ctx := t.Context()
+
+		var general, ping time.Time
+		err := store.db.QueryRow(ctx, `
+UPDATE maintenance_status
+SET next_run = now() + interval '2 hours',
+    next_ping_run = now() + interval '30 seconds',
+    ping_delay_seconds = 32
+WHERE singleton
+RETURNING next_run, next_ping_run
+`).Scan(&general, &ping)
+		require.NoError(t, err)
+
+		// Simulate a non-maintenance process using a different local retention configuration.
+		store.maintenancePolicy.PingHistoryLimit = 0
+		require.NoError(t, store.initialize(ctx, slog.Default()))
+
+		var actualGeneral, actualPing time.Time
+		var delay int
+		err = store.db.QueryRow(ctx, `
+SELECT next_run, next_ping_run, ping_delay_seconds
+FROM maintenance_status
+WHERE singleton
+`).Scan(&actualGeneral, &actualPing, &delay)
+		require.NoError(t, err)
+		assert.Equal(t, general, actualGeneral)
+		assert.Equal(t, ping, actualPing)
+		assert.Equal(t, 32, delay)
 	})
 }

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/containeroo/echo/internal/signal"
 	"github.com/stretchr/testify/assert"
@@ -46,4 +47,58 @@ func TestInvalidTarget(t *testing.T) {
 	t.Parallel()
 	_, err := New([]string{"http://example.com/path"}, nil, nil)
 	require.Error(t, err)
+}
+
+func TestCanceledRefresh(t *testing.T) {
+	t.Parallel()
+
+	t.Run("already canceled request does not start collection", func(t *testing.T) {
+		t.Parallel()
+
+		var queries atomic.Int64
+		service, err := New(nil, nil, func(context.Context) (signal.OperationalSnapshot, error) {
+			queries.Add(1)
+			return signal.OperationalSnapshot{}, nil
+		})
+		require.NoError(t, err)
+
+		ctx, cancel := context.WithCancel(t.Context())
+		cancel()
+
+		assert.True(t, service.Refresh(ctx).At.IsZero())
+		assert.True(t, service.Latest().At.IsZero())
+		assert.Zero(t, queries.Load())
+	})
+
+	t.Run("canceled collection preserves the previous snapshot and permits retry", func(t *testing.T) {
+		t.Parallel()
+
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+
+		var queries atomic.Int64
+		service, err := New(nil, nil, func(ctx context.Context) (signal.OperationalSnapshot, error) {
+			if queries.Add(1) == 2 {
+				cancel()
+				return signal.OperationalSnapshot{}, ctx.Err()
+			}
+			return signal.OperationalSnapshot{Signals: 42}, nil
+		})
+		require.NoError(t, err)
+
+		first := service.Refresh(t.Context())
+		require.NotNil(t, first.Database)
+		// Expire the cache without waiting for the refresh interval.
+		service.latest.At = time.Now().Add(-refreshInterval)
+		previous := service.Latest()
+
+		assert.Equal(t, previous, service.Refresh(ctx))
+		assert.Equal(t, previous, service.Latest())
+
+		retried := service.Refresh(t.Context())
+		require.NotNil(t, retried.Database)
+		assert.EqualValues(t, 42, retried.Database.Signals)
+		assert.True(t, retried.At.After(previous.At))
+		assert.EqualValues(t, 3, queries.Load())
+	})
 }

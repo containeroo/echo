@@ -38,6 +38,7 @@ type Infrastructure struct {
 // NewInfrastructure opens and migrates the configured PostgreSQL database.
 func NewInfrastructure(ctx context.Context, cfg cli.Flags, logger *slog.Logger, version string) (*Infrastructure, error) {
 	serverRole := slices.Contains(cfg.Roles, cli.RoleServer)
+	maintenanceRole := slices.Contains(cfg.Roles, cli.RoleMaintenance)
 
 	iconDirectory := ""
 	if serverRole {
@@ -71,9 +72,9 @@ func NewInfrastructure(ctx context.Context, cfg cli.Flags, logger *slog.Logger, 
 		return nil, err
 	}
 
-	if err := store.SetSchedulerBatchSize(cfg.SchedulerBatchSize); err != nil {
+	if err := configureRoleStore(ctx, store, cfg.SchedulerBatchSize, maintenanceRole); err != nil {
 		store.Close()
-		return nil, fmt.Errorf("initialize scheduler: %w", err)
+		return nil, err
 	}
 
 	sender := notification.NewSender(version)
@@ -87,7 +88,7 @@ func NewInfrastructure(ctx context.Context, cfg cli.Flags, logger *slog.Logger, 
 	}
 	registry.RegisterInstance(roles)
 	registry.RegisterPool(store.PoolStats)
-	if slices.Contains(cfg.Roles, cli.RoleMaintenance) {
+	if maintenanceRole {
 		store.SetMaintenanceObserver(registry.MaintenanceObserver())
 	}
 
@@ -107,6 +108,21 @@ func NewInfrastructure(ctx context.Context, cfg cli.Flags, logger *slog.Logger, 
 		metrics:           registry,
 		notifications:     sender,
 	}, nil
+}
+
+// configureRoleStore applies worker settings and initializes housekeeping only for its owning role.
+func configureRoleStore(ctx context.Context, store *postgres.Store, schedulerBatchSize int, maintenanceRole bool) error {
+	if err := store.SetSchedulerBatchSize(schedulerBatchSize); err != nil {
+		return fmt.Errorf("initialize scheduler: %w", err)
+	}
+
+	if !maintenanceRole {
+		return nil
+	}
+	if err := store.InitializeMaintenance(ctx); err != nil {
+		return fmt.Errorf("initialize maintenance schedule: %w", err)
+	}
+	return nil
 }
 
 // Close releases the infrastructure's database connections.
