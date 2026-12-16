@@ -39,7 +39,13 @@ func captureSource(ctx context.Context) (sourceState, error) {
 		},
 		{
 			"tracked-diff",
-			[]string{"diff", "HEAD", "--binary", "--no-ext-diff", "--no-textconv", "--no-color"},
+			[]string{
+				"diff", "HEAD",
+				"--binary",
+				"--no-ext-diff",
+				"--no-textconv",
+				"--no-color",
+			},
 		},
 		{
 			"untracked-paths",
@@ -63,6 +69,7 @@ func captureSource(ctx context.Context) (sourceState, error) {
 			if err != nil {
 				return state, err
 			}
+
 			state.components["untracked-content"] = digest
 		}
 	}
@@ -91,6 +98,7 @@ func untrackedDigest(paths []byte) ([32]byte, error) {
 		content := sha256.New()
 		_, err = io.Copy(content, file)
 		closeErr := file.Close()
+
 		if err := errors.Join(err, closeErr); err != nil {
 			return [32]byte{}, err
 		}
@@ -115,7 +123,7 @@ func compareSource(before, after sourceState) error {
 	}
 
 	if changed {
-		return errors.New("Checkout changed while benchmark binaries were being built; rerun the benchmark")
+		return errors.New("checkout changed while benchmark binaries were being built; rerun the benchmark")
 	}
 
 	return nil

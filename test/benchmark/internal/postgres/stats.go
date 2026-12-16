@@ -111,17 +111,20 @@ func TakeSnapshot(ctx context.Context, container string) (*Snapshot, error) {
 		postgresSnapshotSQL,
 	)
 	if err != nil {
-		return nil, fmt.Errorf("PostgreSQL statistics (requires PostgreSQL 17 or newer): %w", err)
+		return nil, fmt.Errorf("collect PostgreSQL statistics (requires PostgreSQL 17 or newer): %w", err)
 	}
+
 	return decodePostgresSnapshot(output)
 }
 
 // decodePostgresSnapshot validates that the required statistics and durability settings are present.
 func decodePostgresSnapshot(output []byte) (*Snapshot, error) {
 	var snapshot Snapshot
+
 	if err := json.Unmarshal(output, &snapshot); err != nil {
 		return nil, fmt.Errorf("decode PostgreSQL statistics: %w", err)
 	}
+
 	if len(snapshot.Tables) == 0 || snapshot.Settings["server_version"] == "" {
 		return nil, errors.New("incomplete PostgreSQL statistics snapshot")
 	}
@@ -149,13 +152,13 @@ func decodePostgresSnapshot(output []byte) (*Snapshot, error) {
 // postgresCounterDeltas rejects disappearing statistics and detectable counter resets.
 func postgresCounterDeltas(before, after map[string]float64) (map[string]float64, error) {
 	if len(before) != len(after) {
-		return nil, errors.New("PostgreSQL statistic set changed during benchmark")
+		return nil, errors.New("changed PostgreSQL statistic set during benchmark")
 	}
 	deltas := make(map[string]float64, len(before))
 	for key, first := range before {
 		last, ok := after[key]
 		if !ok || first < 0 || last < first {
-			return nil, fmt.Errorf("PostgreSQL statistic %s disappeared or decreased", key)
+			return nil, fmt.Errorf("missing or decreased PostgreSQL statistic %s", key)
 		}
 		deltas[key] = last - first
 	}
@@ -168,14 +171,16 @@ func Difference(before, after *Snapshot) (*benchreport.PostgresDiagnostics, erro
 		return nil, errors.New("missing PostgreSQL statistics snapshot")
 	}
 	if !maps.Equal(before.Settings, after.Settings) || !maps.Equal(before.Resets, after.Resets) {
-		return nil, errors.New("PostgreSQL settings or statistics reset changed during benchmark")
+		return nil, errors.New("changed PostgreSQL settings or statistics reset during benchmark")
 	}
+
 	counters, err := postgresCounterDeltas(before.Counters, after.Counters)
 	if err != nil {
 		return nil, err
 	}
+
 	if len(before.Tables) != len(after.Tables) {
-		return nil, errors.New("PostgreSQL table set changed during benchmark")
+		return nil, errors.New("changed PostgreSQL table set during benchmark")
 	}
 	report := &benchreport.PostgresDiagnostics{
 		Settings: after.Settings,
@@ -185,12 +190,14 @@ func Difference(before, after *Snapshot) (*benchreport.PostgresDiagnostics, erro
 	for name, first := range before.Tables {
 		last, ok := after.Tables[name]
 		if !ok || first.Reset != last.Reset {
-			return nil, fmt.Errorf("PostgreSQL table %s disappeared or its statistics were reset", name)
+			return nil, fmt.Errorf("missing PostgreSQL table %s or reset statistics", name)
 		}
+
 		deltas, err := postgresCounterDeltas(first.Counters, last.Counters)
 		if err != nil {
-			return nil, fmt.Errorf("PostgreSQL table %s: %w", name, err)
+			return nil, fmt.Errorf("compare PostgreSQL table %s: %w", name, err)
 		}
+
 		report.Tables[name] = benchreport.PostgresTableDiagnostics{
 			Counters: deltas,
 			Before:   first,

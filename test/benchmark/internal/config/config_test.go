@@ -27,9 +27,11 @@ func TestValidate(t *testing.T) {
 		}
 		config.Replicas[0].Container = "echo"
 		config.Database.Container = "postgres"
+
 		if err := config.Validate(); err != nil {
 			t.Fatal(err)
 		}
+
 		config.Workload.Duration = OutageStartDelay
 		if err := config.Validate(); err == nil {
 			t.Fatal("expected invalid duration error")
@@ -40,8 +42,16 @@ func TestValidate(t *testing.T) {
 		t.Parallel()
 		config := Config{
 			Replicas: []Replica{
-				{URL: "a", MetricsURL: "ma", Container: "ca"},
-				{URL: "b", MetricsURL: "mb", Container: "cb"},
+				{
+					URL:        "a",
+					MetricsURL: "ma",
+					Container:  "ca",
+				},
+				{
+					URL:        "b",
+					MetricsURL: "mb",
+					Container:  "cb",
+				},
 			},
 			Workload: Workload{
 				IDsFile:     "ids",
@@ -50,9 +60,11 @@ func TestValidate(t *testing.T) {
 			},
 			Database: Database{Container: "postgres"},
 		}
+
 		if err := config.Validate(); err != nil {
 			t.Fatal(err)
 		}
+
 		if !reflect.DeepEqual(config.ApplicationURLs(), []string{"a", "b"}) ||
 			!reflect.DeepEqual(config.ContainerNames(), []string{"ca", "cb"}) {
 			t.Fatal("replica order changed")
@@ -73,9 +85,11 @@ func TestValidate(t *testing.T) {
 		config.Replicas[1].MetricsURL = "mb"
 		config.Observers = []Observer{{MetricsURL: "mc", Container: "cc"}}
 		config.ProcessCount = 3
+
 		if err := config.Validate(); err != nil {
 			t.Fatal(err)
 		}
+
 		if !reflect.DeepEqual(config.ContainerNames(), []string{"ca", "cb", "cc"}) {
 			t.Fatal("observer missing from Docker diagnostics")
 		}
@@ -93,14 +107,17 @@ func TestDiagnosticsInterval(t *testing.T) {
 		t.Fatal("expected missing Docker fixture error")
 	}
 	config.Database.Container = "postgres"
+
 	if err := config.validateDiagnostics(); err != nil {
 		t.Fatal(err)
 	}
+
 	config.DiagnosticsInterval = time.Millisecond
 	if err := config.validateDiagnostics(); err == nil {
 		t.Fatal("expected invalid interval error")
 	}
 	config.DiagnosticsInterval = 0
+
 	if err := config.validateDiagnostics(); err != nil {
 		t.Fatal(err)
 	}
@@ -108,14 +125,20 @@ func TestDiagnosticsInterval(t *testing.T) {
 
 func TestPlannerDiagnostics(t *testing.T) {
 	t.Parallel()
-	config := Config{Database: Database{HistoryPerSignal: 100, AnalyzeAfterWarmup: true, ExplainSampleRate: 0.001}}
+	config := Config{Database: Database{
+		HistoryPerSignal:   100,
+		AnalyzeAfterWarmup: true,
+		ExplainSampleRate:  0.001,
+	}}
 	if err := config.validateDiagnostics(); err == nil {
 		t.Fatal("expected missing Docker fixture error")
 	}
 	config.Database.Container = "postgres"
+
 	if err := config.validateDiagnostics(); err != nil {
 		t.Fatal(err)
 	}
+
 	config.Database.ExplainSampleRate = 2
 	if err := config.validateDiagnostics(); err == nil {
 		t.Fatal("expected invalid sampling rate error")
@@ -131,11 +154,18 @@ func TestEventIndexExperiment(t *testing.T) {
 	t.Parallel()
 	t.Run("valid fixture variants", func(t *testing.T) {
 		t.Parallel()
-		d := Database{Container: "postgres", EventAgeIndex: "brin", ExpiredHistoryPerSignal: 100}
+		d := Database{
+			Container:               "postgres",
+			EventAgeIndex:           "brin",
+			ExpiredHistoryPerSignal: 100,
+		}
+
 		if err := d.validateFixture(); err != nil {
 			t.Fatal(err)
 		}
+
 		d.EventAgeIndex = "btree"
+
 		if err := d.validateFixture(); err != nil {
 			t.Fatal(err)
 		}
@@ -149,7 +179,11 @@ func TestEventIndexExperiment(t *testing.T) {
 	})
 	t.Run("isolate age and count retention", func(t *testing.T) {
 		t.Parallel()
-		d := Database{Container: "postgres", ExpiredHistoryPerSignal: 100, PingHistoryLimit: 100}
+		d := Database{
+			Container:               "postgres",
+			ExpiredHistoryPerSignal: 100,
+			PingHistoryLimit:        100,
+		}
 		if err := d.validateFixture(); err == nil {
 			t.Fatal("expected conflicting retention policy error")
 		}
@@ -171,6 +205,7 @@ func TestClientConfiguration(t *testing.T) {
 	t.Parallel()
 	t.Run("host defaults", func(t *testing.T) {
 		t.Parallel()
+
 		if err := (Config{}).validateClient(); err != nil {
 			t.Fatal(err)
 		}
@@ -184,11 +219,16 @@ func TestClientConfiguration(t *testing.T) {
 	})
 	t.Run("requires database fixture", func(t *testing.T) {
 		t.Parallel()
-		c := Config{Workload: Workload{ClientNetwork: "fixture", ClientImage: "worker:fixture", ClientContainer: "fixture-client"}}
+		c := Config{Workload: Workload{
+			ClientNetwork:   "fixture",
+			ClientImage:     "worker:fixture",
+			ClientContainer: "fixture-client",
+		}}
 		if err := c.validateClient(); err == nil {
 			t.Fatal("expected missing database error")
 		}
 		c.Database.Container = "fixture-postgres"
+
 		if err := c.validateClient(); err != nil {
 			t.Fatal(err)
 		}
@@ -199,12 +239,14 @@ func TestSchedulerBatchMetadata(t *testing.T) {
 	t.Parallel()
 	t.Run("unspecified", func(t *testing.T) {
 		t.Parallel()
+
 		if err := (Config{}).validateOutage(); err != nil {
 			t.Fatal(err)
 		}
 	})
 	t.Run("maximum", func(t *testing.T) {
 		t.Parallel()
+
 		if err := (Config{Outage: Outage{SchedulerBatchSize: 1024}}).validateOutage(); err != nil {
 			t.Fatal(err)
 		}

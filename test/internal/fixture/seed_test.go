@@ -100,7 +100,11 @@ SELECT (SELECT count(*) FROM signal_runs WHERE signal_id = $1),
 
 // demoOptions selects the original direct demo data and harmless destination.
 func demoOptions() Options {
-	return Options{Profile: Demo, GroupPrefix: "Demo ", Receiver: signal.ReceiverSettings{URL: "http://127.0.0.1:8081/healthz", Method: "GET"}}
+	return Options{
+		Profile:     Demo,
+		GroupPrefix: "Demo ",
+		Receiver:    signal.ReceiverSettings{URL: "http://127.0.0.1:8081/healthz", Method: "GET"},
+	}
 }
 
 // testStore creates a disposable migrated schema, never modifies the caller's tables.

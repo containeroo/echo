@@ -50,5 +50,6 @@ func Run(ctx context.Context, args []string, version string, stdin io.Reader, st
 		_, _ = fmt.Fprintln(stderr, err)
 		return err
 	}
+
 	return nil
 }

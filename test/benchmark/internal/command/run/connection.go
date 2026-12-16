@@ -46,6 +46,7 @@ func (f connectionFlags) apply(config *benchconfig.Config) error {
 	if err != nil {
 		return err
 	}
+
 	observers, err := f.observers()
 	if err != nil {
 		return err

@@ -17,8 +17,11 @@ func StorageSnapshot(ctx context.Context, container string) (benchreport.Storage
 	output, err := docker.Output(
 		ctx,
 		"exec", container,
-		"psql", "-X", "-qAt", "-F", " ", "-v",
-		"ON_ERROR_STOP=1",
+		"psql",
+		"-X",
+		"-qAt",
+		"-F", " ",
+		"-v", "ON_ERROR_STOP=1",
 		"-U", "postgres",
 		"-d", "postgres",
 		"-c", `
@@ -29,17 +32,20 @@ SELECT pg_database_size(current_database()),
 	if err != nil {
 		return benchreport.StorageGrowth{}, err
 	}
+
 	var snapshot benchreport.StorageGrowth
+
 	if _, err := fmt.Sscan(string(output), &snapshot.DatabaseBytes, &snapshot.WALBytes); err != nil {
 		return benchreport.StorageGrowth{}, fmt.Errorf("decode storage snapshot: %w", err)
 	}
+
 	return snapshot, nil
 }
 
 // StorageDifference calculates growth and rejects a decreasing WAL insertion position.
 func StorageDifference(before, after benchreport.StorageGrowth) (benchreport.StorageGrowth, error) {
 	if after.WALBytes < before.WALBytes {
-		return benchreport.StorageGrowth{}, errors.New("WAL position decreased during benchmark")
+		return benchreport.StorageGrowth{}, errors.New("unexpected decrease in WAL position during benchmark")
 	}
 	return benchreport.StorageGrowth{
 		DatabaseBytes: after.DatabaseBytes - before.DatabaseBytes,
@@ -57,16 +63,11 @@ func Query(ctx context.Context, container, query string) ([]byte, error) {
 		"psql",
 		"-X",
 		"-qAt",
-		"-F",
-		" ",
-		"-v",
-		"ON_ERROR_STOP=1",
-		"-U",
-		"postgres",
-		"-d",
-		"postgres",
-		"-c",
-		query,
+		"-F", " ",
+		"-v", "ON_ERROR_STOP=1",
+		"-U", "postgres",
+		"-d", "postgres",
+		"-c", query,
 	).Output()
 	if err != nil {
 		if ctx.Err() != nil {
@@ -77,6 +78,7 @@ func Query(ctx context.Context, container, query string) ([]byte, error) {
 		}
 		return nil, fmt.Errorf("benchmark SQL: %w", err)
 	}
+
 	return output, nil
 }
 
@@ -85,6 +87,7 @@ func PingHistorySnapshot(ctx context.Context, container string, includeExpired b
 	if includeExpired {
 		return expiredPingHistorySnapshot(ctx, container)
 	}
+
 	raw, err := Query(ctx, container, `
 SELECT (SELECT count(*) FROM signal_events WHERE kind = 'ping'), pruned_ping_events
 FROM maintenance_status WHERE singleton
@@ -92,10 +95,13 @@ FROM maintenance_status WHERE singleton
 	if err != nil {
 		return benchreport.PingHistoryCounts{}, err
 	}
+
 	var counts benchreport.PingHistoryCounts
+
 	if _, err := fmt.Sscan(string(raw), &counts.Retained, &counts.Pruned); err != nil {
 		return benchreport.PingHistoryCounts{}, fmt.Errorf("decode ping history snapshot: %w", err)
 	}
+
 	return counts, nil
 }
 
@@ -114,11 +120,14 @@ WHERE m.singleton
 	if err != nil {
 		return benchreport.PingHistoryCounts{}, err
 	}
+
 	var counts benchreport.PingHistoryCounts
 	var expired int64
+
 	if _, err := fmt.Sscan(string(raw), &counts.Retained, &counts.Pruned, &expired); err != nil {
 		return benchreport.PingHistoryCounts{}, fmt.Errorf("decode expired ping history snapshot: %w", err)
 	}
+
 	counts.Expired = &expired
 	return counts, nil
 }

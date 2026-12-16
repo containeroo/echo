@@ -10,6 +10,7 @@ func TestCounterDeltas(t *testing.T) {
 	key := "echo_db_pool_acquires_total"
 	t.Run("counter difference", func(t *testing.T) {
 		t.Parallel()
+
 		got, err := Deltas(map[string]float64{key: 5}, map[string]float64{key: 12})
 		if err != nil || got[key] != 7 {
 			t.Fatalf("got %v, %v", got, err)
@@ -38,10 +39,13 @@ func TestOptionalRoleDiagnostics(t *testing.T) {
 		}
 		counters[key] = 0
 	}
+
 	if err := RequireDiagnostics(counters); err != nil {
 		t.Fatal(err)
 	}
+
 	key := "echo_ingestion_batch_size_count"
+
 	deltas, err := Deltas(map[string]float64{key: 1}, map[string]float64{key: 3})
 	if err != nil || deltas[key] != 2 {
 		t.Fatalf("got %v, %v", deltas, err)
@@ -51,6 +55,7 @@ func TestOptionalRoleDiagnostics(t *testing.T) {
 func TestMaintenanceCounterDeltas(t *testing.T) {
 	t.Parallel()
 	key := `echo_maintenance_deleted_rows_total{category="pings"}`
+
 	deltas, err := Deltas(map[string]float64{key: 100}, map[string]float64{key: 4100})
 	if err != nil || deltas[key] != 4000 {
 		t.Fatalf("incorrect maintenance delta: %v, %v", deltas, err)
@@ -61,6 +66,7 @@ func TestFallbackReasonCounters(t *testing.T) {
 	t.Parallel()
 	t.Run("older reports without reasons", func(t *testing.T) {
 		t.Parallel()
+
 		if err := VerifyFallbackReasons(map[string]float64{"echo_ingestion_fallback_pings_total": 3}); err != nil {
 			t.Fatal(err)
 		}
@@ -75,13 +81,16 @@ func TestFallbackReasonCounters(t *testing.T) {
 		after[FallbackReasonCounters[1]] += 2
 		before["echo_ingestion_fallback_pings_total"] = 60
 		after["echo_ingestion_fallback_pings_total"] = 65
+
 		deltas, err := Deltas(before, after)
 		if err != nil {
 			t.Fatal(err)
 		}
+
 		if err := VerifyFallbackReasons(deltas); err != nil {
 			t.Fatal(err)
 		}
+
 		deltas["echo_ingestion_fallback_pings_total"]++
 		if err := VerifyFallbackReasons(deltas); err == nil {
 			t.Fatal("accepted mismatched fallback counts")

@@ -74,15 +74,19 @@ func sampleActivity(ctx context.Context, container string, interval time.Duratio
 		if ctx.Err() != nil {
 			break
 		}
+
 		if err != nil {
 			result.err = err
 			return result
 		}
+
 		var sample activitySample
+
 		if err := json.Unmarshal(output, &sample); err != nil {
 			result.err = fmt.Errorf("decode backend activity: %w", err)
 			return result
 		}
+
 		mergeActivity(counts, sample.Activity)
 		if !sample.History.At.IsZero() {
 			result.history = append(result.history, sample.History)

@@ -11,6 +11,7 @@ import (
 // postgresFixture decodes a representative PostgreSQL snapshot including optional PostgreSQL 19 counters.
 func postgresFixture(t *testing.T) *Snapshot {
 	t.Helper()
+
 	snapshot, err := decodePostgresSnapshot([]byte(`{
   "settings":{"server_version":"19.0","fsync":"on","full_page_writes":"on","synchronous_commit":"on","track_counts":"on","wal_compression":"off"},
   "resets":{"wal":null,"checkpointer":"2026-12-11T00:00:00+00:00","database":null},
@@ -20,6 +21,7 @@ func postgresFixture(t *testing.T) *Snapshot {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	return snapshot
 }
 
@@ -36,10 +38,12 @@ func TestPostgresDifference(t *testing.T) {
 		table.DeadTuples = 10 // Vacuum may decrease an estimate.
 		table.IndexBytes += 8192
 		after.Tables["public.signals"] = table
+
 		report, err := Difference(before, after)
 		if err != nil {
 			t.Fatal(err)
 		}
+
 		got := report.Tables["public.signals"]
 		if report.Counters["wal_bytes"] != 2000 || report.Counters["wal_fpi_bytes"] != 1500 || got.Counters["n_tup_hot_upd"] != 25 || got.Counters["n_tup_upd"] != 100 || got.After.DeadTuples != 10 || got.Before.DeadTuples != 200 || got.After.IndexBytes-got.Before.IndexBytes != 8192 {
 			t.Fatalf("unexpected diagnostics: %+v", report)
@@ -47,9 +51,11 @@ func TestPostgresDifference(t *testing.T) {
 		var output bytes.Buffer
 		writer := benchreport.NewWriter(&output)
 		benchreport.Report{Postgres: report}.PrintDiagnostics(writer)
+
 		if err := writer.Err(); err != nil {
 			t.Fatal(err)
 		}
+
 		if !strings.Contains(output.String(), "HOT updates (%): 25.000") || !strings.Contains(output.String(), "WAL full-page image bytes (%): 75.000") {
 			t.Fatal(output.String())
 		}
@@ -59,10 +65,12 @@ func TestPostgresDifference(t *testing.T) {
 		before, after := postgresFixture(t), postgresFixture(t)
 		delete(before.Counters, "wal_fpi_bytes")
 		delete(after.Counters, "wal_fpi_bytes")
+
 		report, err := Difference(before, after)
 		if err != nil {
 			t.Fatal(err)
 		}
+
 		if _, ok := report.Counters["wal_fpi_bytes"]; ok {
 			t.Fatal("unavailable statistic reported as zero")
 		}

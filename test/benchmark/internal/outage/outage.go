@@ -86,18 +86,23 @@ func observeOutage(ctx context.Context, settings Settings, output io.Writer) (*b
 	if err := waitOutage(ctx, benchconfig.OutageStartDelay); err != nil {
 		return nil, err
 	}
+
 	start := time.Now()
 	_, _ = fmt.Fprintf(output, "Outage: admitting %d signals\n", settings.Signals)
+
 	if err := admitOutage(ctx, settings); err != nil {
 		return nil, fmt.Errorf("outage admission: %w", err)
 	}
+
 	result := &benchreport.OutageResult{AdmissionSeconds: time.Since(start).Seconds()}
 	_, _ = fmt.Fprintf(output, "Outage: admission committed in %.3fs\n", result.AdmissionSeconds)
+
 	if err := drainOutage(ctx, settings.Signals, result, output, func(ctx context.Context) ([]byte, error) {
 		return postgres.Query(ctx, settings.Container, outageProgressSQL)
 	}); err != nil {
 		return nil, err
 	}
+
 	result.CompletionSeconds = time.Since(start).Seconds()
 	return result, nil
 }
@@ -108,10 +113,13 @@ func admitOutage(ctx context.Context, settings Settings) error {
 	if err != nil {
 		return err
 	}
+
 	var admitted int
+
 	if _, err := fmt.Sscan(string(output), &admitted); err != nil {
 		return fmt.Errorf("decode outage admission: %w", err)
 	}
+
 	if admitted != settings.Signals {
 		return fmt.Errorf("outage admitted %d signals, expected %d", admitted, settings.Signals)
 	}
@@ -132,9 +140,11 @@ func drainOutage(
 		if err != nil {
 			return fmt.Errorf("outage progress: last observed %d of %d signals missing: %w", result.Signals, expected, err)
 		}
+
 		if err := recordProgress(result, data, expected); err != nil {
 			return err
 		}
+
 		now := time.Now()
 		if result.Signals == expected || !now.Before(nextLog) {
 			_, _ = fmt.Fprintf(
@@ -149,6 +159,7 @@ func drainOutage(
 		if result.Signals == expected {
 			return nil
 		}
+
 		if err := waitOutage(ctx, outageSampleInterval); err != nil {
 			return fmt.Errorf("outage incomplete: %d of %d signals missing: %w", result.Signals, expected, err)
 		}
@@ -159,9 +170,11 @@ func drainOutage(
 func recordProgress(r *benchreport.OutageResult, output []byte, expected int) error {
 	var missing int
 	var lag float64
+
 	if _, err := fmt.Sscan(string(output), &missing, &lag); err != nil {
 		return fmt.Errorf("decode outage progress: %w", err)
 	}
+
 	if missing < r.Signals || missing > expected || lag < 0 || math.IsNaN(lag) || math.IsInf(lag, 0) {
 		return errors.New("invalid outage progress observation")
 	}
@@ -187,19 +200,25 @@ func Verify(ctx context.Context, settings Settings, counters map[string]float64)
 	if counters["echo_scheduler_processed_signals_total"] != float64(settings.Signals) {
 		return errors.New("outage scheduler processed count differs from the seeded population")
 	}
+
 	if err := verifyBatchCalls(settings, counters); err != nil {
 		return err
 	}
+
 	ctx, cancel := context.WithTimeout(ctx, docker.CommandTimeout)
 	defer cancel()
+
 	output, err := postgres.Query(ctx, settings.Container, outageVerificationSQL)
 	if err != nil {
 		return err
 	}
+
 	var events, distinct, missing int
+
 	if _, err := fmt.Sscan(string(output), &events, &distinct, &missing); err != nil {
 		return fmt.Errorf("decode outage verification: %w", err)
 	}
+
 	if events != settings.Signals || distinct != events || missing != events {
 		return fmt.Errorf(
 			"outage verification: expected %d unique missing events and states, got %d events, %d distinct signals, %d missing states",

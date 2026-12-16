@@ -27,10 +27,12 @@ type cpuSnapshot struct {
 // readCPU reads actual CPU counters inside the PostgreSQL container's cgroup v2 namespace.
 func readCPU(ctx context.Context, container string) (cpuSnapshot, error) {
 	start := time.Now()
+
 	output, err := docker.Output(ctx, "exec", container, "cat", "/sys/fs/cgroup/cpu.stat")
 	if err != nil {
 		return cpuSnapshot{}, fmt.Errorf("extended diagnostics require PostgreSQL container cgroup v2 CPU accounting: %w", err)
 	}
+
 	return parseCPU(output, start.Add(time.Since(start)/2))
 }
 
@@ -42,10 +44,12 @@ func parseCPU(output []byte, at time.Time) (cpuSnapshot, error) {
 		if len(fields) != 2 {
 			continue
 		}
+
 		value, err := strconv.ParseInt(fields[1], 10, 64)
 		if err != nil || value < 0 {
 			return cpuSnapshot{}, errors.New("invalid cgroup CPU counter")
 		}
+
 		values[fields[0]] = value
 	}
 	for _, field := range []string{"usage_usec", "throttled_usec", "nr_throttled"} {
@@ -53,7 +57,12 @@ func parseCPU(output []byte, at time.Time) (cpuSnapshot, error) {
 			return cpuSnapshot{}, fmt.Errorf("missing cgroup CPU counter %s", field)
 		}
 	}
-	return cpuSnapshot{at: at, usage: values["usage_usec"], throttled: values["throttled_usec"], periods: values["nr_throttled"]}, nil
+	return cpuSnapshot{
+		at:        at,
+		usage:     values["usage_usec"],
+		throttled: values["throttled_usec"],
+		periods:   values["nr_throttled"],
+	}, nil
 }
 
 // cpuDifference measures integrated CPU use over the actual observation interval.

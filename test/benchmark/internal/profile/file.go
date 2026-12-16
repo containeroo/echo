@@ -22,15 +22,18 @@ func save(ctx context.Context, output string, mode protocol.Mode, body io.Reader
 	if err != nil {
 		return "", 0, err
 	}
+
 	name := file.Name()
 	size, err := writeCapture(file, mode, body)
 	if err == nil {
 		err = ctx.Err()
 	}
+
 	if err != nil {
 		_ = os.Remove(name)
 		return "", 0, fmt.Errorf("save %s profile: %w", mode, err)
 	}
+
 	return filepath.Base(name), size, nil
 }
 
@@ -48,23 +51,29 @@ func validateCapture(file *os.File, mode protocol.Mode, size int64) error {
 	if size == 0 || size > maxCaptureBytes {
 		return errors.New("empty or oversized profile")
 	}
+
 	if _, err := file.Seek(0, io.SeekStart); err != nil {
 		return err
 	}
+
 	if mode == protocol.ModeTrace {
 		var header [16]byte
+
 		if _, err := io.ReadFull(file, header[:]); err != nil {
 			return err
 		}
+
 		if !bytes.HasPrefix(header[:], []byte("go 1.")) || !bytes.Contains(header[:], []byte(" trace")) {
 			return errors.New("invalid Go trace header")
 		}
 		return nil
 	}
+
 	reader, err := gzip.NewReader(file)
 	if err != nil {
 		return err
 	}
+
 	_, err = io.Copy(io.Discard, reader)
 	return errors.Join(err, reader.Close())
 }

@@ -32,6 +32,7 @@ func takeSnapshot(ctx context.Context, client *http.Client, config benchconfig.C
 		if err != nil {
 			return measurementSnapshot{}, err
 		}
+
 		snapshot.metrics = append(snapshot.metrics, values)
 	}
 	for _, observer := range config.Observers {
@@ -39,18 +40,22 @@ func takeSnapshot(ctx context.Context, client *http.Client, config benchconfig.C
 		if err != nil {
 			return measurementSnapshot{}, err
 		}
+
 		snapshot.observers = append(snapshot.observers, values)
 	}
 	if config.Database.Container != "" {
 		var err error
+
 		snapshot.pings, err = postgres.PingHistorySnapshot(ctx, config.Database.Container, config.Database.ExpiredHistoryPerSignal > 0)
 		if err != nil {
 			return measurementSnapshot{}, err
 		}
+
 		snapshot.storage, err = postgres.StorageSnapshot(ctx, config.Database.Container)
 		if err != nil {
 			return measurementSnapshot{}, err
 		}
+
 		snapshot.postgres, err = postgres.TakeSnapshot(ctx, config.Database.Container)
 		if err != nil {
 			return measurementSnapshot{}, err

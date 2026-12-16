@@ -26,6 +26,7 @@ func Run(ctx context.Context, args []string, version string, stdout, stderr io.W
 		_, _ = fmt.Fprintln(stderr, err)
 		return err
 	}
+
 	if flags.Mode == "" {
 		return echo.Run(ctx, args, web.Assets, version, stdout, stderr)
 	}
@@ -56,10 +57,12 @@ func Run(ctx context.Context, args []string, version string, stdout, stderr io.W
 	group, groupCtx := errgroup.WithContext(ctx)
 	group.Go(func() error {
 		defer cancel()
+
 		if err := grace.RunServer(groupCtx, listener, nil); err != nil {
 			_, _ = fmt.Fprintln(stderr, err)
 			return err
 		}
+
 		return nil
 	})
 	group.Go(func() error {

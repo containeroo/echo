@@ -267,11 +267,11 @@ excludes "$test_dir/trace" 'docker '
 
 # A source edit during either build invalidates the result before the fixture starts.
 run 1 MOCK_SOURCE_CHANGE=1 BENCH_EXPLAIN=true
-contains "$test_dir/stdout" 'Checkout changed while benchmark binaries were being built'
+contains "$test_dir/stdout" 'checkout changed while benchmark binaries were being built'
 contains "$test_dir/stdout" 'Changed checkout component: tracked-diff'
 excludes "$test_dir/trace" 'benchmark run'
 excludes "$test_dir/trace" 'docker logs'
-excludes "$test_dir/stdout" 'Unable to collect PostgreSQL execution plans'
+excludes "$test_dir/stdout" 'unable to collect PostgreSQL execution plans'
 
 # Untracked content changes must also invalidate the build.
 run 1 MOCK_UNTRACKED_CHANGE=1
@@ -280,7 +280,7 @@ excludes "$test_dir/trace" 'benchmark run'
 
 # A failed Git snapshot cannot be accepted as a valid source fingerprint.
 run 1 MOCK_GIT_FAIL=1
-contains "$test_dir/stdout" 'Unable to capture checkout state before building benchmark binaries'
+contains "$test_dir/stdout" 'unable to capture checkout state before building benchmark binaries'
 excludes "$test_dir/trace" 'build client'
 excludes "$test_dir/trace" 'docker logs'
 
@@ -372,7 +372,7 @@ run 7 BENCH_CLIENT_LOCATION=docker MOCK_LOAD_EXIT=7
 contains "$test_dir/trace" 'docker image rm echo-benchmark-client:'
 contains "$test_dir/trace" 'docker rm -fv echo-benchmark.'
 run 2 BENCH_CLIENT_LOCATION=invalid
-contains "$test_dir/stdout" 'BENCH_CLIENT_LOCATION must be host or docker'
+contains "$test_dir/stdout" 'invalid BENCH_CLIENT_LOCATION: must be host or docker'
 [ ! -s "$test_dir/trace" ] || fail 'invalid client location started fixture'
 
 # Invalid options fail before building anything or allocating Docker resources.

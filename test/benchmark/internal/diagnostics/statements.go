@@ -57,13 +57,16 @@ func query(ctx context.Context, container, sql string) ([]byte, error) {
 // readStatements captures the current statement statistics from the disposable database.
 func readStatements(ctx context.Context, container string) (statementSnapshot, error) {
 	var snapshot statementSnapshot
+
 	output, err := query(ctx, container, statementsSQL)
 	if err != nil {
 		return snapshot, fmt.Errorf("extended diagnostics require preloaded pg_stat_statements and its extension: %w", err)
 	}
+
 	if err := json.Unmarshal(output, &snapshot); err != nil {
 		return snapshot, fmt.Errorf("decode statement statistics: %w", err)
 	}
+
 	if snapshot.Statements == nil || snapshot.Reset == "" {
 		return snapshot, errors.New("incomplete statement snapshot")
 	}
@@ -86,6 +89,7 @@ func statementDifference(before, after statementSnapshot) ([]report.StatementCos
 		if err != nil {
 			return nil, err
 		}
+
 		if delta.Calls > 0 {
 			result = append(result, delta)
 		}

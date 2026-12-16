@@ -52,7 +52,12 @@ func Sample(ctx context.Context, containers Containers) (map[string]benchreport.
 	defer ticker.Stop()
 
 	for ctx.Err() == nil {
-		args := []string{"stats", "--no-stream", "--format", "{{json .}}", containers.Postgres}
+		args := []string{
+			"stats",
+			"--no-stream",
+			"--format", "{{json .}}",
+			containers.Postgres,
+		}
 		args = append(args, containers.Echo...)
 
 		output, err := shared.Output(ctx, args...)
@@ -87,6 +92,7 @@ func mergeDockerStats(samples map[string]benchreport.ResourceUsage, output []byt
 	scanner := bufio.NewScanner(bytes.NewReader(output))
 	for scanner.Scan() {
 		var stat dockerStat
+
 		if err := json.Unmarshal(scanner.Bytes(), &stat); err != nil {
 			return err
 		}
@@ -101,10 +107,12 @@ func mergeDockerStats(samples map[string]benchreport.ResourceUsage, output []byt
 		}
 
 		seen[role] = true
+
 		cpu, memory, err := stat.values()
 		if err != nil {
 			return err
 		}
+
 		if role != "postgres" {
 			echoCPU += cpu
 			echoMemory += memory

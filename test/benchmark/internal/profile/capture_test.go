@@ -85,7 +85,12 @@ func TestCapture(t *testing.T) {
 		}))
 		defer server.Close()
 		output := filepath.Join(t.TempDir(), "report.json")
-		settings := config.Profiling{Mode: "cpu", URL: server.URL, Token: token, Duration: time.Second}
+		settings := config.Profiling{
+			Mode:     "cpu",
+			URL:      server.URL,
+			Token:    token,
+			Duration: time.Second,
+		}
 		result := <-Start(context.Background(), settings, output)
 		require.NoError(t, result.Err)
 		require.NotNil(t, result.Profile)
@@ -102,7 +107,12 @@ func TestCapture(t *testing.T) {
 		}))
 		defer server.Close()
 		output := filepath.Join(t.TempDir(), "report.json")
-		settings := config.Profiling{Mode: "cpu", URL: server.URL, Token: strings.Repeat("a", 64), Duration: time.Second}
+		settings := config.Profiling{
+			Mode:     "cpu",
+			URL:      server.URL,
+			Token:    strings.Repeat("a", 64),
+			Duration: time.Second,
+		}
 		result := <-Start(context.Background(), settings, output)
 		require.ErrorContains(t, result.Err, "HTTP 302")
 	})

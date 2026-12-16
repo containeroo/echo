@@ -45,11 +45,18 @@ func (h harness) measurementArgs() []string {
 	}
 
 	if h.location == "docker" {
-		args = append(args, "--client-network", h.name, "--client-image", h.clientImage, "--client-container", h.clientContainer)
+		args = append(args,
+			"--client-network", h.name,
+			"--client-image", h.clientImage,
+			"--client-container", h.clientContainer,
+		)
 	}
 
 	if len(h.observerMetrics) > 0 {
-		args = append(args, "--observer-metrics-url", strings.Join(h.observerMetrics, ","), "--observer-containers", strings.Join(h.observerContainers, ","))
+		args = append(args,
+			"--observer-metrics-url", strings.Join(h.observerMetrics, ","),
+			"--observer-containers", strings.Join(h.observerContainers, ","),
+		)
 	}
 
 	if h.diagnostics {
@@ -65,7 +72,11 @@ func (h harness) measurementArgs() []string {
 	}
 
 	if h.profile != "off" {
-		args = append(args, "--profile-mode", h.profile, "--profile-url", h.profileURL, "--profile-duration", h.profileDuration)
+		args = append(args,
+			"--profile-mode", h.profile,
+			"--profile-url", h.profileURL,
+			"--profile-duration", h.profileDuration,
+		)
 	}
 
 	return args

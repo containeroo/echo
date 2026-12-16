@@ -84,7 +84,12 @@ func TestRun(t *testing.T) {
 		t.Parallel()
 		var stdout, stderr bytes.Buffer
 		missing := filepath.Join(t.TempDir(), "missing-ids.txt")
-		args := []string{"run", "--url=http://127.0.0.1:8080", "--metrics-url=http://127.0.0.1:8081/metrics", "--ids=" + missing}
+		args := []string{
+			"run",
+			"--url=http://127.0.0.1:8080",
+			"--metrics-url=http://127.0.0.1:8081/metrics",
+			"--ids=" + missing,
+		}
 		require.ErrorContains(t, Run(t.Context(), args, "dev", strings.NewReader(""), &stdout, &stderr), missing)
 		assert.Empty(t, stdout.String())
 		assert.Contains(t, stderr.String(), missing)
@@ -116,7 +121,11 @@ func TestCompareDispatch(t *testing.T) {
 	require.NoError(t, report.Write(candidate, fixture))
 
 	var stdout, stderr bytes.Buffer
-	args := []string{"compare", "--baseline=" + baseline, "--candidate=" + candidate}
+	args := []string{
+		"compare",
+		"--baseline=" + baseline,
+		"--candidate=" + candidate,
+	}
 	require.NoError(t, Run(t.Context(), args, "dev", strings.NewReader(""), &stdout, &stderr))
 	assert.Contains(t, stdout.String(), "+100.0%")
 	assert.Empty(t, stderr.String())

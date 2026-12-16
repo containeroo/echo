@@ -28,6 +28,7 @@ func (s *Store) WithResourceTransaction(ctx context.Context, apply func(*Resourc
 		if err := lockOrganization(ctx, tx); err != nil {
 			return err
 		}
+
 		return apply(&ResourceTransaction{store: s, tx: tx, created: make(map[string]struct{})})
 	})
 }
@@ -47,9 +48,11 @@ func (r *ResourceTransaction) CreateReceiver(ctx context.Context, groupID string
 	if receiver.ID != "" || len(receiver.IconData) != 0 {
 		return "", errors.New("expected a new receiver without custom artwork")
 	}
+
 	if err := signal.ValidateReceiverPreferences(receiver, r.store.icons); err != nil {
 		return "", err
 	}
+
 	return r.store.persistReceiver(ctx, r.tx, groupID, receiver, "")
 }
 
@@ -58,9 +61,11 @@ func (r *ResourceTransaction) CreateSignal(ctx context.Context, groupID string, 
 	if record.ID != "" {
 		return "", errors.New("expected a new signal")
 	}
+
 	if err := signal.ValidateSignal(record); err != nil {
 		return "", err
 	}
+
 	id, err := persistSignal(ctx, r.tx, groupID, record, signalReplace)
 	if err == nil {
 		r.created[id] = struct{}{}
@@ -73,10 +78,12 @@ func (r *ResourceTransaction) ReportAt(ctx context.Context, id string, report pr
 	if err := report.Validate(); err != nil {
 		return err
 	}
+
 	state, err := r.createdState(ctx, id)
 	if err != nil {
 		return err
 	}
+
 	if !state.failureMessages {
 		report.FailureMessage = ""
 	}
@@ -91,10 +98,12 @@ func (r *ResourceTransaction) PauseAt(ctx context.Context, id string, request si
 	if err := request.Validate(); err != nil {
 		return err
 	}
+
 	state, err := r.createdState(ctx, id)
 	if err != nil {
 		return err
 	}
+
 	return pauseSignal(ctx, r.tx, &state, request, at.Truncate(time.Microsecond))
 }
 

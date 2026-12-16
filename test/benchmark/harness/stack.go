@@ -41,7 +41,12 @@ func (h *harness) start(ctx context.Context) error {
 // postgresArguments constructs only explicitly supported durability-preserving overrides.
 func (h harness) postgresArguments() []string {
 	var args, libraries []string
-	for _, option := range []struct{ name, value string }{{"wal_compression", h.walCompression}, {"max_wal_size", h.maxWAL}, {"checkpoint_timeout", h.checkpoint}} {
+	options := []struct{ name, value string }{
+		{"wal_compression", h.walCompression},
+		{"max_wal_size", h.maxWAL},
+		{"checkpoint_timeout", h.checkpoint},
+	}
+	for _, option := range options {
 		if option.value != "" {
 			args = append(args, "-c", option.name+"="+option.value)
 		}
@@ -54,7 +59,7 @@ func (h harness) postgresArguments() []string {
 
 	if h.explain {
 		libraries = append(libraries, "auto_explain")
-		a := []string{
+		explainArgs := []string{
 			"-c", "auto_explain.log_min_duration=0",
 			"-c", "auto_explain.log_analyze=on",
 			"-c", "auto_explain.log_buffers=on",
@@ -63,7 +68,7 @@ func (h harness) postgresArguments() []string {
 			"-c", "auto_explain.log_parameter_max_length=0",
 			"-c", "log_autovacuum_min_duration=0",
 		}
-		args = append(args, a...)
+		args = append(args, explainArgs...)
 	}
 	if len(libraries) > 0 {
 		args = append(args, "-c", "shared_preload_libraries="+strings.Join(libraries, ","))
@@ -73,18 +78,25 @@ func (h harness) postgresArguments() []string {
 
 // startPostgres starts the disposable database and installs diagnostics before application connections.
 func (h harness) startPostgres(ctx context.Context) error {
-	args := []string{"run", "--detach", "--name", h.postgres, "--network", h.name, "--network-alias", "postgres"}
+	args := []string{
+		"run",
+		"--detach",
+		"--name", h.postgres,
+		"--network", h.name,
+		"--network-alias", "postgres",
+	}
 	if h.diagnostics {
 		args = append(args, "--cgroupns=private")
 	}
 
 	args = append(args, "--env", "POSTGRES_PASSWORD=test", h.postgresImage, "postgres")
+
 	if err := docker.Run(ctx, nil, nil, io.Discard, os.Stderr, append(args, h.postgresArguments()...)...); err != nil {
 		return err
 	}
 
 	if err := docker.WaitPostgres(ctx, h.postgres, "postgres", "postgres"); err != nil {
-		return fmt.Errorf("PostgreSQL did not become ready: %w", err)
+		return fmt.Errorf("wait for PostgreSQL readiness: %w", err)
 	}
 
 	if h.diagnostics {
@@ -113,7 +125,12 @@ func (h harness) role(replica int) string {
 
 // replicaArguments applies per-process budgets and ingestion settings to one container.
 func (h harness) replicaArguments(app, role, token, key string, profile bool) []string {
-	args := []string{"run", "--detach", "--name", app, "--network", h.name}
+	args := []string{
+		"run",
+		"--detach",
+		"--name", app,
+		"--network", h.name,
+	}
 	if h.cpus != "" {
 		args = append(args, "--cpus", h.cpus)
 	}
@@ -123,13 +140,13 @@ func (h harness) replicaArguments(app, role, token, key string, profile bool) []
 	}
 
 	if profile {
-		a := []string{
+		profileArgs := []string{
 			"--publish", "127.0.0.1::6060",
 			"--env", "ECHO_PROFILE__LISTEN_ADDRESS=0.0.0.0:6060",
 			"--env", "ECHO_PROFILE__MODE=" + h.profile,
 			"--env", "ECHO_PROFILE__TOKEN=" + h.profileToken,
 		}
-		args = append(args, a...)
+		args = append(args, profileArgs...)
 	}
 
 	maintenance := "8760h"
@@ -137,14 +154,24 @@ func (h harness) replicaArguments(app, role, token, key string, profile bool) []
 		maintenance = "1m"
 	}
 
-	return append(args, "--publish", "127.0.0.1::8082", "--publish", "127.0.0.1::8081",
+	return append(args,
+		"--publish", "127.0.0.1::8082",
+		"--publish", "127.0.0.1::8081",
 		"--env", "ECHO__DATABASE_URL=postgres://postgres:test@postgres:5432/postgres?sslmode=disable",
 		"--env", "ECHO__DATABASE_MAX_CONNS="+strconv.Itoa(h.connections/h.replicas),
-		"--env", "ECHO__SETUP_TOKEN="+token, "--env", "ECHO__RECEIVER_ENCRYPTION_KEY="+key, "--env", "ECHO__METRICS=true",
-		"--env", "ECHO__MAINTENANCE_INTERVAL="+maintenance, "--env", "ECHO__PING_HISTORY_LIMIT="+strconv.Itoa(h.pingLimit),
-		"--env", "ECHO__INGESTION_BATCH_SIZE="+strconv.Itoa(h.batchSize), "--env", "ECHO__INGESTION_BATCH_DELAY="+h.batchDelay,
-		"--env", "ECHO__INGESTION_WORKERS="+strconv.Itoa(h.workers), "--env", "ECHO__INGESTION_QUEUE_SIZE="+strconv.Itoa(h.queueSize),
-		"--env", "ECHO__SCHEDULER_BATCH_SIZE="+strconv.Itoa(h.schedulerBatchSize), "--env", "ECHO__ROLES="+role, h.image)
+		"--env", "ECHO__SETUP_TOKEN="+token,
+		"--env", "ECHO__RECEIVER_ENCRYPTION_KEY="+key,
+		"--env", "ECHO__METRICS=true",
+		"--env", "ECHO__MAINTENANCE_INTERVAL="+maintenance,
+		"--env", "ECHO__PING_HISTORY_LIMIT="+strconv.Itoa(h.pingLimit),
+		"--env", "ECHO__INGESTION_BATCH_SIZE="+strconv.Itoa(h.batchSize),
+		"--env", "ECHO__INGESTION_BATCH_DELAY="+h.batchDelay,
+		"--env", "ECHO__INGESTION_WORKERS="+strconv.Itoa(h.workers),
+		"--env", "ECHO__INGESTION_QUEUE_SIZE="+strconv.Itoa(h.queueSize),
+		"--env", "ECHO__SCHEDULER_BATCH_SIZE="+strconv.Itoa(h.schedulerBatchSize),
+		"--env", "ECHO__ROLES="+role,
+		h.image,
+	)
 }
 
 // startReplica starts one process, waits for readiness and records matching endpoints.
@@ -174,16 +201,18 @@ func (h *harness) startReplica(ctx context.Context, replica int, token, key stri
 		if err != nil {
 			return err
 		}
+
 		h.profileURL = "http://" + address
 	}
 
 	if err := waitURL(ctx, "http://"+management+"/readyz", nil); err != nil {
-		return fmt.Errorf("Echo did not become ready: %w", err)
+		return fmt.Errorf("wait for Echo readiness: %w", err)
 	}
 
 	metrics := "http://" + management + "/metrics"
 
 	h.allMetrics = append(h.allMetrics, metrics)
+
 	if role == "server" || role == "scheduler,dispatcher,maintenance" {
 		h.observerMetrics = append(h.observerMetrics, metrics)
 		h.observerContainers = append(h.observerContainers, app)

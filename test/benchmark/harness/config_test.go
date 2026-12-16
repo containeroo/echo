@@ -26,27 +26,52 @@ func TestIngestionSettings(t *testing.T) {
 
 	t.Run("maximum supported configuration", func(t *testing.T) {
 		t.Parallel()
-		checkIngestionSettings(t, ingestion.Config{Size: ingestion.MaxBatchSize, Workers: ingestion.MaxWorkers, QueueSize: ingestion.MaxQueueSize, Delay: ingestion.MaxBatchDelay})
+		checkIngestionSettings(t, ingestion.Config{
+			Size:      ingestion.MaxBatchSize,
+			Workers:   ingestion.MaxWorkers,
+			QueueSize: ingestion.MaxQueueSize,
+			Delay:     ingestion.MaxBatchDelay,
+		})
 	})
 
 	t.Run("oversized batch", func(t *testing.T) {
 		t.Parallel()
-		checkIngestionSettings(t, ingestion.Config{Size: ingestion.MaxBatchSize + 1, Workers: 1, QueueSize: ingestion.MaxBatchSize + 1, Delay: time.Millisecond})
+		checkIngestionSettings(t, ingestion.Config{
+			Size:      ingestion.MaxBatchSize + 1,
+			Workers:   1,
+			QueueSize: ingestion.MaxBatchSize + 1,
+			Delay:     time.Millisecond,
+		})
 	})
 
 	t.Run("too many workers", func(t *testing.T) {
 		t.Parallel()
-		checkIngestionSettings(t, ingestion.Config{Size: 1, Workers: ingestion.MaxWorkers + 1, QueueSize: 1, Delay: time.Millisecond})
+		checkIngestionSettings(t, ingestion.Config{
+			Size:      1,
+			Workers:   ingestion.MaxWorkers + 1,
+			QueueSize: 1,
+			Delay:     time.Millisecond,
+		})
 	})
 
 	t.Run("oversized queue", func(t *testing.T) {
 		t.Parallel()
-		checkIngestionSettings(t, ingestion.Config{Size: 1, Workers: 1, QueueSize: ingestion.MaxQueueSize + 1, Delay: time.Millisecond})
+		checkIngestionSettings(t, ingestion.Config{
+			Size:      1,
+			Workers:   1,
+			QueueSize: ingestion.MaxQueueSize + 1,
+			Delay:     time.Millisecond,
+		})
 	})
 
 	t.Run("queue cannot hold a batch", func(t *testing.T) {
 		t.Parallel()
-		checkIngestionSettings(t, ingestion.Config{Size: 2, Workers: 1, QueueSize: 1, Delay: time.Millisecond})
+		checkIngestionSettings(t, ingestion.Config{
+			Size:      2,
+			Workers:   1,
+			QueueSize: 1,
+			Delay:     time.Millisecond,
+		})
 	})
 }
 

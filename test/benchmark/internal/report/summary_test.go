@@ -30,9 +30,11 @@ func TestPrintSummary(t *testing.T) {
 		var buffer strings.Builder
 		output := NewWriter(&buffer)
 		result.PrintSummary(output)
+
 		if err := output.Err(); err != nil {
 			t.Fatal(err)
 		}
+
 		for _, expected := range []string{"Verified benchmark results", "split (6 processes, 4 ingestion)", "90939.0 pings/sec", "5456340", "11 / 19 / 28 ms", "400.0% / 128.0 MiB"} {
 			if !strings.Contains(buffer.String(), expected) {
 				t.Errorf("summary missing %q: %s", expected, buffer.String())

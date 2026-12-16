@@ -17,12 +17,15 @@ func TestMergeDockerStats(t *testing.T) {
 {"Name":"db-fixture","CPUPerc":"300%","MemUsage":"1GiB / 2GiB"}`)
 	second := []byte(`{"Name":"echo-fixture","CPUPerc":"79.5%","MemUsage":"12MiB / 2GiB"}
 {"Name":"db-fixture","CPUPerc":"100%","MemUsage":"512MiB / 2GiB"}`)
+
 	if err := mergeDockerStats(samples, first, config); err != nil {
 		t.Fatal(err)
 	}
+
 	if err := mergeDockerStats(samples, second, config); err != nil {
 		t.Fatal(err)
 	}
+
 	if got := samples["echo"]; got.Samples != 2 || got.MeanCPUPercent != 100 || got.PeakCPUPercent != 120.5 || got.PeakMemoryBytes != 12*1048576 {
 		t.Fatalf("unexpected Echo sample: %+v", got)
 	}
@@ -48,9 +51,11 @@ func TestMergeReplicaStats(t *testing.T) {
 	data := []byte(`{"Name":"echo-b","CPUPerc":"50%","MemUsage":"2MiB / 1GiB"}
 {"Name":"db","CPUPerc":"100%","MemUsage":"4MiB / 1GiB"}
 {"Name":"echo-a","CPUPerc":"25%","MemUsage":"1MiB / 1GiB"}`)
+
 	if err := mergeDockerStats(samples, data, containers); err != nil {
 		t.Fatal(err)
 	}
+
 	if samples["echo"].MeanCPUPercent != 75 || samples["echo"].PeakMemoryBytes != 3*1048576 ||
 		samples["echo-1"].MeanCPUPercent != 25 || samples["echo-2"].MeanCPUPercent != 50 {
 		t.Fatalf("incorrect replica aggregation: %+v", samples)

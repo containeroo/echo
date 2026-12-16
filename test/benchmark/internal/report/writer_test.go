@@ -26,12 +26,15 @@ func TestWriter(t *testing.T) {
 		writer := NewWriter(&output)
 		writer.Printf("Count: %d\n", 2)
 		writer.Println("done")
+
 		if _, err := io.WriteString(writer, "raw\n"); err != nil {
 			t.Fatal(err)
 		}
+
 		if err := writer.Err(); err != nil {
 			t.Fatal(err)
 		}
+
 		if got := output.String(); got != "Count: 2\ndone\nraw\n" {
 			t.Fatalf("unexpected output: %q", got)
 		}
@@ -79,9 +82,11 @@ func TestWriter(t *testing.T) {
 			})
 		}
 		workers.Wait()
+
 		if err := writer.Err(); err != nil {
 			t.Fatal(err)
 		}
+
 		for i := range 10 {
 			if bytes.Count(output.Bytes(), []byte(fmt.Sprintf("%d\n", i))) != 1 {
 				t.Fatalf("missing or duplicated line: %d", i)

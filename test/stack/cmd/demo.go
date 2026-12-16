@@ -1,12 +1,10 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"os"
-	"strings"
 	"time"
 
 	"github.com/containeroo/echo/internal/signal"
@@ -31,21 +29,14 @@ func demoUp(ctx context.Context, path string) (err error) {
 	}
 	defer os.RemoveAll(ports) // nolint:errcheck
 
-	var tag bytes.Buffer
-	if err := build(ctx, &tag); err != nil {
+	image, err := buildImages(ctx)
+	if err != nil {
 		return err
 	}
 
-	image := strings.TrimSpace(tag.String())
 	defer func() {
 		if err != nil {
-			cleanup, cancel := context.WithTimeout(context.Background(), 90*time.Second)
-			defer cancel()
-			if _, statErr := os.Stat(path); statErr == nil {
-				err = errors.Join(err, down(cleanup, path, true))
-				return
-			}
-			err = errors.Join(err, removeImage(cleanup, image))
+			err = errors.Join(err, cleanupDemo(path, image))
 		}
 	}()
 
@@ -61,6 +52,23 @@ func demoUp(ctx context.Context, path string) (err error) {
 	fmt.Printf("Demo Echo: %s/\nIngestion: %s/\nRemove with make seed-down.\n", state.Origin, state.IngestionOrigin)
 
 	return nil
+}
+
+// cleanupDemo removes only the resources allocated by this particular invocation.
+func cleanupDemo(path, image string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+
+	state, err := stack.Load(path)
+	if err == nil && state.Image == image {
+		if err := state.Stop(ctx, path); err != nil {
+			return err
+		}
+	}
+
+	// Another invocation may have acquired the state file before our exclusive save.
+	// Its running stack is not ours to remove.
+	return removeImage(ctx, image)
 }
 
 // seed opens the isolated loopback database and imports the common resource profile.
@@ -85,12 +93,17 @@ func seed(ctx context.Context, state stack.State, options fixture.Options, recei
 		}
 	}
 
-	receiver := signal.ReceiverSettings{URL: "http://127.0.0.1:8081/healthz", Method: "GET"}
+	receiver := signal.ReceiverSettings{
+		URL:    "http://127.0.0.1:8081/healthz",
+		Method: "GET",
+	}
 	if receiverURL != "" {
-		receiver.URL, receiver.Method = receiverURL, "POST"
+		receiver.URL = receiverURL
+		receiver.Method = "POST"
 	}
 
 	options.Receiver = receiver
+
 	_, err = fixture.Seed(ctx, store, options)
 
 	return err

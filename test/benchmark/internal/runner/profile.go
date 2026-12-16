@@ -22,8 +22,10 @@ func measureWithProfile(ctx context.Context, session load.Session, config benchc
 	// Never let unfinished profiling extend the admission window or overlap final verification.
 	cancel()
 	result := <-capture
+
 	if err != nil {
 		return measured, resources, nil, err
 	}
+
 	return measured, resources, result.Profile, result.Err
 }

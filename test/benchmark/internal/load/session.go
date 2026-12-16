@@ -24,7 +24,11 @@ type localSession struct {
 
 // NewSession constructs a host-side load session.
 func NewSession(urls [][]string, concurrency int) Session {
-	return &localSession{client: NewClient(concurrency), urls: urls, concurrency: concurrency}
+	return &localSession{
+		client:      NewClient(concurrency),
+		urls:        urls,
+		concurrency: concurrency,
+	}
 }
 
 // Measure runs one drained phase with the existing connections.

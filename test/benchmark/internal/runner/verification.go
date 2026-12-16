@@ -29,9 +29,11 @@ func verifiedReport(
 	if err != nil {
 		return benchreport.Report{}, err
 	}
+
 	if err := mergeObserverCounters(before.observers, after.observers, counters, config.Database.Container != ""); err != nil {
 		return benchreport.Report{}, err
 	}
+
 	if config.Database.Container != "" && after.pings.Total()-before.pings.Total() != committed {
 		return benchreport.Report{}, fmt.Errorf(
 			"database recorded %d ping events for %d acknowledgements",
@@ -53,8 +55,10 @@ func verifiedReport(
 		if err != nil {
 			return benchreport.Report{}, err
 		}
+
 		report.Storage = &storage
 		report.PingHistory = &benchreport.PingHistoryChange{Before: before.pings, After: after.pings}
+
 		report.Postgres, err = postgres.Difference(before.postgres, after.postgres)
 		if err != nil {
 			return benchreport.Report{}, err
@@ -89,6 +93,7 @@ func mergeObserverCounters(before, after []map[string]float64, counters map[stri
 		if last[metrics.ReportCounter] != first[metrics.ReportCounter] {
 			return fmt.Errorf("observer %d unexpectedly committed ping reports", i+1)
 		}
+
 		if err := mergeCounterDeltas(counters, first, last, diagnostics); err != nil {
 			return err
 		}
@@ -116,9 +121,11 @@ func verifyReplicaCounters(
 				acknowledged[i],
 			)
 		}
+
 		if err := mergeCounterDeltas(counters, first, last, diagnostics); err != nil {
 			return 0, nil, err
 		}
+
 		committed += count
 	}
 	return committed, counters, nil
@@ -130,6 +137,7 @@ func mergeCounterDeltas(counters, before, after map[string]float64, diagnostics 
 	if err != nil {
 		return err
 	}
+
 	if diagnostics {
 		if err := metrics.RequireDiagnostics(deltas); err != nil {
 			return err

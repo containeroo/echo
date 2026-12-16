@@ -19,9 +19,11 @@ func Read(path string) (Report, error) {
 	defer file.Close() // nolint:errcheck
 	var report Report
 	decoder := json.NewDecoder(file)
+
 	if err := decoder.Decode(&report); err != nil {
 		return Report{}, err
 	}
+
 	if err := decoder.Decode(new(any)); err != io.EOF {
 		return Report{}, errors.New("unexpected trailing benchmark report data")
 	}
@@ -124,12 +126,15 @@ func Write(path string, report Report) error {
 	defer os.Remove(file.Name()) // nolint:errcheck
 	encoder := json.NewEncoder(file)
 	encoder.SetIndent("", "  ")
+
 	if err := encoder.Encode(report); err != nil {
 		_ = file.Close()
 		return err
 	}
+
 	if err := file.Close(); err != nil {
 		return err
 	}
+
 	return os.Rename(file.Name(), path)
 }

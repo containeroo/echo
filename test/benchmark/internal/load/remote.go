@@ -27,12 +27,24 @@ type remoteSession struct {
 
 // OpenDockerSession starts the worker on the fixture network without publishing ports or mounting the Docker socket.
 func OpenDockerSession(ctx context.Context, network, image, container string, urls [][]string, concurrency int) (Session, error) {
-	command := exec.CommandContext(ctx, "docker", "run", "--rm", "--interactive", "--name", container, "--network", network, "--ulimit", "nofile=65536:65536", image)
+	args := []string{
+		"run",
+		"--rm",
+		"--interactive",
+		"--name", container,
+		"--network", network,
+		"--ulimit", "nofile=65536:65536",
+		image,
+	}
+
+	command := exec.CommandContext(ctx, "docker", args...)
 	command.Stderr = os.Stderr
+
 	session, err := startRemote(command, urls, concurrency)
 	if err != nil {
 		return nil, fmt.Errorf("docker load client: %w", err)
 	}
+
 	return session, nil
 }
 
@@ -42,22 +54,33 @@ func startRemote(command *exec.Cmd, urls [][]string, concurrency int) (*remoteSe
 	if err != nil {
 		return nil, err
 	}
+
 	output, err := command.StdoutPipe()
 	if err != nil {
 		_ = input.Close()
 		return nil, err
 	}
+
 	if err := command.Start(); err != nil {
 		_ = input.Close()
 		_ = output.Close()
 		return nil, err
 	}
-	session := &remoteSession{command: command, input: input, encoder: json.NewEncoder(input), decoder: json.NewDecoder(output), replicas: len(urls)}
+
+	session := &remoteSession{
+		command:  command,
+		input:    input,
+		encoder:  json.NewEncoder(input),
+		decoder:  json.NewDecoder(output),
+		replicas: len(urls),
+	}
+
 	if err := session.initialize(urls, concurrency); err != nil {
 		_ = command.Process.Kill()
 		_ = session.Close()
 		return nil, err
 	}
+
 	return session, nil
 }
 
@@ -66,10 +89,13 @@ func (s *remoteSession) initialize(urls [][]string, concurrency int) error {
 	if err := s.encoder.Encode(sessionRequest{URLs: urls, Concurrency: concurrency}); err != nil {
 		return err
 	}
+
 	var ready bool
+
 	if err := s.decoder.Decode(&ready); err != nil {
 		return err
 	}
+
 	if !ready {
 		return errors.New("load worker did not initialize")
 	}
@@ -81,13 +107,21 @@ func (s *remoteSession) Measure(ctx context.Context, duration time.Duration, see
 	if err := ctx.Err(); err != nil {
 		return Result{}, err
 	}
-	if err := s.encoder.Encode(phaseRequest{Duration: duration, Seed: seed, Timeline: timeline}); err != nil {
+
+	if err := s.encoder.Encode(phaseRequest{
+		Duration: duration,
+		Seed:     seed,
+		Timeline: timeline,
+	}); err != nil {
 		return Result{}, err
 	}
+
 	var response phaseResponse
+
 	if err := s.decoder.Decode(&response); err != nil {
 		return Result{}, fmt.Errorf("read load phase: %w", err)
 	}
+
 	if len(response.Replicas) != s.replicas || response.Elapsed <= 0 {
 		return Result{}, errors.New("invalid load phase result")
 	}

@@ -42,24 +42,31 @@ func measureWithDiagnostics(
 	outageCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	observationDone := outage.Start(outageCtx, settings, output)
+
 	measured, resources, capture, err := measureWithProfile(ctx, session, config)
 	if err != nil || ctx.Err() != nil {
 		cancel()
 	}
+
 	extended, diagnosticErr := diagnosticSession.Finish(ctx)
 	observation := <-observationDone
+
 	if observation.Err != nil && err == nil {
 		return measurement{}, observation.Err
 	}
+
 	if err != nil {
 		return measurement{}, err
 	}
+
 	if !config.Summary || measured.Failed() > 0 || measured.Successful == 0 {
 		measured.Print(output)
 	}
+
 	if diagnosticErr != nil {
 		return measurement{}, diagnosticErr
 	}
+
 	return measurement{
 		load:      measured,
 		resources: resources,

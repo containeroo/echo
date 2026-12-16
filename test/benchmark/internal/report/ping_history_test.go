@@ -6,10 +6,13 @@ func TestPingHistoryMatchesCommitted(t *testing.T) {
 	t.Parallel()
 	t.Run("concurrent pruning", func(t *testing.T) {
 		t.Parallel()
-		r := Report{Committed: 20, PingHistory: &PingHistoryChange{
-			Before: PingHistoryCounts{Retained: 100, Pruned: 10},
-			After:  PingHistoryCounts{Retained: 95, Pruned: 35},
-		}}
+		r := Report{
+			Committed: 20,
+			PingHistory: &PingHistoryChange{
+				Before: PingHistoryCounts{Retained: 100, Pruned: 10},
+				After:  PingHistoryCounts{Retained: 95, Pruned: 35},
+			},
+		}
 		if !r.pingHistoryMatchesCommitted() {
 			t.Fatal("committed history not accounted for")
 		}
@@ -34,7 +37,11 @@ func TestExpiredHistoryMatchesPruned(t *testing.T) {
 		Committed: 50,
 		PingHistory: &PingHistoryChange{
 			Before: PingHistoryCounts{Retained: 1100, Expired: &before},
-			After:  PingHistoryCounts{Retained: 350, Pruned: 800, Expired: &after},
+			After: PingHistoryCounts{
+				Retained: 350,
+				Pruned:   800,
+				Expired:  &after,
+			},
 		},
 	}
 	if !r.ExpiredHistoryMatchesPruned() || !r.pingHistoryMatchesCommitted() {

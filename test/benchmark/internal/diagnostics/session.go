@@ -29,14 +29,17 @@ func Start(ctx context.Context, container string, interval time.Duration) (*Sess
 	if interval == 0 {
 		return nil, nil
 	}
+
 	statements, err := readStatements(ctx, container)
 	if err != nil {
 		return nil, err
 	}
+
 	cpu, err := readCPU(ctx, container)
 	if err != nil {
 		return nil, err
 	}
+
 	sampleCtx, stop := context.WithCancel(ctx)
 	session := &Session{
 		container:  container,
@@ -64,25 +67,31 @@ func (s *Session) Finish(ctx context.Context) (*report.ExtendedDiagnostics, erro
 	}
 	s.Close()
 	activity := <-s.done
+
 	if activity.err != nil {
 		return nil, fmt.Errorf("sample backend activity: %w", activity.err)
 	}
+
 	cpu, err := readCPU(ctx, s.container)
 	if err != nil {
 		return nil, err
 	}
+
 	usage, err := cpuDifference(s.cpu, cpu)
 	if err != nil {
 		return nil, err
 	}
+
 	statements, err := readStatements(ctx, s.container)
 	if err != nil {
 		return nil, err
 	}
+
 	costs, err := statementDifference(s.statements, statements)
 	if err != nil {
 		return nil, err
 	}
+
 	return &report.ExtendedDiagnostics{
 		Interval:        s.interval,
 		ActivitySamples: activity.samples,

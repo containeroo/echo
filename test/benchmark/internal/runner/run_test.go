@@ -48,13 +48,16 @@ func TestRunBenchmark(t *testing.T) {
 		config.Outage.SchedulerBatchSize = 512
 		config.ProcessCount = 2
 		config.OutputFile = filepath.Join(t.TempDir(), "result.json")
+
 		if err := Run(t.Context(), config, io.Discard); err != nil {
 			t.Fatal(err)
 		}
+
 		report, err := benchreport.Read(config.OutputFile)
 		if err != nil {
 			t.Fatal(err)
 		}
+
 		if report.Counters["echo_scheduler_processed_signals_total"] != 1 || report.Committed != committed.Load() || report.Topology != "split" || report.ProcessCount != 2 || report.SchedulerBatchSize != 512 {
 			t.Fatalf("unexpected observer report: %+v", report)
 		}
@@ -78,16 +81,20 @@ func TestRunBenchmark(t *testing.T) {
 		config.OutputFile = filepath.Join(t.TempDir(), "result.json")
 		config.Summary = true
 		var output bytes.Buffer
+
 		if err := Run(context.Background(), config, &output); err != nil {
 			t.Fatal(err)
 		}
+
 		if !strings.Contains(output.String(), "Verified benchmark results") || strings.Contains(output.String(), "Measured-window diagnostics") {
 			t.Fatalf("unexpected compact output: %s", output.String())
 		}
+
 		report, err := benchreport.Read(config.OutputFile)
 		if err != nil {
 			t.Fatal(err)
 		}
+
 		if report.Successful != report.Committed || report.Workload.Signals != 1 {
 			t.Fatalf("invalid report: %+v", report)
 		}
@@ -114,6 +121,7 @@ func TestRunBenchmark(t *testing.T) {
 		if err := Run(t.Context(), config, output); !errors.Is(err, failure) {
 			t.Fatalf("expected output failure, got %v", err)
 		}
+
 		if _, err := benchreport.Read(config.OutputFile); err != nil {
 			t.Fatalf("verified report was not saved: %v", err)
 		}
@@ -143,13 +151,16 @@ func TestRunBenchmark(t *testing.T) {
 			})
 		}
 		config.OutputFile = filepath.Join(t.TempDir(), "result.json")
+
 		if err := Run(t.Context(), config, io.Discard); err != nil {
 			t.Fatal(err)
 		}
+
 		report, err := benchreport.Read(config.OutputFile)
 		if err != nil {
 			t.Fatal(err)
 		}
+
 		counts := report.ReplicaAcknowledgements
 		if len(counts) != 2 || counts[0] <= 0 || counts[1] <= 0 || counts[0]+counts[1] != report.Committed || counts[0]-counts[1] > int64(config.Workload.Concurrency) || counts[1]-counts[0] > int64(config.Workload.Concurrency) {
 			t.Fatalf("unexpected replica counts %v for %d commits", counts, report.Committed)
@@ -179,9 +190,11 @@ func TestRunBenchmark(t *testing.T) {
 func fixtureOptions(t *testing.T, base string) benchconfig.Config {
 	t.Helper()
 	ids := filepath.Join(t.TempDir(), "ids")
+
 	if err := os.WriteFile(ids, []byte("550e8400-e29b-41d4-a716-446655440000\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
+
 	return benchconfig.Config{
 		Replicas: []benchconfig.Replica{
 			{

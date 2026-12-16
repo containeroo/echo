@@ -33,6 +33,7 @@ func (h harness) query(ctx context.Context, query string) error {
 func (h harness) seed(ctx context.Context) error {
 	if h.eventIndex == "brin" {
 		fmt.Println("Testing BRIN instead of the global event age B-tree")
+
 		if err := h.sqlFile(ctx, "event-age-brin.sql", os.Stdout); err != nil {
 			return err
 		}
@@ -79,6 +80,7 @@ func (h harness) seedSignals(ctx context.Context) error {
 	}
 
 	err = h.sqlFile(ctx, "seed-signals.sql", file, "-At", "-v", "signals="+strconv.Itoa(h.signals))
+
 	if err := errors.Join(err, file.Close()); err != nil {
 		return err
 	}
@@ -101,7 +103,7 @@ func (h harness) seedSignals(ctx context.Context) error {
 	}
 
 	if count != h.signals {
-		return errors.New("Seed returned an unexpected number of signal IDs")
+		return errors.New("seed returned an unexpected number of signal IDs")
 	}
 
 	return nil
@@ -115,5 +117,8 @@ func (h harness) seedHistory(ctx context.Context, count, age int) error {
 
 	fmt.Printf("Seeding %d ordinary ping events per signal (%d days old)\n", count, age)
 
-	return h.sqlFile(ctx, "seed-history.sql", os.Stdout, "-v", "history_per_signal="+strconv.Itoa(count), "-v", "history_age_days="+strconv.Itoa(age))
+	return h.sqlFile(ctx, "seed-history.sql", os.Stdout,
+		"-v", "history_per_signal="+strconv.Itoa(count),
+		"-v", "history_age_days="+strconv.Itoa(age),
+	)
 }

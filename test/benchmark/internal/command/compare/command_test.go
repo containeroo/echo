@@ -36,9 +36,11 @@ func parseConfig(args []string, version string) (options, error) {
 	command := root.Command("compare", "Compare reports")
 	config := registerFlags(command)
 	command.Run(func(context.Context) error { return nil })
+
 	if _, err := root.ParseRunner(append([]string{"compare"}, args...)); err != nil {
 		return options{}, err
 	}
+
 	return *config, nil
 }
 

@@ -13,7 +13,11 @@ func TestTransportError(t *testing.T) {
 	t.Parallel()
 	t.Run("wrapped descriptor exhaustion", func(t *testing.T) {
 		t.Parallel()
-		err := &url.Error{Op: "Post", URL: "http://example.test/ping/secret", Err: fmt.Errorf("dial: %w", syscall.EMFILE)}
+		err := &url.Error{
+			Op:  "Post",
+			URL: "http://example.test/ping/secret",
+			Err: fmt.Errorf("dial: %w", syscall.EMFILE),
+		}
 		if got := transportError(err); got != "file descriptor exhaustion" {
 			t.Fatal(got)
 		}

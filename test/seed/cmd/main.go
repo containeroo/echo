@@ -6,7 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	ossignal "os/signal"
 	"strconv"
+	"syscall"
 	"time"
 
 	"github.com/containeroo/echo/internal/notification"
@@ -24,6 +26,9 @@ func main() {
 
 // run opens the development database, bootstraps a fresh account and installs the example fixture.
 func run(ctx context.Context) error {
+	ctx, stop := ossignal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
 	defer cancel()
 
@@ -42,6 +47,9 @@ func run(ctx context.Context) error {
 		return err
 	}
 
+	options.GroupPrefix = "Demo "
+	options.Receiver = receiver
+
 	store, err := fixture.Open(ctx, port, os.Getenv("DEMO_ENCRYPTION_KEY"))
 	if err != nil {
 		return err
@@ -52,21 +60,17 @@ func run(ctx context.Context) error {
 		return err
 	}
 
-	options.GroupPrefix = "Demo "
-	options.Receiver = receiver
-
 	created, err := fixture.Seed(ctx, store, options)
 	if err != nil {
 		return err
 	}
 
+	message := "Demo fixture already exists; no resources or history changed."
 	if created {
-		fmt.Println("Development database seeded with example signals, receivers and history.")
+		message = "Development database seeded with example signals, receivers and history."
 	}
 
-	if !created {
-		fmt.Println("Demo fixture already exists; no resources or history changed.")
-	}
+	fmt.Println(message)
 
 	fmt.Println("Run make run to open Echo.")
 
@@ -79,6 +83,7 @@ func localPort(name string) (int, error) {
 	if err != nil || port < 1 || port > 65535 {
 		return 0, fmt.Errorf("invalid %s; run make seed", name)
 	}
+
 	return port, nil
 }
 
@@ -94,6 +99,7 @@ func demoReceiver() (signal.ReceiverSettings, error) {
 		if err != nil {
 			return settings, err
 		}
+
 		settings.URL = fmt.Sprintf("http://127.0.0.1:%d/healthz", port)
 		settings.Method = "GET"
 	}

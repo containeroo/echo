@@ -3,6 +3,7 @@ package docker
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -15,24 +16,39 @@ const CommandTimeout = 15 * time.Second
 
 // Run executes Docker with explicit environment and stream handling.
 func Run(ctx context.Context, env []string, input io.Reader, output, diagnostics io.Writer, args ...string) error {
+	if len(args) == 0 {
+		return errors.New("missing Docker command")
+	}
+
 	command := exec.CommandContext(ctx, "docker", args...)
 	command.Env = env
-	command.Stdin, command.Stdout, command.Stderr = input, output, diagnostics
+	command.Stdin = input
+	command.Stdout = output
+	command.Stderr = diagnostics
+
 	if err := command.Run(); err != nil {
 		return fmt.Errorf("docker %s: %w", args[0], err)
 	}
+
 	return nil
 }
 
 // Output executes one bounded diagnostic command against a disposable fixture.
 func Output(ctx context.Context, args ...string) ([]byte, error) {
+	if len(args) == 0 {
+		return nil, errors.New("missing Docker command")
+	}
+
 	ctx, cancel := context.WithTimeout(ctx, CommandTimeout)
 	defer cancel()
+
 	command := exec.CommandContext(ctx, "docker", args...)
+
 	output, err := command.Output()
 	if err != nil {
 		return nil, fmt.Errorf("docker %s diagnostics: %w", args[0], err)
 	}
+
 	return output, nil
 }
 
@@ -47,9 +63,11 @@ func Wait(ctx context.Context, interval time.Duration, probe func(context.Contex
 		if err := ctx.Err(); err != nil {
 			return err
 		}
+
 		if probe(ctx) {
 			return nil
 		}
+
 		timer := time.NewTimer(interval)
 		select {
 		case <-ctx.Done():

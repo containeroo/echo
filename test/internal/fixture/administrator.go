@@ -25,8 +25,9 @@ func EnsureAdministrator(ctx context.Context, store administratorStore, output i
 	if err != nil {
 		return err
 	}
+
 	if !required {
-		fmt.Fprintln(output, "Existing accounts preserved; use your usual login.")
+		fmt.Fprintln(output, "Existing accounts preserved; use your usual login.") // nolint:errcheck
 		return nil
 	}
 
@@ -34,25 +35,32 @@ func EnsureAdministrator(ctx context.Context, store administratorStore, output i
 	if err != nil {
 		return err
 	}
+
 	if err := accounts.ValidateCredentials("admin", password); err != nil {
 		return err
 	}
+
 	hash, err := local.HashPassword(password)
 	if err != nil {
 		return err
 	}
+
 	if err := store.CreateInitialAdministrator(ctx, "admin", hash); err != nil {
 		return err
 	}
-	fmt.Fprintf(output, "Created local administrator\nUsername: admin\nPassword: %s\n", password)
+
+	fmt.Fprintf(output, "Created local administrator\nUsername: admin\nPassword: %s\n", password) // nolint:errcheck
+
 	return nil
 }
 
 // randomPassword generates a short URL-safe password with 96 bits of entropy.
 func randomPassword() (string, error) {
 	var raw [12]byte
+
 	if _, err := rand.Read(raw[:]); err != nil {
 		return "", err
 	}
+
 	return base64.RawURLEncoding.EncodeToString(raw[:]), nil
 }

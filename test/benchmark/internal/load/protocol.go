@@ -39,26 +39,32 @@ type phaseResponse struct {
 func ServeSession(ctx context.Context, input io.Reader, output io.Writer) error {
 	decoder, encoder := json.NewDecoder(input), json.NewEncoder(output)
 	var init sessionRequest
+
 	if err := decoder.Decode(&init); err != nil {
 		return err
 	}
+
 	if err := init.validate(); err != nil {
 		return err
 	}
+
 	session := NewSession(init.URLs, init.Concurrency)
 	defer session.Close() // nolint:errcheck
 	if err := encoder.Encode(true); err != nil {
 		return err
 	}
+
 	for ctx.Err() == nil {
 		var phase phaseRequest
 		err := decoder.Decode(&phase)
 		if errors.Is(err, io.EOF) {
 			return nil
 		}
+
 		if err != nil {
 			return err
 		}
+
 		if err := servePhase(ctx, session, encoder, phase); err != nil {
 			return err
 		}
@@ -84,9 +90,15 @@ func servePhase(ctx context.Context, session Session, encoder *json.Encoder, pha
 	if phase.Duration <= 0 {
 		return errors.New("load phase duration must be positive")
 	}
+
 	result, err := session.Measure(ctx, phase.Duration, phase.Seed, phase.Timeline)
 	if err != nil {
 		return err
 	}
-	return encoder.Encode(phaseResponse{Result: result, Failures: result.failures, Histogram: result.histogram})
+
+	return encoder.Encode(phaseResponse{
+		Result:    result,
+		Failures:  result.failures,
+		Histogram: result.histogram,
+	})
 }

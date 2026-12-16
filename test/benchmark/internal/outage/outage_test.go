@@ -27,12 +27,15 @@ func TestOutageCancellation(t *testing.T) {
 func TestOutageProgress(t *testing.T) {
 	t.Parallel()
 	result := &benchreport.OutageResult{}
+
 	if err := recordProgress(result, []byte("25 1.5"), 100); err != nil {
 		t.Fatal(err)
 	}
+
 	if err := recordProgress(result, []byte("100 0"), 100); err != nil {
 		t.Fatal(err)
 	}
+
 	if result.Signals != 100 || result.PeakLagSeconds != 1.5 {
 		t.Fatalf("unexpected progress: %+v", result)
 	}
@@ -55,10 +58,13 @@ func TestVerifyBatchCalls(t *testing.T) {
 		t.Fatal("expected insufficient batch calls to fail")
 	}
 	counters["echo_scheduler_process_duration_seconds_count"] = 3
+
 	if err := verifyBatchCalls(config, counters); err != nil {
 		t.Fatal(err)
 	}
+
 	config.ExpectedBatchSize = 0
+
 	if err := verifyBatchCalls(config, nil); err != nil {
 		t.Fatal(err)
 	}

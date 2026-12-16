@@ -3,11 +3,9 @@ package stack
 
 import (
 	"crypto/rand"
-	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net"
 	"os"
 	"path/filepath"
@@ -45,9 +43,11 @@ type State struct {
 // randomHex generates a fresh, URL-safe hexadecimal identifier.
 func randomHex(size int) (string, error) {
 	data := make([]byte, size)
+
 	if _, err := rand.Read(data); err != nil {
 		return "", err
 	}
+
 	return hex.EncodeToString(data), nil
 }
 
@@ -81,32 +81,40 @@ func (s State) Save(path string) error {
 	if err != nil {
 		return err
 	}
+
 	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 		return err
 	}
+
 	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 	if err != nil {
 		return err
 	}
+
 	_, writeErr := f.Write(data)
 	closeErr := f.Close()
+
 	if err := errors.Join(writeErr, closeErr); err != nil {
 		_ = os.Remove(path)
 		return err
 	}
+
 	return nil
 }
 
 // Load validates retained state before any destructive Compose operation.
 func Load(path string) (State, error) {
 	var state State
+
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return state, err
 	}
+
 	if err := json.Unmarshal(data, &state); err != nil {
 		return state, err
 	}
+
 	if !validName(state.Project, "echo-playwright-", 6) || !ValidImage(state.Image) || !validMode(state.Mode) {
 		return state, errors.New("invalid test stack state")
 	}
@@ -129,6 +137,7 @@ func freePort(directory string, excluded ...int) (int, error) {
 		if err != nil {
 			return 0, err
 		}
+
 		port := listener.Addr().(*net.TCPAddr).Port
 		_ = listener.Close()
 		skip := slices.Contains(excluded, port)
@@ -144,92 +153,23 @@ func freePort(directory string, excluded ...int) (int, error) {
 	return 0, errors.New("could not reserve a loopback port")
 }
 
-// New prepares generated configuration without starting containers.
-func New(image, directory, mode string, registration bool) (State, error) {
-	var s State
-	if !ValidImage(image) || !validMode(mode) {
-		return s, errors.New("invalid image or authentication mode")
-	}
-	suffix, err := randomHex(6)
+// Persist updates the already-created private file with the resolved database port.
+func (s State) Persist(path string) error {
+	data, err := json.Marshal(s)
 	if err != nil {
-		return s, err
+		return err
 	}
-	port, err := freePort(directory)
-	if err != nil {
-		return s, err
-	}
-	ingestion, err := freePort(directory, port)
-	if err != nil {
-		return s, err
-	}
-	token, err := randomHex(32)
-	if err != nil {
-		return s, err
-	}
-	key := make([]byte, 24)
-	if _, err := rand.Read(key); err != nil {
-		return s, err
-	}
-	s = State{Project: "echo-playwright-" + suffix, Image: image, Mode: mode, Origin: origin(port), DirectOrigin: origin(port), IngestionOrigin: origin(ingestion), SetupToken: token, Env: map[string]string{
-		"ECHO_PLAYWRIGHT_IMAGE": image, "SCREENSHOT_PORT": strconv.Itoa(port), "INGESTION_PORT": strconv.Itoa(ingestion), "SCREENSHOT_SETUP_TOKEN": token, "SCREENSHOT_ENCRYPTION_KEY": base64.StdEncoding.EncodeToString(key), "E2E_AUTH_REGISTRATION": strconv.FormatBool(registration),
-	}}
-	if err := s.prepareAuth(directory, port, ingestion); err != nil {
-		return State{}, err
-	}
-	return s, nil
-}
 
-// origin constructs the public loopback URL for an allocated listener.
-func origin(port int) string { return fmt.Sprintf("http://127.0.0.1:%d", port) }
+	file, err := os.CreateTemp(filepath.Dir(path), ".state-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(file.Name()) // nolint:errcheck
+	_, writeErr := file.Write(data)
 
-// prepareAuth creates the proxy or OIDC settings and temporary realm file.
-func (s *State) prepareAuth(directory string, port, ingestion int) error {
-	if s.Mode == "local" {
-		return nil
-	}
-	authPort, err := freePort(directory, port, ingestion, 8080, 8081, 8082)
-	if err != nil {
+	if err := errors.Join(writeErr, file.Close()); err != nil {
 		return err
 	}
-	if s.Mode == "proxy" {
-		s.Origin = origin(authPort)
-		s.Env["E2E_PROXY_PORT"] = strconv.Itoa(authPort)
-		s.Env["ECHO_PLAYWRIGHT_PROXY_IMAGE"] = ProxyImage(s.Image)
-		return nil
-	}
-	s.Issuer = origin(authPort) + "/realms/echo-e2e"
-	s.Env["E2E_KEYCLOAK_PORT"] = strconv.Itoa(authPort)
-	s.Env["E2E_OIDC_ISSUER"] = s.Issuer
-	for _, key := range []string{"E2E_OIDC_SESSION_SECRET", "E2E_OIDC_CLIENT_SECRET"} {
-		value, err := randomHex(32)
-		if err != nil {
-			return err
-		}
-		s.Env[key] = value
-	}
-	template, err := os.ReadFile("test/e2e/compose/echo-e2e.json")
-	if err != nil {
-		return err
-	}
-	s.RealmDir, err = os.MkdirTemp("", "echo-oidc-")
-	if err != nil {
-		return err
-	}
-	path := filepath.Join(s.RealmDir, "echo-e2e.json")
-	realm := strings.NewReplacer("__ECHO_CALLBACK__", s.Origin+"/auth/callback", "__ECHO_CLIENT_SECRET__", s.Env["E2E_OIDC_CLIENT_SECRET"]).Replace(string(template))
-	if err := os.WriteFile(path, []byte(realm), 0600); err != nil {
-		_ = os.RemoveAll(s.RealmDir)
-		return err
-	}
-	// Keycloak's container user must be able to read the mounted realm.
-	if err := os.Chmod(path, 0644); err != nil {
-		_ = os.RemoveAll(s.RealmDir)
-		return err
-	}
-	if err := os.Chmod(s.RealmDir, 0755); err != nil {
-		_ = os.RemoveAll(s.RealmDir)
-		return err
-	}
-	s.Env["E2E_REALM_FILE"] = path
-	return nil
+
+	return os.Rename(file.Name(), path)
 }

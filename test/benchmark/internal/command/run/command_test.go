@@ -16,10 +16,12 @@ func TestParse(t *testing.T) {
 
 	t.Run("defaults", func(t *testing.T) {
 		t.Parallel()
+
 		config, err := parseConfig(benchmarkArgs(), "dev")
 		if err != nil {
 			t.Fatal(err)
 		}
+
 		if config.Workload.Concurrency != benchconfig.DefaultConcurrency || config.Workload.Duration != benchconfig.DefaultDuration || config.Workload.Warmup != benchconfig.DefaultWarmup {
 			t.Fatalf("unexpected defaults: %+v", config)
 		}
@@ -28,10 +30,12 @@ func TestParse(t *testing.T) {
 	t.Run("explicit workload", func(t *testing.T) {
 		t.Parallel()
 		args := append(benchmarkArgs(), "--concurrency=128", "--duration=1m", "--warmup=0s")
+
 		config, err := parseConfig(args, "dev")
 		if err != nil {
 			t.Fatal(err)
 		}
+
 		if config.Workload.Concurrency != 128 || config.Workload.Duration != time.Minute || config.Workload.Warmup != 0 {
 			t.Fatalf("unexpected workload: %+v", config)
 		}
@@ -39,6 +43,7 @@ func TestParse(t *testing.T) {
 
 	t.Run("compact output", func(t *testing.T) {
 		t.Parallel()
+
 		config, err := parseConfig(append(benchmarkArgs(), "--summary=true"), "dev")
 		if err != nil || !config.Summary {
 			t.Fatalf("expected compact output, got %v, %v", config.Summary, err)
@@ -47,6 +52,7 @@ func TestParse(t *testing.T) {
 
 	t.Run("scheduler batch metadata", func(t *testing.T) {
 		t.Parallel()
+
 		config, err := parseConfig(append(benchmarkArgs(), "--scheduler-batch-size=512"), "dev")
 		if err != nil || config.Outage.SchedulerBatchSize != 512 {
 			t.Fatalf("unexpected scheduler batch configuration: %+v, %v", config.Outage, err)
@@ -117,10 +123,12 @@ func TestReplicaFlags(t *testing.T) {
 	t.Run("parses non-ingestion observers", func(t *testing.T) {
 		t.Parallel()
 		args := append(benchmarkArgs(), "--observer-metrics-url=http://worker/metrics", "--topology=split", "--process-count=2")
+
 		config, err := parseConfig(args, "dev")
 		if err != nil {
 			t.Fatal(err)
 		}
+
 		if len(config.Observers) != 1 || config.Observers[0].MetricsURL != "http://worker/metrics" || config.Topology != "split" || config.ProcessCount != 2 {
 			t.Fatalf("unexpected observer settings: %+v", config)
 		}
@@ -143,10 +151,12 @@ func TestReplicaFlags(t *testing.T) {
 			"--postgres-container=db",
 			"--ids=signals.txt",
 		}
+
 		config, err := parseConfig(args, "dev")
 		if err != nil {
 			t.Fatal(err)
 		}
+
 		if len(config.Replicas) != 2 || config.Replicas[1] != (benchconfig.Replica{
 			URL:        "http://b",
 			MetricsURL: "http://mb/metrics",
@@ -158,7 +168,11 @@ func TestReplicaFlags(t *testing.T) {
 
 	t.Run("rejects mismatched endpoint counts", func(t *testing.T) {
 		t.Parallel()
-		args := []string{"--url=http://a,http://b", "--metrics-url=http://ma/metrics", "--ids=signals.txt"}
+		args := []string{
+			"--url=http://a,http://b",
+			"--metrics-url=http://ma/metrics",
+			"--ids=signals.txt",
+		}
 		if _, err := parseConfig(args, "dev"); err == nil {
 			t.Fatal("expected unmatched metrics error")
 		}
@@ -168,10 +182,12 @@ func TestReplicaFlags(t *testing.T) {
 func TestExtendedDiagnosticsFlags(t *testing.T) {
 	t.Parallel()
 	args := append(benchmarkArgs(), "--echo-container=echo", "--postgres-container=postgres", "--diagnostics-interval=2s")
+
 	config, err := parseConfig(args, "dev")
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if config.DiagnosticsInterval != 2*time.Second {
 		t.Fatalf("unexpected diagnostic interval: %s", config.DiagnosticsInterval)
 	}
@@ -183,10 +199,12 @@ func TestExtendedDiagnosticsFlags(t *testing.T) {
 func TestPlannerDiagnosticFlags(t *testing.T) {
 	t.Parallel()
 	args := append(benchmarkArgs(), "--echo-container=echo", "--postgres-container=postgres", "--history-per-signal=100", "--analyze-after-warmup=true", "--explain-sample-rate=0.001")
+
 	config, err := parseConfig(args, "dev")
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if config.Database.HistoryPerSignal != 100 || !config.Database.AnalyzeAfterWarmup || config.Database.ExplainSampleRate != 0.001 {
 		t.Fatalf("unexpected planner settings: %+v", config.Database)
 	}
@@ -207,10 +225,12 @@ func TestProfilingFlags(t *testing.T) {
 func TestEventIndexFlags(t *testing.T) {
 	t.Parallel()
 	args := append(benchmarkArgs(), "--echo-container=echo", "--postgres-container=postgres", "--event-age-index=brin", "--expired-history-per-signal=100")
+
 	config, err := parseConfig(args, "dev")
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if config.Database.EventAgeIndex != "brin" || config.Database.ExpiredHistoryPerSignal != 100 {
 		t.Fatalf("unexpected history index settings: %+v", config.Database)
 	}
@@ -224,14 +244,17 @@ func parseConfig(args []string, version string) (benchconfig.Config, error) {
 	command := root.Command("run", "Measure throughput")
 	config := registerFlags(command)
 	command.Run(func(context.Context) error { return nil })
+
 	if _, err := root.ParseRunner(append([]string{"run"}, args...)); err != nil {
 		return benchconfig.Config{}, err
 	}
+
 	return *config, nil
 }
 
 func TestEnvironmentFlags(t *testing.T) {
 	t.Setenv("ECHO_BENCHMARK__CONCURRENCY", "128")
+
 	config, err := parseConfig(benchmarkArgs(), "dev")
 	if err != nil || config.Workload.Concurrency != 128 {
 		t.Fatalf("unexpected environment configuration: %+v, %v", config.Workload, err)

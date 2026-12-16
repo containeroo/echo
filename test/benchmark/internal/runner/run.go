@@ -42,6 +42,7 @@ func run(ctx context.Context, config benchconfig.Config, output *benchreport.Wri
 
 	client := load.NewClient(config.Workload.Concurrency)
 	defer client.CloseIdleConnections()
+
 	session, err := openLoadSession(ctx, config, urls)
 	if err != nil {
 		return err
@@ -55,12 +56,14 @@ func run(ctx context.Context, config benchconfig.Config, output *benchreport.Wri
 		config.Workload.Duration,
 		config.Workload.Warmup,
 	)
+
 	if err := warmup(ctx, session, config, output); err != nil {
 		return err
 	}
 
 	if config.Database.AnalyzeAfterWarmup {
 		output.Println("Refreshing PostgreSQL statistics after warmup")
+
 		if _, err := postgres.Query(ctx, config.Database.Container, "ANALYZE signals; ANALYZE signal_state; ANALYZE signal_events; ANALYZE signal_runs;"); err != nil {
 			return err
 		}
@@ -70,6 +73,7 @@ func run(ctx context.Context, config benchconfig.Config, output *benchreport.Wri
 	if err != nil {
 		return err
 	}
+
 	printResult(report, config.Summary, output)
 	if report.Profile != nil {
 		output.Printf("Runtime profile: %s\n", filepath.Join(filepath.Dir(config.OutputFile), report.Profile.File))
@@ -78,6 +82,7 @@ func run(ctx context.Context, config benchconfig.Config, output *benchreport.Wri
 		if err := benchreport.Write(config.OutputFile, report); err != nil {
 			return err
 		}
+
 		output.Printf("JSON result: %s\n", config.OutputFile)
 	}
 	return nil
@@ -108,30 +113,37 @@ func runMeasurement(
 	if err != nil {
 		return benchreport.Report{}, err
 	}
+
 	if err := requestExpiredHistoryPruning(ctx, config, signals, before.pings); err != nil {
 		return benchreport.Report{}, err
 	}
+
 	outageSettings := outage.Settings{
 		Signals:           config.Outage.Signals,
 		ExpectedBatchSize: config.Outage.ExpectedBatchSize,
 		Duration:          config.Workload.Duration,
 		Container:         config.Database.Container,
 	}
+
 	measurement, err := measureWithDiagnostics(ctx, session, config, outageSettings, output)
 	if err != nil {
 		return benchreport.Report{}, err
 	}
+
 	if err := ctx.Err(); err != nil {
 		return benchreport.Report{}, err
 	}
+
 	after, err := takeSnapshot(ctx, client, config)
 	if err != nil {
 		return benchreport.Report{}, err
 	}
+
 	report, err := verifiedReport(config, signals, &measurement.load, before, after)
 	if err != nil {
 		return benchreport.Report{}, err
 	}
+
 	if measurement.outage != nil {
 		if err := outage.Verify(ctx, outageSettings, report.Counters); err != nil {
 			return benchreport.Report{}, err
@@ -154,10 +166,12 @@ func warmup(
 	if config.Workload.Warmup == 0 {
 		return nil
 	}
+
 	warm, err := session.Measure(ctx, config.Workload.Warmup, 1, false)
 	if err != nil {
 		return err
 	}
+
 	output.Printf("Warmup: %d successful, %d failed\n", warm.Successful, warm.Failed())
 	if !config.Summary || warm.Failed() > 0 || warm.Successful == 0 {
 		warm.Client.Print(output, warm.Elapsed)

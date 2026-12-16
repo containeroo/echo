@@ -15,7 +15,11 @@ func TestSignalStorageComparison(t *testing.T) {
 		"public.signals": {
 			Counters: map[string]float64{"n_tup_upd": 100},
 			Before:   benchreport.TableSnapshot{IndexBytes: 1000, TotalBytes: 2000},
-			After:    benchreport.TableSnapshot{IndexBytes: 2000, TotalBytes: 4000, DeadTuples: 80},
+			After: benchreport.TableSnapshot{
+				IndexBytes: 2000,
+				TotalBytes: 4000,
+				DeadTuples: 80,
+			},
 		},
 	}}
 	candidate := verifiedFixture(200)
@@ -27,7 +31,11 @@ func TestSignalStorageComparison(t *testing.T) {
 		"public.signal_state": {
 			Counters: map[string]float64{"n_tup_upd": 200},
 			Before:   benchreport.TableSnapshot{IndexBytes: 500, TotalBytes: 1000},
-			After:    benchreport.TableSnapshot{IndexBytes: 1500, TotalBytes: 3000, DeadTuples: 40},
+			After: benchreport.TableSnapshot{
+				IndexBytes: 1500,
+				TotalBytes: 3000,
+				DeadTuples: 40,
+			},
 		},
 	}}
 	var output bytes.Buffer

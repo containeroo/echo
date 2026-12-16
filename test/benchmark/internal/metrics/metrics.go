@@ -103,6 +103,7 @@ func Scrape(ctx context.Context, client *http.Client, url string) (map[string]fl
 	if err != nil {
 		return nil, err
 	}
+
 	response, err := client.Do(request)
 	if err != nil {
 		return nil, fmt.Errorf("scrape metrics: %w", err)
@@ -129,6 +130,7 @@ func Scrape(ctx context.Context, client *http.Client, url string) (map[string]fl
 
 		values[fields[0]] = value
 	}
+
 	if err := scanner.Err(); err != nil {
 		return nil, err
 	}

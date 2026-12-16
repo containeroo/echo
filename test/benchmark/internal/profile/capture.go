@@ -39,17 +39,21 @@ func capture(ctx context.Context, settings config.Profiling, output string) (*re
 	if mode == protocol.ModeHeap {
 		delay += settings.Duration
 	}
+
 	if err := wait(ctx, delay); err != nil {
 		return nil, err
 	}
+
 	address := settings.URL + "/profile"
 	if mode != protocol.ModeHeap {
 		address += "?seconds=" + strconv.FormatInt(int64(settings.Duration/time.Second), 10)
 	}
+
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
 	if err != nil {
 		return nil, err
 	}
+
 	request.Header.Set("Authorization", "Bearer "+settings.Token)
 	client := &http.Client{
 		Transport: &http.Transport{DisableKeepAlives: true},
@@ -59,18 +63,21 @@ func capture(ctx context.Context, settings config.Profiling, output string) (*re
 		},
 	}
 	requestedAt := time.Now().UTC()
+
 	response, err := client.Do(request)
 	if err != nil {
 		return nil, fmt.Errorf("request %s profile: %w", mode, err)
 	}
-	defer func() { _ = response.Body.Close() }()
+	defer response.Body.Close() // nolint:errcheck
 	if response.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("%s profiling returned HTTP %d", mode, response.StatusCode)
 	}
+
 	file, size, err := save(ctx, output, mode, response.Body)
 	if err != nil {
 		return nil, err
 	}
+
 	return &report.Profile{
 		Mode:        settings.Mode,
 		Duration:    settings.Duration,

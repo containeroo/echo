@@ -60,7 +60,7 @@ func TestPrivateHandler(t *testing.T) {
 		require.Equal(t, http.StatusOK, response.Code)
 		reader, err := gzip.NewReader(response.Body)
 		require.NoError(t, err)
-		defer func() { _ = reader.Close() }()
+		defer reader.Close() // nolint:errcheck
 		data, err := io.ReadAll(reader)
 		require.NoError(t, err)
 		assert.NotEmpty(t, data)
