@@ -23,7 +23,7 @@ func TestSystemPage(t *testing.T) {
 
 		var body bytes.Buffer
 		data := systemData{
-			layoutData: layoutData{Title: "System", Prefix: "/echo"},
+			Title: "System", Prefix: "/echo",
 		}
 		require.NoError(t, pages.templates["system"].ExecuteTemplate(&body, "content", data))
 
@@ -38,7 +38,7 @@ func TestSystemPage(t *testing.T) {
 
 		var body bytes.Buffer
 		data := systemData{
-			layoutData: layoutData{Title: "System", Prefix: "/echo"},
+			Title: "System", Prefix: "/echo",
 			Snapshot: newSystemSnapshotView(system.Snapshot{
 				At: time.Date(2026, 12, 16, 14, 35, 57, 0, time.UTC),
 				Instances: []system.Instance{

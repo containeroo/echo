@@ -205,22 +205,30 @@ func validatePresetVariables(settings ReceiverSettings, allowReferences bool) er
 	}
 
 	for name, definition := range settings.PresetMetadata.Vars {
-		value := settings.Vars[name]
-		if value == "" && !definition.Required {
-			continue
-		}
-
-		if allowReferences && strings.Contains(value, "${") {
-			if !validVariableReference(value) {
-				return InvalidField("var_value", "Use valid ${name} references.")
-			}
-			continue
-		}
-		if !definition.validSubmittedValue(value) {
-			return InvalidField("var_value", fmt.Sprintf("Enter a valid value for %s.", name))
+		if err := validatePresetVariable(name, definition, settings.Vars[name], allowReferences); err != nil {
+			return err
 		}
 	}
 
+	return nil
+}
+
+// validatePresetVariable distinguishes optional values, deferred references and typed literals.
+func validatePresetVariable(name string, definition VariableDefinition, value string, allowReferences bool) error {
+	if value == "" && !definition.Required {
+		return nil
+	}
+
+	if allowReferences && strings.Contains(value, "${") {
+		if !validVariableReference(value) {
+			return InvalidField("var_value", "Use valid ${name} references.")
+		}
+		return nil
+	}
+
+	if !definition.validSubmittedValue(value) {
+		return InvalidField("var_value", fmt.Sprintf("Enter a valid value for %s.", name))
+	}
 	return nil
 }
 

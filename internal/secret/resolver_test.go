@@ -105,6 +105,26 @@ func TestExpand(t *testing.T) {
 		assert.Empty(t, value)
 	})
 
+	t.Run("rejects an oversized literal suffix after expansion", func(t *testing.T) {
+		t.Parallel()
+
+		value, err := Expand("${token}"+strings.Repeat("x", MaxValueSize), func(string) (string, error) {
+			return "a", nil
+		})
+		require.ErrorIs(t, err, ErrInvalid)
+		assert.Empty(t, value)
+	})
+
+	t.Run("accepts an expansion at the exact size limit", func(t *testing.T) {
+		t.Parallel()
+
+		value, err := Expand("${token}"+strings.Repeat("x", MaxValueSize-1), func(string) (string, error) {
+			return "a", nil
+		})
+		require.NoError(t, err)
+		assert.Len(t, value, MaxValueSize)
+	})
+
 	t.Run("rejects oversized expansion", func(t *testing.T) {
 		t.Parallel()
 

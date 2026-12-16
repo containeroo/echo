@@ -24,10 +24,7 @@ func Expand(value string, lookup func(string) (string, error)) (string, error) {
 		out.WriteString(before)
 
 		if !found {
-			if out.Len() > MaxValueSize {
-				return "", ErrInvalid
-			}
-			return out.String(), nil
+			break
 		}
 
 		name, rest, closed := strings.Cut(after, "}")
@@ -47,6 +44,11 @@ func Expand(value string, lookup func(string) (string, error)) (string, error) {
 
 		value = rest // do not recursively expand references inside resolved credentials
 	}
+
+	if out.Len() > MaxValueSize {
+		return "", ErrInvalid
+	}
+	return out.String(), nil
 }
 
 // Read resolves only validated external bindings or returns a stored literal unchanged.

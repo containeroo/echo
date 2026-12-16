@@ -316,23 +316,8 @@ func stringScalar(node *yaml.Node) bool {
 
 // add dispatches a validated envelope to its typed definition.
 func (r *snapshotReader) add(c *Configuration, d document, origin string) error {
-	if d.Version != schemaVersion {
-		return fmt.Errorf("unsupported configuration version; expected %d", schemaVersion)
-	}
-
-	var m metadata
-	if err := decodeSpec(d.Metadata, &m); err != nil {
-		return errors.New("invalid metadata, unknown field or duplicate key")
-	}
-	if !validRevisionNode(d.Metadata) {
-		return errors.New("metadata.revision must be a positive integer")
-	}
-
-	if !validKey(m.Name) {
-		return errors.New("resource requires a valid metadata.name")
-	}
-
-	if err := validateEnvelope(d.Kind, m); err != nil {
+	m, err := decodeDocumentMetadata(d)
+	if err != nil {
 		return err
 	}
 
@@ -346,34 +331,85 @@ func (r *snapshotReader) add(c *Configuration, d document, origin string) error 
 
 	switch d.Kind {
 	case "Group":
-		spec, err := decodeGroupSpec(d.Spec, m.Name)
-		if err != nil {
-			return err
-		}
-		c.Groups = append(c.Groups, Group{Identity: id, Spec: spec})
+		return addGroup(c, id, d.Spec)
 	case "Secret":
-		var spec Binding
-		if err := decodeSpec(d.Spec, &spec); err != nil {
-			return err
-		}
-		c.Secrets = append(c.Secrets, Secret{Identity: id, Adopt: m.Adopt, Spec: spec})
+		return addSecret(c, id, m.Adopt, d.Spec)
 	case "Receiver":
-		spec, err := r.resolveReceiver(d.Spec, m.Name)
-		if err != nil {
-			return err
-		}
-		c.Receivers = append(c.Receivers, Receiver{Identity: id, Spec: spec})
+		return r.addReceiver(c, id, d.Spec)
 	case "Signal":
-		var spec SignalSpec
-		if err := decodeSpec(d.Spec, &spec); err != nil {
-			return err
-		}
-		spec.Title = displayTitle(d.Spec, spec.Title, m.Name)
-		c.Signals = append(c.Signals, Signal{Identity: id, Spec: spec})
+		return addSignal(c, id, d.Spec)
 	default:
 		return errors.New("unknown resource kind")
 	}
+}
 
+// decodeDocumentMetadata validates version, identity, revision and ownership before spec decoding.
+func decodeDocumentMetadata(d document) (metadata, error) {
+	if d.Version != schemaVersion {
+		return metadata{}, fmt.Errorf("unsupported configuration version; expected %d", schemaVersion)
+	}
+
+	var m metadata
+	if err := decodeSpec(d.Metadata, &m); err != nil {
+		return metadata{}, errors.New("invalid metadata, unknown field or duplicate key")
+	}
+	if !validRevisionNode(d.Metadata) {
+		return metadata{}, errors.New("metadata.revision must be a positive integer")
+	}
+
+	if !validKey(m.Name) {
+		return metadata{}, errors.New("resource requires a valid metadata.name")
+	}
+
+	if err := validateEnvelope(d.Kind, m); err != nil {
+		return metadata{}, err
+	}
+
+	return m, nil
+}
+
+// addGroup decodes the group title and appends the resource to the snapshot.
+func addGroup(c *Configuration, id Identity, node yaml.Node) error {
+	spec, err := decodeGroupSpec(node, id.Name)
+	if err != nil {
+		return err
+	}
+
+	c.Groups = append(c.Groups, Group{Identity: id, Spec: spec})
+	return nil
+}
+
+// addSecret decodes the credential binding and appends the resource to the snapshot.
+func addSecret(c *Configuration, id Identity, adopt bool, node yaml.Node) error {
+	var spec Binding
+	if err := decodeSpec(node, &spec); err != nil {
+		return err
+	}
+
+	c.Secrets = append(c.Secrets, Secret{Identity: id, Adopt: adopt, Spec: spec})
+	return nil
+}
+
+// addReceiver resolves receiver settings and templates from the pinned snapshot.
+func (r *snapshotReader) addReceiver(c *Configuration, id Identity, node yaml.Node) error {
+	spec, err := r.resolveReceiver(node, id.Name)
+	if err != nil {
+		return err
+	}
+
+	c.Receivers = append(c.Receivers, Receiver{Identity: id, Spec: spec})
+	return nil
+}
+
+// addSignal decodes signal settings and defaults only an omitted title.
+func addSignal(c *Configuration, id Identity, node yaml.Node) error {
+	var spec SignalSpec
+	if err := decodeSpec(node, &spec); err != nil {
+		return err
+	}
+
+	spec.Title = displayTitle(node, spec.Title, id.Name)
+	c.Signals = append(c.Signals, Signal{Identity: id, Spec: spec})
 	return nil
 }
 
@@ -429,15 +465,17 @@ func validateEnvelope(kind string, m metadata) error {
 			return errors.New("Signal requires group and cannot specify scope")
 		}
 	case "Secret", "Receiver":
-		if m.Group == "" && m.Scope == "global" {
-			return nil
-		}
-		if !validKey(m.Group) || m.Scope != "" {
+		if !validScopedResource(m) {
 			return errors.New("resource requires group or scope: global")
 		}
 	}
 
 	return nil
+}
+
+// validScopedResource accepts either explicit global ownership or a valid group, never both.
+func validScopedResource(m metadata) bool {
+	return (m.Group == "" && m.Scope == "global") || (validKey(m.Group) && m.Scope == "")
 }
 
 // validAdoptionFields requires name-based adoption for secrets and ID-based adoption for other resources.

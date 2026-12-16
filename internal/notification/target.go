@@ -118,55 +118,67 @@ func target(r signal.Receiver, userAgent string) (deliveryTarget, error) {
 
 	switch r.Kind {
 	case signal.ReceiverWebhook:
-		method, err := webhookMethod(s.Method)
-		if err != nil {
-			return nil, err
-		}
-
-		body, err := bodyTemplate(r.Kind, s.Body)
-		if err != nil {
-			return nil, signal.InvalidField("body", err.Error())
-		}
-
-		rule := s.Response.Rule()
-		if err := rule.Validate(); err != nil {
-			return nil, signal.InvalidField("response_mode", err.Error())
-		}
-		return webhook.New(
-			webhook.WithURL(s.URL),
-			webhook.WithMethod(method),
-			webhook.WithTitleTemplate(subject),
-			webhook.WithHeaders(s.Headers),
-			webhook.WithUserAgent(userAgent),
-			webhook.WithTemplate(body),
-			webhook.WithClient(signedWebhookClient(s.SigningKey)),
-			webhook.WithResponseRule(rule),
-			webhook.WithDiscardResponseBody(),
-		), nil
+		return webhookTarget(s, subject, userAgent)
 	case signal.ReceiverEmail:
-		if s.Response.Configured() {
-			return nil, signal.InvalidField("response_mode", "Response validation is only available for webhooks.")
-		}
-		body, err := bodyTemplate(r.Kind, s.Body)
-		if err != nil {
-			return nil, signal.InvalidField("body", err.Error())
-		}
-
-		return email.New(
-			email.WithHost(s.Host),
-			email.WithPort(s.Port),
-			email.WithFrom(s.From),
-			email.WithTo(s.To...),
-			email.WithCredentials(s.User, s.Password),
-			email.WithTLSMode(email.TLSMode(s.TLS)),
-			email.WithTimeout(deliveryTimeout),
-			email.WithMailer(userAgent),
-			email.WithTemplate(body),
-			email.WithSubjectTemplate(subject),
-		), nil
+		return emailTarget(s, subject, userAgent)
 	}
 
 	return nil, errors.New("unknown receiver type")
+}
+
+// webhookTarget configures a validated HTTP method, body, response rule and signed client.
+func webhookTarget(s signal.ReceiverSettings, subject *templates.StringTemplate, userAgent string) (deliveryTarget, error) {
+	method, err := webhookMethod(s.Method)
+	if err != nil {
+		return nil, err
+	}
+
+	body, err := bodyTemplate(signal.ReceiverWebhook, s.Body)
+	if err != nil {
+		return nil, signal.InvalidField("body", err.Error())
+	}
+
+	rule := s.Response.Rule()
+	if err := rule.Validate(); err != nil {
+		return nil, signal.InvalidField("response_mode", err.Error())
+	}
+
+	return webhook.New(
+		webhook.WithURL(s.URL),
+		webhook.WithMethod(method),
+		webhook.WithTitleTemplate(subject),
+		webhook.WithHeaders(s.Headers),
+		webhook.WithUserAgent(userAgent),
+		webhook.WithTemplate(body),
+		webhook.WithClient(signedWebhookClient(s.SigningKey)),
+		webhook.WithResponseRule(rule),
+		webhook.WithDiscardResponseBody(),
+	), nil
+}
+
+// emailTarget validates email-only settings and configures the bounded SMTP transport.
+func emailTarget(s signal.ReceiverSettings, subject *templates.StringTemplate, userAgent string) (deliveryTarget, error) {
+	if s.Response.Configured() {
+		return nil, signal.InvalidField("response_mode", "Response validation is only available for webhooks.")
+	}
+
+	body, err := bodyTemplate(signal.ReceiverEmail, s.Body)
+	if err != nil {
+		return nil, signal.InvalidField("body", err.Error())
+	}
+
+	return email.New(
+		email.WithHost(s.Host),
+		email.WithPort(s.Port),
+		email.WithFrom(s.From),
+		email.WithTo(s.To...),
+		email.WithCredentials(s.User, s.Password),
+		email.WithTLSMode(email.TLSMode(s.TLS)),
+		email.WithTimeout(deliveryTimeout),
+		email.WithMailer(userAgent),
+		email.WithTemplate(body),
+		email.WithSubjectTemplate(subject),
+	), nil
 }
 
 // webhookMethod resolves the default and rejects unsupported webhook HTTP methods.
@@ -182,12 +194,8 @@ func webhookMethod(method string) (string, error) {
 
 // Validate checks whether a receiver can render and deliver its sample payload.
 func Validate(r signal.Receiver) error {
-	if r.Kind == signal.ReceiverWebhook {
-		for name := range r.Settings.Headers {
-			if reservedWebhookHeader(name) {
-				return signal.InvalidField("header_name", fmt.Sprintf("Header %q is managed by Echo.", http.CanonicalHeaderKey(name)))
-			}
-		}
+	if err := validateReceiverHeaders(r); err != nil {
+		return err
 	}
 
 	t, err := target(r, NewSender("").userAgent)
@@ -196,13 +204,33 @@ func Validate(r signal.Receiver) error {
 	}
 
 	for _, kind := range []signal.EventKind{signal.EventMissing, signal.EventRestored} {
-		for _, test := range []bool{false, true} {
-			if err := t.Validate(payload(r, sampleEvent(kind, test))); err != nil {
-				return err
-			}
+		if err := validateEventPayloads(t, r, kind); err != nil {
+			return err
 		}
 	}
 	return nil
+}
+
+// validateReceiverHeaders rejects user-supplied headers controlled by the webhook transport.
+func validateReceiverHeaders(r signal.Receiver) error {
+	if r.Kind != signal.ReceiverWebhook {
+		return nil
+	}
+
+	for name := range r.Settings.Headers {
+		if reservedWebhookHeader(name) {
+			return signal.InvalidField("header_name", fmt.Sprintf("Header %q is managed by Echo.", http.CanonicalHeaderKey(name)))
+		}
+	}
+	return nil
+}
+
+// validateEventPayloads validates production and test rendering for a sample event.
+func validateEventPayloads(t deliveryTarget, r signal.Receiver, kind signal.EventKind) error {
+	if err := t.Validate(payload(r, sampleEvent(kind, false))); err != nil {
+		return err
+	}
+	return t.Validate(payload(r, sampleEvent(kind, true)))
 }
 
 // Sender delivers notifications using the running application's build identity.

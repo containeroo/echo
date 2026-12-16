@@ -34,37 +34,52 @@ func (s *Store) ExecutionHistory(ctx context.Context, id, window string) (signal
 	result := signal.ExecutionHistory{Now: time.Now(), Range: window}
 	from := result.Now.Add(-period)
 	err = pgx.BeginTxFunc(ctx, s.db, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
-		if err := requireGroup(ctx, tx, scope.Actor, scope.GroupID, group.Viewer); err != nil {
+		if err := requireExecutionHistorySignal(ctx, tx, scope, id); err != nil {
 			return err
 		}
-		var found string
-		err := tx.QueryRow(ctx, `
-SELECT id
-FROM signals
-WHERE id = $1::text::uuid
-  AND group_id = $2
-`, signalIDParameter(id), scope.GroupID).Scan(&found)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return signal.ErrUnknown
-		}
-		if err != nil {
-			return err
-		}
-		result.Statistics, err = runStatistics(ctx, tx, id, from, result.Now)
-		if err != nil {
-			return err
-		}
-		result.Runs, err = recentRuns(ctx, tx, id, from, result.Now)
-		if err != nil {
-			return err
-		}
-		result.Points, err = runPoints(ctx, tx, id, from, result.Now)
-		return err
+
+		return readExecutionHistory(ctx, tx, id, from, &result)
 	})
 	if err != nil {
 		return signal.ExecutionHistory{}, err
 	}
 	return result, nil
+}
+
+// requireExecutionHistorySignal authorizes the group and verifies the signal belongs to it.
+func requireExecutionHistorySignal(ctx context.Context, tx pgx.Tx, scope group.Scope, id string) error {
+	if err := requireGroup(ctx, tx, scope.Actor, scope.GroupID, group.Viewer); err != nil {
+		return err
+	}
+
+	var found string
+	err := tx.QueryRow(ctx, `
+SELECT id
+FROM signals
+WHERE id = $1::text::uuid
+  AND group_id = $2
+`, signalIDParameter(id), scope.GroupID).Scan(&found)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return signal.ErrUnknown
+	}
+	return err
+}
+
+// readExecutionHistory loads statistics, recent runs and chart points from the same snapshot.
+func readExecutionHistory(ctx context.Context, tx pgx.Tx, id string, from time.Time, result *signal.ExecutionHistory) error {
+	var err error
+	result.Statistics, err = runStatistics(ctx, tx, id, from, result.Now)
+	if err != nil {
+		return err
+	}
+
+	result.Runs, err = recentRuns(ctx, tx, id, from, result.Now)
+	if err != nil {
+		return err
+	}
+
+	result.Points, err = runPoints(ctx, tx, id, from, result.Now)
+	return err
 }
 
 // runStatistics aggregates the complete retained window independently of the display row limit.

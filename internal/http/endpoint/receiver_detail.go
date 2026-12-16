@@ -48,19 +48,37 @@ func ReceiverDetail(repo receiverDetailQueries, p *Pages) http.HandlerFunc {
 			Inspect:      true,
 			ReceiverEdit: &record,
 		}
-		if receiver.CanEdit {
-			saved, err := repo.Receiver(r.Context(), receiver.ID)
-			if err != nil && !errors.Is(err, group.ErrForbidden) {
-				p.failure(r, w, err, "Unable to load receiver configuration.")
-				return
-			}
-			if err == nil {
-				data.ShowSettings = true
-				record.Settings = inspectionSettings(saved.Settings)
-			}
+		if err := loadInspectionSettings(r.Context(), repo, receiver, &data); err != nil {
+			p.failure(r, w, err, "Unable to load receiver configuration.")
+			return
 		}
+
 		p.render(r, w, http.StatusOK, &data)
 	}
+}
+
+// loadInspectionSettings loads and masks settings only while the caller has edit access.
+func loadInspectionSettings(
+	ctx context.Context,
+	repo receiverDetailQueries,
+	receiver signal.ReceiverMetadata,
+	data *receiversData,
+) error {
+	if !receiver.CanEdit {
+		return nil
+	}
+
+	saved, err := repo.Receiver(ctx, receiver.ID)
+	if errors.Is(err, group.ErrForbidden) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+
+	data.ShowSettings = true
+	data.ReceiverEdit.Settings = inspectionSettings(saved.Settings)
+	return nil
 }
 
 // inspectionSettings projects displayable configuration and masks credentials before rendering.

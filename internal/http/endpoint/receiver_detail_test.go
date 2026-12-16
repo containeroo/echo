@@ -2,11 +2,13 @@ package endpoint
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
+	"github.com/containeroo/echo/internal/group"
 	"github.com/containeroo/echo/internal/signal"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -14,8 +16,9 @@ import (
 
 // detailReceiverFixture tracks whether inspection requests access to private settings.
 type detailReceiverFixture struct {
-	editor bool
-	reads  int
+	editor      bool
+	reads       int
+	settingsErr error
 }
 
 func (f *detailReceiverFixture) Receivers(context.Context) ([]signal.ReceiverMetadata, error) {
@@ -28,6 +31,9 @@ func (f *detailReceiverFixture) ReceiverMetadata(context.Context, string) (signa
 
 func (f *detailReceiverFixture) Receiver(context.Context, string) (signal.Receiver, error) {
 	f.reads++
+	if f.settingsErr != nil {
+		return signal.Receiver{}, f.settingsErr
+	}
 	return signal.Receiver{Settings: signal.ReceiverSettings{
 		Method:     "PATCH",
 		Headers:    map[string]string{"Authorization": "private-header"},
@@ -71,5 +77,30 @@ func TestReceiverDetail(t *testing.T) {
 		assert.NotContains(t, html, "private-header")
 		assert.NotContains(t, html, "private-webhook")
 		assert.NotContains(t, html, "private-signing-key")
+	})
+}
+
+func TestLoadInspectionSettings(t *testing.T) {
+	t.Parallel()
+
+	t.Run("revoked access leaves settings hidden", func(t *testing.T) {
+		t.Parallel()
+		f := &detailReceiverFixture{editor: true, settingsErr: group.ErrForbidden}
+		data := receiversData{ReceiverEdit: &signal.Receiver{}}
+		receiver := signal.ReceiverMetadata{ID: "ops", CanEdit: true}
+		require.NoError(t, loadInspectionSettings(t.Context(), f, receiver, &data))
+		assert.Equal(t, 1, f.reads)
+		assert.False(t, data.ShowSettings)
+		assert.Empty(t, data.ReceiverEdit.Settings)
+	})
+
+	t.Run("unexpected storage error is returned", func(t *testing.T) {
+		t.Parallel()
+		failure := errors.New("storage unavailable")
+		f := &detailReceiverFixture{editor: true, settingsErr: failure}
+		data := receiversData{ReceiverEdit: &signal.Receiver{}}
+		receiver := signal.ReceiverMetadata{ID: "ops", CanEdit: true}
+		require.ErrorIs(t, loadInspectionSettings(t.Context(), f, receiver, &data), failure)
+		assert.False(t, data.ShowSettings)
 	})
 }

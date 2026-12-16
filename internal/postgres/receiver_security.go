@@ -17,30 +17,18 @@ func (s *Store) SaveReceiver(ctx context.Context, r signal.Receiver) (string, er
 		return "", err
 	}
 
-	var contentType string
-	if len(r.IconData) == 0 {
-		r.IconData = nil
-	}
-
-	if len(r.IconData) > 0 {
-		data, kind, err := icon.Normalize(r.IconData)
-		if err != nil {
-			return "", signal.InvalidField("icon_data", err.Error())
-		}
-		r.IconData, contentType = data, kind
+	contentType, err := normalizeReceiverIcon(&r)
+	if err != nil {
+		return "", err
 	}
 
 	var saved string
 	scope := group.FromContext(ctx)
-	err := s.organizationWrite(ctx, scope.Actor, func(tx pgx.Tx) error {
-		if err := authorizeReceiverWrite(ctx, tx, scope); err != nil {
+	err = s.organizationWrite(ctx, scope.Actor, func(tx pgx.Tx) error {
+		if err := authorizeReceiverSave(ctx, tx, scope, r.ID); err != nil {
 			return err
 		}
-		if r.ID != "" {
-			if err := unmanagedReceiver(ctx, tx, scope.GroupID, r.ID); err != nil {
-				return err
-			}
-		}
+
 		var err error
 		saved, err = s.persistReceiver(ctx, tx, scope.GroupID, r, contentType)
 		return err
@@ -50,6 +38,34 @@ func (s *Store) SaveReceiver(ctx context.Context, r signal.Receiver) (string, er
 	}
 
 	return saved, nil
+}
+
+// normalizeReceiverIcon validates uploaded artwork and preserves the nil value used for existing icons.
+func normalizeReceiverIcon(r *signal.Receiver) (string, error) {
+	if len(r.IconData) == 0 {
+		r.IconData = nil
+		return "", nil
+	}
+
+	data, kind, err := icon.Normalize(r.IconData)
+	if err != nil {
+		return "", signal.InvalidField("icon_data", err.Error())
+	}
+
+	r.IconData = data
+	return kind, nil
+}
+
+// authorizeReceiverSave verifies write access and rejects edits to configuration-managed receivers.
+func authorizeReceiverSave(ctx context.Context, tx pgx.Tx, scope group.Scope, id string) error {
+	if err := authorizeReceiverWrite(ctx, tx, scope); err != nil {
+		return err
+	}
+	if id == "" {
+		return nil
+	}
+
+	return unmanagedReceiver(ctx, tx, scope.GroupID, id)
 }
 
 // persistReceiver selects the shared encrypted write path after caller-specific authorization.
