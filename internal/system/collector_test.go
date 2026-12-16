@@ -20,6 +20,8 @@ func TestParse(t *testing.T) {
 echo_build_info{version="v1.2.3"} 1
 # TYPE echo_instance_info gauge
 echo_instance_info{hostname="echo\"01",roles="server,ingestion"} 1
+# TYPE process_resident_memory_bytes gauge
+process_resident_memory_bytes 4.0583168e+07
 # TYPE go_goroutines gauge
 go_goroutines 42
 # TYPE echo_signal_reports_total counter
@@ -32,12 +34,13 @@ echo_signals 100000
 		assert.Empty(t, result.Error)
 		assert.Equal(t, "127.0.0.1:8081", result.Address)
 		assert.Equal(t, `echo"01`, result.Hostname)
-		assert.Equal(t, "server,ingestion", result.Roles)
+		assert.Equal(t, []string{"server", "ingestion"}, result.Roles)
 		assert.Equal(t, "v1.2.3", result.Version)
 		assert.ElementsMatch(t, []Sample{
-			{Name: "go_goroutines", Value: "42"},
-			{Name: "echo_signal_reports_total kind=ping", Value: "123"},
-			{Name: "echo_signal_reports_total kind=fail", Value: "0"},
+			{Name: "process_resident_memory_bytes", Value: 40583168},
+			{Name: "go_goroutines", Value: 42},
+			{Name: "echo_signal_reports_total", Labels: map[string]string{"kind": "ping"}, Value: 123},
+			{Name: "echo_signal_reports_total", Labels: map[string]string{"kind": "fail"}, Value: 0},
 		}, result.Samples)
 	})
 
@@ -106,7 +109,7 @@ func TestScrapeLocal(t *testing.T) {
 		assert.Empty(t, result.Error)
 		assert.Equal(t, "local", result.Address)
 		assert.Equal(t, "test", result.Version)
-		assert.Equal(t, []Sample{{Name: "go_goroutines", Value: "42"}}, result.Samples)
+		assert.Equal(t, []Sample{{Name: "go_goroutines", Value: 42}}, result.Samples)
 	})
 
 	t.Run("reports unavailable metrics", func(t *testing.T) {

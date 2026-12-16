@@ -988,6 +988,296 @@ main form [role="alert"]:empty {
 .run-results {
   grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
 }
+/* System dashboard: snapshot metadata, instance details and shared metrics. */
+.system-card {
+  --system-padding: clamp(1rem, 2.5vw, 1.5rem);
+  min-width: 0;
+}
+.system-heading {
+  flex-wrap: wrap;
+  padding: var(--system-padding);
+}
+.system-heading-title {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  min-width: 0;
+}
+.system-heading-title h2 {
+  font-size: 1.2rem;
+}
+.system-heading-title p {
+  font-size: 0.85rem;
+}
+.system-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.65rem;
+  height: 2.65rem;
+  border-radius: 0.65rem;
+  color: var(--echo-accent);
+  background: color-mix(in srgb, currentColor 10%, var(--echo-panel));
+}
+.system-icon .ui-icon {
+  width: 1.4rem;
+  height: 1.4rem;
+}
+.system-heading form {
+  margin-left: auto;
+}
+.system-body {
+  display: grid;
+  gap: 1.25rem;
+  padding: var(--system-padding);
+}
+.system-collected,
+.system-warning {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.7rem 0.85rem;
+  border-radius: var(--echo-radius);
+  overflow-wrap: anywhere;
+}
+.system-collected {
+  background: color-mix(in srgb, var(--echo-accent) 7%, var(--echo-panel));
+  color: var(--echo-muted);
+  font-size: 0.85rem;
+}
+.system-collected strong {
+  color: var(--echo-text);
+  font-variant-numeric: tabular-nums;
+}
+.system-collected .ui-icon {
+  color: var(--echo-accent);
+  flex: none;
+}
+.system-warning {
+  background: color-mix(in srgb, var(--echo-warning) 9%, var(--echo-panel));
+  color: var(--echo-warning);
+}
+.system-warning .ui-icon {
+  flex: none;
+}
+.system-section {
+  display: grid;
+  gap: 0.85rem;
+  min-width: 0;
+  border-top: 1px solid var(--echo-border);
+  padding-top: 1.25rem;
+}
+.system-section > h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+.system-section > h2 .ui-icon {
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--echo-accent);
+  flex: none;
+}
+.system-empty {
+  padding: 2rem 1rem;
+}
+.system-empty p {
+  margin-bottom: 0;
+}
+/* Instance identity and configured roles wrap independently on narrow screens. */
+.system-instances {
+  display: grid;
+  gap: 0.55rem;
+}
+.system-instance {
+  min-width: 0;
+  border: 1px solid var(--echo-border);
+  border-radius: var(--echo-radius);
+}
+.system-instance-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem 1rem;
+  padding: 0.85rem 1rem;
+  list-style: none;
+  border-radius: var(--echo-radius);
+  background: var(--echo-hover);
+}
+.system-instance-summary::-webkit-details-marker {
+  display: none;
+}
+summary.system-instance-summary:hover {
+  background: color-mix(in srgb, var(--echo-accent) 6%, var(--echo-panel));
+}
+.system-instance[open] .system-instance-summary {
+  border-bottom: 1px solid var(--echo-border);
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.system-instance-identity,
+.system-instance-meta,
+.system-roles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.system-instance-identity {
+  gap: 0.55rem;
+}
+.system-instance-identity > .ui-icon,
+.system-chevron {
+  color: var(--echo-muted);
+  flex: none;
+}
+.system-instance[open] .system-chevron {
+  transform: rotate(90deg);
+}
+.system-instance-identity .muted,
+.system-version {
+  font-size: 0.78rem;
+}
+.system-role,
+.system-version {
+  border-radius: 999px;
+  padding: 0.15rem 0.55rem;
+  font-size: 0.75rem;
+}
+.system-role {
+  color: var(--echo-accent);
+  background: color-mix(in srgb, var(--echo-accent) 9%, var(--echo-panel));
+}
+.system-version {
+  border: 1px solid var(--echo-border);
+  color: var(--echo-muted);
+}
+.system-instance-unavailable {
+  border-color: color-mix(in srgb, var(--echo-danger) 35%, var(--echo-border));
+}
+.system-instance-error {
+  color: var(--echo-danger);
+  overflow-wrap: anywhere;
+}
+.system-instance-body {
+  padding: 1rem;
+}
+.system-instance-body h3 {
+  font-size: 0.9rem;
+  font-weight: 620;
+}
+.system-instance-body > p {
+  font-size: 0.8rem;
+  margin-top: 0.3rem;
+}
+.system-samples {
+  margin-top: 0.75rem;
+  border-top: 1px solid var(--echo-border);
+}
+.system-samples > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding: 0.45rem 0;
+  border-bottom: 1px solid var(--echo-border);
+}
+.system-samples > div:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.system-samples dt,
+.system-samples dd {
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+.system-samples dt {
+  color: var(--echo-muted);
+}
+.system-samples dd {
+  text-align: right;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
+/* Shared metrics appear once, independent of the number of replicas. */
+.system-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+.system-metric {
+  position: relative;
+  display: grid;
+  align-content: center;
+  gap: 0.2rem;
+  min-width: 0;
+  min-height: 5.3rem;
+  padding: 0.85rem 0.85rem 0.85rem 4.25rem;
+  border: 1px solid var(--echo-border);
+  border-radius: var(--echo-radius);
+}
+.system-metric dt {
+  color: var(--echo-muted);
+  font-size: 0.82rem;
+  overflow-wrap: anywhere;
+}
+.system-metric .system-icon {
+  position: absolute;
+  top: 50%;
+  left: 0.85rem;
+  transform: translateY(-50%);
+}
+.system-metric dd {
+  font-size: 1.65rem;
+  font-weight: 650;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.system-metric-warning .system-icon {
+  color: var(--echo-warning);
+}
+.system-metric-danger .system-icon {
+  color: var(--echo-danger);
+}
+.system-metric-success .system-icon {
+  color: var(--echo-success);
+}
+.system-unit {
+  color: var(--echo-muted);
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+.system-metrics-note {
+  font-size: 0.78rem;
+}
+@media (max-width: 840px) {
+  .system-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 540px) {
+  .system-metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .system-heading form {
+    margin-left: 0;
+  }
+  .system-heading form,
+  .system-heading .primary-action {
+    width: 100%;
+  }
+  .system-samples > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.2rem;
+  }
+  .system-samples dd {
+    text-align: left;
+  }
+}
 /* Share the same compact layout across unauthenticated pages. */
 main.anonymous-page {
   width: min(100%, 30rem);

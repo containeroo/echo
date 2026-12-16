@@ -5,7 +5,6 @@ import (
 	"context"
 	"io"
 	"net/http"
-	"strconv"
 	"strings"
 
 	dto "github.com/prometheus/client_model/go"
@@ -20,7 +19,7 @@ type Instance struct {
 	// Hostname identifies the process host.
 	Hostname string
 	// Roles lists configured runtime roles.
-	Roles string
+	Roles []string
 	// Version identifies the build.
 	Version string
 	// Error reports an unavailable scrape without leaking upstream details.
@@ -29,12 +28,14 @@ type Instance struct {
 	Samples []Sample
 }
 
-// Sample is one human-readable metric measurement.
+// Sample is one raw scalar metric measurement.
 type Sample struct {
 	// Name identifies the measurement.
 	Name string
-	// Value is its formatted value.
-	Value string
+	// Labels contains the metric dimensions.
+	Labels map[string]string
+	// Value contains the raw numeric measurement.
+	Value float64
 }
 
 // scrapeLocal reads the process-local registry directly without HTTP exposition.
@@ -104,7 +105,7 @@ func parse(address string, reader io.Reader) Instance {
 	return instanceFromFamilies(address, families)
 }
 
-// instanceFromFamilies maps process-local metric families to the dashboard model.
+// instanceFromFamilies maps process-local metric families to the snapshot model.
 func instanceFromFamilies(address string, families map[string]*dto.MetricFamily) Instance {
 	if len(families["echo_build_info"].GetMetric()) == 0 {
 		return Instance{Address: address, Error: "not an Echo metrics endpoint"}
@@ -116,7 +117,7 @@ func instanceFromFamilies(address string, families map[string]*dto.MetricFamily)
 	return Instance{
 		Address:  address,
 		Hostname: identity["hostname"],
-		Roles:    identity["roles"],
+		Roles:    strings.FieldsFunc(identity["roles"], func(r rune) bool { return r == ',' }),
 		Version:  build["version"],
 		Samples:  selectedSamples(families),
 	}
@@ -129,15 +130,24 @@ func infoLabels(family *dto.MetricFamily) map[string]string {
 		return nil
 	}
 
-	labels := make(map[string]string, len(metrics[0].GetLabel()))
-	for _, label := range metrics[0].GetLabel() {
+	return metricLabels(metrics[0])
+}
+
+// metricLabels copies label dimensions without formatting them.
+func metricLabels(metric *dto.Metric) map[string]string {
+	if len(metric.GetLabel()) == 0 {
+		return nil
+	}
+
+	labels := make(map[string]string, len(metric.GetLabel()))
+	for _, label := range metric.GetLabel() {
 		labels[label.GetName()] = label.GetValue()
 	}
 
 	return labels
 }
 
-// selectedSamples returns only the supported scalar metrics in display order.
+// selectedSamples returns only the supported scalar metrics in a stable order.
 func selectedSamples(families map[string]*dto.MetricFamily) []Sample {
 	var samples []Sample
 	for _, name := range []string{
@@ -163,7 +173,7 @@ func selectedSamples(families map[string]*dto.MetricFamily) []Sample {
 		}
 
 		for _, metric := range family.GetMetric() {
-			samples = append(samples, formatSample(name, metric))
+			samples = append(samples, scalarSample(name, metric))
 		}
 	}
 
@@ -175,22 +185,16 @@ func scalarMetric(family *dto.MetricFamily) bool {
 	return family.GetType() == dto.MetricType_COUNTER || family.GetType() == dto.MetricType_GAUGE
 }
 
-// formatSample formats a scalar metric together with its label dimensions.
-func formatSample(name string, metric *dto.Metric) Sample {
-	var label strings.Builder
-	label.WriteString(name)
-
-	for _, pair := range metric.GetLabel() {
-		label.WriteString(" " + pair.GetName() + "=" + pair.GetValue())
-	}
-
+// scalarSample extracts a numeric measurement and its label dimensions.
+func scalarSample(name string, metric *dto.Metric) Sample {
 	value := metric.GetGauge().GetValue()
 	if counter := metric.GetCounter(); counter != nil {
 		value = counter.GetValue()
 	}
 
 	return Sample{
-		Name:  label.String(),
-		Value: strconv.FormatFloat(value, 'g', -1, 64),
+		Name:   name,
+		Labels: metricLabels(metric),
+		Value:  value,
 	}
 }
