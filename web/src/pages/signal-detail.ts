@@ -1,4 +1,5 @@
 import { initDurationChart } from "./duration-chart";
+import { initExecutionDiagnostics } from "./execution-diagnostics";
 
 // Match the dashboard refresh interval without reloading the selected page.
 const SIGNAL_DETAIL_REFRESH_INTERVAL_MS = 10_000;
@@ -7,6 +8,7 @@ const SIGNAL_DETAIL_REFRESH_INTERVAL_MS = 10_000;
 export function initSignalDetail(): void {
   if (!document.querySelector("[data-signal-detail]")) return;
   initDurationChart(document);
+  initExecutionDiagnostics();
   const feedback = document.querySelector<HTMLElement>(
     "[data-execution-refresh]",
   );
@@ -40,7 +42,7 @@ export function initSignalDetail(): void {
       stopped ||
       document.hidden ||
       document.querySelector(
-        "#signal-editor[open], #reset-runtime-baseline[open]",
+        "#signal-editor[open], #reset-runtime-baseline[open], #execution-diagnostic[open]",
       ) !== null
     );
   }
@@ -143,18 +145,6 @@ function replaceLiveSection(current: HTMLElement, next: HTMLElement): void {
     "[data-execution-details]",
   );
   if (details && incomingDetails) incomingDetails.open = details.open;
-  const openMessages = new Set(
-    [
-      ...current.querySelectorAll<HTMLDetailsElement>(
-        "[data-failure-message-id][open]",
-      ),
-    ].map((message) => message.dataset.failureMessageId),
-  );
-  for (const message of next.querySelectorAll<HTMLDetailsElement>(
-    "[data-failure-message-id]",
-  )) {
-    message.open = openMessages.has(message.dataset.failureMessageId);
-  }
   const scrollLeft = current.querySelector(".table-scroll")?.scrollLeft ?? 0;
   const spacing = current.querySelector<HTMLSelectElement>(
     "[data-duration-chart] select",

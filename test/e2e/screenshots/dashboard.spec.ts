@@ -141,9 +141,12 @@ test("documentation screenshots", async ({ page, stack }) => {
   const statistics = executions.locator("[data-execution-details]");
   await statistics.locator("summary").click();
   await expect(statistics).toHaveAttribute("open", "");
-  const failedRun = executions.locator("details.failure-message").first();
-  await failedRun.locator("summary").click();
-  await expect(failedRun.locator("pre")).toBeVisible();
+  const failedRun = executions.getByRole("button", { name: "Failure message", exact: true }).first();
+  await failedRun.click();
+  const diagnostic = page.getByRole("dialog", { name: "Failure message" });
+  await expect(diagnostic.locator("pre")).toBeVisible();
+  await diagnostic.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(diagnostic).toBeHidden();
   await capture(page, "signal-executions");
 
   await page.getByRole("link", { name: "Edit signal", exact: true }).click();

@@ -33,10 +33,24 @@ test("opt into failure diagnostics and display them as plain text", async ({
     .getByRole("link", { name: "Executions", exact: true })
     .click();
   const history = page.getByRole("region", { name: "Execution history" });
-  const detail = history.locator("details.failure-message").first();
-  await detail.locator("summary").click();
-  await expect(detail.locator("pre")).toHaveText(message);
-  await expect(detail.locator("pre b")).toHaveCount(0);
+  const detail = history.getByRole("button", { name: "Failure message" }).first();
+  const table = history.locator(".execution-table");
+  const bounds = await table.boundingBox();
+  await detail.click();
+  const dialog = page.getByRole("dialog", { name: "Failure message" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator("pre")).toHaveText(message);
+  await expect(dialog.locator("pre b")).toHaveCount(0);
+  await expect(dialog.getByText(/Exit code: 7/)).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Copy message" })).toHaveAttribute("data-copy", message);
+  expect(await table.boundingBox()).toEqual(bounds);
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(detail).toBeFocused();
+  await detail.click();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  expect(await table.boundingBox()).toEqual(bounds);
   await page
     .getByRole("navigation", { name: "Signal details" })
     .getByRole("link", { name: "Activity", exact: true })

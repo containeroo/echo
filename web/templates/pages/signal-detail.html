@@ -304,7 +304,7 @@
           <thead><tr><th>Started</th><th>Finished</th><th>Runtime</th><th>Exit code</th><th>Result</th><th>Run ID</th></tr></thead>
           <tbody>
             {{range .Executions.Runs}}
-              <tr>
+              <tr data-execution-finished="{{if .FinishedAt}}{{fmtTime .FinishedAt}}{{end}}" data-execution-exit-code="{{if .ExitCode}}{{.ExitCode}}{{end}}">
                 <td>{{if .StartedAt}}{{fmtTime .StartedAt}}{{else}}—{{end}}</td>
                 <td>{{if .FinishedAt}}{{fmtTime .FinishedAt}}{{else}}—{{end}}</td>
                 <td>{{if and (eq .Outcome "running") .StartedAt}}<time data-run-elapsed datetime="{{.StartedAt.UTC.Format "2006-01-02T15:04:05Z07:00"}}">{{.Duration $.Executions.Now}}</time> <small class="muted">elapsed</small>{{else}}{{.Duration $.Executions.Now}}{{end}}{{if and .Deadline (ne $.HistorySignal.Status "paused")}}<small class="execution-runtime muted" title="{{fmtTime .Deadline}}">Deadline: {{fmtTime .Deadline}}</small>{{end}}</td>
@@ -321,9 +321,9 @@
                     {{if .HeartbeatDeadline}}<small class="execution-runtime muted">Heartbeat due: {{fmtTime .HeartbeatDeadline}}</small>{{end}}
                     {{if .ProgressDeadline}}<small class="execution-runtime muted">Progress due: {{fmtTime .ProgressDeadline}}</small>{{end}}
                   {{end}}
-                  {{if .ProgressMessage}}<details class="failure-message"><summary>Latest progress</summary><pre>{{.ProgressMessage}}</pre></details>{{end}}
-                  {{if .ExecutionSummary}}<details class="failure-message"><summary>Execution summary</summary><pre>{{.ExecutionSummary}}</pre></details>{{end}}
-                  {{if .FailureMessage}}<details class="failure-message" data-failure-message-id="{{.ID}}"><summary>Failure message</summary><pre>{{.FailureMessage}}</pre></details>{{end}}
+                  {{if .ProgressMessage}}<button type="button" class="execution-diagnostic-link" aria-haspopup="dialog" data-execution-diagnostic="{{.ProgressMessage}}">Latest progress</button>{{end}}
+                  {{if .ExecutionSummary}}<button type="button" class="execution-diagnostic-link" aria-haspopup="dialog" data-execution-diagnostic="{{.ExecutionSummary}}">Execution summary</button>{{end}}
+                  {{if .FailureMessage}}<button type="button" class="execution-diagnostic-link" aria-haspopup="dialog" data-execution-diagnostic="{{.FailureMessage}}">Failure message</button>{{end}}
                 </td>
                 <td>{{if .RunID}}<button class="icon-action" type="button" data-copy="{{.RunID}}" data-copy-label="{{printf "%.8s" .RunID}}…" data-copy-title="Copy run ID" aria-label="Copy run ID" title="{{.RunID}}">{{template "ui-copy"}} <span class="copy-feedback">{{printf "%.8s" .RunID}}…</span></button>{{else}}—{{end}}</td>
               </tr>
@@ -344,6 +344,7 @@
     {{end}}
     {{template "reset-runtime-baseline-dialog" .}}
     </div>
+    {{template "execution-diagnostic-dialog" .}}
   </section>
 {{end}}
 
