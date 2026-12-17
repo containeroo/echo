@@ -3,8 +3,8 @@ package postgres
 import (
 	"context"
 	"errors"
+	"hash/maphash"
 	"time"
-	"uuid"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -200,20 +200,11 @@ WHERE id = ANY($1::uuid[])
 
 // beginAndLockSignals pipelines BEGIN and ordered locking while skipping contended signals.
 func beginAndLockSignals(ctx context.Context, conn *pgx.Conn, requests []ingestion.Ping) (pgtype.FlatArray[pgtype.UUID], error) {
-	ids := make(pgtype.FlatArray[pgtype.UUID], 0, len(requests))
-	var aliases []string
-	for _, ping := range requests {
-		// Only canonical lowercase IDs may bypass alias resolution.
-		if !signal.IsCanonicalID(ping.Address) {
-			aliases = append(aliases, ping.Address)
-			continue
-		}
-		id, err := uuid.Parse(ping.Address)
-		if err != nil {
-			return nil, err
-		}
-		ids = append(ids, pgtype.UUID{Bytes: id, Valid: true})
+	ids, aliases, err := pingLockTargets(requests)
+	if err != nil {
+		return nil, err
 	}
+
 	var batch pgx.Batch
 	batch.Queue("BEGIN")
 	const lockSQL = `
@@ -225,7 +216,7 @@ FOR UPDATE`
 	// A single hot signal can wait once for the entire group. Mixed batches
 	// must let independent signals proceed without waiting on a busy row.
 	query := lockSQL
-	if !samePingTarget(requests) {
+	if len(requests) < 2 || len(ids)+len(aliases) != 1 {
 		query += " SKIP LOCKED"
 	}
 	batch.Queue(query, ids, aliases)
@@ -240,6 +231,58 @@ FOR UPDATE`
 	}
 	locked, err := pgx.CollectRows(rows, pgx.RowTo[pgtype.UUID])
 	return locked, errors.Join(err, results.Close())
+}
+
+// pingTargetSeed randomizes the distribution of public addresses.
+var pingTargetSeed = maphash.MakeSeed()
+
+// pingTargetSet stores one-based request positions for a bounded ingestion batch.
+type pingTargetSet [2 * ingestion.MaxBatchSize]uint16
+
+// duplicate resolves hash collisions by comparing the original addresses.
+func (seen *pingTargetSet) duplicate(requests []ingestion.Ping, index int) bool {
+	address := requests[index].Address
+	slot := maphash.String(pingTargetSeed, address) % uint64(len(seen))
+	for seen[slot] != 0 {
+		if requests[seen[slot]-1].Address == address {
+			return true
+		}
+		slot = (slot + 1) % uint64(len(seen))
+	}
+	seen[slot] = uint16(index + 1)
+	return false
+}
+
+// pingLockTargets separates canonical IDs from aliases for the ordered lock query.
+func pingLockTargets(requests []ingestion.Ping) (pgtype.FlatArray[pgtype.UUID], []string, error) {
+	// Keep the probing table at most half full, even for direct callers.
+	if len(requests) > ingestion.MaxBatchSize {
+		return nil, nil, errors.New("ping batch exceeds maximum size")
+	}
+
+	// Collapse only lock inputs. Authentication and event counts use the original requests.
+	if samePingTarget(requests) {
+		requests = requests[:1]
+	}
+
+	var seen pingTargetSet
+	ids := make(pgtype.FlatArray[pgtype.UUID], 0, len(requests))
+	var aliases []string
+	for i, ping := range requests {
+		if seen.duplicate(requests, i) {
+			continue
+		}
+
+		// Only canonical lowercase IDs may bypass alias resolution.
+		id, ok := signal.ParseCanonicalID(ping.Address)
+		if !ok {
+			aliases = append(aliases, ping.Address)
+			continue
+		}
+
+		ids = append(ids, pgtype.UUID{Bytes: id, Valid: true})
+	}
+	return ids, aliases, nil
 }
 
 // samePingTarget identifies repeated requests that can share a single lock wait.

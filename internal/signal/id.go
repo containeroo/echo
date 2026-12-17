@@ -1,26 +1,25 @@
 package signal
 
-import "github.com/containeroo/echo/pkg/ascii"
+import "uuid"
 
 // IsCanonicalID reports whether id uses the canonical lowercase UUID form of a signal ID.
-// It checks syntax only; it does not check whether the signal exists.
 func IsCanonicalID(id string) bool {
-	if len(id) != 36 {
-		return false
+	_, ok := ParseCanonicalID(id)
+	return ok
+}
+
+// ParseCanonicalID rejects alternate UUID spellings so aliases retain their exact identity.
+func ParseCanonicalID(address string) (uuid.UUID, bool) {
+	if len(address) != 36 {
+		return uuid.UUID{}, false
 	}
-	if id[8] != '-' || id[13] != '-' || id[18] != '-' || id[23] != '-' {
-		return false
+	id, err := uuid.Parse(address)
+	if err != nil {
+		return uuid.UUID{}, false
 	}
 
-	// UUID groups have 8, 4, 4, 4 and 12 lowercase hexadecimal digits.
-	parts := [5]string{id[:8], id[9:13], id[14:18], id[19:23], id[24:]}
-	for _, part := range parts {
-		for i := range len(part) {
-			if !ascii.IsLowerHexDigit(part[i]) {
-				return false
-			}
-		}
-	}
-
-	return true
+	// uuid.Parse also accepts uppercase digits. Compare against the canonical encoding.
+	var buf [36]byte
+	canonical, err := id.AppendText(buf[:0])
+	return id, err == nil && string(canonical) == address
 }
