@@ -246,51 +246,26 @@ make benchmark-throughput
 
 The preset uses the six-process split layout, 100,000 signals, 10 million seeded history events, 1,024 Docker-native clients, 15 seconds of warmup and a 60-second measurement with the 128 / 5ms / 2 ingestion profile and the database settings described above. It verifies committed pings, prints a compact result and writes `test/benchmark/results/throughput.json` by default. The historical 90,939 pings/sec result is a reference measurement, not a guaranteed result. Allow sufficient disk space for the disposable fixture and keep Docker resource allocation fixed. Use `make benchmark-throughput BENCH_SUMMARY=false` to print the full diagnostics.
 
-The [development reference](development.md#high-throughput-benchmark) documents the preset, while the [example results](development.md#example-results) include the single-process and scheduler reproduction commands. To repeat the delay experiment on the current checkout, run these six profiles sequentially against fresh disposable databases:
+The [development reference](development.md#high-throughput-benchmark) documents the preset, while the [example results](development.md#example-results) include the single-process and scheduler reproduction commands.
+### Compare ingestion configurations
+
+Run the six profiles in the ingestion table against fresh disposable databases. Each sweep uses the throughput preset and starts with 64 requests, a 2ms collection window and two workers.
 
 ```sh
-round=0
-for profile in 64:2ms:2 64:5ms:2 128:2ms:2 128:5ms:2 128:10ms:2 128:5ms:1; do
-  IFS=: read -r batch delay workers <<EOF
-$profile
-EOF
-  round=$((round + 1))
-  make benchmark-throughput \
-    BENCH_ROUND="$round/6" \
-    BENCH_INGESTION_BATCH_SIZE="$batch" \
-    BENCH_INGESTION_BATCH_DELAY="$delay" \
-    BENCH_INGESTION_WORKERS="$workers" \
-    BENCH_OUTPUT="delay-${batch}-${delay}-${workers}w.json" || break
-done
+make benchmark-ingestion
 ```
 
-Compare the measured profiles using the benchmark comparator:
+Use `make benchmark-ingestion BENCH_REPEATS=3` for three complete sweeps (18 measurements). Workload overrides such as `BENCH_DURATION` apply to every round. The suite controls batch size, delay, workers, output filenames and progress labels. Set `BENCH_INGESTION_QUEUE_SIZE` to at least 128.
+
+The first table compares median committed pings per second against the first profile and shows the range, median of each run’s latency percentiles in milliseconds, and total committed pings. The second table summarizes CPU, peak RAM, mean batch size and fallback percentage. A dash indicates missing data. A failed round stops the suite and prints the partial comparison without selecting a winner.
+
+Each invocation prints a new directory under `BENCH_RESULTS_DIR`. To replay its planned rounds, including checks for missing reports, pass that directory to `make benchmark-summary BENCH_RESULTS_DIR=path/to/ingestion-directory`. To compare existing reports, list filenames or patterns in baseline-first order. Patterns expand alphabetically and overlapping matches count once.
 
 ```sh
-make benchmark-compare \
-  BASELINE=delay-64-2ms-2w.json \
-  CANDIDATE=delay-64-5ms-2w.json
+make benchmark-summary BENCH_REPORTS='delay-64-2ms-2w.json delay-*.json'
 ```
 
-```sh
-make benchmark-compare \
-  BASELINE=delay-128-2ms-2w.json \
-  CANDIDATE=delay-128-5ms-2w.json
-```
-
-```sh
-make benchmark-compare \
-  BASELINE=delay-64-2ms-2w.json \
-  CANDIDATE=delay-128-5ms-2w.json
-```
-
-```sh
-make benchmark-compare \
-  BASELINE=delay-128-5ms-2w.json \
-  CANDIDATE=delay-128-5ms-1w.json
-```
-
-The shared workload settings are defined in the throughput preset; each run overrides only the ingestion profile and report name. Record the revision and preset settings so future changes do not silently invalidate comparisons. Repeat on the same hardware and revision, compare multiple runs, and avoid simultaneous benchmarks. The small throughput differences can be affected by normal run-to-run variation.
+The summary rejects reports with failed requests, inconsistent commit counts or incompatible recorded workloads, revisions or deployment settings. Keep hardware and unrecorded settings such as WAL tuning fixed. Use `make benchmark-compare BASELINE=before.json CANDIDATE=after.json` for a detailed pairwise comparison.
 
 ## Limitations
 

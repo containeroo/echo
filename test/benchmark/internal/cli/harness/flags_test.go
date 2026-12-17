@@ -5,10 +5,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/containeroo/echo/internal/ingestion"
-
+	"github.com/containeroo/tinyflags"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/containeroo/echo/internal/ingestion"
+	"github.com/containeroo/echo/test/benchmark/internal/config"
 )
 
 func TestIngestionSettings(t *testing.T) {
@@ -136,4 +138,18 @@ func TestParseSettings(t *testing.T) {
 		_, err := parseSettings(args, func(string) string { return "" })
 		require.ErrorContains(t, err, "pool budget")
 	})
+}
+
+// parseSettings parses flags and the existing BENCH_* environment before allocating Docker resources.
+func parseSettings(args []string, lookup func(string) string) (config.Harness, error) {
+	var s config.Harness
+
+	tf := tinyflags.NewFlagSet("echo-benchmark-harness", tinyflags.ContinueOnError)
+	registerSettings(tf, &s, lookup)
+
+	if err := tf.Parse(args); err != nil {
+		return s, err
+	}
+
+	return s, nil
 }

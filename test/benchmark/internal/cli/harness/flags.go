@@ -8,29 +8,20 @@ import (
 	"github.com/containeroo/tinyflags"
 )
 
-// parseSettings parses flags and the existing BENCH_* environment before allocating Docker resources.
-func parseSettings(args []string, lookup func(string) string) (config.Harness, error) {
-	var s config.Harness
-
-	tf := tinyflags.NewFlagSet("echo-benchmark-harness", tinyflags.ContinueOnError)
+// registerSettings binds the shared workload and deployment flags for a fixture.
+func registerSettings(tf *tinyflags.FlagSet, s *config.Harness, lookup func(string) string) {
 	tf.EnvPrefix("BENCH")
 	tf.SetGetEnvFn(lookup)
 	tf.NoPositional()
 	tf.SectionOrder("Workload", "Deployment", "History", "Ingestion", "Diagnostics", "Output")
 
-	registerWorkloadFlags(tf, &s)
-	registerDeploymentFlags(tf, &s)
-	registerHistoryFlags(tf, &s)
-	registerIngestionFlags(tf, &s)
-	registerDiagnosticsFlags(tf, &s)
-	registerOutputFlags(tf, &s)
+	registerWorkloadFlags(tf, s)
+	registerDeploymentFlags(tf, s)
+	registerHistoryFlags(tf, s)
+	registerIngestionFlags(tf, s)
+	registerDiagnosticsFlags(tf, s)
+	registerOutputFlags(tf, s)
 	tf.Validate(s.Validate)
-
-	if err := tf.Parse(args); err != nil {
-		return s, err
-	}
-
-	return s, nil
 }
 
 // registerWorkloadFlags binds workload configuration.

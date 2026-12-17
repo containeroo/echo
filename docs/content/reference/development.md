@@ -887,6 +887,8 @@ go run ./test/stack/cmd up --help
 go run ./test/seed/cmd --help
 go run ./test/reliability/cmd --help
 go run ./test/benchmark/cmd/harness --help
+go run ./test/benchmark/cmd/harness ingestion --help
+go run ./test/benchmark/cmd/harness summary --help
 ```
 
 The reliability command accepts package patterns as positional arguments only in coverage mode. Seed encryption keys and database URLs should continue to be supplied through the existing environment variables rather than command-line arguments.

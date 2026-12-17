@@ -29,6 +29,25 @@ cat > "$3" <<'LOAD'
 set -eu
 [ "$1" = run ]
 printf '%s\n' 'benchmark run' "$@" >> "$TRACE"
+if [ "${MOCK_SUITE:-0}" = 1 ]; then
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --ingestion-batch-size) batch=$2 ;;
+      --ingestion-batch-delay) delay=${2%ms} ;;
+      --ingestion-workers) workers=$2 ;;
+      --ingestion-queue-size) queue=$2 ;;
+      --output) output=$2 ;;
+    esac
+    shift
+  done
+  cat >"$output" <<JSON
+{
+  "schema_version": 1,
+  "ingestion": {"size": $batch, "delay_ns": ${delay}000000, "workers": $workers, "queue_size": $queue},
+  "successful": $batch, "committed": $batch, "elapsed_seconds": 1, "pings_per_second": $batch
+}
+JSON
+fi
 exit "${MOCK_LOAD_EXIT:-0}"
 LOAD
 chmod +x "$3"
@@ -144,7 +163,7 @@ run_fixture() {
 run() {
   expected=$1
   shift
-  run_fixture "$expected" BENCH_OUTPUT=report.json "$@" "$harness"
+  run_fixture "$expected" BENCH_OUTPUT=report.json "$@" "$harness" run
 }
 
 # Check the last value of a flag forwarded to the benchmark executable.
@@ -412,5 +431,19 @@ excludes "$test_dir/stdout" 'Completed:'
 run 9 MOCK_SEED_FAIL=1
 if grep -x -q 'benchmark run' "$test_dir/trace"; then fail 'load launched after failed seed'; fi
 contains "$test_dir/trace" 'docker network rm'
+
+# Exercise Make, tinyflags, isolated fixture rounds and report replay together.
+run_fixture 0 MOCK_SUITE=1 make -f "$benchmark_dir/benchmark.mk" benchmark-ingestion
+contains "$test_dir/stdout" '[Round 6/6]'
+contains "$test_dir/stdout" 'Highest median'
+argument --database-connections 72
+argument --ingestion-workers 1
+argument --topology split
+suite_dir=$(find "$test_dir/results with spaces" -type d -name 'ingestion-*' | head -n 1)
+[ -f "$suite_dir/rounds.txt" ] || fail 'missing suite plan'
+
+run_fixture 0 make -f "$benchmark_dir/benchmark.mk" benchmark-summary BENCH_RESULTS_DIR="$suite_dir"
+contains "$test_dir/stdout" 'Highest median'
+[ ! -s "$test_dir/trace" ] || fail 'report replay launched a fixture'
 
 printf 'Benchmark runner tests passed\n'
