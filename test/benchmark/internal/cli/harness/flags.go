@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/containeroo/echo/test/benchmark/internal/config"
+	"github.com/containeroo/echo/test/internal/profile/protocol"
 
 	"github.com/containeroo/tinyflags"
 )
@@ -27,73 +28,134 @@ func registerSettings(tf *tinyflags.FlagSet, s *config.Harness, lookup func(stri
 // registerWorkloadFlags binds workload configuration.
 func registerWorkloadFlags(tf *tinyflags.FlagSet, s *config.Harness) {
 	tf.IntVar(&s.Signals, "signals", 10000, "Healthy signal count").
-		Section("Workload").Validate(tinyflags.Between(1, 1000000))
+		Section("Workload").
+		Validate(tinyflags.Between(1, 1000000))
 	tf.IntVar(&s.Concurrency, "concurrency", 64, "Concurrent HTTP clients").
-		Section("Workload").Validate(tinyflags.Between(1, 4096))
-	tf.DurationVar(&s.Duration, "duration", 30*time.Second, "Measurement duration").Section("Workload")
-	tf.DurationVar(&s.Warmup, "warmup", 5*time.Second, "Warmup duration").Section("Workload")
-	tf.EnumVar(&s.Location, "client-location", "host", "Load generator location", "host", "docker").Section("Workload")
+		Section("Workload").
+		Validate(tinyflags.Between(1, 4096))
+	tf.DurationVar(&s.Duration, "duration", 30*time.Second, "Measurement duration").
+		Section("Workload")
+	tf.DurationVar(&s.Warmup, "warmup", 5*time.Second, "Warmup duration").
+		Section("Workload")
+	tinyflags.EnumVar(tf, &s.Location, "client-location", config.ClientHost, "Load generator location",
+		config.ClientHost,
+		config.ClientDocker,
+	).
+		Section("Workload")
 	tf.IntVar(&s.Outage, "outage-signals", 0, "Additional overdue signals").
-		Section("Workload").Validate(tinyflags.Between(0, 1000000))
+		Section("Workload").
+		Validate(tinyflags.Between(0, 1000000))
 	tf.IntVar(&s.ExpectedBatchSize, "expected-batch-size", 0, "Expected scheduler batch size").
-		Section("Workload").Validate(tinyflags.Between(0, 1000000))
+		Section("Workload").
+		Validate(tinyflags.Between(0, 1000000))
 	tf.IntVar(&s.SchedulerBatchSize, "scheduler-batch-size", 256, "Scheduler transaction limit").
-		Section("Workload").Validate(tinyflags.Between(1, 1024))
+		Section("Workload").
+		Validate(tinyflags.Between(1, 1024))
 }
 
 // registerDeploymentFlags binds deployment configuration.
 func registerDeploymentFlags(tf *tinyflags.FlagSet, s *config.Harness) {
 	tf.IntVar(&s.Replicas, "replicas", 1, "Echo process count").
-		Section("Deployment").Validate(tinyflags.Between(1, 16))
+		Section("Deployment").
+		Validate(tinyflags.Between(1, 16))
 	tf.IntVar(&s.Connections, "db-connections", 32, "Total database pool budget").
-		Section("Deployment").Validate(tinyflags.Between(4, 90))
-	tf.EnumVar(&s.Layout, "layout", "combined", "Deployment layout", "combined", "split").Section("Deployment")
-	tf.StringVar(&s.PostgresImage, "postgres-image", "postgres:19", "PostgreSQL image").Section("Deployment")
-	tf.StringVar(&s.CPUs, "cpus", "", "CPU limit per Echo process").Section("Deployment")
-	tf.StringVar(&s.Memory, "memory", "", "Memory limit per Echo process").Section("Deployment")
-	tf.EnumVar(&s.WALCompression, "wal-compression", "", "PostgreSQL WAL compression", "", "off", "on", "pglz", "lz4", "zstd").Section("Deployment")
-	tf.StringVar(&s.MaxWAL, "max-wal-size", "", "PostgreSQL maximum WAL size").Section("Deployment")
-	tf.StringVar(&s.Checkpoint, "checkpoint-timeout", "", "PostgreSQL checkpoint timeout").Section("Deployment")
-	tf.BoolVar(&s.KeepDatabase, "keep-database", false, "Retain database after a verified run").Section("Deployment")
+		Section("Deployment").
+		Validate(tinyflags.Between(4, 90))
+	tinyflags.EnumVar(tf, &s.Layout, "layout", config.LayoutCombined, "Deployment layout",
+		config.LayoutCombined,
+		config.LayoutSplit,
+	).
+		Section("Deployment")
+	tf.StringVar(&s.PostgresImage, "postgres-image", "postgres:19", "PostgreSQL image").
+		Section("Deployment")
+	tf.StringVar(&s.CPUs, "cpus", "", "CPU limit per Echo process").
+		Section("Deployment")
+	tf.StringVar(&s.Memory, "memory", "", "Memory limit per Echo process").
+		Section("Deployment")
+	tinyflags.EnumVar(tf, &s.WALCompression, "wal-compression", config.WALCompressionDefault, "PostgreSQL WAL compression",
+		config.WALCompressionDefault,
+		config.WALCompressionOff,
+		config.WALCompressionOn,
+		config.WALCompressionPGLZ,
+		config.WALCompressionLZ4,
+		config.WALCompressionZstd,
+	).
+		Section("Deployment")
+	tf.StringVar(&s.MaxWAL, "max-wal-size", "", "PostgreSQL maximum WAL size").
+		Section("Deployment")
+	tf.StringVar(&s.Checkpoint, "checkpoint-timeout", "", "PostgreSQL checkpoint timeout").
+		Section("Deployment")
+	tf.BoolVar(&s.KeepDatabase, "keep-database", false, "Retain database after a verified run").
+		Section("Deployment")
 }
 
 // registerHistoryFlags binds history configuration.
 func registerHistoryFlags(tf *tinyflags.FlagSet, s *config.Harness) {
 	tf.IntVar(&s.History, "history-per-signal", 0, "Historical pings per signal").
-		Section("History").Validate(tinyflags.Between(0, 1000))
+		Section("History").
+		Validate(tinyflags.Between(0, 1000))
 	tf.IntVar(&s.ExpiredHistory, "expired-history-per-signal", 0, "Expired pings per signal").
-		Section("History").Validate(tinyflags.Between(0, 1000))
-	tf.EnumVar(&s.EventIndex, "event-age-index", "btree", "Event timestamp index", "btree", "brin").Section("History")
+		Section("History").
+		Validate(tinyflags.Between(0, 1000))
+	tinyflags.EnumVar(tf, &s.EventIndex, "event-age-index", config.EventIndexBTree, "Event timestamp index",
+		config.EventIndexBTree,
+		config.EventIndexBRIN,
+	).
+		Section("History")
 	tf.IntVar(&s.PingLimit, "ping-history-limit", 0, "Ping history count limit").
-		Section("History").Validate(tinyflags.Between(0, 1000000))
+		Section("History").
+		Validate(tinyflags.Between(0, 1000000))
 }
 
 // registerIngestionFlags binds ingestion configuration.
 func registerIngestionFlags(tf *tinyflags.FlagSet, s *config.Harness) {
 	tf.IntVar(&s.BatchSize, "ingestion-batch-size", 64, "Ingestion batch size").
-		Section("Ingestion").Validate(tinyflags.Between(0, 128))
-	tf.DurationVar(&s.BatchDelay, "ingestion-batch-delay", 2*time.Millisecond, "Ingestion batch delay").Section("Ingestion")
+		Section("Ingestion").
+		Validate(tinyflags.Between(0, 128))
+	tf.DurationVar(&s.BatchDelay, "ingestion-batch-delay", 2*time.Millisecond, "Ingestion batch delay").
+		Section("Ingestion")
 	tf.IntVar(&s.Workers, "ingestion-workers", 2, "Ingestion batch workers").
-		Section("Ingestion").Validate(tinyflags.Between(1, 32))
+		Section("Ingestion").
+		Validate(tinyflags.Between(1, 32))
 	tf.IntVar(&s.QueueSize, "ingestion-queue-size", 4096, "Ingestion queue capacity").
-		Section("Ingestion").Validate(tinyflags.Between(1, 65536))
+		Section("Ingestion").
+		Validate(tinyflags.Between(1, 65536))
 }
 
 // registerDiagnosticsFlags binds diagnostics configuration.
 func registerDiagnosticsFlags(tf *tinyflags.FlagSet, s *config.Harness) {
-	tf.BoolVar(&s.Diagnostics, "diagnostics", false, "Collect PostgreSQL diagnostics").Section("Diagnostics")
-	tf.DurationVar(&s.DiagnosticsInterval, "diagnostics-interval", time.Second, "Diagnostics sampling interval").Section("Diagnostics")
-	tf.BoolVar(&s.Analyze, "analyze-after-warmup", false, "Analyze tables after warmup").Section("Diagnostics")
-	tf.BoolVar(&s.Explain, "explain", false, "Collect sampled execution plans").Section("Diagnostics")
-	tf.Float64Var(&s.ExplainRate, "explain-sample-rate", 0.001, "Execution plan sampling fraction").Section("Diagnostics")
-	tf.EnumVar(&s.Profile, "profile", "off", "Runtime profile mode", "off", "cpu", "allocs", "heap", "mutex", "block", "trace").Section("Diagnostics")
-	tf.DurationVar(&s.ProfileDuration, "profile-duration", 20*time.Second, "Profile capture duration").Section("Diagnostics")
+	tf.BoolVar(&s.Diagnostics, "diagnostics", false, "Collect PostgreSQL diagnostics").
+		Section("Diagnostics")
+	tf.DurationVar(&s.DiagnosticsInterval, "diagnostics-interval", time.Second, "Diagnostics sampling interval").
+		Section("Diagnostics")
+	tf.BoolVar(&s.Analyze, "analyze-after-warmup", false, "Analyze tables after warmup").
+		Section("Diagnostics")
+	tf.BoolVar(&s.Explain, "explain", false, "Collect sampled execution plans").
+		Section("Diagnostics")
+	tf.Float64Var(&s.ExplainRate, "explain-sample-rate", 0.001, "Execution plan sampling fraction").
+		Section("Diagnostics")
+	tinyflags.EnumVar(tf, &s.Profile, "profile", config.ProfileOff, "Runtime profile mode",
+		config.ProfileOff,
+		protocol.ModeCPU,
+		protocol.ModeAllocs,
+		protocol.ModeHeap,
+		protocol.ModeMutex,
+		protocol.ModeBlock,
+		protocol.ModeTrace,
+	).
+		Section("Diagnostics")
+	tf.DurationVar(&s.ProfileDuration, "profile-duration", 20*time.Second, "Profile capture duration").
+		Section("Diagnostics")
 }
 
 // registerOutputFlags binds output configuration.
 func registerOutputFlags(tf *tinyflags.FlagSet, s *config.Harness) {
-	tf.StringVar(&s.Results, "results-dir", "test/benchmark/results", "Report directory").Section("Output")
-	tf.StringVar(&s.Output, "output", "", "Report filename").Section("Output")
-	tf.StringVar(&s.Round, "round", "", "Suite progress label").Section("Output")
-	tf.BoolVar(&s.Summary, "summary", false, "Print compact results").Section("Output")
+	tf.StringVar(&s.Results, "results-dir", "test/benchmark/results", "Report directory").
+		Section("Output")
+	tf.StringVar(&s.Output, "output", "", "Report filename").
+		Section("Output")
+	tf.StringVar(&s.Round, "round", "", "Suite progress label").
+		Section("Output")
+	tf.BoolVar(&s.Summary, "summary", false, "Print compact results").
+		Section("Output")
 }

@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/containeroo/echo/test/benchmark/internal/config"
 	"github.com/containeroo/echo/test/internal/docker"
 )
 
@@ -27,9 +28,9 @@ func (h *Stack) Build(ctx context.Context) error {
 		return err
 	}
 
-	args := []string{"build"}
-	if h.settings.Profile != "off" {
-		args = append(args, "--file", "test/profile/Dockerfile")
+	var dockerfile string
+	if h.settings.Profile != config.ProfileOff {
+		dockerfile = "test/profile/Dockerfile"
 
 		token, err := credential(ctx, "-hex", "32")
 		if err != nil {
@@ -39,17 +40,28 @@ func (h *Stack) Build(ctx context.Context) error {
 		h.ProfileToken = token
 	}
 
-	if err := docker.Stream(ctx, append(args, "--tag", h.image, ".")...); err != nil {
+	if err := buildImage(ctx, h.image, dockerfile); err != nil {
 		return err
 	}
 
-	if h.settings.Location == "docker" {
-		if err := docker.Stream(ctx, "build", "--file", "test/benchmark/Dockerfile", "--tag", h.ClientImage, "."); err != nil {
+	if h.settings.Location == config.ClientDocker {
+		if err := buildImage(ctx, h.ClientImage, "test/benchmark/Dockerfile"); err != nil {
 			return err
 		}
 	}
 
 	return docker.Run(ctx, nil, nil, io.Discard, os.Stderr, "network", "create", h.Name)
+}
+
+// buildImage uses the repository root as the build context for each fixture image.
+func buildImage(ctx context.Context, image, dockerfile string) error {
+	args := []string{"build"}
+	if dockerfile != "" {
+		args = append(args, "--file", dockerfile)
+	}
+
+	args = append(args, "--tag", image, ".")
+	return docker.Stream(ctx, args...)
 }
 
 // credential obtains disposable credentials without logging their contents.

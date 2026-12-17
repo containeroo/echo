@@ -54,7 +54,7 @@ func (h seeder) query(ctx context.Context, query string) error {
 
 // seed prepares indexed history in chronological order and verifies the UUID population.
 func (h seeder) seed(ctx context.Context) error {
-	if h.settings.EventIndex == "brin" {
+	if h.settings.EventIndex == config.EventIndexBRIN {
 		fmt.Println("Testing BRIN instead of the global event age B-tree")
 
 		if err := h.sqlFile(ctx, "event-age-brin.sql", os.Stdout); err != nil {
@@ -74,7 +74,7 @@ func (h seeder) seed(ctx context.Context) error {
 		return err
 	}
 
-	if h.settings.EventIndex == "brin" {
+	if h.settings.EventIndex == config.EventIndexBRIN {
 		if err := h.query(ctx, "SELECT brin_summarize_new_values('signal_events_retention_brin'::regclass)"); err != nil {
 			return err
 		}

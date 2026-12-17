@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/containeroo/echo/test/benchmark/internal/config"
 	"github.com/containeroo/echo/test/internal/docker"
 )
 
@@ -54,7 +55,7 @@ func (h *Stack) failureLogs(ctx context.Context, exists bool) {
 
 // removeClients disposes of the worker and all attempted Echo processes.
 func (h *Stack) removeClients(ctx context.Context) {
-	if h.settings.Location == "docker" {
+	if h.settings.Location == config.ClientDocker {
 		_ = quietDocker(ctx, "rm", "-fv", h.ClientContainer)
 		_ = quietDocker(ctx, "image", "rm", h.ClientImage)
 	}

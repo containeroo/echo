@@ -12,9 +12,12 @@ import (
 
 // registerWorkloadFlags binds the signal targets, concurrency and phase durations.
 func registerWorkloadFlags(tf *tinyflags.FlagSet, config *benchconfig.Workload) {
-	tf.StringVar(&config.ClientNetwork, "client-network", "", "Docker network for native load generation (empty uses host)").Section(sectionWorkload)
-	tf.StringVar(&config.ClientImage, "client-image", "", "Native load worker image").Section(sectionWorkload)
-	tf.StringVar(&config.ClientContainer, "client-container", "", "Disposable native load worker container name").Section(sectionWorkload)
+	tf.StringVar(&config.ClientNetwork, "client-network", "", "Docker network for native load generation (empty uses host)").
+		Section(sectionWorkload)
+	tf.StringVar(&config.ClientImage, "client-image", "", "Native load worker image").
+		Section(sectionWorkload)
+	tf.StringVar(&config.ClientContainer, "client-container", "", "Disposable native load worker container name").
+		Section(sectionWorkload)
 	tf.StringVar(&config.IDsFile, "ids", "", "File containing benchmark signal UUIDs").
 		Section(sectionWorkload).
 		Required()

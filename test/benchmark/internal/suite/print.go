@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/containeroo/echo/test/benchmark/internal/metrics"
 	"github.com/containeroo/echo/test/benchmark/internal/report"
 )
 
@@ -50,14 +49,9 @@ func (c *comparison) printThroughput() (report.IngestionSettings, float64) {
 	var winner report.IngestionSettings
 	for i, p := range c.order {
 		rows := c.groups[p]
-		rates := make([]float64, 0, len(rows))
-		var committed int64
-		for _, r := range rows {
-			rates = append(rates, r.PingsPerSecond)
-			committed += r.Committed
-		}
+		summary := summarizeThroughput(rows)
+		rate := summary.median
 
-		rate := median(rates)
 		if i == 0 {
 			baseline = rate
 		}
@@ -72,8 +66,12 @@ func (c *comparison) printThroughput() (report.IngestionSettings, float64) {
 		}
 
 		c.out.Printf("%-26s %4d %10.1f %10.1f %10.1f %9s %7s %7s %7s %13d\n",
-			label(p), len(rows), rate, rates[0], rates[len(rates)-1], change,
-			latency(rows, "p50"), latency(rows, "p95"), latency(rows, "p99"), committed)
+			label(p), len(rows), rate, summary.minimum, summary.maximum, change,
+			formatMetric(latency(rows, "p50")),
+			formatMetric(latency(rows, "p95")),
+			formatMetric(latency(rows, "p99")),
+			summary.committed,
+		)
 	}
 
 	return winner, best
@@ -86,61 +84,17 @@ func (c *comparison) printResources() {
 	for _, p := range c.order {
 		rows := c.groups[p]
 		c.out.Printf("%-26s %9s %9s %9s %9s %11s %10s\n",
-			label(p), cpu(rows, "echo"), peak(rows, "echo"),
-			cpu(rows, "postgres"), peak(rows, "postgres"),
-			batchSize(rows), fallback(rows))
+			label(p), formatMetric(cpu(rows, "echo")), formatMetric(peak(rows, "echo")),
+			formatMetric(cpu(rows, "postgres")), formatMetric(peak(rows, "postgres")),
+			formatMetric(batchSize(rows)), formatMetric(fallback(rows)))
 	}
 }
 
-// statistic requires observations for every repeat before reporting a median.
-func statistic(rows []report.Report, get func(report.Report) (float64, bool)) string {
-	values := make([]float64, 0, len(rows))
-	for _, r := range rows {
-		v, ok := get(r)
-		if !ok {
-			return "-"
-		}
-		values = append(values, v)
+// formatMetric distinguishes missing diagnostics from measured zeros.
+func formatMetric(value float64, available bool) string {
+	if !available {
+		return "-"
 	}
 
-	return fmt.Sprintf("%.2f", median(values))
-}
-
-// latency reports the median of per-run percentiles in milliseconds.
-func latency(rows []report.Report, key string) string {
-	return statistic(rows, func(r report.Report) (float64, bool) {
-		v, ok := r.LatencyMillis[key]
-		return v, ok
-	})
-}
-
-// cpu summarizes mean CPU percentages across runs.
-func cpu(rows []report.Report, role string) string {
-	return statistic(rows, func(r report.Report) (float64, bool) {
-		v, ok := r.Resources[role]
-		return v.MeanCPUPercent, ok
-	})
-}
-
-// peak summarizes per-run peak memory in MiB.
-func peak(rows []report.Report, role string) string {
-	return statistic(rows, func(r report.Report) (float64, bool) {
-		v, ok := r.Resources[role]
-		return float64(v.PeakMemoryBytes) / (1024 * 1024), ok
-	})
-}
-
-// batchSize summarizes the observed number of requests per batch.
-func batchSize(rows []report.Report) string {
-	return statistic(rows, func(r report.Report) (float64, bool) {
-		return metrics.Ratio(r.Counters, "echo_ingestion_batch_size_sum", "echo_ingestion_batch_size_count")
-	})
-}
-
-// fallback reports individually processed requests as a percentage of successes.
-func fallback(rows []report.Report) string {
-	return statistic(rows, func(r report.Report) (float64, bool) {
-		v, ok := r.Counters["echo_ingestion_fallback_pings_total"]
-		return 100 * v / float64(r.Successful), ok
-	})
+	return fmt.Sprintf("%.2f", value)
 }

@@ -36,7 +36,10 @@ func registerFlags(command *tinyflags.Command) *options {
 	command.NoPositional()
 
 	config := &options{}
-	command.StringVar(&config.Baseline, "baseline", "", "Baseline benchmark JSON file").Required()
-	command.StringVar(&config.Candidate, "candidate", "", "Candidate benchmark JSON file").Required()
+	command.StringVar(&config.Baseline, "baseline", "", "Baseline benchmark JSON file").
+		Required()
+	command.StringVar(&config.Candidate, "candidate", "", "Candidate benchmark JSON file").
+		Required()
+
 	return config
 }

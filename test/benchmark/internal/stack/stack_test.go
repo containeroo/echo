@@ -66,3 +66,56 @@ func TestReplicaArguments(t *testing.T) {
 	assert.NotContains(t, args, "127.0.0.1::6060")
 	assert.Equal(t, stack.image, args[len(args)-1])
 }
+
+// TestPostgresArguments verifies default handling and ordered extension settings.
+func TestPostgresArguments(t *testing.T) {
+	t.Parallel()
+
+	t.Run("unset options preserve server defaults", func(t *testing.T) {
+		t.Parallel()
+
+		stack := New(config.Harness{}, t.TempDir())
+
+		assert.Empty(t, stack.postgresArguments())
+	})
+
+	t.Run("explicit off is preserved", func(t *testing.T) {
+		t.Parallel()
+
+		settings := config.Harness{
+			WALCompression: config.WALCompressionOff,
+			Checkpoint:     "15min",
+		}
+		stack := New(settings, t.TempDir())
+
+		assert.Equal(t, []string{
+			"-c", "wal_compression=off",
+			"-c", "checkpoint_timeout=15min",
+		}, stack.postgresArguments())
+	})
+
+	t.Run("diagnostics and explain share one preload list", func(t *testing.T) {
+		t.Parallel()
+
+		settings := config.Harness{
+			MaxWAL:      "16GB",
+			Diagnostics: true,
+			Explain:     true,
+			ExplainRate: 0.001,
+		}
+		stack := New(settings, t.TempDir())
+
+		assert.Equal(t, []string{
+			"-c", "max_wal_size=16GB",
+			"-c", "track_wal_io_timing=on",
+			"-c", "auto_explain.log_min_duration=0",
+			"-c", "auto_explain.log_analyze=on",
+			"-c", "auto_explain.log_buffers=on",
+			"-c", "auto_explain.log_timing=off",
+			"-c", "auto_explain.sample_rate=0.001",
+			"-c", "auto_explain.log_parameter_max_length=0",
+			"-c", "log_autovacuum_min_duration=0",
+			"-c", "shared_preload_libraries=pg_stat_statements,auto_explain",
+		}, stack.postgresArguments())
+	})
+}

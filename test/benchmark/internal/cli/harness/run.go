@@ -15,7 +15,9 @@ import (
 
 // RunHarness dispatches the requested fixture or report command.
 func RunHarness(ctx context.Context, args []string, stdout, stderr io.Writer) error {
-	root := tinyflags.NewCommand("echo-benchmark-harness", tinyflags.ContinueOnError).RequireCommand()
+	root := tinyflags.NewCommand("echo-benchmark-harness", tinyflags.ContinueOnError).
+		RequireCommand()
+
 	registerRun(root)
 	registerIngestion(root, stdout)
 	registerSummary(root, stdout)
@@ -60,12 +62,13 @@ func registerIngestion(root *tinyflags.Command, out io.Writer) {
 	var settings config.Harness
 	registerSettings(command.FlagSet, &settings, os.Getenv)
 
-	var repeats int
-	command.IntVar(&repeats, "repeats", 1, "Number of complete ingestion sweeps").
-		Section("Workload").Validate(tinyflags.Between(1, suite.MaxRepeats))
+	repeats := command.Int("repeats", 1, "Number of complete ingestion sweeps").
+		Section("Workload").
+		Validate(tinyflags.Between(1, suite.MaxRepeats)).
+		Value()
 
 	command.Run(func(ctx context.Context) error {
-		return suite.Run(ctx, out, settings, repeats, harness.Run)
+		return suite.Run(ctx, out, settings, *repeats, harness.Run)
 	})
 }
 
@@ -75,11 +78,12 @@ func registerSummary(root *tinyflags.Command, out io.Writer) {
 	command.EnvPrefix("BENCH")
 	command.NoPositional()
 
-	var dir, reports string
-	command.StringVar(&dir, "results-dir", "test/benchmark/results", "Directory containing reports")
-	command.StringVar(&reports, "reports", "", "Space-separated report filenames or patterns")
+	dir := command.String("results-dir", "test/benchmark/results", "Directory containing reports").
+		Value()
+	reports := command.String("reports", "", "Space-separated report filenames or patterns").
+		Value()
 
 	command.Run(func(context.Context) error {
-		return suite.Summary(out, dir, reports)
+		return suite.Summary(out, *dir, *reports)
 	})
 }

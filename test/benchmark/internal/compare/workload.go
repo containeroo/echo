@@ -62,17 +62,23 @@ func (c *comparison) compareIngestion(baseline, candidate benchreport.Report) {
 		return
 	}
 	c.output.Printf("Ingestion: %s vs %s\n", ingestionDescription(baseline.Ingestion), ingestionDescription(candidate.Ingestion))
-	for _, entry := range []struct {
-		label  string
-		report benchreport.Report
-	}{{"Baseline", baseline}, {"Candidate", candidate}} {
-		if entry.report.Ingestion == nil {
-			continue
-		}
-		if size, ok := metrics.Ratio(entry.report.Counters, "echo_ingestion_batch_size_sum", "echo_ingestion_batch_size_count"); ok {
-			c.output.Printf("%s mean collected batch size: %.2f\n", entry.label, size)
-		}
+
+	c.printMeanBatchSize("Baseline", baseline)
+	c.printMeanBatchSize("Candidate", candidate)
+}
+
+// printMeanBatchSize reports the measured batch size when batching was enabled.
+func (c *comparison) printMeanBatchSize(label string, r benchreport.Report) {
+	if r.Ingestion == nil {
+		return
 	}
+
+	size, ok := metrics.Ratio(r.Counters, "echo_ingestion_batch_size_sum", "echo_ingestion_batch_size_count")
+	if !ok {
+		return
+	}
+
+	c.output.Printf("%s mean collected batch size: %.2f\n", label, size)
 }
 
 // ingestionDescription formats the configured per-replica batch settings.

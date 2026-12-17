@@ -18,7 +18,8 @@ import (
 
 // Run parses and executes one benchmark command.
 func Run(ctx context.Context, args []string, version string, stdin io.Reader, stdout, stderr io.Writer) error {
-	root := tinyflags.NewCommand("echo-benchmark", tinyflags.ContinueOnError).RequireCommand()
+	root := tinyflags.NewCommand("echo-benchmark", tinyflags.ContinueOnError).
+		RequireCommand()
 	root.Version(version)
 	root.EnvPrefix("ECHO_BENCHMARK_")
 	root.HideEnvs()

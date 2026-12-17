@@ -153,3 +153,44 @@ func parseSettings(args []string, lookup func(string) string) (config.Harness, e
 
 	return s, nil
 }
+
+// TestWALCompression checks the PostgreSQL default, environment and CLI validation.
+func TestWALCompression(t *testing.T) {
+	t.Parallel()
+
+	t.Run("unset preserves the server default", func(t *testing.T) {
+		t.Parallel()
+
+		settings, err := parseSettings(nil, func(string) string { return "" })
+		require.NoError(t, err)
+
+		assert.Equal(t, config.WALCompressionDefault, settings.WALCompression)
+	})
+
+	t.Run("environment binds the typed setting", func(t *testing.T) {
+		t.Parallel()
+
+		values := map[string]string{"BENCH_WAL_COMPRESSION": "lz4"}
+		settings, err := parseSettings(nil, func(name string) string { return values[name] })
+		require.NoError(t, err)
+
+		assert.Equal(t, config.WALCompressionLZ4, settings.WALCompression)
+	})
+
+	t.Run("explicit off overrides the environment", func(t *testing.T) {
+		t.Parallel()
+
+		values := map[string]string{"BENCH_WAL_COMPRESSION": "on"}
+		settings, err := parseSettings([]string{"--wal-compression=off"}, func(name string) string { return values[name] })
+		require.NoError(t, err)
+
+		assert.Equal(t, config.WALCompressionOff, settings.WALCompression)
+	})
+
+	t.Run("unknown algorithm is rejected", func(t *testing.T) {
+		t.Parallel()
+
+		_, err := parseSettings([]string{"--wal-compression=gzip"}, func(string) string { return "" })
+		require.Error(t, err)
+	})
+}

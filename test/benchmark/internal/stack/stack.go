@@ -6,10 +6,10 @@ import (
 	"io"
 	"os"
 	"os/exec"
-	"strconv"
 	"strings"
 	"time"
 
+	"github.com/containeroo/echo/test/benchmark/internal/config"
 	"github.com/containeroo/echo/test/internal/docker"
 )
 
@@ -38,60 +38,19 @@ func (h *Stack) Start(ctx context.Context) error {
 	return nil
 }
 
-// postgresArguments constructs only explicitly supported durability-preserving overrides.
-func (h *Stack) postgresArguments() []string {
-	var args, libraries []string
-	options := []struct{ name, value string }{
-		{"wal_compression", h.settings.WALCompression},
-		{"max_wal_size", h.settings.MaxWAL},
-		{"checkpoint_timeout", h.settings.Checkpoint},
-	}
-	for _, option := range options {
-		if option.value != "" {
-			args = append(args, "-c", option.name+"="+option.value)
-		}
-	}
-
-	if h.settings.Diagnostics {
-		libraries = append(libraries, "pg_stat_statements")
-		args = append(args, "-c", "track_wal_io_timing=on")
-	}
-
-	if h.settings.Explain {
-		libraries = append(libraries, "auto_explain")
-		explainArgs := []string{
-			"-c", "auto_explain.log_min_duration=0",
-			"-c", "auto_explain.log_analyze=on",
-			"-c", "auto_explain.log_buffers=on",
-			"-c", "auto_explain.log_timing=off",
-			"-c", "auto_explain.sample_rate=" + strconv.FormatFloat(h.settings.ExplainRate, 'g', -1, 64),
-			"-c", "auto_explain.log_parameter_max_length=0",
-			"-c", "log_autovacuum_min_duration=0",
-		}
-		args = append(args, explainArgs...)
-	}
-	if len(libraries) > 0 {
-		args = append(args, "-c", "shared_preload_libraries="+strings.Join(libraries, ","))
-	}
-	return args
-}
-
 // startPostgres starts the disposable database and installs diagnostics before application connections.
 func (h *Stack) startPostgres(ctx context.Context) error {
-	args := []string{
-		"run",
-		"--detach",
-		"--name", h.Postgres,
-		"--network", h.Name,
-		"--network-alias", "postgres",
-	}
+	args := newDockerArguments(h.Postgres, h.Name)
+	args.option("--network-alias", "postgres")
 	if h.settings.Diagnostics {
 		args = append(args, "--cgroupns=private")
 	}
 
-	args = append(args, "--env", "POSTGRES_PASSWORD=test", h.settings.PostgresImage, "postgres")
+	args.env("POSTGRES_PASSWORD", "test")
+	args = append(args, h.settings.PostgresImage, "postgres")
+	args = append(args, h.postgresArguments()...)
 
-	if err := docker.Run(ctx, nil, nil, io.Discard, os.Stderr, append(args, h.postgresArguments()...)...); err != nil {
+	if err := docker.Run(ctx, nil, nil, io.Discard, os.Stderr, args...); err != nil {
 		return err
 	}
 
@@ -108,7 +67,7 @@ func (h *Stack) startPostgres(ctx context.Context) error {
 
 // role chooses the exact topology used by the historical benchmark presets.
 func (h *Stack) role(replica int) string {
-	if h.settings.Layout == "combined" {
+	if h.settings.Layout == config.LayoutCombined {
 		return "server,ingestion,scheduler,dispatcher,maintenance"
 	}
 
@@ -123,64 +82,13 @@ func (h *Stack) role(replica int) string {
 	return "ingestion"
 }
 
-// replicaArguments applies per-process budgets and ingestion settings to one container.
-func (h *Stack) replicaArguments(app, role, token, key string, profile bool) []string {
-	args := []string{
-		"run",
-		"--detach",
-		"--name", app,
-		"--network", h.Name,
-	}
-	if h.settings.CPUs != "" {
-		args = append(args, "--cpus", h.settings.CPUs)
-	}
-
-	if h.settings.Memory != "" {
-		args = append(args, "--memory", h.settings.Memory)
-	}
-
-	if profile {
-		profileArgs := []string{
-			"--publish", "127.0.0.1::6060",
-			"--env", "ECHO_PROFILE__LISTEN_ADDRESS=0.0.0.0:6060",
-			"--env", "ECHO_PROFILE__MODE=" + h.settings.Profile,
-			"--env", "ECHO_PROFILE__TOKEN=" + h.ProfileToken,
-		}
-		args = append(args, profileArgs...)
-	}
-
-	maintenance := "8760h"
-	if h.settings.PingLimit > 0 {
-		maintenance = "1m"
-	}
-
-	return append(args,
-		"--publish", "127.0.0.1::8082",
-		"--publish", "127.0.0.1::8081",
-		"--env", "ECHO__DATABASE_URL=postgres://postgres:test@postgres:5432/postgres?sslmode=disable",
-		"--env", "ECHO__DATABASE_MAX_CONNS="+strconv.Itoa(h.settings.Connections/h.settings.Replicas),
-		"--env", "ECHO__SETUP_TOKEN="+token,
-		"--env", "ECHO__RECEIVER_ENCRYPTION_KEY="+key,
-		"--env", "ECHO__METRICS=true",
-		"--env", "ECHO__MAINTENANCE_INTERVAL="+maintenance,
-		"--env", "ECHO__PING_HISTORY_LIMIT="+strconv.Itoa(h.settings.PingLimit),
-		"--env", "ECHO__INGESTION_BATCH_SIZE="+strconv.Itoa(h.settings.BatchSize),
-		"--env", "ECHO__INGESTION_BATCH_DELAY="+h.settings.BatchDelay.String(),
-		"--env", "ECHO__INGESTION_WORKERS="+strconv.Itoa(h.settings.Workers),
-		"--env", "ECHO__INGESTION_QUEUE_SIZE="+strconv.Itoa(h.settings.QueueSize),
-		"--env", "ECHO__SCHEDULER_BATCH_SIZE="+strconv.Itoa(h.settings.SchedulerBatchSize),
-		"--env", "ECHO__ROLES="+role,
-		h.image,
-	)
-}
-
 // startReplica starts one process, waits for readiness and records matching endpoints.
 func (h *Stack) startReplica(ctx context.Context, replica int, token, key string) error {
 	app := fmt.Sprintf("%s-app-%d", h.Name, replica)
 	h.apps = append(h.apps, app)
 
 	role := h.role(replica)
-	profile := h.settings.Profile != "off" && replica == 1
+	profile := h.settings.Profile != config.ProfileOff && replica == 1
 
 	if err := docker.Run(ctx, nil, nil, io.Discard, os.Stderr, h.replicaArguments(app, role, token, key, profile)...); err != nil {
 		return err

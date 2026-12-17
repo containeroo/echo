@@ -21,7 +21,7 @@ type Harness struct {
 	// Warmup is the unmeasured admission window.
 	Warmup time.Duration
 	// Location selects host or Docker-native load generation.
-	Location string
+	Location ClientLocation
 	// Outage counts additional waiting signals made overdue during the measurement.
 	Outage int
 	// ExpectedBatchSize specifies the scheduler batch size used for verification.
@@ -33,7 +33,7 @@ type Harness struct {
 	// Connections is the total database connection budget.
 	Connections int
 	// Layout selects combined or split runtime roles.
-	Layout string
+	Layout Layout
 	// PostgresImage selects the fixture image.
 	PostgresImage string
 	// CPUs limits CPU allocation per Echo process.
@@ -41,7 +41,7 @@ type Harness struct {
 	// Memory limits memory allocation per Echo process.
 	Memory string
 	// WALCompression selects optional PostgreSQL WAL compression.
-	WALCompression string
+	WALCompression WALCompression
 	// MaxWAL overrides the PostgreSQL WAL budget when nonempty.
 	MaxWAL string
 	// Checkpoint overrides the PostgreSQL checkpoint timeout when nonempty.
@@ -53,7 +53,7 @@ type Harness struct {
 	// ExpiredHistory counts expired ordinary pings seeded per signal.
 	ExpiredHistory int
 	// EventIndex selects the disposable event-age index.
-	EventIndex string
+	EventIndex EventIndex
 	// PingLimit enables count-based retention when positive.
 	PingLimit int
 	// BatchSize bounds the number of pings per ingestion batch.
@@ -75,7 +75,7 @@ type Harness struct {
 	// ExplainRate is the plan sampling fraction.
 	ExplainRate float64
 	// Profile selects the private runtime profiling mode.
-	Profile string
+	Profile protocol.Mode
 	// ProfileDuration is the requested capture duration.
 	ProfileDuration time.Duration
 	// Results contains the report directory.
@@ -113,7 +113,7 @@ func (s Harness) validateDeployment() error {
 		return errors.New("at least one Echo process is required")
 	}
 
-	if s.Layout == "split" && s.Replicas < 3 {
+	if s.Layout == LayoutSplit && s.Replicas < 3 {
 		return errors.New("split layout requires at least three Echo processes")
 	}
 	if s.Connections%s.Replicas != 0 || s.Connections/s.Replicas < 4 {
@@ -169,12 +169,11 @@ func (s Harness) validateDiagnostics() error {
 	if s.Explain && !(s.ExplainRate > 0 && s.ExplainRate <= 1) {
 		return errors.New("invalid BENCH_EXPLAIN_SAMPLE_RATE: must be greater than zero and at most one")
 	}
-	if s.Profile == "off" {
+	if s.Profile == ProfileOff {
 		return nil
 	}
-	mode := protocol.Mode(s.Profile)
 
-	if !mode.Valid() || !mode.ValidDuration(s.ProfileDuration) {
+	if !s.Profile.Valid() || !s.Profile.ValidDuration(s.ProfileDuration) {
 		return errors.New("invalid BENCH_PROFILE or BENCH_PROFILE_DURATION")
 	}
 

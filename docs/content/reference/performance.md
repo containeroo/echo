@@ -46,13 +46,13 @@ The default `make benchmark-throughput` preset runs six Echo containers, one Pos
 
 ![High-throughput benchmark topology: a Docker load generator sends pings directly to four ingestion containers; the ingestion, server and background worker containers all use one PostgreSQL database.](/assets/performance-benchmark-topology.svg)
 
-| Container suffix | Runtime roles | Responsibility |
-| ---------------- | ------------- | -------------- |
-| `app-1` to `app-4` | `ingestion` | Accept ordinary pings on port 8082, resolve signals, collect bounded batches, persist state and history, and return acknowledgements after commit. Each has its own queue, two ingestion workers and database pool. |
-| `app-5` | `server` | Serves the Web UI and REST API on port 8080 and handles administration and resource configuration. It receives no measured ping traffic. |
-| `app-6` | `scheduler,dispatcher,maintenance` | Processes monitoring deadlines, claims and sends queued notifications, and performs history retention and housekeeping. These three roles share one process in the benchmark. |
-| PostgreSQL | Shared database | Stores signal configuration, runtime state, history and durable notification work. Every Echo container connects directly to this database. |
-| Load generator | Benchmark client | Runs 1,024 closed-loop HTTP workers, distributes ordinary POST requests directly across the ingestion listeners, reuses connections and records acknowledgements and latency. |
+| Container suffix   | Runtime roles                      | Responsibility                                                                                                                                                                                                      |
+| ------------------ | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `app-1` to `app-4` | `ingestion`                        | Accept ordinary pings on port 8082, resolve signals, collect bounded batches, persist state and history, and return acknowledgements after commit. Each has its own queue, two ingestion workers and database pool. |
+| `app-5`            | `server`                           | Serves the Web UI and REST API on port 8080 and handles administration and resource configuration. It receives no measured ping traffic.                                                                            |
+| `app-6`            | `scheduler,dispatcher,maintenance` | Processes monitoring deadlines, claims and sends queued notifications, and performs history retention and housekeeping. These three roles share one process in the benchmark.                                       |
+| PostgreSQL         | Shared database                    | Stores signal configuration, runtime state, history and durable notification work. Every Echo container connects directly to this database.                                                                         |
+| Load generator     | Benchmark client                   | Runs 1,024 closed-loop HTTP workers, distributes ordinary POST requests directly across the ingestion listeners, reuses connections and records acknowledgements and latency.                                       |
 
 Every Echo container also exposes its management listener on port 8081. The harness collects metrics from all six Echo processes and verifies that measured pings were committed only by the ingestion containers. There is no reverse proxy or external load balancer in the measured request path.
 
@@ -247,6 +247,7 @@ make benchmark-throughput
 The preset uses the six-process split layout, 100,000 signals, 10 million seeded history events, 1,024 Docker-native clients, 15 seconds of warmup and a 60-second measurement with the 128 / 5ms / 2 ingestion profile and the database settings described above. It verifies committed pings, prints a compact result and writes `test/benchmark/results/throughput.json` by default. The historical 90,939 pings/sec result is a reference measurement, not a guaranteed result. Allow sufficient disk space for the disposable fixture and keep Docker resource allocation fixed. Use `make benchmark-throughput BENCH_SUMMARY=false` to print the full diagnostics.
 
 The [development reference](development.md#high-throughput-benchmark) documents the preset, while the [example results](development.md#example-results) include the single-process and scheduler reproduction commands.
+
 ### Compare ingestion configurations
 
 Run the six profiles in the ingestion table against fresh disposable databases. Each sweep uses the throughput preset and starts with 64 requests, a 2ms collection window and two workers.

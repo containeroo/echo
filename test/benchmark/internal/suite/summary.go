@@ -7,7 +7,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 
 	"github.com/containeroo/echo/test/benchmark/internal/report"
@@ -138,7 +137,6 @@ func (c *comparison) add(path string, expected *report.IngestionSettings) error 
 
 // comparable permits ingestion changes under otherwise matching recorded conditions.
 func comparable(a, b report.Report) bool {
-
 	return a.Workload == b.Workload && a.Revision == b.Revision &&
 		a.Topology == b.Topology && a.ProcessCount == b.ProcessCount &&
 		a.CPUsPerProcess == b.CPUsPerProcess && a.MemoryPerProcess == b.MemoryPerProcess &&
@@ -158,11 +156,4 @@ func profileMode(r report.Report) string {
 func (c *comparison) fail(name string, err error) {
 	c.out.Printf("FAILED %s: %v\n", name, err)
 	c.failure = errors.Join(c.failure, fmt.Errorf("%s: %w", name, err))
-}
-
-// median returns the middle measurement or the midpoint of the central pair.
-func median(values []float64) float64 {
-	slices.Sort(values)
-	n := len(values)
-	return (values[(n-1)/2] + values[n/2]) / 2
 }
