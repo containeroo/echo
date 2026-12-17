@@ -1,11 +1,13 @@
 package postgres
 
 import (
+	"context"
 	"time"
 
-	"github.com/containeroo/echo/internal/signal"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
+
+	"github.com/containeroo/echo/internal/signal"
 )
 
 // pingState is the minimal locked snapshot for ordinary ping ingestion.
@@ -39,8 +41,59 @@ expected_every_ns, grace_period_ns, cron, timezone,
 // scanPingState decodes a locked ordinary-ping snapshot into batch-owned storage.
 func scanPingState(row pgx.Row, state *pingState) error {
 	return row.Scan(
-		&state.id, &state.alias, &state.digest, &state.alerting,
-		(*int64)(&state.schedule.ExpectedEvery), (*int64)(&state.schedule.GracePeriod),
-		&state.schedule.Cron, &state.schedule.Timezone, &state.due, &state.pauseMode, &state.standalone,
+		&state.id,
+		&state.alias,
+		&state.digest,
+		&state.alerting,
+		(*int64)(&state.schedule.ExpectedEvery),
+		(*int64)(&state.schedule.GracePeriod),
+		&state.schedule.Cron,
+		&state.schedule.Timezone,
+		&state.due,
+		&state.pauseMode,
+		&state.standalone,
 	)
+}
+
+// loadBatchStates reads only the signals locked by the preceding statement.
+func loadBatchStates(ctx context.Context, conn *pgx.Conn, locked pgtype.FlatArray[pgtype.UUID]) (map[string]*pingState, error) {
+	if len(locked) == 0 {
+		return nil, nil
+	}
+
+	// A preceding report may have changed state while the lock statement waited.
+	// Only read the canonical IDs actually locked, using a fresh statement snapshot.
+	rows, err := conn.Query(ctx, `SELECT `+pingStateColumns+`
+FROM signals JOIN signal_state USING (id)
+WHERE id = ANY($1::uuid[])
+`, locked)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	states := make(map[string]*pingState, len(locked)*2)
+	// Allocate snapshots together; addresses referencing the same signal share its snapshot.
+	snapshots := make([]pingState, 0, len(locked))
+	for rows.Next() {
+		snapshots = append(snapshots, pingState{})
+		state := &snapshots[len(snapshots)-1]
+		if err := scanPingState(rows, state); err != nil {
+			return nil, err
+		}
+		addBatchAddress(states, state.id.String(), state)
+		if state.alias != "" {
+			addBatchAddress(states, state.alias, state)
+		}
+	}
+	return states, rows.Err()
+}
+
+// addBatchAddress marks ambiguous addresses so they can use the original resolver.
+func addBatchAddress(states map[string]*pingState, address string, state *pingState) {
+	if previous, exists := states[address]; exists && previous != state {
+		states[address] = nil
+		return
+	}
+	states[address] = state
 }
