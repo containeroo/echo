@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -69,25 +70,24 @@ NOT EXISTS (
 
 // batchStandaloneSuccess persists a success using the normal lifecycle statements.
 func batchStandaloneSuccess(ctx context.Context, tx pgx.Tx, state *reportState, report protocol.RunReport, now time.Time) error {
-	var batch pgx.Batch
-	if err := queueStandaloneSuccess(&batch, state, report, now); err != nil {
-		return err
-	}
-	// Closing the batch drains all results and returns any statement error to the enclosing transaction.
-	return tx.SendBatch(ctx, &batch).Close()
-}
-
-// queueStandaloneSuccess appends the existing fast-path writes in lifecycle order.
-func queueStandaloneSuccess(batch *pgx.Batch, state *reportState, report protocol.RunReport, now time.Time) error {
 	nextDue, err := nextCronDue(state.schedule, now)
 	if err != nil {
 		return err
 	}
+
+	var batch pgx.Batch
 	// Keep statement order so the first-ping trigger records monitoring start before the ping event.
 	if report.ExitCode != nil {
 		batch.Queue(insertRunCompletionSQL, state.id, report.ID, now, report.ExitCode, signal.RunSucceeded, report.FailureMessage, report.ExecutionSummary)
 	}
 	batch.Queue(updateSignalSuccessSQL, state.id, now, nextDue)
 	batch.Queue(insertSignalEventSQL, state.id, signal.EventPing, now, "", nil, "", report.ExecutionSummary)
-	return nil
+
+	results := tx.SendBatch(ctx, &batch)
+	if report.ExitCode != nil {
+		if err := verifyPingWrite(results, "insert run completion", 1); err != nil {
+			return errors.Join(err, results.Close())
+		}
+	}
+	return verifyPingBatch(results, 1, 1)
 }

@@ -266,13 +266,33 @@ func persistCompletion(ctx context.Context, tx pgx.Tx, id string, rowID int64, r
 		return nil
 	}
 	if rowID == 0 {
-		_, err := tx.Exec(ctx, insertRunCompletionSQL, id, report.ID, now, report.ExitCode, outcome, report.FailureMessage, report.ExecutionSummary)
+		tag, err := tx.Exec(ctx, insertRunCompletionSQL, id, report.ID, now, report.ExitCode, outcome, report.FailureMessage, report.ExecutionSummary)
+		if err != nil {
+			return err
+		}
+		return checkPingRows("insert run completion", tag.RowsAffected(), 1)
+	}
+
+	tag, err := tx.Exec(ctx, `
+UPDATE signal_runs
+SET finished_at = $2,
+    exit_code = $3,
+    outcome = $4,
+    failure_message = $5,
+    execution_summary = $6
+WHERE id = $1
+`, rowID, now, report.ExitCode, outcome, report.FailureMessage, report.ExecutionSummary)
+	if err != nil {
 		return err
 	}
-	_, err := tx.Exec(ctx, `
-UPDATE signal_runs SET finished_at = $2, exit_code = $3, outcome = $4, failure_message = $5, execution_summary = $6 WHERE id = $1
-`, rowID, now, report.ExitCode, outcome, report.FailureMessage, report.ExecutionSummary)
-	return err
+	return checkPingRows("update run completion", tag.RowsAffected(), 1)
+}
+
+// restoresHealth checks whether a completed run can resolve the current outage.
+func (state *reportState) restoresHealth(started, now time.Time) bool {
+	return state.alerting &&
+		state.schedule.StatusDue(state.due, now) != signal.Missing &&
+		canRestoreRun(started, state.missingSince, state.lastFailure)
 }
 
 // completeStartedRun preserves the start-based schedule and only restores a sufficiently recent execution.
@@ -280,35 +300,44 @@ func completeStartedRun(ctx context.Context, tx pgx.Tx, state *reportState, star
 	if err := recordScheduleBreach(ctx, tx, state, now); err != nil {
 		return err
 	}
-	if state.alerting && state.schedule.StatusDue(state.due, now) != signal.Missing && canRestoreRun(started, state.missingSince, state.lastFailure) {
-		if _, err := tx.Exec(ctx, `
-UPDATE signal_state SET last_ping = $2, alerting = false, missing_since = NULL, last_failure_at = NULL, failure_reason = '' WHERE id = $1
-`, state.id, now); err != nil {
-			return err
-		}
-		return recordEvent(ctx, tx, signal.Event{
-			SignalID:         state.id,
-			Kind:             signal.EventRestored,
-			Reason:           "Successful execution",
-			At:               now,
-			ExecutionSummary: summary,
-			OutageStart:      state.missingSince,
-		})
-	}
-	if _, err := tx.Exec(ctx, `
-UPDATE signal_state
-SET last_ping = $2
-WHERE id = $1
-`, state.id, now); err != nil {
-		return err
-	}
-	return recordEvent(ctx, tx, signal.Event{
+
+	event := signal.Event{
 		SignalID:         state.id,
 		Kind:             signal.EventPing,
 		Reason:           "Successful execution",
 		At:               now,
 		ExecutionSummary: summary,
-	})
+	}
+
+	// The start already advanced the schedule. Completion only updates activity and recovery.
+	query := `
+UPDATE signal_state
+SET last_ping = $2
+WHERE id = $1
+`
+	if state.restoresHealth(started, now) {
+		event.Kind = signal.EventRestored
+		event.OutageStart = state.missingSince
+		query = `
+UPDATE signal_state
+SET last_ping = $2,
+    alerting = false,
+    missing_since = NULL,
+    last_failure_at = NULL,
+    failure_reason = ''
+WHERE id = $1
+`
+	}
+
+	tag, err := tx.Exec(ctx, query, state.id, now)
+	if err != nil {
+		return err
+	}
+	if err := checkPingRows("update completed signal", tag.RowsAffected(), 1); err != nil {
+		return err
+	}
+
+	return recordEvent(ctx, tx, event)
 }
 
 // canRestoreRun prevents an execution started before a failure from concealing that failure.

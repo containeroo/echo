@@ -6,9 +6,10 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/containeroo/echo/internal/signal"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
+
+	"github.com/containeroo/echo/internal/signal"
 )
 
 // pingWrites holds aligned columns for ordinary ping groups with unique signal IDs.
@@ -83,11 +84,15 @@ func (w *pingWrites) persist(ctx context.Context, conn *pgx.Conn) error {
 	// Separate statements let monitoring-start triggers finish before ordinary activity is inserted.
 	batch.Queue(updateBatchSuccessSQL, w.ids, w.timestamps, w.cronDue)
 	batch.Queue(insertBatchPingSQL, w.ids, w.timestamps, w.counts)
-	results := conn.SendBatch(ctx, &batch)
-	if err := verifyPingWrite(results, "update signals", len(w.ids)); err != nil {
+	return verifyPingBatch(conn.SendBatch(ctx, &batch), len(w.ids), w.events)
+}
+
+// verifyPingBatch checks both writes before the transaction can commit.
+func verifyPingBatch(results pgx.BatchResults, signals, events int) error {
+	if err := verifyPingWrite(results, "batch update signals", signals); err != nil {
 		return errors.Join(err, results.Close())
 	}
-	if err := verifyPingWrite(results, "insert ping events", w.events); err != nil {
+	if err := verifyPingWrite(results, "batch insert ping events", events); err != nil {
 		return errors.Join(err, results.Close())
 	}
 	return results.Close()
@@ -99,8 +104,13 @@ func verifyPingWrite(results pgx.BatchResults, operation string, expected int) e
 	if err != nil {
 		return err
 	}
-	if tag.RowsAffected() != int64(expected) {
-		return fmt.Errorf("batch %s affected %d rows, expected %d", operation, tag.RowsAffected(), expected)
+	return checkPingRows(operation, tag.RowsAffected(), expected)
+}
+
+// checkPingRows rejects a successful statement that silently skipped a required write.
+func checkPingRows(operation string, affected int64, expected int) error {
+	if affected != int64(expected) {
+		return fmt.Errorf("%s affected %d rows, expected %d", operation, affected, expected)
 	}
 	return nil
 }

@@ -135,8 +135,12 @@ func reportSuccess(ctx context.Context, tx pgx.Tx, state *reportState, now time.
 		return err
 	}
 
-	_, err = tx.Exec(ctx, updateSignalSuccessSQL, state.id, now, nextDue)
+	tag, err := tx.Exec(ctx, updateSignalSuccessSQL, state.id, now, nextDue)
 	if err != nil {
+		return err
+	}
+
+	if err := checkPingRows("update signal", tag.RowsAffected(), 1); err != nil {
 		return err
 	}
 

@@ -115,6 +115,12 @@ BEFORE INSERT ON signal_events
 FOR EACH ROW EXECUTE FUNCTION suppress_test_ping();
 `)
 	require.NoError(t, err)
+
+	// A direct ping must also roll back its state update when the history insert is suppressed.
+	err = s.Ping(ctx, a.ID, "")
+	require.ErrorContains(t, err, "batch insert ping events affected 0 rows, expected 1")
+	assertRolledBackPing(t, s, ctx, a.ID)
+
 	result := s.processPingBatch(ctx, []ingestion.Ping{{Address: a.ID}, {Address: b.ID}, {Address: a.ID}})
 	assert.Zero(t, result.Committed)
 	for _, err := range result.Errors {
