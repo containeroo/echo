@@ -14,6 +14,6 @@
   "devDependencies": {
     "@scalar/api-reference": "1.88.2",
     "esbuild": "0.28.2",
-    "typescript": "7.0.2"
+    "typescript": "7.1.2"
   }
 }
