@@ -7,17 +7,17 @@ Echo uses bounded, durable PostgreSQL transactions for ordinary ping ingestion a
 | Workload                                                            | Committed pings/sec | p99 latency | Revision  |
 | ------------------------------------------------------------------- | ------------------: | ----------: | --------- |
 | One combined Echo process                                           |        About 25,300 |       23 ms | `b43d92a` |
-| Four ingestion replicas, one server and one combined worker process |              90,939 |       28 ms | `19dc9cd` |
+| Four ingestion replicas, one server and one combined worker process |              95,653 |       27 ms | `ffe490e` |
 
-Both are individual local measurements of ordinary unauthenticated pings, with no failed requests. The distributed result is the highest of the six ingestion profiles compared below, not a mean across repeated runs. The different revisions, signal populations, client locations, concurrency and database settings mean these two headline results do not constitute a controlled horizontal scaling comparison. In a separate workload, a single elected scheduler processed 100,000 overdue signals in 8.812 seconds including fixture admission while healthy signals continued receiving pings.
+The distributed result is the median of three 60-second runs for the fastest of six ingestion profiles. The single-process result is one earlier measurement. Both workloads used ordinary unauthenticated pings and recorded zero failed requests. The different revisions, signal populations, client locations, concurrency and database settings mean these two headline results do not constitute a controlled horizontal scaling comparison. In a separate workload, a single elected scheduler processed 100,000 overdue signals in 8.812 seconds including fixture admission while healthy signals continued receiving pings.
 
 **Committed throughput, not queue admission:** Echo acknowledges ordinary pings only after their PostgreSQL transactions commit. The benchmark counts verified successful responses, not submitted requests or events accepted into an in-memory queue. It does not relax PostgreSQL commit durability to obtain higher throughput. This is a local single-database fixture, not a measurement of synchronous database replication or failover.
 
 ## Benchmark environment
 
-The headline distributed result was recorded at revision `19dc9cdf5b2442047885f958603c3d260a2e9f54` on a local ARM64 Docker environment. The current `make benchmark-throughput` preset reproduces the documented workload and resource settings on the checked-out revision.
+The headline distributed result was recorded at revision `ffe490e914d1e64348af5eb72d6e1d006008d335` on a local ARM64 Docker environment. The current `make benchmark-throughput` preset reproduces the documented workload and resource settings on the checked-out revision.
 
-| Parameter                              | Historical distributed result                                                      |
+| Parameter                              | Distributed benchmark settings                                                      |
 | -------------------------------------- | ---------------------------------------------------------------------------------- |
 | Load generator                         | Native Linux ARM64 Docker container on the fixture network                         |
 | Echo topology                          | Split: 4 ingestion processes, 1 server, 1 scheduler/dispatcher/maintenance process |
@@ -54,7 +54,7 @@ The default `make benchmark-throughput` preset runs six Echo containers, one Pos
 | PostgreSQL         | Shared database                    | Stores signal configuration, runtime state, history and durable notification work. Every Echo container connects directly to this database.                                                                         |
 | Load generator     | Benchmark client                   | Runs 1,024 closed-loop HTTP workers, distributes ordinary POST requests directly across the ingestion listeners, reuses connections and records acknowledgements and latency.                                       |
 
-Every Echo container also exposes its management listener on port 8081. The harness collects metrics from all six Echo processes and verifies that measured pings were committed only by the ingestion containers. There is no reverse proxy or external load balancer in the measured request path.
+The topology table describes the fastest profile. Every Echo container also exposes its management listener on port 8081. The harness collects metrics from all six Echo processes and verifies that measured pings were committed only by the ingestion containers. There is no reverse proxy or external load balancer in the measured request path.
 
 The background roles are enabled, but the default workload uses healthy signals without receivers, disables ping count retention and sets the general maintenance interval to `8760h`. This is a peak ingestion benchmark, not a measurement of simultaneous notification delivery, sustained retention or production failover.
 
@@ -79,9 +79,9 @@ A successful ordinary ping requires HTTP status 200 and the exact acknowledgemen
 committed pings/sec = verified successful pings / actual elapsed seconds (including drain)
 ```
 
-At 90,939 pings/sec, a 60-second window corresponds to approximately 5.46 million committed pings. This is an illustrative calculation, not the exact count from the historical report; the actual count depends on the recorded elapsed duration.
+The 128 / 5ms / 2-worker profile committed **17,204,687 pings** across three runs. Throughput ranged from 95,298 to 95,710 pings/sec, a spread of 0.43% of the median.
 
-The latency percentiles (p50, p95 and p99) describe successful requests from the load generator initiating the request until the acknowledgement has been read. They include network round-trip time, HTTP handling, ingestion queueing, batch collection and database persistence, and are rounded up to whole milliseconds. A p99 of 28 ms means approximately 99% of successful requests completed within 28 ms, not that every request took 28 ms or that PostgreSQL spent 28 ms per ping. Batch duration is not individual ping latency.
+The latency percentiles (p50, p95 and p99) describe successful requests from the load generator initiating the request until the acknowledgement has been read. They include network round-trip time, HTTP handling, ingestion queueing, batch collection and database persistence, and are rounded up to whole milliseconds. A p99 of 27 ms means approximately 99% of successful requests completed within 27 ms, not that every request took 27 ms or that PostgreSQL spent 27 ms per ping. Batch duration is not individual ping latency.
 
 Because each worker waits for a response before sending another ping, this is a closed-loop saturation benchmark, not a fixed-arrival-rate test. Increasing response latency reduces the offered load. The reported throughput must be interpreted alongside concurrency, latency, errors and resource consumption.
 
@@ -124,7 +124,7 @@ Echo reduces per-ping database overhead without weakening its acknowledgement co
 - **Independent ingestion replicas.** Each ingestion process has its own bounded queue, workers and database pool. All share PostgreSQL; increasing replica counts does not remove database CPU, WAL or lock contention limits.
 - **Background retention and persistent connections.** History cleanup runs separately from ordinary ingestion, and the application and load generator reuse database and HTTP connections respectively.
 
-These describe the current architecture, not isolated measurements of the contribution of each optimization to the historical peak. See [Durable ingestion batch experiments](development.md#durable-ingestion-batch-experiments) and [Signal configuration and runtime persistence](development.md#signal-configuration-and-runtime-persistence) for implementation details.
+The benchmark measures these optimizations together. It does not isolate the contribution of each one. See [Durable ingestion batch experiments](development.md#durable-ingestion-batch-experiments) and [Signal configuration and runtime persistence](development.md#signal-configuration-and-runtime-persistence) for implementation details.
 
 ## Recommended defaults
 
@@ -132,72 +132,82 @@ The application, Docker Compose and both Kubernetes examples use the same settin
 
 | Flag                      | Environment variable          | Default | Rationale                                                                                                                       |
 | ------------------------- | ----------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `--ingestion-batch-size`  | `ECHO__INGESTION_BATCH_SIZE`  | `64`    | Nearly full batches at high load and about 98% of the measured peak throughput; smaller transactions than size 128.             |
-| `--ingestion-batch-delay` | `ECHO__INGESTION_BATCH_DELAY` | `2ms`   | A longer delay gave no meaningful throughput gain at size 64; shorter collection limits waiting for isolated requests.          |
+| `--ingestion-batch-size`  | `ECHO__INGESTION_BATCH_SIZE`  | `64`    | Nearly full batches at high load and about 98% of the highest median throughput; smaller transactions than size 128.             |
+| `--ingestion-batch-delay` | `ECHO__INGESTION_BATCH_DELAY` | `2ms`   | At size 64, 5ms gained 1.4% throughput. The 2ms default limits collection time for sparse traffic.          |
 | `--ingestion-workers`     | `ECHO__INGESTION_WORKERS`     | `2`     | Allows concurrent database batches without requiring four workers per process; one worker is an alternative for CPU efficiency. |
 | `--ingestion-queue-size`  | `ECHO__INGESTION_QUEUE_SIZE`  | `4096`  | Bounded waiting requests per process, with room for bursts; rejects overload rather than allowing unlimited growth.             |
 | `--scheduler-batch-size`  | `ECHO__SCHEDULER_BATCH_SIZE`  | `256`   | Reduced observed outage processing time by 25% compared with 100, with little change in measured ingestion throughput.          |
 
 Queue capacity was held constant in these benchmarks, not independently optimized. At size 64 it can hold up to 64 full batches of waiting requests, excluding work already collected by workers. A larger queue absorbs longer bursts but can increase waiting time; it does not increase processing capacity. Two workers bound concurrent batch processing, not the total number of database connections used by a process. Pool size and other roles must be considered separately.
 
-The collection timer starts when a worker dequeues the first request; a full batch can be processed immediately. Queue waiting, database execution and fallback handling are additional contributors to end-to-end latency. A successful response is returned only after its transaction commits. Setting `--ingestion-batch-size=0` disables microbatching and retains individual synchronous transactions. See [Configuration](../administration/configuration.md#durable-ping-microbatching) for ranges, overload and retry semantics.
+Time spent in the queue counts toward the collection window for the first request; a full batch can be processed immediately. Queue waiting, database execution and fallback handling are additional contributors to end-to-end latency. A successful response is returned only after its transaction commits. Setting `--ingestion-batch-size=0` disables microbatching and retains individual synchronous transactions. See [Configuration](../administration/configuration.md#durable-ping-microbatching) for ranges, overload and retry semantics.
 
 These are provisional general-purpose defaults: low-traffic latency, simultaneous recovery and sustained maintenance have not yet been measured in the comparison below.
 
 ## Ingestion batch size and delay
 
-All six runs used revision `19dc9cdf5b2442047885f958603c3d260a2e9f54` and the same host, workload, resource limits and database settings described in [Benchmark environment](#benchmark-environment). Only ingestion batch size, collection delay and worker count varied.
+Three sweeps tested six profiles in the order shown below. Each of the 18 runs used a fresh database and the same [benchmark environment](#benchmark-environment). All runs completed without failed requests. Each table reports the median of three per-run measurements unless a range is shown. For latency, each percentile is calculated within each run before taking its median across runs.
 
-![Horizontal bar chart of measured ingestion throughput for six batch profiles](/assets/performance-ingestion-throughput.svg)
+![Median committed pings per second for six ingestion profiles](/assets/performance-ingestion-throughput.svg)
 
-Profiles are labelled maximum batch size / collection delay / workers per ingestion process. The teal bar identifies the highest observed throughput, not the default. All values are from individual runs, not averages across repeated experiments.
+The teal bar marks the highest median throughput. Profile labels give the maximum batch size, collection delay and worker count per ingestion process. Utilization is the mean batch size divided by the configured maximum.
 
-| Batch size | Delay | Workers | Pings/sec | Mean batch | Utilization | p50 / p95 / p99 |
-| ---------- | ----- | ------- | --------- | ---------- | ----------- | --------------- |
-| 64         | 2ms   | 2       | 89,240    | 62.92      | 98.3%       | 11 / 22 / 32ms  |
-| 64         | 5ms   | 2       | 89,218    | 63.91      | 99.9%       | 11 / 21 / 32ms  |
-| 128        | 2ms   | 2       | 88,901    | 96.31      | 75.2%       | 11 / 21 / 31ms  |
-| 128        | 5ms   | 2       | 90,939    | 117.21     | 91.6%       | 11 / 19 / 28ms  |
-| 128        | 10ms  | 2       | 86,748    | 124.52     | 97.3%       | 11 / 21 / 30ms  |
-| 128        | 5ms   | 1       | 81,909    | 127.86     | 99.9%       | 12 / 21 / 31ms  |
+| Batch / delay / workers | Median pings/sec | Min–max pings/sec | Mean batch | Utilization | p50 / p95 / p99 (ms) |
+| ----------------------- | ---------------: | ----------------: | ---------: | ----------: | -------------------: |
+| 64 / 2ms / 2            |           93,777 |     93,555–94,679 |      59.21 |       92.5% |         10 / 22 / 31 |
+| 64 / 5ms / 2            |           95,091 |     93,417–95,231 |      63.56 |       99.3% |         10 / 20 / 29 |
+| 128 / 2ms / 2           |           91,825 |     90,937–92,495 |      60.04 |       46.9% |         10 / 23 / 33 |
+| 128 / 5ms / 2           |           95,653 |     95,298–95,710 |     112.16 |       87.6% |         10 / 18 / 27 |
+| 128 / 10ms / 2          |           94,663 |     94,106–95,021 |     126.61 |       98.9% |         10 / 18 / 27 |
+| 128 / 5ms / 1           |           84,554 |     84,284–85,421 |     123.09 |       96.2% |         12 / 21 / 30 |
 
-At size 64, moving from 2ms to 5ms increased mean batch utilization from 98.3% to 99.9%, but throughput was effectively unchanged (89,240 versus 89,218 pings/sec). At size 128 and two workers, 5ms increased mean batch size from 96.31 to 117.21, reduced the observed batch rate by 15.9%, and raised throughput by 2.3%. Tail latency improved from 31ms to 28ms despite the longer collection limit. Raising the delay to 10ms filled batches further but reduced throughput relative to 5ms. More complete batches do not necessarily mean more requests per second: this closed-loop load generator sends its next request after receiving a response, so extra waiting can reduce the offered rate.
+With 128 requests per batch and two workers, increasing the delay from 2ms to 5ms raised median throughput by 4.2% and reduced p99 latency from 33ms to 27ms. At 10ms, batches reached 98.9% utilization, but throughput fell by 1.0% compared with 5ms. With only three measurements per profile, small differences may reflect normal run-to-run variation.
 
 ### Database and CPU efficiency
 
-![Horizontal bar chart of pings per second per measured application and PostgreSQL CPU core](/assets/performance-ingestion-efficiency.svg)
+![Median committed pings per second per measured Echo and PostgreSQL CPU core](/assets/performance-ingestion-efficiency.svg)
 
-CPU efficiency is calculated as pings/sec divided by the sum of Echo process CPU seconds/sec and PostgreSQL integrated CPU percentage divided by 100. It excludes load generation and OS overhead, and measures consumed CPU rather than allocated CPU. The teal bar identifies the most efficient measured profile.
+For each run, divide committed pings/sec by the sum of Echo and PostgreSQL CPU cores consumed. Echo cores come from process CPU seconds divided by elapsed seconds. PostgreSQL cores come from container CPU usage divided by its sampling interval. This excludes the load generator and host overhead. The teal bar marks the highest median efficiency.
 
-| Batch / delay / workers | Batch attempts/sec | WAL syncs/sec | PostgreSQL CPU/ping | Echo + PostgreSQL cores | Pings/sec/core | Mean queue wait |
-| ----------------------- | ------------------ | ------------- | ------------------- | ----------------------- | -------------- | --------------- |
-| 64 / 2ms / 2            | 1,418              | 1,549         | 44.8µs              | 6.98                    | 12,787         | 5.15ms          |
-| 64 / 5ms / 2            | 1,396              | 1,503         | 44.5µs              | 6.94                    | 12,860         | 5.21ms          |
-| 128 / 2ms / 2           | 923                | 1,221         | 41.7µs              | 6.67                    | 13,336         | 2.83ms          |
-| 128 / 5ms / 2           | 776                | 1,110         | 38.2µs              | 6.40                    | 14,211         | 3.02ms          |
-| 128 / 10ms / 2          | 697                | 971           | 36.0µs              | 5.91                    | 14,670         | 3.65ms          |
-| 128 / 5ms / 1           | 641                | 823           | 32.1µs              | 5.19                    | 15,780         | 5.79ms          |
+| Batch / delay / workers | Batch attempts/sec | WAL syncs/sec | PostgreSQL CPU/ping | Combined cores | Pings/sec/core | Mean queue wait |
+| ----------------------- | -----------------: | ------------: | ------------------: | -------------: | -------------: | --------------: |
+| 64 / 2ms / 2            |              1,580 |         1,677 |             42.7 µs |           7.10 |         13,200 |         4.52 ms |
+| 64 / 5ms / 2            |              1,495 |         1,634 |             42.2 µs |           7.12 |         13,349 |         4.43 ms |
+| 128 / 2ms / 2           |              1,515 |         1,674 |             41.8 µs |           6.94 |         13,174 |         2.31 ms |
+| 128 / 5ms / 2           |                852 |         1,191 |             36.6 µs |           6.59 |         14,505 |         2.57 ms |
+| 128 / 10ms / 2          |                748 |         1,075 |             35.1 µs |           6.31 |         15,002 |         3.01 ms |
+| 128 / 5ms / 1           |                685 |           875 |             31.9 µs |           5.36 |         15,764 |         5.40 ms |
+
+The suite also samples Docker resource usage. Each CPU column shows the median of the per-run mean percentages, where 100% represents one core. Each memory column shows the median of the per-run sampled peaks. These snapshots can differ from the integrated CPU measurements above.
+
+| Batch / delay / workers | Echo CPU | Echo peak (MiB) | PostgreSQL CPU | PostgreSQL peak (MiB) |
+| ----------------------- | -------: | --------------: | -------------: | --------------------: |
+| 64 / 2ms / 2            |   323.7% |           194.5 |         419.6% |                 359.1 |
+| 64 / 5ms / 2            |   324.7% |           186.8 |         416.2% |                 368.5 |
+| 128 / 2ms / 2           |   328.1% |           197.8 |         399.0% |                 352.2 |
+| 128 / 5ms / 2           |   323.7% |           189.8 |         366.4% |                 368.6 |
+| 128 / 10ms / 2          |   315.3% |           179.9 |         349.8% |                 354.4 |
+| 128 / 5ms / 1           |   278.9% |           183.8 |         280.9% |                 354.0 |
 
 | Batch / delay / workers | Database growth/ping | WAL generated/ping | Fallback rate |
-| ----------------------- | -------------------- | ------------------ | ------------- |
-| 64 / 2ms / 2            | 161.1 B              | 639.5 B            | 0.327%        |
-| 64 / 5ms / 2            | 160.5 B              | 639.3 B            | 0.323%        |
-| 128 / 2ms / 2           | 159.2 B              | 635.2 B            | 0.443%        |
-| 128 / 5ms / 2           | 158.5 B              | 635.6 B            | 0.439%        |
-| 128 / 10ms / 2          | 162.5 B              | 638.7 B            | 0.382%        |
-| 128 / 5ms / 1           | 166.0 B              | 643.5 B            | 0.265%        |
+| ----------------------- | -------------------: | -----------------: | ------------: |
+| 64 / 2ms / 2            |              157.0 B |            631.4 B |        0.333% |
+| 64 / 5ms / 2            |              155.8 B |            630.8 B |        0.338% |
+| 128 / 2ms / 2           |              158.8 B |            630.0 B |        0.410% |
+| 128 / 5ms / 2           |              156.0 B |            628.9 B |        0.438% |
+| 128 / 10ms / 2          |              156.7 B |            629.9 B |        0.407% |
+| 128 / 5ms / 1           |              163.9 B |            636.0 B |        0.271% |
 
-The batch attempt rate counts collected batches; synchronous fallbacks can issue additional transactions. Queue wait includes collection and any time waiting for a worker. WAL bytes describe generated write-ahead log, not retained disk space. Fallbacks in these runs were attributed to unavailable targets, not confirmed transaction rollbacks. All six runs reported zero failed ingestions, rejected pings, rollback fallbacks, empty-pool acquisitions and PostgreSQL throttling. There were no active scheduler transitions, maintenance passes or completed checkpoints.
+Batch attempts count collected batches. Fallbacks can issue additional transactions. Queue wait includes collection and time waiting for a worker. WAL bytes measure generated write-ahead log, which can differ from retained disk space.
 
 ### Choosing a profile
 
-| Profile            | Batch size | Delay | Workers | Use when                                                                                            |
-| ------------------ | ---------- | ----- | ------- | --------------------------------------------------------------------------------------------------- |
-| Balanced (default) | 64         | 2ms   | 2       | General-purpose deployments; shorter collection window and smaller transactions.                    |
-| High throughput    | 128        | 5ms   | 2       | Sustained traffic can fill larger batches and the database has sufficient capacity.                 |
-| CPU efficiency     | 128        | 5ms   | 1       | Lower peak throughput is acceptable in exchange for fewer concurrent batches and less database CPU. |
-
-The high-throughput profile achieved 90,939 pings/sec and p99 latency of 28ms. The one-worker profile retained about 90% of that throughput with about 81% of the consumed Echo and PostgreSQL CPU, but increased mean queue waiting from 3.02ms to 5.79ms. The balanced default achieved approximately 98% of peak throughput in this comparison. A 10ms delay is not the general default because the 5ms profile was faster and lower-latency traffic has not yet been validated.
+| Profile | Batch size | Delay | Workers | Tradeoff |
+| --- | ---: | ---: | ---: | --- |
+| Balanced (default) | 64 | 2ms | 2 | Smaller transactions and a short collection window delivered 98% of the highest median throughput. |
+| Maximum throughput | 128 | 5ms | 2 | The highest median was 95,653 committed pings/sec with a 27ms p99. |
+| Lower CPU at similar throughput | 128 | 10ms | 2 | At 94,663 pings/sec, this matched the 5ms profile’s p99 while consuming fewer CPU cores. Check latency under light traffic before increasing the delay. |
+| Maximum pings per core | 128 | 5ms | 1 | One worker delivered 15,764 pings/sec/core but reduced throughput to 84,554 pings/sec and increased mean queue wait to 5.41ms. |
 
 For example, explicitly configure the high-throughput profile on ingestion-capable processes:
 
@@ -212,7 +222,7 @@ These overrides are optional and do not change durability. Use environment overr
 
 ## Scheduler batch size
 
-The scheduler comparison used the same revision and split topology, CPU and memory allocations, history, WAL and database settings. Unlike the ping-only tests, each 180-second run had 100,000 healthy signals receiving pings from 512 concurrent clients and a separate population of 100,000 immediately overdue signals. Ingestion used 64-ping batches, a 2ms delay and two workers. Only one scheduler was active.
+The scheduler comparison used the earlier revision `19dc9cd` with the same split topology, CPU and memory allocations, history, WAL and database settings. Unlike the ping-only tests, each 180-second run had 100,000 healthy signals receiving pings from 512 concurrent clients and a separate population of 100,000 immediately overdue signals. Ingestion used 64-ping batches, a 2ms delay and two workers. Only one scheduler was active.
 
 ![Horizontal bar chart of observed scheduler processing times after admission](/assets/performance-scheduler-batches.svg)
 
@@ -244,7 +254,7 @@ Reproduce the highest measured throughput profile on the current checkout:
 make benchmark-throughput
 ```
 
-The preset uses the six-process split layout, 100,000 signals, 10 million seeded history events, 1,024 Docker-native clients, 15 seconds of warmup and a 60-second measurement with the 128 / 5ms / 2 ingestion profile and the database settings described above. It verifies committed pings, prints a compact result and writes `test/benchmark/results/throughput.json` by default. The historical 90,939 pings/sec result is a reference measurement, not a guaranteed result. Allow sufficient disk space for the disposable fixture and keep Docker resource allocation fixed. Use `make benchmark-throughput BENCH_SUMMARY=false` to print the full diagnostics.
+The preset uses the six-process split layout, 100,000 signals, 10 million seeded history events, 1,024 Docker-native clients, 15 seconds of warmup and a 60-second measurement with the 128 / 5ms / 2 ingestion profile and the database settings described above. It verifies committed pings, prints a compact result and writes `test/benchmark/results/throughput.json` by default. This command measures one run. The published median uses three runs of this profile. Allow sufficient disk space for the disposable fixture and keep Docker resource allocation fixed. Use `make benchmark-throughput BENCH_SUMMARY=false` to print the full diagnostics.
 
 The [development reference](development.md#high-throughput-benchmark) documents the preset, while the [example results](development.md#example-results) include the single-process and scheduler reproduction commands.
 
@@ -253,10 +263,10 @@ The [development reference](development.md#high-throughput-benchmark) documents 
 Run the six profiles in the ingestion table against fresh disposable databases. Each sweep uses the throughput preset and starts with 64 requests, a 2ms collection window and two workers.
 
 ```sh
-make benchmark-ingestion
+make benchmark-ingestion BENCH_REPEATS=3
 ```
 
-Use `make benchmark-ingestion BENCH_REPEATS=3` for three complete sweeps (18 measurements). Workload overrides such as `BENCH_DURATION` apply to every round. The suite controls batch size, delay, workers, output filenames and progress labels. Set `BENCH_INGESTION_QUEUE_SIZE` to at least 128.
+This reproduces the three sweeps used here (18 measurements). Omit `BENCH_REPEATS` for a single sweep. Workload overrides such as `BENCH_DURATION` apply to every round. The suite controls batch size, delay, workers, output filenames and progress labels. Set `BENCH_INGESTION_QUEUE_SIZE` to at least 128.
 
 The first table compares median committed pings per second against the first profile and shows the range, median of each run’s latency percentiles in milliseconds, and total committed pings. The second table summarizes CPU, peak RAM, mean batch size and fallback percentage. A dash indicates missing data. A failed round stops the suite and prints the partial comparison without selecting a winner.
 
@@ -272,4 +282,4 @@ The summary rejects reports with failed requests, inconsistent commit counts or 
 
 Neither short throughput runs nor isolated outage tests establish sustainable production capacity. Verify low-concurrency latency, recurring healthy deadline checks, overlapping recovery, notification delivery, sustained retention and completed checkpoints under the expected workload. PostgreSQL and the load generator consume resources beyond the Echo container limits; size the database separately. See [Deployment](../administration/deployment.md#ingestion-tuning) for practical configuration and [PostgreSQL tuning](../administration/deployment.md#postgresql-tuning) for WAL and durability considerations.
 
-The historical peak measures ordinary unauthenticated pings without receivers or concurrent maintenance. It does not establish throughput for secured signals, correlated execution reports, progress updates, notification delivery or long-term retention. For repeatable published results, retain the verified JSON reports and record the host CPU and memory, OS and Docker VM resource allocation, database storage configuration, exact PostgreSQL image version or digest, revision, workload settings and multiple independent runs. Keep changes to durability settings explicit and do not compare asynchronous queue acceptance with committed throughput.
+The distributed benchmark measures ordinary unauthenticated pings without receivers or concurrent maintenance. It does not establish throughput for secured signals, correlated execution reports, progress updates, notification delivery or long-term retention. For repeatable published results, retain the verified JSON reports and record the host CPU and memory, OS and Docker VM resource allocation, database storage configuration, exact PostgreSQL image version or digest, revision, workload settings and multiple independent runs. Keep changes to durability settings explicit and do not compare asynchronous queue acceptance with committed throughput.

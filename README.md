@@ -36,9 +36,9 @@ Echo is designed for high-throughput, durable signal monitoring using PostgreSQL
 | Benchmark                                    |       Throughput | p99 latency |
 | :------------------------------------------- | ---------------: | ----------: |
 | Single Echo process                          | 25,300 pings/sec |       23 ms |
-| Four ingestion replicas (six Echo processes) | 90,939 pings/sec |       28 ms |
+| Four ingestion replicas (six Echo processes) | 95,653 pings/sec |       27 ms |
 
-The distributed benchmark uses 100,000 signals, 10 million pre-existing history events and 1,024 concurrent HTTP clients with persistent connections. Every acknowledged ordinary ping is committed to PostgreSQL before the HTTP response is returned. The benchmark verifies HTTP acknowledgements against per-replica commit counters and persisted ping history. A separate scheduler benchmark processed 100,000 overdue signals in under 9 seconds, including fixture admission.
+The distributed results are medians across three 60-second runs. The single-process result is from an earlier run with a different workload. The distributed benchmark uses 100,000 signals, 10 million pre-existing history events and 1,024 concurrent HTTP clients with persistent connections. Every acknowledged ordinary ping is committed to PostgreSQL before the HTTP response is returned. The benchmark verifies HTTP acknowledgements against per-replica commit counters and persisted ping history. A separate scheduler benchmark processed 100,000 overdue signals in under 9 seconds, including fixture admission.
 
 Reproduce the high-throughput workload using Docker, Go, curl and OpenSSL:
 
@@ -46,7 +46,7 @@ Reproduce the high-throughput workload using Docker, Go, curl and OpenSSL:
 make benchmark-throughput
 ```
 
-The 60-second measurement drains outstanding requests before calculating throughput and saves a verified JSON report to `test/benchmark/results/throughput.json`. Allow sufficient disk space for the disposable fixture. See [Performance](docs/content/reference/performance.md) for the benchmark environment, measurement methodology, detailed results and tuning recommendations.
+This runs the high-throughput profile once. To reproduce the full six-profile comparison with three runs per profile, use `make benchmark-ingestion BENCH_REPEATS=3`. Allow sufficient disk space for the disposable fixture. See [Performance](docs/content/reference/performance.md) for the benchmark environment, measurement methodology, detailed results and tuning recommendations.
 
 ## Getting started
 

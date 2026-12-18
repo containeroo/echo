@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 384" role="img" aria-labelledby="chart-title chart-desc">
-  <title id="chart-title">Ingestion throughput (pings/sec)</title>
-  <desc id="chart-desc">Six ingestion profiles under the same split workload. The 128 / 5ms / 2-worker profile is fastest.</desc>
+  <title id="chart-title">Median ingestion throughput (pings/sec)</title>
+  <desc id="chart-desc">Median of three runs per profile. Six ingestion profiles under the same split workload. The 128 / 5ms / 2-worker profile is fastest.</desc>
   <style>
     text { font-family: system-ui, -apple-system, sans-serif; fill: #253244; font-size: 15px; }
     .background { fill: #ffffff; }
@@ -20,7 +20,7 @@
     }
   </style>
   <rect class="background" width="800" height="384" rx="8"/>
-  <text class="heading" x="16" y="29">Ingestion throughput (pings/sec)</text>
+  <text class="heading" x="16" y="29">Median ingestion throughput (pings/sec)</text>
   <line class="grid" x1="228.00" y1="56" x2="228.00" y2="336"/>
   <text class="tick" x="228.00" y="358" text-anchor="middle">0</text>
   <line class="grid" x1="349.00" y1="56" x2="349.00" y2="336"/>
@@ -32,21 +32,21 @@
   <line class="grid" x1="712.00" y1="56" x2="712.00" y2="336"/>
   <text class="tick" x="712.00" y="358" text-anchor="middle">100k</text>
   <text x="16" y="85">64 / 2ms / 2w</text>
-  <rect class="bar" x="228" y="66" width="431.92" height="27" rx="3"/>
-  <text class="value" x="784" y="85" text-anchor="end">89,240</text>
+  <rect class="bar" x="228" y="66" width="453.88" height="27" rx="3"/>
+  <text class="value" x="784" y="85" text-anchor="end">93,777</text>
   <text x="16" y="130">64 / 5ms / 2w</text>
-  <rect class="bar" x="228" y="111" width="431.81" height="27" rx="3"/>
-  <text class="value" x="784" y="130" text-anchor="end">89,218</text>
+  <rect class="bar" x="228" y="111" width="460.24" height="27" rx="3"/>
+  <text class="value" x="784" y="130" text-anchor="end">95,091</text>
   <text x="16" y="175">128 / 2ms / 2w</text>
-  <rect class="bar" x="228" y="156" width="430.28" height="27" rx="3"/>
-  <text class="value" x="784" y="175" text-anchor="end">88,901</text>
+  <rect class="bar" x="228" y="156" width="444.43" height="27" rx="3"/>
+  <text class="value" x="784" y="175" text-anchor="end">91,825</text>
   <text x="16" y="220">128 / 5ms / 2w</text>
-  <rect class="selected" x="228" y="201" width="440.15" height="27" rx="3"/>
-  <text class="value" x="784" y="220" text-anchor="end">90,939</text>
+  <rect class="selected" x="228" y="201" width="462.96" height="27" rx="3"/>
+  <text class="value" x="784" y="220" text-anchor="end">95,653</text>
   <text x="16" y="265">128 / 10ms / 2w</text>
-  <rect class="bar" x="228" y="246" width="419.86" height="27" rx="3"/>
-  <text class="value" x="784" y="265" text-anchor="end">86,748</text>
+  <rect class="bar" x="228" y="246" width="458.17" height="27" rx="3"/>
+  <text class="value" x="784" y="265" text-anchor="end">94,663</text>
   <text x="16" y="310">128 / 5ms / 1w</text>
-  <rect class="bar" x="228" y="291" width="396.44" height="27" rx="3"/>
-  <text class="value" x="784" y="310" text-anchor="end">81,909</text>
+  <rect class="bar" x="228" y="291" width="409.24" height="27" rx="3"/>
+  <text class="value" x="784" y="310" text-anchor="end">84,554</text>
 </svg>
