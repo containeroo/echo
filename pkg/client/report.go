@@ -9,6 +9,11 @@ import (
 	"github.com/containeroo/echo/pkg/protocol"
 )
 
+var (
+	// errInvalidExecutionID indicates that invalid execution UUID.
+	errInvalidExecutionID = errors.New("invalid execution UUID")
+)
+
 // Ping sends an ordinary uncorrelated heartbeat.
 func (c *Client) Ping(ctx context.Context) error { return c.report(ctx, "", "", "") }
 
@@ -60,7 +65,7 @@ func (c *Client) Fail(ctx context.Context, id, message string) error {
 // report submits a bounded reporting operation and never includes credentials or response bodies in errors.
 func (c *Client) report(ctx context.Context, action, id, message string) error {
 	if id != "" && !protocol.ValidRunID(id) {
-		return errors.New("invalid execution UUID")
+		return errInvalidExecutionID
 	}
 
 	if err := protocol.ValidateMessage(message); err != nil {

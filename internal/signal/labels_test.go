@@ -104,7 +104,7 @@ func TestLabelsUnmarshalJSON(t *testing.T) {
 
 		labels := Labels{"existing": "value"}
 		err := json.Unmarshal([]byte(`{"key":"first","\u006bey":"second"}`), &labels)
-		require.ErrorContains(t, err, "duplicate label key")
+		require.ErrorIs(t, err, errDuplicateLabelKey)
 		assert.Equal(t, Labels{"existing": "value"}, labels)
 	})
 

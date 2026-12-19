@@ -12,6 +12,20 @@ import (
 	"github.com/containeroo/echo/pkg/ascii"
 )
 
+var (
+	// errLabelsNotObject indicates that labels must be an object.
+	errLabelsNotObject = errors.New("labels must be an object")
+
+	// errInvalidLabelKey indicates that invalid label key.
+	errInvalidLabelKey = errors.New("invalid label key")
+
+	// errDuplicateLabelKey indicates that duplicate label key.
+	errDuplicateLabelKey = errors.New("duplicate label key")
+
+	// errInvalidLabelValueType indicates that label values must be strings.
+	errInvalidLabelValueType = errors.New("label values must be strings")
+)
+
 const (
 	// maxDescriptionLength bounds signal descriptions in Unicode characters.
 	maxDescriptionLength = 2048
@@ -29,12 +43,12 @@ type Labels map[string]string
 // UnmarshalJSON rejects duplicate keys and non-string values before saving labels.
 func (l *Labels) UnmarshalJSON(data []byte) error {
 	if !json.Valid(data) || bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
-		return errors.New("labels must be an object")
+		return errLabelsNotObject
 	}
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	token, err := decoder.Token()
 	if err != nil || token != json.Delim('{') {
-		return errors.New("labels must be an object")
+		return errLabelsNotObject
 	}
 
 	labels := make(Labels)
@@ -58,10 +72,10 @@ func decodeLabel(decoder *json.Decoder, labels Labels) error {
 	}
 	key, ok := token.(string)
 	if !ok {
-		return errors.New("invalid label key")
+		return errInvalidLabelKey
 	}
 	if _, exists := labels[key]; exists {
-		return errors.New("duplicate label key")
+		return errDuplicateLabelKey
 	}
 
 	var value *string
@@ -69,7 +83,7 @@ func decodeLabel(decoder *json.Decoder, labels Labels) error {
 		return err
 	}
 	if value == nil {
-		return errors.New("label values must be strings")
+		return errInvalidLabelValueType
 	}
 	labels[key] = *value
 	return nil

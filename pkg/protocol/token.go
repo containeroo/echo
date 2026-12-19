@@ -6,6 +6,11 @@ import (
 	"github.com/containeroo/echo/pkg/ascii"
 )
 
+var (
+	// ErrInvalidPingToken indicates that ping-token must contain 32–256 URL-safe ASCII characters.
+	ErrInvalidPingToken = errors.New("ping-token must contain 32–256 URL-safe ASCII characters")
+)
+
 const (
 	// MinTokenLength bounds supplied signal credentials from below.
 	MinTokenLength = 32
@@ -25,5 +30,5 @@ func ValidatePingToken(token string) error {
 	if token == "" || ValidToken(token) {
 		return nil
 	}
-	return errors.New("ping-token must contain 32–256 URL-safe ASCII characters")
+	return ErrInvalidPingToken
 }

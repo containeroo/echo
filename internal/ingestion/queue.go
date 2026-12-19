@@ -7,6 +7,14 @@ import (
 	"time"
 )
 
+var (
+	// errInvalidQueueConfiguration indicates that enabled ingestion configuration and processor are required.
+	errInvalidQueueConfiguration = errors.New("enabled ingestion configuration and processor are required")
+
+	// errInvalidProcessorResult indicates that invalid ingestion processor result.
+	errInvalidProcessorResult = errors.New("invalid ingestion processor result")
+)
+
 const (
 	// batchTimeout bounds database work for a collected batch, including fallbacks.
 	batchTimeout = 5 * time.Second
@@ -96,7 +104,7 @@ type Queue struct {
 // New starts an explicitly enabled batcher; the owner must close it before closing storage.
 func New(config Config, process Processor, observer Observer) (*Queue, error) {
 	if process == nil {
-		return nil, errors.New("enabled ingestion configuration and processor are required")
+		return nil, errInvalidQueueConfiguration
 	}
 	return NewStreaming(config, func(ctx context.Context, pings []Ping, _ func(int, error)) Result {
 		return process(ctx, pings)
@@ -110,7 +118,7 @@ func NewStreaming(config Config, process StreamingProcessor, observer Observer) 
 	}
 
 	if config.Size == 0 || process == nil {
-		return nil, errors.New("enabled ingestion configuration and processor are required")
+		return nil, errInvalidQueueConfiguration
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -350,7 +358,7 @@ func (q *Queue) processBatch(ctx context.Context, pings []Ping, complete func(in
 
 	result := q.process(batchCtx, pings, complete)
 	if len(result.Errors) != len(pings) {
-		return failedResult(len(pings), errors.New("invalid ingestion processor result"))
+		return failedResult(len(pings), errInvalidProcessorResult)
 	}
 
 	return result

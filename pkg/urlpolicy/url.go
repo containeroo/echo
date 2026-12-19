@@ -8,11 +8,16 @@ import (
 	"strings"
 )
 
+var (
+	// ErrInvalidURL indicates that invalid absolute HTTP(S) URL.
+	ErrInvalidURL = errors.New("invalid absolute HTTP(S) URL")
+)
+
 // ParseBase parses an absolute HTTP(S) URL without credentials, query, fragment or encoded path.
 func ParseBase(address string) (*url.URL, error) {
 	u, err := url.Parse(address)
 	if err != nil || strings.Contains(address, "#") || !validBase(u) {
-		return nil, errors.New("invalid absolute HTTP(S) URL")
+		return nil, ErrInvalidURL
 	}
 
 	return u, nil
