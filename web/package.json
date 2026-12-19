@@ -12,7 +12,7 @@
     "copy:scalar": "node -e \"const fs=require('node:fs'); fs.mkdirSync('static/js',{recursive:true}); fs.copyFileSync('node_modules/@scalar/api-reference/dist/browser/standalone.js','static/js/scalar.js')\""
   },
   "devDependencies": {
-    "@scalar/api-reference": "1.88.2",
+    "@scalar/api-reference": "1.89.0",
     "esbuild": "0.28.2",
     "typescript": "7.1.2"
   }
