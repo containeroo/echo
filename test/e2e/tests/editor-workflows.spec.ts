@@ -312,3 +312,25 @@ test("open and dismiss signal configuration dialogs", async ({
   await page.mouse.click(1, 1);
   await expect(page).toHaveURL(overview + "?tab=overview");
 });
+
+// Native constraints report all empty controls in a single save attempt.
+test("mark every missing signal field and focus the first", async ({
+  page,
+  dashboard: _dashboard,
+}) => {
+  await page.goto("/groups/infrastructure/signals/new");
+  const form = page
+    .locator("#signal-editor form")
+    .filter({ has: page.locator('[name="title"]') });
+  const name = form.locator('[name="title"]');
+  const interval = form.locator('[name="every"]');
+  await interval.fill("");
+  await form.getByRole("button", { name: "Save signal", exact: true }).click();
+  await expect(name).toBeFocused();
+  await expect(name).toHaveAttribute("aria-invalid", "true");
+  await expect(interval).toHaveAttribute("aria-invalid", "true");
+  await expect(form.locator(".field-error:visible")).toHaveCount(2);
+  await name.fill("Daily check");
+  await expect(name).not.toHaveAttribute("aria-invalid");
+  await expect(interval).toHaveAttribute("aria-invalid", "true");
+});

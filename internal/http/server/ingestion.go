@@ -11,7 +11,7 @@ import (
 func newIngestion(config Config) http.Handler {
 	mux := http.NewServeMux()
 
-	limit := newPingLimiter(config.PingRateLimit, config.PingConcurrency)
+	limit := newRequestLimiter(config.PingRateLimit, config.PingConcurrency)
 
 	mux.Handle("/ping/{id}", limit.wrap(endpoint.Ping(config.Signals)))
 	mux.Handle("/ping/{id}/fail", limit.wrap(endpoint.Fail(config.Signals)))

@@ -15,6 +15,7 @@ import (
 
 	"github.com/containeroo/echo/internal/ingestion"
 	"github.com/containeroo/echo/internal/maintenance"
+	"github.com/containeroo/echo/internal/role"
 	"github.com/containeroo/echo/internal/security"
 	"github.com/containeroo/echo/internal/signal"
 	"github.com/containeroo/echo/pkg/urlpolicy"
@@ -54,6 +55,12 @@ const (
 type Flags struct {
 	// Server contains the application and management listeners, route prefix and public URL.
 	Server appkitconfig.Server
+	// StatusListenAddress binds the opt-in public status listener.
+	StatusListenAddress *net.TCPAddr
+	// StatusPublicURL enables sharing controls and supplies the external status origin.
+	StatusPublicURL string
+	// StatusRateLimit bounds anonymous requests independently of ping traffic.
+	StatusRateLimit int
 	// IngestionListenAddress binds the dedicated reporting listener.
 	IngestionListenAddress *net.TCPAddr
 	// IngestionPublicURL supplies the external base for generated reporting URLs.
@@ -87,7 +94,7 @@ type Flags struct {
 	// Ingestion controls optional durable ordinary-ping batching.
 	Ingestion ingestion.Config
 	// Roles selects the components started by this process.
-	Roles []Role
+	Roles role.Set
 	// Database selects the PostgreSQL database.
 	Database appkitconfig.Postgres
 	// ThemeDirectory overlays embedded palettes with deployment-specific YAML files.
@@ -127,6 +134,7 @@ func Parse(args []string, version string) (flags Flags, err error) {
 	tf.NoPositional()
 
 	finalizeServer := registerServerFlags(tf, &flags)
+	roles := registerRoleFlags(tf)
 	registerIngestionFlags(tf, &flags.Ingestion)
 	registerSchedulerFlags(tf, &flags.SchedulerBatchSize)
 	appkitconfig.RegisterPostgres(tf, &flags.Database, appkitconfig.PostgresOptions{})
@@ -140,6 +148,11 @@ func Parse(args []string, version string) (flags Flags, err error) {
 
 	if err := tf.Parse(args); err != nil {
 		return Flags{}, err
+	}
+
+	flags.Roles = *roles
+	if !flags.Roles.Only(role.Status) && flags.ReceiverEncryptionKey == "" {
+		return Flags{}, errors.New("--receiver-encryption-key is required")
 	}
 
 	if flags.SystemDashboard && !flags.Metrics {
@@ -189,7 +202,7 @@ func registerServerFlags(tf *tinyflags.FlagSet, flags *Flags) func() {
 		Section(appkitconfig.SectionServer).
 		Delimiter(",").
 		TrimSpace()
-	registerRoleFlags(tf, &flags.Roles)
+	registerStatusFlags(tf, flags, localhost)
 	tf.IntVar(&flags.PingRateLimit, "ping-rate-limit", pingLimitDisabled, "Per-instance ping requests per second (0 disables rate limiting)").
 		Section(appkitconfig.SectionServer).
 		Validate(tinyflags.Between(pingLimitDisabled, maxPingLimit)).
@@ -258,7 +271,6 @@ func registerNotificationFlags(tf *tinyflags.FlagSet, flags *Flags) {
 	tf.StringVar(&flags.ReceiverEncryptionKey, "receiver-encryption-key", "",
 		"Receiver encryption key (exactly 32 literal bytes, not Base64-decoded; generate with openssl rand -base64 24)").
 		Section(sectionNotifications).
-		Required().
 		Validate(tinyflags.ExactLength(security.ReceiverEncryptionKeyBytes)).
 		OverriddenValueMaskFn(tinyflags.MaskFirstLast)
 

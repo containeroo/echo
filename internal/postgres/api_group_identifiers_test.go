@@ -16,6 +16,7 @@ import (
 	"github.com/containeroo/echo/internal/http/endpoint"
 	"github.com/containeroo/echo/internal/http/server"
 	"github.com/containeroo/echo/internal/notification"
+	"github.com/containeroo/echo/internal/role"
 	"github.com/containeroo/echo/internal/secret"
 	"github.com/containeroo/echo/internal/signal"
 	"github.com/stretchr/testify/assert"
@@ -25,6 +26,7 @@ import (
 // groupAPIHandler runs the production REST routes with real storage and bearer authentication.
 func groupAPIHandler(s *Store) http.Handler {
 	return server.New(server.Config{
+		Roles:     role.Set{role.Server},
 		Logger:    slog.Default(),
 		PublicURL: "http://echo.example.com",
 		Identity:  &auth.Service{},

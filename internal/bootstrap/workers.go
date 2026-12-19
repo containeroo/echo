@@ -3,31 +3,36 @@ package bootstrap
 import (
 	"context"
 	"log/slog"
-	"slices"
 	"sync"
 
-	"github.com/containeroo/echo/internal/cli"
 	"github.com/containeroo/echo/internal/maintenance"
+	"github.com/containeroo/echo/internal/role"
 	"github.com/containeroo/echo/internal/signal"
 )
 
 // StartWorkers runs the selected background components under a shared cancellation context.
-func (i *Infrastructure) StartWorkers(ctx context.Context, roles []cli.Role, logger *slog.Logger) *Workers {
+func (i *Infrastructure) StartWorkers(ctx context.Context, logger *slog.Logger) *Workers {
+	if !i.roles.Any(role.Scheduler, role.Dispatcher, role.Maintenance) {
+		return nil
+	}
+
 	workerCtx, cancel := context.WithCancel(ctx)
 	done := make(chan struct{})
 
 	go func() {
 		defer close(done)
 		var workers sync.WaitGroup
-		if slices.Contains(roles, cli.RoleScheduler) {
+
+		if i.roles.Enabled(role.Scheduler) {
 			workers.Go(func() { i.runScheduler(workerCtx, logger) })
 		}
-		if slices.Contains(roles, cli.RoleDispatcher) {
+		if i.roles.Enabled(role.Dispatcher) {
 			workers.Go(func() { i.runDispatcher(workerCtx, logger) })
 		}
-		if slices.Contains(roles, cli.RoleMaintenance) {
+		if i.roles.Enabled(role.Maintenance) {
 			workers.Go(func() { maintenance.Run(workerCtx, i.store, logger, i.readiness.maintenance.Store) })
 		}
+
 		workers.Wait()
 	}()
 

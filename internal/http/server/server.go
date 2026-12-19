@@ -4,6 +4,7 @@ package server
 import (
 	"net/http"
 
+	"github.com/containeroo/echo/internal/role"
 	"github.com/containeroo/httpkit/prefix"
 )
 
@@ -13,21 +14,26 @@ type Handlers struct {
 	Application http.Handler
 	// Ingestion accepts machine reports.
 	Ingestion http.Handler
+	// Status serves anonymous badges and published pages.
+	Status http.Handler
 	// Management exposes unprefixed operational endpoints.
 	Management http.Handler
 }
 
 // New mounts only the public routes enabled by the selected roles.
 func New(config Config) Handlers {
-	handlers := Handlers{Management: newManagement(config)}
+	mount := func(name role.Name, build func(Config) http.Handler) http.Handler {
+		if !config.Roles.Enabled(name) {
+			return nil
+		}
 
-	if !config.DisableServer {
-		handlers.Application = prefix.MountUnderPrefixWithOptions(newApplication(config), config.RoutePrefix, prefix.WithRedirectRewriting())
+		return prefix.MountUnderPrefixWithOptions(build(config), config.RoutePrefix, prefix.WithRedirectRewriting())
 	}
 
-	if !config.DisableIngestion {
-		handlers.Ingestion = prefix.MountUnderPrefixWithOptions(newIngestion(config), config.RoutePrefix, prefix.WithRedirectRewriting())
+	return Handlers{
+		Application: mount(role.Server, newApplication),
+		Ingestion:   mount(role.Ingestion, newIngestion),
+		Status:      mount(role.Status, newStatus),
+		Management:  newManagement(config),
 	}
-
-	return handlers
 }

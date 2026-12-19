@@ -18,6 +18,7 @@ import (
 	"github.com/containeroo/echo/internal/http/auth"
 	"github.com/containeroo/echo/internal/http/endpoint"
 	"github.com/containeroo/echo/internal/metrics"
+	"github.com/containeroo/echo/internal/role"
 	"github.com/containeroo/echo/internal/security"
 	"github.com/containeroo/echo/internal/signal"
 	"github.com/containeroo/echo/pkg/protocol"
@@ -155,6 +156,7 @@ func documentationRoutes(t *testing.T) (http.Handler, string) {
 	require.NoError(t, err)
 
 	handlers := New(Config{
+		Roles:       role.Set{role.Server, role.Ingestion},
 		Logger:      logger,
 		Pages:       pages,
 		RoutePrefix: "/hb",
@@ -204,6 +206,7 @@ func TestApplicationMetrics(t *testing.T) {
 
 		registry := metrics.NewRegistry(true, "test", nil)
 		handlers := New(Config{
+			Roles:          role.Set{role.Server, role.Ingestion},
 			Logger:         logger,
 			AccessLog:      true,
 			MetricsEnabled: true,

@@ -30,6 +30,11 @@ func New(image, directory, mode string, registration bool) (State, error) {
 		return s, err
 	}
 
+	status, err := freePort(directory, port, ingestion)
+	if err != nil {
+		return s, err
+	}
+
 	token, err := randomHex(32)
 	if err != nil {
 		return s, err
@@ -52,6 +57,7 @@ func New(image, directory, mode string, registration bool) (State, error) {
 		Env: map[string]string{
 			"ECHO_PLAYWRIGHT_IMAGE":     image,
 			"SCREENSHOT_PORT":           strconv.Itoa(port),
+			"STATUS_PORT":               strconv.Itoa(status),
 			"INGESTION_PORT":            strconv.Itoa(ingestion),
 			"SCREENSHOT_SETUP_TOKEN":    token,
 			"SCREENSHOT_ENCRYPTION_KEY": base64.StdEncoding.EncodeToString(key),
@@ -59,7 +65,7 @@ func New(image, directory, mode string, registration bool) (State, error) {
 		},
 	}
 
-	if err := s.prepareAuth(directory, port, ingestion); err != nil {
+	if err := s.prepareAuth(directory, port, ingestion, status); err != nil {
 		return State{}, err
 	}
 

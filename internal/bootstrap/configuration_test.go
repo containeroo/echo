@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/containeroo/echo/internal/cli"
+	"github.com/containeroo/echo/internal/role"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -59,7 +60,7 @@ func TestConfigurationReloads(t *testing.T) {
 func TestStartConfigurationDisabled(t *testing.T) {
 	t.Parallel()
 
-	worker, err := (&Infrastructure{}).StartConfiguration(t.Context(), cli.Flags{Roles: []cli.Role{cli.RoleServer}}, nil)
+	worker, err := (&Infrastructure{}).StartConfiguration(t.Context(), cli.Flags{Roles: role.Set{role.Server}}, nil)
 	require.NoError(t, err)
 	require.Nil(t, worker)
 
@@ -69,7 +70,7 @@ func TestStartConfigurationDisabled(t *testing.T) {
 func TestConfigurationSkippedWithoutServer(t *testing.T) {
 	t.Parallel()
 	worker, err := (&Infrastructure{}).StartConfiguration(t.Context(), cli.Flags{
-		Roles:           []cli.Role{cli.RoleIngestion},
+		Roles:           role.Set{role.Ingestion},
 		ConfigDirectory: "/nonexistent/configuration",
 	}, nil)
 	require.NoError(t, err)

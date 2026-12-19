@@ -11,8 +11,10 @@ import (
 	"github.com/containeroo/echo/internal/http/auth"
 	"github.com/containeroo/echo/internal/http/endpoint"
 	"github.com/containeroo/echo/internal/maintenance"
+	"github.com/containeroo/echo/internal/role"
 	"github.com/containeroo/echo/internal/secret"
 	"github.com/containeroo/echo/internal/signal"
+	"github.com/containeroo/echo/internal/status"
 	"github.com/containeroo/echo/internal/system"
 )
 
@@ -26,7 +28,13 @@ type Metrics interface {
 
 // Config composes application, authentication and HTTP infrastructure dependencies.
 type Config struct {
-	// RoutePrefix is applied to application and ingestion routes.
+	// Roles selects the route trees mounted alongside management.
+	Roles role.Set
+	// Status supplies the anonymous read model.
+	Status status.Reader
+	// StatusRateLimit bounds anonymous reads per second.
+	StatusRateLimit int
+	// RoutePrefix applies to all listeners except management.
 	RoutePrefix string
 	// PublicURL is the browser-visible address used for same-origin validation.
 	PublicURL string
@@ -48,10 +56,6 @@ type Config struct {
 	PingRateLimit int
 	// PingConcurrency bounds concurrent ping requests for this instance; zero disables it.
 	PingConcurrency int
-	// DisableServer omits browser and REST API routes.
-	DisableServer bool
-	// DisableIngestion omits ping and execution report routes.
-	DisableIngestion bool
 
 	// Authentication boundary.
 	// Identity handles Appkit local, OIDC, or trusted-proxy authentication.

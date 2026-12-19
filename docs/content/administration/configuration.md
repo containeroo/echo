@@ -6,22 +6,26 @@ Echo uses command-line flags and environment variables. Flags use kebab-case; th
 
 Incoming ping traffic can be bounded per Echo instance with `--ping-rate-limit` (`ECHO__PING_RATE_LIMIT`, requests per second) and `--ping-concurrency` (`ECHO__PING_CONCURRENCY`, in-flight requests). Both default to `0`, which disables the corresponding limit. The rate limiter permits a burst of one second's configured rate. Excess requests receive HTTP 429 for the rate limit or HTTP 503 for exhausted concurrency, with `Retry-After: 1`. These limits are local to each replica, so aggregate capacity changes with the number of replicas. Clients should retry with backoff.
 
-| Flag                          | Environment variable              | Purpose                                                                       |
-| ----------------------------- | --------------------------------- | ----------------------------------------------------------------------------- |
-| `--listen-address`            | `ECHO__LISTEN_ADDRESS`            | Application listener, default `127.0.0.1:8080`                                |
-| `--management-listen-address` | `ECHO__MANAGEMENT_LISTEN_ADDRESS` | Operational listener, default `127.0.0.1:8081`                                |
-| `--ingestion-listen-address`  | `ECHO__INGESTION_LISTEN_ADDRESS`  | Reporting listener, default `127.0.0.1:8082`                                  |
-| `--ingestion-public-url`      | `ECHO__INGESTION_PUBLIC_URL`      | Base URL for generated ping links, defaults to `--public-url`                 |
-| `--public-url`                | `ECHO__PUBLIC_URL`                | Browser-visible URL, default `http://127.0.0.1:8080`                          |
-| `--metrics`                   | `ECHO__METRICS`                   | Optional Prometheus instrumentation (disabled by default)                     |
-| `--system-dashboard`          | `ECHO__SYSTEM_DASHBOARD`          | Enable administrator-only manual inspection (default false; requires metrics) |
-| `--system-targets`            | `ECHO__SYSTEM_TARGETS`            | Comma-separated management host:port addresses (default local only)           |
-| `--route-prefix`              | `ECHO__ROUTE_PREFIX`              | Shared application and ingestion path prefix                                  |
-| `--database-url`              | `ECHO__DATABASE_URL`              | PostgreSQL connection URL                                                     |
-| `--database-max-conns`        | `ECHO__DATABASE_MAX_CONNS`        | Maximum connections; zero selects driver defaults                             |
-| `--database-min-idle-conns`   | `ECHO__DATABASE_MIN_IDLE_CONNS`   | Minimum idle connections                                                      |
-| `--setup-token`               | `ECHO__SETUP_TOKEN`               | Initial administrator setup token, at least 32 bytes until setup is complete  |
-| `--receiver-encryption-key`   | `ECHO__RECEIVER_ENCRYPTION_KEY`   | Required encryption key, exactly 32 literal bytes (not Base64-decoded)        |
+| Flag                          | Environment variable              | Purpose                                                                              |
+| ----------------------------- | --------------------------------- | ------------------------------------------------------------------------------------ |
+| `--listen-address`            | `ECHO__LISTEN_ADDRESS`            | Application listener, default `127.0.0.1:8080`                                       |
+| `--management-listen-address` | `ECHO__MANAGEMENT_LISTEN_ADDRESS` | Operational listener, default `127.0.0.1:8081`                                       |
+| `--roles`                     | `ECHO__ROLES`                     | Comma-separated [runtime roles](deployment.md#runtime-roles). Status is opt-in       |
+| `--status-listen-address`     | `ECHO__STATUS_LISTEN_ADDRESS`     | Status listener, default `127.0.0.1:8083` (`:8083` in the container)                 |
+| `--status-public-url`         | `ECHO__STATUS_PUBLIC_URL`         | External status URL. Set on the server to enable the Sharing tab                     |
+| `--status-rate-limit`         | `ECHO__STATUS_RATE_LIMIT`         | Status requests per second per instance, default `100`. Zero disables the rate limit |
+| `--ingestion-listen-address`  | `ECHO__INGESTION_LISTEN_ADDRESS`  | Reporting listener, default `127.0.0.1:8082`                                         |
+| `--ingestion-public-url`      | `ECHO__INGESTION_PUBLIC_URL`      | Base URL for generated ping links, defaults to `--public-url`                        |
+| `--public-url`                | `ECHO__PUBLIC_URL`                | Browser-visible URL, default `http://127.0.0.1:8080`                                 |
+| `--metrics`                   | `ECHO__METRICS`                   | Optional Prometheus instrumentation (disabled by default)                            |
+| `--system-dashboard`          | `ECHO__SYSTEM_DASHBOARD`          | Enable administrator-only manual inspection (default false; requires metrics)        |
+| `--system-targets`            | `ECHO__SYSTEM_TARGETS`            | Comma-separated management host:port addresses (default local only)                  |
+| `--route-prefix`              | `ECHO__ROUTE_PREFIX`              | Shared application, status and ingestion path prefix                                 |
+| `--database-url`              | `ECHO__DATABASE_URL`              | PostgreSQL connection URL                                                            |
+| `--database-max-conns`        | `ECHO__DATABASE_MAX_CONNS`        | Maximum connections; zero selects driver defaults                                    |
+| `--database-min-idle-conns`   | `ECHO__DATABASE_MIN_IDLE_CONNS`   | Minimum idle connections                                                             |
+| `--setup-token`               | `ECHO__SETUP_TOKEN`               | Initial administrator setup token, at least 32 bytes until setup is complete         |
+| `--receiver-encryption-key`   | `ECHO__RECEIVER_ENCRYPTION_KEY`   | Exactly 32 literal bytes. Optional for a standalone status process                   |
 
 Use HTTPS for production public URLs. Mount the application listener behind your reverse proxy, and restrict the management listener to internal monitoring. Keep the database URL and encryption key in a secret store.
 
@@ -43,7 +47,7 @@ This generates 32 random bytes encoded as 64 hexadecimal characters (64 ASCII by
 
 ## Receiver encryption key
 
-Echo encrypts stored receiver settings and reusable secrets with AES-256-GCM. This authenticated encryption protects sensitive data such as webhook URLs and headers, SMTP credentials and signing keys, and detects unauthorized changes to encrypted values. AES-256 requires a key of exactly 256 bits (32 bytes). Echo therefore requires `ECHO__RECEIVER_ENCRYPTION_KEY` (or `--receiver-encryption-key`) to contain exactly 32 literal bytes.
+Echo encrypts stored receiver settings and reusable secrets with AES-256-GCM. This authenticated encryption protects sensitive data such as webhook URLs and headers, SMTP credentials and signing keys, and detects unauthorized changes to encrypted values. AES-256 requires a key of exactly 256 bits (32 bytes). Except for a standalone status process, Echo requires `ECHO__RECEIVER_ENCRYPTION_KEY` (or `--receiver-encryption-key`) to contain exactly 32 literal bytes.
 
 ### Generate a key
 

@@ -1,10 +1,10 @@
 # Deployment
 
-Echo requires PostgreSQL. The application (8080) and ingestion (8082) listeners share the optional route prefix. Management (8081) always serves unprefixed routes.
+Echo requires PostgreSQL. The application (8080), ingestion (8082) and optional status (8083) listeners share the optional route prefix. Management (8081) always serves unprefixed routes.
 
 ## Runtime roles
 
-By default each Echo process runs every role: `server`, `ingestion`, `scheduler`, `dispatcher` and `maintenance`. Set `--roles` or `ECHO__ROLES` to a comma-separated subset to deploy components separately. For example:
+The default roles are `server`, `ingestion`, `scheduler`, `dispatcher` and `maintenance`. Set `--roles` or `ECHO__ROLES` to select the complete list of roles for a process. The optional [status role](#public-status-and-badges) must be selected explicitly.
 
 ```sh copy=false
 ./echo --roles=server
@@ -13,7 +13,7 @@ By default each Echo process runs every role: `server`, `ingestion`, `scheduler`
 ./echo --roles=dispatcher
 ```
 
-Use the same Echo version, database and receiver encryption key for all components. Server processes expose browser and API routes; ingestion processes expose ping and execution-report routes. Route both `/ping` and `/ping/` beneath any configured application prefix to ingestion, and route the remaining application paths to server. A process with both roles listens on separate ports. Every process exposes its management listener; worker-only processes do not start an application listener. Readiness checks PostgreSQL and, for dispatcher roles, an active notification subscription. A scheduler standby is ready without holding leadership.
+Use the same Echo version and database for all components. All processes except standalone status readers need the same receiver encryption key. Server processes expose browser and API routes; ingestion processes expose ping and execution-report routes. Route both `/ping` and `/ping/` beneath any configured application prefix to ingestion, and route the remaining application paths to server. A process with both roles listens on separate ports. Every process exposes its management listener; worker-only processes do not start an application listener. Readiness checks PostgreSQL and, for dispatcher roles, an active notification subscription. A scheduler standby is ready without holding leadership.
 
 Exactly one scheduler holds the scheduler advisory lock; additional scheduler replicas provide failover. Dispatcher replicas independently claim durable notification work, so their configured delivery-worker counts add together. Delivery remains at least once. Maintenance instances coordinate through their separate database lock. Each dispatcher and scheduler uses a dedicated PostgreSQL listener connection in addition to its connection pool; maintenance uses a dedicated connection while running. Size database connection budgets for all replicas and pools as well as these extra connections.
 
@@ -22,6 +22,53 @@ Every process applies migrations under the existing migration lock at startup. A
 The [combined example](https://github.com/containeroo/echo/tree/main/deploy/kubernetes/combined) runs all roles in each replica. The [distributed example](https://github.com/containeroo/echo/tree/main/deploy/kubernetes/distributed) provides separate Deployments and application Services. Create the `echo` namespace and shared Secret first, set the same public URL on all Deployments, pin an image version, then apply the example with `kubectl apply -k deploy/kubernetes/distributed`. It is an alternative to the all-in-one Deployment; remove or scale down that Deployment when switching to distributed roles. The distributed example starts two replicas of each role: both server, ingestion, and dispatcher replicas can work concurrently; one scheduler is active and the other stands by, while maintenance replicas coordinate through a database lock. These are availability examples, not a throughput guarantee. The separately supplied `httproute-example.yaml` is not included in the kustomization: edit its Gateway parent, hostname and route prefix before applying it.
 
 Worker-only Deployments need no application Service; configure your Prometheus discovery to scrape the management port on selected pods. Configure network policy to permit PostgreSQL access from every role and outbound receiver connections from dispatchers. Adjust resource requests, termination grace periods, disruption budgets and scaling policies for each workload. The example's `ECHO__DATABASE_MAX_CONNS=4` is a per-process pool limit, not a cluster-wide limit; include dedicated scheduler and dispatcher listener connections when sizing PostgreSQL. Increasing replicas cannot increase PostgreSQL capacity. If using an HPA, bound its replica count to fit the database connection budget and use observed queue delay and saturation alongside CPU.
+
+## Public status and badges
+
+A new installation serves no public status routes. Enable the `status` role and set `ECHO__STATUS_PUBLIC_URL` on the **server** to show the Sharing tab to group managers. The URL alone never starts a listener. Use a separate hostname for the status listener because its paths overlap with the authenticated application. Route only that hostname to port 8083. The shared route prefix applies to generated links and public routes.
+
+### Combined process
+
+Keep the existing database and receiver key settings and explicitly select all six roles.
+
+```sh
+ECHO__ROLES=server,ingestion,scheduler,dispatcher,maintenance,status
+ECHO__STATUS_PUBLIC_URL=https://status.example.com
+```
+
+### Standalone reader
+
+Start the regular server first so it can apply the schema migration. Set `ECHO__STATUS_PUBLIC_URL=https://status.example.com` on that server. Deploy the same image separately with `ECHO__ROLES=status` and its own `ECHO__DATABASE_URL`. Leave the receiver encryption key and application credentials out of the status deployment. This role skips migrations and opens read-only transactions. Its readiness check verifies that both publication views are accessible.
+
+For database-level isolation, provision a dedicated PostgreSQL login without inherited application grants. Assuming the default schema and an existing login named `echo_status`, grant only the following schema and view permissions in the Echo database.
+
+```sql
+GRANT USAGE ON SCHEMA public TO echo_status;
+GRANT SELECT ON public.published_status, public.published_availability TO echo_status;
+```
+
+Keep management on the internal network. The anonymous listener has a separate limit of 100 requests per second and 16 concurrent requests per process. Echo omits access logs on this listener. Configure proxies to redact unlisted links as well.
+
+### Publish a signal
+
+Open a signal as a group manager and select **Sharing**. Enter an explicit public label and save the visibility. Echo never uses the internal signal name as a fallback.
+
+| Visibility        | Signal page and SVG badges | Public group page |
+| ----------------- | -------------------------- | ----------------- |
+| Private (default) | Disabled                   | Hidden            |
+| Unlisted          | Anyone with the link       | Hidden            |
+| Public            | Anyone with the link       | Listed            |
+
+Use the preview to copy a badge URL, Markdown or HTML. The signal page and both badges share a random, revocable key. The group page has its own key and returns 404 when no public signals remain.
+
+| Route                            | Content                                                                                                           |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `/signals/{key}`                 | Public label, current state and availability                                                                      |
+| `/badges/{key}/status.svg`       | Active, missing, waiting or paused                                                                                |
+| `/badges/{key}/availability.svg` | Percentage of recorded monitoring time available over the last 30 days, excluding pauses, or N/A without coverage |
+| `/groups/{group-key}`            | Public labels, states and links to listed signals                                                                 |
+
+Treat unlisted links as secrets. Anyone who receives one can share it. **Replace signal links** rotates the signal key. Switching from public to unlisted rotates it automatically. Making a signal private, moving it to another group or deleting it revokes the publication. Successful responses allow 15 seconds of caching. Third-party image proxies may keep copies longer.
 
 ## Ingestion tuning
 

@@ -10,8 +10,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestPingLimiterRate(t *testing.T) {
-	l := newPingLimiter(2, 0)
+func TestRequestLimiterRate(t *testing.T) {
+	l := newRequestLimiter(2, 0)
 	now := time.Now()
 	assert.True(t, l.admitRate(now))
 	assert.True(t, l.admitRate(now))
@@ -19,8 +19,8 @@ func TestPingLimiterRate(t *testing.T) {
 	assert.True(t, l.admitRate(now.Add(500*time.Millisecond)))
 }
 
-func TestPingLimiterOutOfOrderTimestamps(t *testing.T) {
-	l := newPingLimiter(2, 0)
+func TestRequestLimiterOutOfOrderTimestamps(t *testing.T) {
+	l := newRequestLimiter(2, 0)
 	now := l.last
 	require.True(t, l.admitRate(now))
 	require.True(t, l.admitRate(now))
@@ -29,8 +29,8 @@ func TestPingLimiterOutOfOrderTimestamps(t *testing.T) {
 	assert.False(t, l.admitRate(now.Add(time.Second)))
 }
 
-func TestPingLimiterRateResponse(t *testing.T) {
-	l := newPingLimiter(1, 0)
+func TestRequestLimiterRateResponse(t *testing.T) {
+	l := newRequestLimiter(1, 0)
 	h := l.wrap(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }))
 	request := func() *httptest.ResponseRecorder {
 		w := httptest.NewRecorder()
@@ -43,8 +43,8 @@ func TestPingLimiterRateResponse(t *testing.T) {
 	assert.Equal(t, "1", w.Header().Get("Retry-After"))
 }
 
-func TestPingLimiterConcurrency(t *testing.T) {
-	l := newPingLimiter(0, 1)
+func TestRequestLimiterConcurrency(t *testing.T) {
+	l := newRequestLimiter(0, 1)
 	entered, release, done := make(chan struct{}), make(chan struct{}), make(chan struct{})
 	h := l.wrap(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
 		close(entered)
@@ -63,8 +63,8 @@ func TestPingLimiterConcurrency(t *testing.T) {
 	<-done
 }
 
-func TestPingLimiterDisabled(t *testing.T) {
+func TestRequestLimiterDisabled(t *testing.T) {
 	t.Parallel()
 	handler := http.NewServeMux()
-	assert.Same(t, handler, newPingLimiter(0, 0).wrap(handler))
+	assert.Same(t, handler, newRequestLimiter(0, 0).wrap(handler))
 }

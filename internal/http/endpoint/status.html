@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="icon" type="image/svg+xml" href="{{.Icon}}">
+    <title>{{if .Group}}Service status{{else}}{{(index .Items 0).Label}} · Status{{end}} · Echo</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --canvas: #f5f7f9;
+        --panel: #fff;
+        --ink: #172132;
+        --muted: #566478;
+        --border: #dce3ea;
+        --accent: #027a79;
+        --active: #12704e;
+        --missing: #b42330;
+        --waiting: #8d570c;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --canvas: #101724;
+          --panel: #192334;
+          --ink: #f1f5f9;
+          --muted: #acbbce;
+          --border: #324154;
+          --accent: #2dd4bf;
+          --active: #64dfac;
+          --missing: #ff969e;
+          --waiting: #efc376;
+        }
+      }
+      body {
+        margin: 0;
+        background: var(--canvas);
+        color: var(--ink);
+        font: 1rem/1.5 system-ui, sans-serif;
+      }
+      main {
+        max-width: 45rem;
+        margin: clamp(1.25rem, 7vh, 5rem) auto;
+        padding: 0 1.25rem 2rem;
+      }
+      header, .heading, .row, .metric {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+      }
+      header {
+        border-bottom: 1px solid var(--border);
+        padding-bottom: 1.25rem;
+      }
+      header svg { width: 6.25rem; flex: none }
+      time, small { color: var(--muted); font-size: .875rem }
+      time { text-align: right; font-variant-numeric: tabular-nums }
+      .heading { margin: 2rem 0 1.25rem; flex-wrap: wrap; gap: .6rem }
+      h1 {
+        margin: 0;
+        font-size: clamp(1.6rem, 4vw, 2.1rem);
+        letter-spacing: -.035em;
+        line-height: 1.2;
+        overflow-wrap: anywhere;
+      }
+      section {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 1rem;
+        box-shadow: 0 4px 14px #12203c06;
+        overflow: hidden;
+      }
+      article + article, footer { border-top: 1px solid var(--border) }
+      .row, footer { padding: 1.25rem clamp(1rem, 4vw, 1.6rem) }
+      .row { font-weight: 600; color: inherit; text-decoration: none }
+      .label { overflow-wrap: anywhere; margin-right: auto }
+      a.row:hover, a.row:focus-visible {
+        background: color-mix(in srgb, var(--accent) 6%, transparent);
+        color: var(--accent);
+      }
+      a.row:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px }
+      a.row::after {
+        content: "";
+        width: .4rem;
+        height: .4rem;
+        flex: none;
+        border-top: 2px solid var(--muted);
+        border-right: 2px solid var(--muted);
+        transform: rotate(45deg);
+      }
+      .state {
+        text-transform: capitalize;
+        display: inline-flex;
+        align-items: center;
+        gap: .45rem;
+        padding: .3rem .75rem;
+        border-radius: 2rem;
+        font-size: .875rem;
+        color: var(--muted);
+        background: color-mix(in srgb, currentColor 9%, transparent);
+      }
+      .state::before { content: ""; width: .5rem; height: .5rem; border-radius: 50%; background: currentColor }
+      .active { color: var(--active) }
+      .missing { color: var(--missing) }
+      .waiting { color: var(--waiting) }
+      .metric { flex-wrap: wrap; gap: .5rem }
+      .metric strong { font-size: 1.75rem; letter-spacing: -.035em; font-variant-numeric: tabular-nums }
+      progress { display: block; margin-top: .8rem; accent-color: var(--accent); width: 100%; height: .65rem }
+      @media (max-width: 30rem) {
+        .row { gap: .65rem }
+        time { max-width: 10rem; font-size: .8rem }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        {{template "logo"}}
+        <time datetime="{{.Updated.Format "2006-01-02T15:04:05Z"}}">As of {{.Updated.Format "2 Jan 2006 · 15:04 UTC"}}</time>
+      </header>
+      <div class="heading">
+        <h1>Service status</h1>
+        {{if .Group}}<small>{{len .Items}} signal{{if ne (len .Items) 1}}s{{end}}</small>{{end}}
+      </div>
+      <section aria-label="Published signals">
+        {{range .Items}}
+          <article>
+            {{if $.Group}}
+              <a class="row" aria-label="{{.Label}}" href="../signals/{{.Key}}">{{template "signal" .}}</a>
+            {{else}}
+              <div class="row">{{template "signal" .}}</div>
+              <footer>
+                <div class="metric">
+                  <small>Availability · last 30 days</small>
+                  <strong>{{percentage .Availability}}</strong>
+                </div>
+                {{if .Availability}}
+                  <progress aria-label="Availability" max="100" value="{{.Availability}}"></progress>
+                {{else}}
+                  <small>No recorded coverage yet.</small>
+                {{end}}
+              </footer>
+            {{end}}
+          </article>
+        {{end}}
+      </section>
+    </main>
+  </body>
+</html>
+{{define "signal"}}
+  <span class="label">{{.Label}}</span>
+  <span class="state {{.State}}">{{.State}}</span>
+{{end}}

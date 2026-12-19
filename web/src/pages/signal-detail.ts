@@ -1,3 +1,4 @@
+import { clearFieldError } from "../components/field-errors";
 import { initDurationChart } from "./duration-chart";
 import { initExecutionDiagnostics } from "./execution-diagnostics";
 
@@ -9,6 +10,7 @@ export function initSignalDetail(): void {
   if (!document.querySelector("[data-signal-detail]")) return;
   initDurationChart(document);
   initExecutionDiagnostics();
+  initBadgeDraft();
   const feedback = document.querySelector<HTMLElement>(
     "[data-execution-refresh]",
   );
@@ -173,4 +175,60 @@ function replaceLiveSection(current: HTMLElement, next: HTMLElement): void {
     current.tabIndex = -1;
     current.focus({ preventScroll: true });
   }
+}
+
+// Preview edits locally while the published SVGs and links stay unchanged until save.
+function initBadgeDraft(): void {
+  const draft = document.querySelector<HTMLElement>("[data-badge-draft]");
+  const form = draft?.closest("form");
+  const label = form?.querySelector<HTMLInputElement>('[name="label"]');
+  const visibility = form?.querySelector<HTMLSelectElement>(
+    '[name="visibility"]',
+  );
+  const row = label?.closest<HTMLElement>(".sharing-label");
+  const save = form?.querySelector<HTMLButtonElement>(".primary-action");
+  const rotate = form?.querySelector<HTMLButtonElement>('[value="rotate"]');
+  if (!draft || !form || !label || !visibility || !row || !save) return;
+
+  const update = () => {
+    const privateSignal = visibility.value === "private";
+    row.hidden = privateSignal;
+    label.required = !privateSignal;
+    label.disabled = privateSignal;
+    save.disabled = privateSignal && !rotate;
+    if (rotate) rotate.hidden = privateSignal;
+    if (privateSignal) clearFieldError(label);
+
+    const text = label.value.trim();
+    const published = label.defaultValue !== "" && text === label.defaultValue;
+    draft.hidden = privateSignal || published;
+    if (draft.hidden) return;
+
+    for (const badge of draft.querySelectorAll("svg")) {
+      updateBadgeLabel(badge, text || "Public label");
+    }
+  };
+
+  form.addEventListener("input", update);
+  update();
+}
+
+// Resize only the editable label, preserving the server-rendered mark and value segment.
+function updateBadgeLabel(badge: SVGSVGElement, text: string): void {
+  const label = badge.querySelector<SVGTextElement>("[data-badge-label]");
+  const shadow = badge.querySelector<SVGTextElement>("[data-badge-shadow]");
+  if (!label || !shadow) return;
+
+  const bounds = badge.viewBox.baseVal;
+  const fixed = bounds.width - label.textLength.baseVal.value;
+  label.removeAttribute("textLength");
+  label.textContent = text;
+  shadow.textContent = text;
+  const length = Math.max(1, Math.ceil(label.getComputedTextLength()));
+  label.setAttribute("textLength", String(length));
+  shadow.setAttribute("textLength", String(length));
+  bounds.width = fixed + length;
+  badge.setAttribute("width", String(bounds.width));
+  const value = badge.dataset.value ?? "";
+  badge.setAttribute("aria-label", `${text}: ${value}`);
 }

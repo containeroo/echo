@@ -1,9 +1,9 @@
 import { mkdir, rename, rm } from "node:fs/promises";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { Page } from "@playwright/test";
+import type { Browser, Page } from "@playwright/test";
 import { test, expect } from "../fixtures/echo";
-import { openSignal, seedScreenshots } from "./seed";
+import { openSignal, publishSignal, seedScreenshots } from "./seed";
 
 // Wait for rendered assets, including images below the viewport in a full-page capture.
 async function waitForCaptureAssets(page: Page): Promise<void> {
@@ -82,8 +82,54 @@ async function capture(page: Page, name: string): Promise<void> {
   }
 }
 
+// Capture both SVG previews and verify that the published pages work without a session.
+async function captureSharing(page: Page, browser: Browser): Promise<void> {
+  await publishSignal(page, "Kubernetes health");
+  await publishSignal(page, "Nightly snapshots");
+  await publishSignal(page, "Database backup");
+
+  await expect(
+    page.getByRole("img", { name: "Status badge preview" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("img", { name: "Availability badge preview" }),
+  ).toBeVisible();
+  await capture(page, "signal-badges");
+
+  const groupURL = await page
+    .getByRole("link", { name: "Group page", exact: true })
+    .getAttribute("href");
+  if (!groupURL) throw new Error("Missing public group URL");
+
+  const visitor = await browser.newPage({
+    viewport: page.viewportSize(),
+    colorScheme: "light",
+  });
+  try {
+    await visitor.goto(groupURL);
+    await expect(
+      visitor.getByRole("heading", { name: "Service status" }),
+    ).toBeVisible();
+    await expect(visitor.getByRole("article")).toHaveCount(3);
+    await capture(visitor, "status-group");
+
+    await visitor
+      .getByRole("link", { name: "Database backup", exact: true })
+      .click();
+    await expect(
+      visitor.getByText("Database backup", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      visitor.getByText(/Availability · last 30 days/),
+    ).toBeVisible();
+    await capture(visitor, "status-page");
+  } finally {
+    await visitor.close();
+  }
+}
+
 // Capture real user workflows using one disposable, seeded application.
-test("documentation screenshots", async ({ page, stack }) => {
+test("documentation screenshots", async ({ page, stack, browser }) => {
   await seedScreenshots(page, stack);
   await capture(page, "dashboard");
 
@@ -257,4 +303,6 @@ test("documentation screenshots", async ({ page, stack }) => {
     page.getByRole("heading", { name: "Instances (1)" }),
   ).toBeVisible();
   await capture(page, "system");
+
+  await captureSharing(page, browser);
 });

@@ -14,6 +14,7 @@ import (
 
 	"github.com/containeroo/echo/internal/http/auth"
 	"github.com/containeroo/echo/internal/http/endpoint"
+	"github.com/containeroo/echo/internal/role"
 	"github.com/containeroo/echo/internal/signal"
 	"github.com/containeroo/echo/pkg/protocol"
 	"github.com/containeroo/echo/web"
@@ -330,6 +331,7 @@ func routeFixtureWithLogging(t *testing.T, logger *slog.Logger, accessLog bool) 
 
 	repo := &recorder{}
 	handlers := New(Config{
+		Roles:       role.Set{role.Server, role.Ingestion},
 		Logger:      logger,
 		AccessLog:   accessLog,
 		Pages:       pages,

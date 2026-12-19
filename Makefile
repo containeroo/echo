@@ -78,6 +78,8 @@ DISTRIBUTED_SERVICES := echo-server echo-ingestion echo-scheduler echo-dispatche
 ECHO_ASSIGNED_PORT ?= $(call dev-port,app)
 ECHO_INGESTION_ASSIGNED_PORT ?= $(call dev-port,ingestion)
 INGESTION_PUBLIC_URL ?= http://127.0.0.1:$(ECHO_INGESTION_ASSIGNED_PORT)
+ECHO_STATUS_ASSIGNED_PORT ?= $(call dev-port,status)
+STATUS_PUBLIC_URL ?= http://127.0.0.1:$(ECHO_STATUS_ASSIGNED_PORT)
 ECHO_MANAGEMENT_ASSIGNED_PORT ?= $(call dev-port,management)
 DB_ASSIGNED_PORT ?= $(call dev-port,postgres)
 PUBLIC_URL ?= http://127.0.0.1:$(ECHO_ASSIGNED_PORT)
@@ -108,10 +110,12 @@ ports-reset: $(DEV_PORT) ## Clear saved ports after stopping local services.
 ports: $(DEV_PORT) ## Print selected local development ports.
 	@$(DEV_PORT) app --port "$(ECHO_ASSIGNED_PORT)" > /dev/null
 	@$(DEV_PORT) ingestion --port "$(ECHO_INGESTION_ASSIGNED_PORT)" > /dev/null
+	@$(DEV_PORT) status --port "$(ECHO_STATUS_ASSIGNED_PORT)" > /dev/null
 	@$(DEV_PORT) management --port "$(ECHO_MANAGEMENT_ASSIGNED_PORT)" > /dev/null
 	@$(DEV_PORT) postgres --port "$(DB_ASSIGNED_PORT)" > /dev/null
 	@echo "Echo: $(PUBLIC_URL)/"
 	@echo "Ingestion: $(INGESTION_PUBLIC_URL)/"
+	@echo "Status: $(STATUS_PUBLIC_URL)/"
 	@echo "Management: http://127.0.0.1:$(ECHO_MANAGEMENT_ASSIGNED_PORT)/"
 	@echo "Postgres: 127.0.0.1:$(DB_ASSIGNED_PORT)"
 
@@ -137,10 +141,13 @@ dev-build: ports frontend ## Build development assets.
 serve: ports frontend dev-key ## Run Echo using the saved ports.
 	@echo "Starting Echo application..."
 	@ECHO__RECEIVER_ENCRYPTION_KEY="$${ECHO__RECEIVER_ENCRYPTION_KEY:-$$(cat .dev-receiver-key)}" \
+		ECHO__ROLES="$${ECHO__ROLES:-server,ingestion,scheduler,dispatcher,maintenance,status}" \
 		go run $(COMMAND) \
 		--listen-address="127.0.0.1:$(ECHO_ASSIGNED_PORT)" \
 		--ingestion-listen-address="127.0.0.1:$(ECHO_INGESTION_ASSIGNED_PORT)" \
 		--ingestion-public-url="$(INGESTION_PUBLIC_URL)" \
+		--status-listen-address="127.0.0.1:$(ECHO_STATUS_ASSIGNED_PORT)" \
+		--status-public-url="$(STATUS_PUBLIC_URL)" \
 		--management-listen-address="127.0.0.1:$(ECHO_MANAGEMENT_ASSIGNED_PORT)" \
 		--public-url="$(PUBLIC_URL)" \
 		--log-format=text \

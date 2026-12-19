@@ -6,13 +6,13 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
-	"slices"
 	"syscall"
 	"time"
 
 	"github.com/containeroo/echo/internal/cli"
 	"github.com/containeroo/echo/internal/configuration"
 	"github.com/containeroo/echo/internal/notification"
+	"github.com/containeroo/echo/internal/role"
 	signalmodel "github.com/containeroo/echo/internal/signal"
 )
 
@@ -21,7 +21,7 @@ const configurationTimeout = 60 * time.Second
 
 // StartConfiguration applies the initial snapshot and starts a joined SIGHUP reload loop.
 func (i *Infrastructure) StartConfiguration(ctx context.Context, cfg cli.Flags, logger *slog.Logger) (*Workers, error) {
-	if !slices.Contains(cfg.Roles, cli.RoleServer) || cfg.ConfigDirectory == "" {
+	if !cfg.Roles.Enabled(role.Server) || cfg.ConfigDirectory == "" {
 		return nil, nil
 	}
 

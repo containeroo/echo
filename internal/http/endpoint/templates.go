@@ -17,6 +17,10 @@ func parseTemplates(assets fs.FS, funcs template.FuncMap) (map[string]*template.
 		return nil, fmt.Errorf("parse shared templates: %w", err)
 	}
 
+	if _, err := base.Parse(badgeSource); err != nil {
+		return nil, fmt.Errorf("parse badge preview: %w", err)
+	}
+
 	files, err := fs.Glob(assets, "templates/pages/*.html")
 	if err != nil {
 		return nil, fmt.Errorf("list pages: %w", err)

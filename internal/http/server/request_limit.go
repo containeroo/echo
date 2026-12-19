@@ -6,8 +6,8 @@ import (
 	"time"
 )
 
-// pingLimiter bounds admissions across all ping routes on one process.
-type pingLimiter struct {
+// requestLimiter bounds admissions across routes sharing a listener.
+type requestLimiter struct {
 	// mu guards the token bucket.
 	mu sync.Mutex
 	// rate is the allowed requests per second, or zero to disable rate limiting.
@@ -20,9 +20,9 @@ type pingLimiter struct {
 	active chan struct{}
 }
 
-// newPingLimiter initializes optional per-process rate and concurrency limits.
-func newPingLimiter(rate, concurrency int) *pingLimiter {
-	l := &pingLimiter{
+// newRequestLimiter initializes optional per-process rate and concurrency limits.
+func newRequestLimiter(rate, concurrency int) *requestLimiter {
+	l := &requestLimiter{
 		rate:   float64(rate),
 		tokens: float64(rate),
 		last:   time.Now(),
@@ -36,7 +36,7 @@ func newPingLimiter(rate, concurrency int) *pingLimiter {
 }
 
 // admitRate consumes a token from a one-second burst bucket.
-func (l *pingLimiter) admitRate(now time.Time) bool {
+func (l *requestLimiter) admitRate(now time.Time) bool {
 	if l.rate == 0 {
 		return true
 	}
@@ -58,8 +58,8 @@ func (l *pingLimiter) admitRate(now time.Time) bool {
 	return true
 }
 
-// wrap rejects excess requests before they enter a reporting transaction.
-func (l *pingLimiter) wrap(next http.Handler) http.Handler {
+// wrap rejects excess requests before they reach a database-backed handler.
+func (l *requestLimiter) wrap(next http.Handler) http.Handler {
 	if l.rate == 0 && l.active == nil {
 		return next
 	}
@@ -71,14 +71,14 @@ func (l *pingLimiter) wrap(next http.Handler) http.Handler {
 				defer func() { <-l.active }()
 			default:
 				w.Header().Set("Retry-After", "1")
-				http.Error(w, "Ping capacity temporarily exhausted", http.StatusServiceUnavailable)
+				http.Error(w, "Request capacity temporarily exhausted", http.StatusServiceUnavailable)
 				return
 			}
 		}
 
 		if l.rate != 0 && !l.admitRate(time.Now()) {
 			w.Header().Set("Retry-After", "1")
-			http.Error(w, "Ping rate limit exceeded", http.StatusTooManyRequests)
+			http.Error(w, "Request rate limit exceeded", http.StatusTooManyRequests)
 			return
 		}
 

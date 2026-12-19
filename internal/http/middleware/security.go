@@ -81,3 +81,14 @@ func requestOrigin(r *http.Request) string {
 
 	return referer.Scheme + "://" + referer.Host
 }
+
+// StatusHeaders isolates anonymous documents and keeps unlisted URLs out of referrers.
+func StatusHeaders() httpkitmiddleware.Middleware {
+	return httpkitmiddleware.SecurityHeaders(http.Header{
+		"Content-Security-Policy": {"default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"},
+		"X-Content-Type-Options":  {"nosniff"},
+		"Referrer-Policy":         {"no-referrer"},
+		"X-Robots-Tag":            {"noindex, nofollow"},
+		"Cache-Control":           {"no-store"},
+	})
+}

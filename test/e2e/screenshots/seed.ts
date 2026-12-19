@@ -15,6 +15,20 @@ export async function openSignal(
   ).toBeVisible();
 }
 
+// Publish through the manager form so captures exercise real sharing and generated URLs.
+export async function publishSignal(page: Page, title: string): Promise<void> {
+  await openSignal(page, title);
+  await page.getByRole("link", { name: "Sharing", exact: true }).click();
+  await page
+    .getByRole("combobox", { name: "Visibility", exact: true })
+    .selectOption("public");
+  await page.getByLabel("Public label", { exact: true }).fill(title);
+  await page.getByRole("button", { name: "Save visibility" }).click();
+  await expect(
+    page.getByRole("link", { name: "Group page", exact: true }),
+  ).toBeVisible();
+}
+
 // Populate the curated shared fixture and verify the screenshot dashboard.
 export async function seedScreenshots(
   page: Page,

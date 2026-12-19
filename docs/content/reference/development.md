@@ -26,6 +26,8 @@ make build            # Build the embedded application binary
 
 `make run` uses the shared `deploy/docker-compose.yaml`, starts only the `echo-db` service, and runs Echo from source on the host. The Makefile supplies development-only credentials and dynamically assigned loopback ports. Compose requires the application credentials during configuration interpolation even when starting only PostgreSQL; the Makefile supplies them using the same persisted encryption key as the local Go process. `make postgres` starts just the database; `make serve` runs Echo against the already running database.
 
+`make run` and `make serve` enable the status role by default. Use **Sharing** on a signal as a group manager to publish its status page and badges. Signals stay private until published. `make ports` prints the status origin. Override the local port with `ECHO_STATUS_ASSIGNED_PORT` or the advertised address with `STATUS_PUBLIC_URL`.
+
 The development database persists in the `echo-db` named volume when the Compose project name is unchanged. Do not remove the volume or `.dev-receiver-key`. The standalone deployment uses the published image and requires explicit credentials; see [Deployment](../administration/deployment.md#docker-compose).
 
 The current `go.mod` specifies Go 1.27. Node.js 24 or later and npm are required to build from source. Use the version required by your checkout. Local development persists its receiver encryption key in `.dev-receiver-key`; do not commit that file.

@@ -12,6 +12,7 @@ import (
 	appkitconfig "github.com/containeroo/appkit/config"
 	"github.com/containeroo/echo/internal/cli"
 	"github.com/containeroo/echo/internal/http/server"
+	"github.com/containeroo/echo/internal/role"
 	"github.com/containeroo/echo/internal/signal"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -48,13 +49,13 @@ func TestHTTPRoleHandlers(t *testing.T) {
 	t.Run("management only exposes unprefixed routes", func(t *testing.T) {
 		t.Parallel()
 		handlers := server.New(server.Config{
-			RoutePrefix:      "/echo",
-			DisableServer:    true,
-			DisableIngestion: true,
-			Logger:           logger,
-			Ready:            func(context.Context) error { return nil },
+			RoutePrefix: "/echo",
+			Logger:      logger,
+			Ready:       func(context.Context) error { return nil },
 		})
 		assert.Nil(t, handlers.Application)
+		assert.Nil(t, handlers.Status)
+		assert.Nil(t, handlers.Ingestion)
 		require.NotNil(t, handlers.Management)
 
 		w := httptest.NewRecorder()
@@ -68,14 +69,27 @@ func TestHTTPRoleHandlers(t *testing.T) {
 	t.Run("ingestion has independent reporting and management handlers", func(t *testing.T) {
 		t.Parallel()
 		handlers := server.New(server.Config{
-			DisableServer: true,
-			Logger:        logger,
-			Signals:       &signal.Service{},
+			Roles:   role.Set{role.Ingestion},
+			Logger:  logger,
+			Signals: &signal.Service{},
 		})
 		assert.Nil(t, handlers.Application)
 		assert.NotNil(t, handlers.Ingestion)
 		assert.NotNil(t, handlers.Management)
 	})
+}
+
+func TestStatusOnlyStartup(t *testing.T) {
+	t.Parallel()
+
+	roles := role.Set{role.Status}
+	infrastructure := &Infrastructure{roles: roles}
+	cfg, err := NewHTTPConfig(t.Context(), cli.Flags{Roles: roles}, infrastructure, nil, slog.Default(), "test")
+	require.NoError(t, err)
+	assert.Nil(t, cfg.Identity)
+	assert.Nil(t, cfg.Signals)
+	assert.Nil(t, cfg.Pages)
+	assert.Nil(t, infrastructure.StartWorkers(t.Context(), slog.Default()))
 }
 
 func TestRunHTTP(t *testing.T) {
@@ -86,9 +100,7 @@ func TestRunHTTP(t *testing.T) {
 		err := RunHTTP(t.Context(), cli.Flags{Server: appkitconfig.Server{
 			ListenAddress: "127.0.0.1:0",
 		}}, server.Config{
-			DisableServer:    true,
-			DisableIngestion: true,
-			Logger:           slog.Default(),
+			Logger: slog.Default(),
 		}, slog.Default())
 		require.ErrorContains(t, err, "at least one HTTP listener")
 	})
@@ -98,9 +110,9 @@ func TestRunHTTP(t *testing.T) {
 		err := RunHTTP(t.Context(), cli.Flags{Server: appkitconfig.Server{
 			ManagementListenAddress: "127.0.0.1:0",
 		}}, server.Config{
-			DisableServer: true,
-			Logger:        slog.Default(),
-			Signals:       &signal.Service{},
+			Roles:   role.Set{role.Ingestion},
+			Logger:  slog.Default(),
+			Signals: &signal.Service{},
 		}, slog.Default())
 		require.ErrorContains(t, err, "ingestion listen address")
 	})

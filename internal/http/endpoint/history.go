@@ -168,11 +168,14 @@ func loadSignalOverview(
 		return true
 	}
 	data.Page, data.Title = "signal-detail", data.HistorySignal.Title
+	data.SharingEnabled = p.sharing != nil
 	data.DetailTab = signalDetailTab(r.URL.Query())
 	values := r.URL.Query()
 	values.Set("tab", data.DetailTab)
 	data.EditorQuery = signalEditorQuery(values)
 	switch data.DetailTab {
+	case "sharing":
+		return p.loadSharing(w, r, data, repo)
 	case "activity":
 		return true
 	case "overview":

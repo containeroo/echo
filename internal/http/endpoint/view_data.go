@@ -15,6 +15,19 @@ import (
 	presets "github.com/containeroo/echo/templates"
 )
 
+// copyURL supplies the visible address and accessible action for a copy button.
+type copyURL struct {
+	// Label names the clipboard action and fallback dialog.
+	Label string
+	// URL is displayed and copied verbatim.
+	URL string
+}
+
+// newCopyURL binds a descriptive action to a complete URL.
+func newCopyURL(label, url string) copyURL {
+	return copyURL{Label: label, URL: url}
+}
+
 // pageView gives the renderer access to shared layout fields without unrelated page data.
 type pageView interface {
 	// layout returns the shared layout to be populated before rendering.
@@ -147,6 +160,10 @@ type signalFormData struct {
 
 // historyData contains data for the history and signal overview.
 type historyData struct {
+	// SharingEnabled controls visibility of the manager-only sharing tab.
+	SharingEnabled bool
+	// Sharing contains publication links only on the sharing tab.
+	Sharing sharingView
 	// layoutData provides the shared page shell and scope.
 	layoutData
 	// Signals lists the signal records displayed by a page.

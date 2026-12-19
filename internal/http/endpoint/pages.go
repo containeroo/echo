@@ -22,6 +22,7 @@ import (
 	"github.com/containeroo/echo/internal/icon"
 	"github.com/containeroo/echo/internal/secret"
 	"github.com/containeroo/echo/internal/security"
+	"github.com/containeroo/echo/internal/status"
 	presets "github.com/containeroo/echo/templates"
 )
 
@@ -49,6 +50,8 @@ type Pages struct {
 	secrets secret.MetadataReader
 	// publicURL is the browser-visible base URL used for REST API examples.
 	publicURL string
+	// sharing is present only when the server advertises a status URL.
+	sharing *sharing
 	// pingBase is the public reporting address including the route prefix.
 	pingBase string
 	// groups provides navigation and live authorization metadata.
@@ -81,6 +84,12 @@ type PagesConfig struct {
 	Prefix string
 	// PublicURL is the browser-visible base URL.
 	PublicURL string
+	// Publisher persists explicit sharing decisions.
+	Publisher status.Publisher
+	// StatusReader supplies the anonymous projection for previews.
+	StatusReader status.Reader
+	// StatusPublicURL enables sharing controls on the application listener.
+	StatusPublicURL string
 	// IngestionPublicURL is the external reporting address.
 	IngestionPublicURL string
 	// Mode selects the authentication mechanism.
@@ -110,6 +119,7 @@ func NewPages(cfg PagesConfig) (*Pages, error) {
 	}
 
 	templates, err := parseTemplates(cfg.Assets, template.FuncMap{
+		"copyURL":           newCopyURL,
 		"fmtTime":           formatTime,
 		"compactDuration":   compactDuration,
 		"contains":          slices.Contains[[]string, string],
@@ -125,7 +135,13 @@ func NewPages(cfg PagesConfig) (*Pages, error) {
 		return nil, fmt.Errorf("parse HTML templates: %w", err)
 	}
 
+	sharing, err := cfg.newSharing()
+	if err != nil {
+		return nil, err
+	}
+
 	return &Pages{
+		sharing:         sharing,
 		systemDashboard: cfg.SystemDashboard,
 		presets:         cfg.Presets,
 		icons:           cfg.Icons,

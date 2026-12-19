@@ -6,7 +6,6 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
-	"slices"
 
 	"github.com/containeroo/httpkit/grace"
 	kitserver "github.com/containeroo/httpkit/server"
@@ -14,6 +13,7 @@ import (
 	"github.com/containeroo/echo/internal/cli"
 	"github.com/containeroo/echo/internal/http/server"
 	"github.com/containeroo/echo/internal/notification"
+	"github.com/containeroo/echo/internal/role"
 	"github.com/containeroo/echo/internal/signal"
 )
 
@@ -27,12 +27,13 @@ func NewHTTPConfig(
 	version string,
 ) (server.Config, error) {
 	config := newHTTPConfig(cfg, infrastructure, logger)
-	if config.DisableServer && config.DisableIngestion {
+
+	if !cfg.Roles.Any(role.Server, role.Ingestion) {
 		return config, nil
 	}
 
 	signals := signal.New(infrastructure.store, notification.Validate, infrastructure.metrics, infrastructure.icons)
-	if config.DisableServer {
+	if !cfg.Roles.Enabled(role.Server) {
 		config.Signals = signals
 		return config, nil
 	}
@@ -47,16 +48,17 @@ func NewHTTPConfig(
 // newHTTPConfig supplies the shared HTTP settings without initializing browser dependencies.
 func newHTTPConfig(cfg cli.Flags, infrastructure *Infrastructure, logger *slog.Logger) server.Config {
 	return server.Config{
-		RoutePrefix:      cfg.Server.RoutePrefix,
-		Logger:           logger.With("component", "http"),
-		AccessLog:        cfg.Logging.AccessLog,
-		Ready:            infrastructure.Ready,
-		MetricsEnabled:   cfg.Metrics,
-		Metrics:          infrastructure.metrics,
-		PingRateLimit:    cfg.PingRateLimit,
-		PingConcurrency:  cfg.PingConcurrency,
-		DisableServer:    !slices.Contains(cfg.Roles, cli.RoleServer),
-		DisableIngestion: !slices.Contains(cfg.Roles, cli.RoleIngestion),
+		RoutePrefix:     cfg.Server.RoutePrefix,
+		Logger:          logger.With("component", "http"),
+		AccessLog:       cfg.Logging.AccessLog,
+		Ready:           infrastructure.Ready,
+		MetricsEnabled:  cfg.Metrics,
+		Metrics:         infrastructure.metrics,
+		PingRateLimit:   cfg.PingRateLimit,
+		PingConcurrency: cfg.PingConcurrency,
+		Roles:           cfg.Roles,
+		Status:          infrastructure.statusReader,
+		StatusRateLimit: cfg.StatusRateLimit,
 	}
 }
 
@@ -83,6 +85,12 @@ func RunHTTP(ctx context.Context, cfg cli.Flags, config server.Config, logger *s
 			return errors.New("ingestion listen address is required")
 		}
 		add("ingestion", cfg.IngestionListenAddress.String(), handlers.Ingestion)
+	}
+	if handlers.Status != nil {
+		if cfg.StatusListenAddress == nil {
+			return errors.New("status listen address is required")
+		}
+		add("status", cfg.StatusListenAddress.String(), handlers.Status)
 	}
 	if cfg.Server.ManagementListenAddress != "" {
 		add("management", cfg.Server.ManagementListenAddress, handlers.Management)

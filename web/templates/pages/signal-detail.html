@@ -72,6 +72,7 @@
     <a href="?tab=overview" {{if eq $tab "overview"}}aria-current="page"{{end}}>Overview</a>
     <a href="?tab=executions" {{if eq $tab "executions"}}aria-current="page"{{end}}>Executions</a>
     <a href="?tab=activity" {{if eq $tab "activity"}}aria-current="page"{{end}}>Activity</a>
+    {{if and .CanManage .SharingEnabled}}<a href="?tab=sharing" {{if eq $tab "sharing"}}aria-current="page"{{end}}>Sharing</a>{{end}}
     {{if eq $tab "executions"}}<span class="signal-detail-live muted" data-execution-refresh role="status">Live · 10s</span>{{end}}
   </nav>
   {{if eq $tab "overview"}}
@@ -133,37 +134,11 @@
         <h2>Ping URL</h2>
         <small class="ping-auth">{{if .Secure}}{{template "ui-lock"}} Bearer token required{{else}}Public · no token required{{end}}</small>
       </div>
-      <button
-        type="button"
-        class="detail-ping-copy"
-        data-copy="{{$.PingBase}}{{.PingPath}}"
-        data-copy-label="Copy"
-        aria-label="Copy ping URL"
-      >
-        <code>{{$.PingBase}}{{.PingPath}}</code>
-        <span class="detail-copy-action">{{template "ui-copy"}}<span
-            class="copy-feedback"
-            aria-live="polite"
-          >Copy</span>
-        </span>
-      </button>
+      {{template "copy-url" (copyURL "Copy ping URL" (print $.PingBase .PingPath))}}
       {{if .PingAlias}}
         <details class="permanent-ping">
           <summary>Permanent ping URL</summary>
-          <button
-            type="button"
-            class="detail-ping-copy"
-            data-copy="{{$.PingBase}}/ping/{{.ID}}"
-            data-copy-label="Copy"
-            aria-label="Copy permanent ping URL"
-          >
-            <code>{{$.PingBase}}/ping/{{.ID}}</code>
-            <span class="detail-copy-action">{{template "ui-copy"}}<span
-                class="copy-feedback"
-                aria-live="polite"
-              >Copy</span>
-            </span>
-          </button>
+          {{template "copy-url" (copyURL "Copy permanent ping URL" (print $.PingBase "/ping/" .ID))}}
         </details>
       {{end}}
     </section>
@@ -248,6 +223,8 @@
   {{end}}
   {{else if eq $tab "executions"}}
     {{template "execution-history" .}}
+  {{else if eq $tab "sharing"}}
+    {{template "signal-sharing" .}}
   {{else if eq $tab "activity"}}
     {{template "operational-history" .}}
   {{end}}

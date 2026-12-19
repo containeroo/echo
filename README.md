@@ -21,6 +21,7 @@ Echo succeeds [Heartbeats](https://github.com/containeroo/heartbeats) with durab
 - **History and availability** — Execution history, activity timelines, downtime statistics and notification diagnostics.
 - **Multi-user access** — Group-based permissions, local authentication, OIDC and trusted-proxy authentication.
 - **Automation** — Scoped API tokens, REST API and declarative YAML configuration.
+- **[Status pages and badges](docs/content/administration/deployment.md#public-status-and-badges)** — Publish selected signals on a dedicated listener with embeddable status and availability badges.
 - **Scalability** — Durable PostgreSQL storage, high availability, independently deployable runtime roles and Prometheus metrics.
 
 See the [complete feature list](https://containeroo.github.io/echo/features/) for details.

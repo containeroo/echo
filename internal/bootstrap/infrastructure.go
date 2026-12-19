@@ -11,11 +11,16 @@ import (
 	"github.com/containeroo/echo/internal/metrics"
 	"github.com/containeroo/echo/internal/notification"
 	"github.com/containeroo/echo/internal/postgres"
+	"github.com/containeroo/echo/internal/role"
 	presets "github.com/containeroo/echo/templates"
 )
 
 // Infrastructure owns the PostgreSQL connection and worker dependencies.
 type Infrastructure struct {
+	// roles is the immutable selection shared by worker startup and readiness.
+	roles role.Set
+	// statusReader exposes only the anonymous status projections.
+	statusReader *postgres.StatusReader
 	// store persists all application state in PostgreSQL.
 	store *postgres.Store
 	// icons holds the immutable startup-loaded receiver artwork.
@@ -32,10 +37,14 @@ type Infrastructure struct {
 	readiness roleReadiness
 }
 
-// NewInfrastructure opens and migrates the configured PostgreSQL database.
+// NewInfrastructure opens the pool and dependencies required by the selected roles.
 func NewInfrastructure(ctx context.Context, cfg cli.Flags, logger *slog.Logger, version string) (*Infrastructure, error) {
-	serverRole := slices.Contains(cfg.Roles, cli.RoleServer)
-	maintenanceRole := slices.Contains(cfg.Roles, cli.RoleMaintenance)
+	if cfg.Roles.Only(role.Status) {
+		return newStatusInfrastructure(ctx, cfg, version)
+	}
+
+	serverRole := cfg.Roles.Enabled(role.Server)
+	maintenanceRole := cfg.Roles.Enabled(role.Maintenance)
 
 	iconDirectory := ""
 	if serverRole {
@@ -79,17 +88,13 @@ func NewInfrastructure(ctx context.Context, cfg cli.Flags, logger *slog.Logger, 
 	sender.SetPublicURL(cfg.Server.PublicURL, cfg.Server.RoutePrefix)
 
 	registry := metrics.NewRegistry(cfg.Metrics, version, store.OperationalSnapshot)
-	roles := make([]string, 0, len(cfg.Roles))
-	for _, role := range cfg.Roles {
-		roles = append(roles, string(role))
-	}
-	registry.RegisterInstance(roles)
+	registry.RegisterInstance(cfg.Roles.Names())
 	registry.RegisterPool(store.PoolStats)
 	if maintenanceRole {
 		store.SetMaintenanceObserver(registry.MaintenanceObserver())
 	}
 
-	if slices.Contains(cfg.Roles, cli.RoleIngestion) && cfg.Ingestion.Size > 0 {
+	if cfg.Roles.Enabled(role.Ingestion) && cfg.Ingestion.Size > 0 {
 		if err := store.EnablePingBatching(cfg.Ingestion, registry.IngestionObserver()); err != nil {
 			store.Close()
 			return nil, fmt.Errorf("initialize ping batching: %w", err)
@@ -98,14 +103,13 @@ func NewInfrastructure(ctx context.Context, cfg cli.Flags, logger *slog.Logger, 
 
 	return &Infrastructure{
 		deliveryWorkers: cfg.DeliveryWorkers,
-		readiness: roleReadiness{
-			roles: slices.Clone(cfg.Roles),
-		},
-		store:         store,
-		icons:         catalog,
-		presets:       notificationPresets,
-		metrics:       registry,
-		notifications: sender,
+		roles:           slices.Clone(cfg.Roles),
+		store:           store,
+		statusReader:    store.StatusReader(),
+		icons:           catalog,
+		presets:         notificationPresets,
+		metrics:         registry,
+		notifications:   sender,
 	}, nil
 }
 
@@ -125,4 +129,27 @@ func configureRoleStore(ctx context.Context, store *postgres.Store, schedulerBat
 }
 
 // Close releases the infrastructure's database connections.
-func (i *Infrastructure) Close() { i.store.Close() }
+func (i *Infrastructure) Close() {
+	if i.store != nil {
+		i.store.Close()
+		return
+	}
+	i.statusReader.Close()
+}
+
+// newStatusInfrastructure avoids migrations, credential handling and notification setup.
+func newStatusInfrastructure(ctx context.Context, cfg cli.Flags, version string) (*Infrastructure, error) {
+	db := cfg.Database
+	reader, err := postgres.OpenStatus(ctx, db.URL, db.MaxConns, db.MinIdleConns)
+	if err != nil {
+		return nil, fmt.Errorf("open status projections: %w", err)
+	}
+
+	registry := metrics.NewRegistry(cfg.Metrics, version, nil)
+	registry.RegisterInstance(cfg.Roles.Names())
+	return &Infrastructure{
+		roles:        slices.Clone(cfg.Roles),
+		statusReader: reader,
+		metrics:      registry,
+	}, nil
+}

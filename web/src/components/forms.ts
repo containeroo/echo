@@ -1,33 +1,19 @@
 import { savedDestination, cancelPendingNavigation } from "./unsaved";
 import { copySecret } from "./clipboard";
 import { object } from "../lib/api";
+import {
+  clearFormErrors,
+  initFieldErrors,
+  showFieldProblems,
+} from "./field-errors";
 
 // Enable enhanced submission on the existing configuration pages.
 export function initForms(): void {
-  // Reveal collapsed fields before native validation tries to focus them.
-  for (const form of document.querySelectorAll<HTMLFormElement>(
-    "main:is(.page-groups, .page-group-settings, .page-users, .page-receivers, .page-secrets) form, #signal-editor form, #delete-signal form, #move-signal form",
-  )) {
-    form.addEventListener(
-      "invalid",
-      (event) => revealField(event.target),
-      true,
-    );
-  }
-
-  function revealField(field: EventTarget | null) {
-    for (
-      let parent = field instanceof Element ? field.parentElement : null;
-      parent;
-      parent = parent.parentElement
-    ) {
-      if (parent instanceof HTMLDetailsElement) parent.open = true;
-    }
-  }
+  initFieldErrors();
 
   // Keep entered settings in place when the server rejects a configuration form.
   for (const form of document.querySelectorAll<HTMLFormElement>(
-    "main:is(.page-groups, .page-group-settings, .page-users, .page-receivers, .page-secrets) form[method=post]:not([data-inline-secret]), main.page-password form[data-enhanced-preference], #signal-editor form[method=post]:not(:has(.inspection-fields)), #delete-signal form[method=post], #move-signal form[method=post]",
+    "main:is(.page-groups, .page-group-settings, .page-users, .page-receivers, .page-secrets) form[method=post]:not([data-inline-secret]), main.page-password form[data-enhanced-preference], #signal-editor form[method=post]:not(:has(.inspection-fields)), #delete-signal form[method=post], #move-signal form[method=post], form[data-enhanced-form]",
   )) {
     form.setAttribute("data-enhanced-save", "");
     form.addEventListener("submit", async (event) => {
@@ -49,10 +35,11 @@ export function initForms(): void {
         form.prepend(alert);
       }
       alert.textContent = "";
-      for (const field of form.querySelectorAll("[aria-invalid]"))
-        field.removeAttribute("aria-invalid");
+      clearFormErrors(form);
       try {
-        const result = await fetch(form.action, {
+        // Submit buttons named "action" shadow the form.action property.
+        const url = form.getAttribute("action") || window.location.href;
+        const result = await fetch(url, {
           method: "POST",
           headers: { Accept: "application/json", "X-Echo-Form": "1" },
           redirect: "error",
@@ -76,18 +63,11 @@ export function initForms(): void {
           location.assign(redirect);
           return;
         }
-        alert.textContent =
-          typeof problem?.error === "string"
-            ? problem.error
-            : "Unable to save changes.";
-        for (const name of Object.keys(object(problem?.problems) ?? {})) {
-          const field = form.querySelector<HTMLElement>(
-            '[name="' + CSS.escape(name) + '"]',
-          );
-          revealField(field);
-          field?.setAttribute("aria-invalid", "true");
-          field?.dispatchEvent(new Event("secret-input-refresh"));
-          field?.focus();
+        const problems = object(problem?.problems) ?? {};
+        const shown = showFieldProblems(form, problems);
+        const summary = typeof problem?.error === "string" ? problem.error : "";
+        if (!shown || (summary && !Object.values(problems).includes(summary))) {
+          alert.textContent = summary || "Unable to save changes.";
         }
       } catch {
         alert.textContent =

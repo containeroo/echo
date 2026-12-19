@@ -8,12 +8,12 @@ import (
 )
 
 // prepareAuth creates the proxy or OIDC settings and temporary realm file.
-func (s *State) prepareAuth(directory string, port, ingestion int) error {
+func (s *State) prepareAuth(directory string, port, ingestion, status int) error {
 	if s.Mode == "local" {
 		return nil
 	}
 
-	authPort, err := freePort(directory, port, ingestion, 8080, 8081, 8082)
+	authPort, err := freePort(directory, port, ingestion, status, 8080, 8081, 8082, 8083)
 	if err != nil {
 		return err
 	}

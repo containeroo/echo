@@ -94,6 +94,7 @@ func registerGroupRoutes(mux routeRegistrar, config Config, access browserAccess
 	mux.Handle("GET /groups/{group}/signals", access.scoped(group.Viewer, endpoint.Dashboard(config.Signals, config.Pages)))
 	mux.Handle("GET /groups/{group}/history", access.scoped(group.Viewer, endpoint.History(config.Signals, config.Pages)))
 	mux.Handle("GET /groups/{group}/signals/{id}", access.scoped(group.Viewer, endpoint.SignalDetail(config.Signals, config.Pages)))
+	mux.Handle("POST /groups/{group}/signals/{id}/sharing", access.scoped(group.Manager, endpoint.SaveSharing(config.Signals, config.Pages)))
 	mux.Handle("POST /groups/{group}/history/notifications/{id}/retry", access.scoped(group.Manager, endpoint.RetryNotification(config.Signals, config.Pages)))
 
 	secrets := access.scoped(group.Member, endpoint.Secrets(config.Secrets, config.Pages))

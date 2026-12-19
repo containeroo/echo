@@ -1,0 +1,66 @@
+{{define "signal-sharing"}}
+  {{with .Sharing}}
+    <section class="panel sharing-panel">
+      <h2>Signal visibility</h2>
+      <form data-enhanced-form method="post" action="{{$.Prefix}}{{$.GroupPath $.HistorySignal.GroupID}}/signals/{{$.HistorySignal.PathIdentifier}}/sharing">
+        <label>Visibility
+          <select name="visibility">
+            <option value="private" {{if eq .Visibility "private"}}selected{{end}}>Private</option>
+            <option value="unlisted" {{if eq .Visibility "unlisted"}}selected{{end}}>Unlisted</option>
+            <option value="public" {{if eq .Visibility "public"}}selected{{end}}>Public</option>
+          </select>
+        </label>
+        <div class="sharing-label">
+          <label for="public-label">Public label</label>
+          <input id="public-label" name="label" value="{{.Label}}" maxlength="48" placeholder="e.g. Database backup" pattern=".*\S.*" data-required-message="Enter a public label to share this signal." data-field-error="public-label-error" aria-describedby="public-label-error">
+          <small id="public-label-error" class="field-error" aria-live="polite" hidden></small>
+        </div>
+        <div class="badge-draft" data-badge-draft hidden>
+          <small class="muted">Badge preview</small>
+          <div class="sharing-actions">
+            {{range .Badges}}{{template "badge" .Draft}}{{end}}
+          </div>
+        </div>
+        <p class="muted">Anyone with the link can see the label, status and availability of an unlisted signal. Public signals also appear on the group page.</p>
+        <p class="muted">Removing sharing revokes the signal page and badge links. Switching from public to unlisted replaces existing links.</p>
+        <div class="sharing-actions">
+          <button class="primary-action" type="submit">Save visibility</button>
+          {{if .Key}}
+            <button class="secondary-action" type="submit" name="action" value="rotate">Replace signal links</button>
+            <button class="danger-action" type="submit" name="action" value="remove" formnovalidate>Remove sharing</button>
+          {{end}}
+        </div>
+      </form>
+    </section>
+    {{if .Page}}
+      <section class="panel sharing-panel">
+        <h2>Status pages</h2>
+        <div class="sharing-link">
+          <a href="{{.Page}}" target="_blank" rel="noreferrer">Signal page</a>
+          {{template "copy-url" (copyURL "Copy signal URL" .Page)}}
+        </div>
+        {{if .GroupPage}}
+          <div class="sharing-link">
+            <a href="{{.GroupPage}}" target="_blank" rel="noreferrer">Group page</a>
+            {{template "copy-url" (copyURL "Copy group URL" .GroupPage)}}
+          </div>
+        {{end}}
+      </section>
+      <section class="panel sharing-panel">
+        <h2>Badges</h2>
+        {{range .Badges}}
+          <div class="sharing-link">
+            <div class="sharing-actions">
+              {{if .Preview}}<img src="{{.Preview}}" alt="{{.Name}} badge preview">{{else}}<span>{{.Name}} preview unavailable</span>{{end}}
+              <button class="secondary-action" data-copy="[![{{.Name}}]({{.URL}})]({{$.Sharing.Page}})" data-copy-title="Copy Markdown" data-copy-label="Copy Markdown">Copy Markdown</button>
+              <button class="secondary-action" data-copy="&lt;a href=&quot;{{$.Sharing.Page}}&quot;&gt;&lt;img src=&quot;{{.URL}}&quot; alt=&quot;{{.Name}}&quot;&gt;&lt;/a&gt;" data-copy-title="Copy HTML" data-copy-label="Copy HTML">Copy HTML</button>
+            </div>
+            {{template "copy-url" (copyURL (printf "Copy %s badge URL" .Name) .URL)}}
+          </div>
+        {{end}}
+      </section>
+    {{else if .Key}}
+      <p role="status">Badge previews are unavailable. You can still change visibility or revoke links.</p>
+    {{end}}
+  {{end}}
+{{end}}

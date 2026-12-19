@@ -53,7 +53,7 @@ func signalEditorQuery(values url.Values) string {
 	tab := values.Get("tab")
 	query := url.Values{}
 	switch tab {
-	case "overview":
+	case "overview", "sharing":
 	case "executions":
 		if window := values.Get("runs"); window != "" {
 			query.Set("runs", window)
