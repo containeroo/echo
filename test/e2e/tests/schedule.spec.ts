@@ -37,7 +37,7 @@ test("keep schedule fields consistent and automatically preview cron runs and de
   await expect(grace).toHaveValue("5m");
   await cron.fill("0 2 * * *");
   await page.getByLabel("Timezone").fill("UTC");
-  await expect(runs).toHaveCount(3);
+  await expect(runs).toHaveCount(5);
   await expect(page.locator("[data-preview-summary]")).toHaveText(
     "Every day at 02:00 · UTC",
   );
@@ -60,10 +60,10 @@ test("keep schedule fields consistent and automatically preview cron runs and de
   await expect(cron).toHaveAttribute("aria-invalid", "true");
   await expect(page.locator("#cron-error")).toBeVisible();
   await cron.fill("0 2 * * *");
-  await expect(runs).toHaveCount(3);
+  await expect(runs).toHaveCount(5);
   await expect(cron).not.toHaveAttribute("aria-invalid", "true");
   await page.getByRole("button", { name: "Refresh upcoming runs" }).click();
-  await expect(runs).toHaveCount(3);
+  await expect(runs).toHaveCount(5);
 
   const cronGraceBox = await grace.boundingBox();
   if (!cronGraceBox) throw new Error("Missing cron layout");

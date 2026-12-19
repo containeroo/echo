@@ -11,7 +11,7 @@ import (
 )
 
 // cronPreviewOccurrences sets the number of upcoming schedule occurrences shown.
-const cronPreviewOccurrences = 3
+const cronPreviewOccurrences = 5
 
 // cronPreviewRun contains one expected ping and its grace-adjusted deadline.
 type cronPreviewRun struct {

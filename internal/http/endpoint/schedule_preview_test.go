@@ -16,7 +16,7 @@ import (
 func TestCronPreview(t *testing.T) {
 	t.Parallel()
 
-	t.Run("returns three occurrences and grace-adjusted deadlines", func(t *testing.T) {
+	t.Run("returns five occurrences and grace-adjusted deadlines", func(t *testing.T) {
 		t.Parallel()
 		query := url.Values{"cron": {"0 2 * * *"}, "timezone": {"UTC"}, "grace-period": {"5m"}}
 		recorder := httptest.NewRecorder()
@@ -25,7 +25,7 @@ func TestCronPreview(t *testing.T) {
 		assert.Equal(t, "no-store", recorder.Header().Get("Cache-Control"))
 		var runs []cronPreviewRun
 		require.NoError(t, json.Unmarshal(recorder.Body.Bytes(), &runs))
-		require.Len(t, runs, 3)
+		require.Len(t, runs, 5)
 		for _, run := range runs {
 			assert.Equal(t, "02:00 UTC", run.TimeLabel)
 			assert.Equal(t, "02:05 UTC", run.DeadlineLabel)
@@ -42,7 +42,7 @@ func TestCronPreview(t *testing.T) {
 		require.Equal(t, http.StatusOK, recorder.Code)
 		var runs []cronPreviewRun
 		require.NoError(t, json.Unmarshal(recorder.Body.Bytes(), &runs))
-		require.Len(t, runs, 3)
+		require.Len(t, runs, 5)
 		for _, run := range runs {
 			assert.Equal(t, run.Expected, run.Deadline)
 			assert.Equal(t, "02:00 UTC", run.DeadlineLabel)
@@ -93,7 +93,7 @@ func TestUpcomingCronRuns(t *testing.T) {
 		}
 		runs, err := upcomingCronRuns(schedule, time.Date(2026, 3, 28, 23, 0, 0, 0, time.UTC))
 		require.NoError(t, err)
-		require.Len(t, runs, 3)
+		require.Len(t, runs, 5)
 		assert.Equal(t, "01:55 CET", runs[0].TimeLabel)
 		assert.Equal(t, "03:05 CEST", runs[0].DeadlineLabel)
 		assert.Equal(t, 10*time.Minute, runs[0].Deadline.Sub(runs[0].Expected))
@@ -107,7 +107,7 @@ func TestUpcomingCronRuns(t *testing.T) {
 		}
 		runs, err := upcomingCronRuns(schedule, time.Date(2026, 12, 31, 23, 0, 0, 0, time.UTC))
 		require.NoError(t, err)
-		require.Len(t, runs, 3)
+		require.Len(t, runs, 5)
 		assert.Equal(t, "Dec", runs[0].Month)
 		assert.Equal(t, "31", runs[0].Day)
 		assert.Equal(t, "2026", runs[0].Year)

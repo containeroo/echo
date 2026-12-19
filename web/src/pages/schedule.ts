@@ -123,7 +123,7 @@ function initSchedule(form: HTMLFormElement): void {
       }
       if (
         !Array.isArray(result) ||
-        result.length !== 3 ||
+        result.length === 0 ||
         !result.every(isPreviewRun)
       ) {
         showError(undefined);
