@@ -7,6 +7,7 @@ import (
 
 	"github.com/containeroo/echo/internal/ingestion"
 	"github.com/containeroo/echo/internal/signal"
+	"github.com/containeroo/echo/internal/status"
 	"github.com/stretchr/testify/require"
 )
 
@@ -34,6 +35,18 @@ func TestPartitionHistory(t *testing.T) {
 	var partitions int
 	require.NoError(t, s.db.QueryRow(ctx, "SELECT count(DISTINCT tableoid) FROM signal_events").Scan(&partitions))
 	require.Equal(t, 4, partitions)
+	// The status view must still read the replacement history table.
+	settings := status.Settings{Visibility: status.Public, Label: "Partition"}
+	require.NoError(t, s.SetPublication(ctx, m.ID, settings, false))
+
+	saved, err := s.Publication(ctx, m.ID)
+	require.NoError(t, err)
+
+	item, err := s.StatusReader().Lookup(ctx, saved.Key, true)
+	require.NoError(t, err)
+	require.NotNil(t, item.Availability)
+	require.Equal(t, 100.0, *item.Availability)
+
 	require.NoError(t, s.DeleteSignal(ctx, m.ID))
 	assertBatchHistory(t, s, ctx, m.ID, 0)
 }

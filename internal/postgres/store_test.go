@@ -70,7 +70,7 @@ CASCADE
 		signal.DefaultRetryPolicy(),
 	)
 	require.NoError(t, err)
-	require.NoError(t, s.migrate(ctx, slog.Default(), source))
+	require.NoError(t, s.migrate(ctx, slog.New(slog.NewTextHandler(t.Output(), nil)), source))
 	require.NoError(t, s.CreateInitialAdministrator(ctx, "admin", "hash"))
 	return s
 }

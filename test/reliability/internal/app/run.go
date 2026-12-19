@@ -37,6 +37,8 @@ func Run(ctx context.Context, args []string, stderr io.Writer) error {
 			fmt.Fprintln(os.Stderr, "reliability:", err)
 			return err
 		}
+
+		return nil
 	}
 
 	if err := testDisposableDatabase(ctx, arguments); err != nil {

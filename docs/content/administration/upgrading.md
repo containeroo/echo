@@ -24,7 +24,7 @@ For databases already on the current 001 fresh baseline and 002 receiver lease m
 
 The optional `deploy/postgres/partition-history.sql` script distributes all signal events across four hash partitions by event ID. This preserves globally unique delivery references. Per-signal and age queries can touch every partition. Test ingestion, history reads and retention on a restored copy first. Leave the default table in place unless measurements justify conversion.
 
-Use only on an unmodified schema at version 005. Back up the database, stop all Echo processes and allow disk space for a full copy, indexes and WAL. The script replaces the event table under exclusive locks. Custom grants, triggers and policies are not copied. From the repository root, connect as the schema owner with the Echo schema first in the search path.
+Use only on an unmodified schema at version 005 or 006. Back up the database, stop all Echo processes and allow disk space for a full copy, indexes and WAL. The script replaces the event table under exclusive locks. Custom grants, triggers and policies are not copied. From the repository root, connect as the schema owner with the Echo schema first in the search path.
 
 ```sh
 psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f deploy/postgres/partition-history.sql

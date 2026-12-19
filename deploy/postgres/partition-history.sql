@@ -1,13 +1,13 @@
--- Offline, optional conversion for Echo schema 005. Run as the schema owner.
+-- Offline, optional conversion for Echo schemas 005 and 006. Run as the schema owner.
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 LOCK TABLE signal_events, deliveries, notification_deliveries IN ACCESS EXCLUSIVE MODE;
 
 DO $$
 BEGIN
-    IF (SELECT max(version) FROM echo_schema_migrations) <> 5 OR
+    IF coalesce((SELECT max(version) FROM echo_schema_migrations), 0) NOT IN (5, 6) OR
        (SELECT relkind FROM pg_class WHERE oid = 'signal_events'::regclass) <> 'r' THEN
-        RAISE EXCEPTION 'Expected an unpartitioned Echo schema at version 005';
+        RAISE EXCEPTION 'Expected an unpartitioned Echo schema at version 005 or 006';
     END IF;
 END
 $$;
@@ -32,8 +32,26 @@ ALTER TABLE partitioned_events ADD CONSTRAINT signal_events_signal_id_fkey
     FOREIGN KEY (signal_id) REFERENCES signals(id) ON DELETE CASCADE;
 ALTER TABLE deliveries DROP CONSTRAINT deliveries_event_id_fkey;
 ALTER TABLE notification_deliveries DROP CONSTRAINT notification_deliveries_event_id_fkey;
-DROP TABLE signal_events;
-ALTER TABLE partitioned_events RENAME TO signal_events;
+-- Capture the definition before renaming so it resolves to the new table.
+-- Replacing the view in place preserves its owner and reader grants.
+DO $$
+DECLARE
+    availability_sql text;
+BEGIN
+    IF (SELECT max(version) FROM echo_schema_migrations) = 6 THEN
+        availability_sql := pg_get_viewdef('published_availability'::regclass);
+    END IF;
+
+    ALTER TABLE signal_events RENAME TO unpartitioned_events;
+    ALTER TABLE partitioned_events RENAME TO signal_events;
+
+    IF availability_sql IS NOT NULL THEN
+        EXECUTE 'CREATE OR REPLACE VIEW published_availability WITH (security_barrier = true) AS ' || availability_sql;
+    END IF;
+END
+$$;
+
+DROP TABLE unpartitioned_events;
 ALTER SEQUENCE partitioned_events_id_seq RENAME TO signal_events_id_seq;
 ALTER TABLE deliveries ADD CONSTRAINT deliveries_event_id_fkey
     FOREIGN KEY (event_id) REFERENCES signal_events(id) ON DELETE CASCADE;
