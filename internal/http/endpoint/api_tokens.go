@@ -177,6 +177,10 @@ func applyTokenScope(input *apitoken.Input, form url.Values) error {
 func tokenExpiration(choice string, now time.Time) (*time.Time, error) {
 	var days int
 	switch choice {
+	case "1":
+		days = 1
+	case "7":
+		days = 7
 	case "30":
 		days = tokenExpiryMonthDays
 	case "90":

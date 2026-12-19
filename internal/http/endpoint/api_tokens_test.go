@@ -156,3 +156,16 @@ func TestTokenPagePath(t *testing.T) {
 		assert.Equal(t, "/admin/api-tokens", tokenPagePath(apitoken.Instance, "/admin"))
 	})
 }
+
+func TestShortTokenExpiration(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 31, 12, 0, 0, 0, time.UTC)
+
+	day, err := tokenExpiration("1", now)
+	require.NoError(t, err)
+	require.Equal(t, now.AddDate(0, 0, 1), *day)
+
+	week, err := tokenExpiration("7", now)
+	require.NoError(t, err)
+	require.Equal(t, now.AddDate(0, 0, 7), *week)
+}
