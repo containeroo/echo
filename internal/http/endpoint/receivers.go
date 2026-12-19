@@ -431,6 +431,8 @@ func responseJSONFields(form url.Values) (*signal.ResponseJSON, error) {
 
 // receiverPreviewInput holds unsaved templates and simulation settings.
 type receiverPreviewInput struct {
+	// Test simulates a test delivery without sending a notification.
+	Test bool `json:"test"`
 	// Kind identifies the receiver adapter.
 	Kind signal.ReceiverKind `json:"kind"`
 	// Title is the editable title template.
@@ -465,7 +467,7 @@ func ReceiverPreview(w http.ResponseWriter, r *http.Request) {
 		Body:           input.Body,
 		Vars:           input.Vars,
 		PresetMetadata: input.PresetMetadata,
-	}, input.Event, false)
+	}, input.Event, input.Test)
 	if err != nil {
 		// Do not expose arbitrary template output or configuration in errors.
 		message := "Unable to render template. Check the title, body and variables."

@@ -246,6 +246,8 @@ function initPreview(form: HTMLFormElement): void {
           preset_metadata: JSON.parse(
             field(form, "preset_metadata").value || "null",
           ),
+          test: required(section, "[data-preview-test]", HTMLInputElement)
+            .checked,
           event: required(section, "[data-preview-event]", HTMLSelectElement)
             .value,
         }),

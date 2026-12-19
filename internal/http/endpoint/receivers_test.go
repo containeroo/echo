@@ -835,6 +835,17 @@ func TestReceiverSettings(t *testing.T) {
 func TestReceiverPreview(t *testing.T) {
 	t.Parallel()
 
+	t.Run("simulates a test notification", func(t *testing.T) {
+		t.Parallel()
+		req := httptest.NewRequest(http.MethodPost, "/receivers/preview", strings.NewReader(`{"kind":"webhook","title":"Demo","body":"{{ .Test }}","event":"missing","test":true}`))
+		req.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		ReceiverPreview(w, req)
+
+		require.Equal(t, http.StatusOK, w.Code)
+		assert.Contains(t, w.Body.String(), `"body":"true"`)
+	})
+
 	t.Run("renders unsaved templates", func(t *testing.T) {
 		t.Parallel()
 
