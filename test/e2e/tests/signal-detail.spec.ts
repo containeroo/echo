@@ -181,3 +181,42 @@ test("load more activity and reset pagination on filter changes", async ({
       .getByRole("columnheader", { name: "Group", exact: true }),
   ).toHaveCount(0);
 });
+
+// Verify the integration modal, keyboard navigation and clipboard content.
+test("ping integration examples", async ({
+  page,
+  context,
+  stack,
+  dashboard: _dashboard,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"], {
+    origin: stack.origin,
+  });
+  await openBackupDetail(page);
+  const opener = page.getByRole("button", { name: "Integration examples" });
+  const dialog = page.getByRole("dialog", {
+    name: "Ping integration examples",
+  });
+  await expect(dialog).toBeHidden();
+  await opener.click();
+  await expect(dialog).toBeVisible();
+  const tabs = dialog.getByRole("tab");
+  await expect(tabs).toHaveCount(5);
+  await expect(tabs.first()).toHaveAttribute("aria-selected", "true");
+  await tabs.first().focus();
+  await tabs.first().press("ArrowRight");
+  await expect(dialog.getByRole("tab", { name: "echoctl" })).toBeFocused();
+  const panel = dialog.getByRole("tabpanel");
+  await expect(panel).toContainText("echoctl ping");
+  const copy = panel.getByRole("button", { name: "Copy echoctl example" });
+  await copy.click();
+  await expect(copy.locator(".copy-feedback")).toHaveText("Copied");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    await panel.locator("pre code").textContent(),
+  );
+  await dialog.getByRole("tab", { name: "Python" }).click();
+  await expect(panel).toContainText("urllib.request");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(opener).toBeFocused();
+});

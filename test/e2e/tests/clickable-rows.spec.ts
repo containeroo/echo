@@ -53,6 +53,8 @@ test("navigate signal rows without intercepting controls or text selection", asy
   await schedule.click({ modifiers: ["Control"] });
   await expect(page).toHaveURL(dashboardURL);
 
+  // A modifier click can select text again; isolate the plain-click check.
+  await page.evaluate(() => window.getSelection()?.removeAllRanges());
   await schedule.click();
   await expect(page).toHaveURL(overview);
   await page.goto(dashboardURL);

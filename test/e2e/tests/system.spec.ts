@@ -13,7 +13,14 @@ test("system snapshot is manually refreshed and adapts to the viewport", async (
     page.getByRole("heading", { name: "Instances (1)" }),
   ).toBeVisible();
   await expect(page.locator(".system-metric")).toHaveCount(9);
-  await expect(page.locator(".system-role")).toHaveCount(5);
+  await expect(page.locator(".system-role")).toHaveText([
+    "server",
+    "ingestion",
+    "scheduler",
+    "dispatcher",
+    "maintenance",
+    "status",
+  ]);
 
   const collected = await page.locator(".system-collected").innerText();
   await page.reload();

@@ -329,7 +329,9 @@ test("mark every missing signal field and focus the first", async ({
   await expect(name).toBeFocused();
   await expect(name).toHaveAttribute("aria-invalid", "true");
   await expect(interval).toHaveAttribute("aria-invalid", "true");
-  await expect(form.locator(".field-error:visible")).toHaveCount(2);
+  const alias = form.getByRole("textbox", { name: "Ping alias" });
+  await expect(alias).toHaveAttribute("aria-invalid", "true");
+  await expect(form.locator(".field-error:visible")).toHaveCount(3);
   await name.fill("Daily check");
   await expect(name).not.toHaveAttribute("aria-invalid");
   await expect(interval).toHaveAttribute("aria-invalid", "true");

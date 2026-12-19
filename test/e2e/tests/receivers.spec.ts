@@ -177,7 +177,11 @@ test("configure Slack Bot and preview a restored notification", async ({
     .locator("[data-var-rows] .secret-input-surface")
     .fill("production");
   await editor.getByText("Preview", { exact: true }).click();
-  await expect(editor.locator("[data-preview-test]")).toHaveCount(0);
+  const simulate = editor.getByRole("checkbox", {
+    name: "Simulate test delivery",
+  });
+  await expect(simulate).toBeVisible();
+  await expect(simulate).not.toBeChecked();
   await editor.locator("[data-preview-event]").selectOption("restored");
   await editor.getByRole("button", { name: "Render preview" }).click();
   await expect(editor.locator("[data-preview-title]")).toHaveValue(

@@ -3762,6 +3762,81 @@ input[type="checkbox"]:disabled {
   font-weight: 620;
   color: var(--echo-text);
 }
+.ping-header-actions,
+.ping-integrations-heading,
+.ping-integration-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.ping-header-actions {
+  justify-content: flex-end;
+}
+.ping-integrations-title {
+  display: grid;
+  gap: 0.35rem;
+}
+.ping-integrations-dialog .ping-integrations-title h2 {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+.ping-integrations-title p {
+  margin: 0;
+}
+.ping-integration-toolbar strong {
+  font-size: 0.9rem;
+}
+.ping-integrations-dialog {
+  width: min(64rem, calc(100% - 2rem));
+  height: min(36rem, calc(100dvh - 2rem));
+  max-height: calc(100dvh - 2rem);
+}
+.ping-integrations-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+.ping-integrations-dialog > :not([role="tabpanel"]) {
+  flex-shrink: 0;
+}
+.ping-integrations-dialog [role="tabpanel"] {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.ping-integration-tabs button {
+  padding: 0.6rem 0.15rem;
+  margin-bottom: -1px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--echo-muted);
+  font-weight: 550;
+}
+.ping-integration-tabs button[aria-selected="true"] {
+  color: var(--echo-accent);
+  border-bottom-color: var(--echo-accent);
+}
+.ping-integration-code {
+  border: 1px solid var(--echo-border);
+  border-radius: 0.4rem;
+  background: var(--echo-hover);
+  padding: 0.75rem;
+}
+.ping-integration-code pre {
+  margin: 0.75rem 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.82rem;
+}
+.ping-integrations-dialog [role="tabpanel"] > p {
+  margin-top: 0.75rem;
+}
+.ping-integrations-dialog .dialog-actions {
+  margin-top: 1rem;
+}
 .ping-auth {
   display: inline-flex;
   align-items: center;
@@ -4940,8 +5015,4 @@ form
 }
 .badge-draft svg {
   max-width: 100%;
-}
-
-.permanent-ping .detail-url-copy code {
-  white-space: pre-wrap;
 }

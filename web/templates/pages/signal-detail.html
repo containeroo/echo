@@ -132,18 +132,42 @@
       <a class="row-link" data-signal-editor-link href="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/{{.PathIdentifier}}/view{{$.EditorQuery}}">View configuration</a>
       <div class="signal-section-heading signal-configuration-ping">
         <h2>Ping URL</h2>
-        <small class="ping-auth">{{if .Secure}}{{template "ui-lock"}} Bearer token required{{else}}Public · no token required{{end}}</small>
+        <div class="ping-header-actions">
+          <small class="ping-auth">{{if .Secure}}{{template "ui-lock"}} Bearer token required{{else}}Public · no token required{{end}}</small>
+          <button type="button" class="secondary-action" data-open-dialog="ping-integrations" aria-haspopup="dialog">{{template "ui-code"}} Integration examples</button>
+        </div>
       </div>
       {{template "copy-url" (copyURL "Copy ping URL" (print $.PingBase .PingPath))}}
-      <details class="permanent-ping">
-        <summary>Integration examples</summary>
-        <p class="muted">Send a success ping after your job completes. The systemd and Kubernetes examples require curl and /bin/sh. Use ExecStartPost with Type=oneshot.</p>
-        {{if .Secure}}<p class="muted">Supply the signal token through the ECHO_PING_TOKEN environment variable.</p>{{end}}
-        {{range pingSnippets (print $.PingBase .PingPath) .Secure}}
-          <strong>{{.Label}}</strong>
-          {{template "copy-url" (copyURL (print "Copy " .Label " example") .URL)}}
+      <dialog id="ping-integrations" class="compact-dialog ping-integrations-dialog" aria-labelledby="ping-integrations-heading">
+        <div class="ping-integrations-heading">
+          <div class="ping-integrations-title">
+            <h2 id="ping-integrations-heading">Ping integration examples</h2>
+            <p class="muted">Send a success ping after your job completes.</p>
+          </div>
+          <button type="button" data-close-dialog aria-label="Close integration examples" class="secondary-action">{{template "ui-close"}}</button>
+        </div>
+        {{if .Secure}}<p class="muted">Supply the signal token through the <code>ECHO_PING_TOKEN</code> environment variable.</p>{{end}}
+        {{$examples := pingSnippets (print $.PingBase .PingPath) .Secure}}
+        <div class="signal-detail-tabs ping-integration-tabs" role="tablist" aria-label="Integration type">
+          {{range $index, $example := $examples}}
+            <button type="button" role="tab" id="ping-integration-tab-{{$index}}" aria-controls="ping-integration-panel-{{$index}}" aria-selected="{{if eq $index 0}}true{{else}}false{{end}}" tabindex="{{if eq $index 0}}0{{else}}-1{{end}}">{{if eq $index 3}}systemd{{else if eq $index 4}}Kubernetes{{else}}{{$example.Label}}{{end}}</button>
+          {{end}}
+        </div>
+        {{range $index, $example := $examples}}
+          <div role="tabpanel" id="ping-integration-panel-{{$index}}" aria-labelledby="ping-integration-tab-{{$index}}" {{if ne $index 0}}hidden{{end}}>
+            <div class="ping-integration-code">
+              <div class="ping-integration-toolbar">
+                <strong>{{if eq $index 3}}ExecStartPost{{else if eq $index 4}}Container command{{else}}{{$example.Label}}{{end}}</strong>
+                <button type="button" class="secondary-action" data-copy="{{$example.URL}}" data-copy-label="Copy" data-copy-title="Copy {{$example.Label}} example" aria-label="Copy {{$example.Label}} example">{{template "ui-copy"}} <span class="copy-feedback" aria-live="polite">Copy</span></button>
+              </div>
+              <pre><code>{{$example.URL}}</code></pre>
+            </div>
+            {{if eq $index 3}}<p class="muted">Requires curl and /bin/sh. Use ExecStartPost with Type=oneshot.</p>{{end}}
+            {{if eq $index 4}}<p class="muted">Requires curl and /bin/sh. Adapt the container command to report success after your job completes.</p>{{end}}
+          </div>
         {{end}}
-      </details>
+        <div class="dialog-actions"><button type="button" class="secondary-action" data-close-dialog>Close</button></div>
+      </dialog>
       {{if .PingAlias}}
         <details class="permanent-ping">
           <summary>Permanent ping URL</summary>
