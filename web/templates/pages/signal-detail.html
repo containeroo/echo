@@ -135,6 +135,15 @@
         <small class="ping-auth">{{if .Secure}}{{template "ui-lock"}} Bearer token required{{else}}Public · no token required{{end}}</small>
       </div>
       {{template "copy-url" (copyURL "Copy ping URL" (print $.PingBase .PingPath))}}
+      <details class="permanent-ping">
+        <summary>Integration examples</summary>
+        <p class="muted">Send a success ping after your job completes. The systemd and Kubernetes examples require curl and /bin/sh. Use ExecStartPost with Type=oneshot.</p>
+        {{if .Secure}}<p class="muted">Supply the signal token through the ECHO_PING_TOKEN environment variable.</p>{{end}}
+        {{range pingSnippets (print $.PingBase .PingPath) .Secure}}
+          <strong>{{.Label}}</strong>
+          {{template "copy-url" (copyURL (print "Copy " .Label " example") .URL)}}
+        {{end}}
+      </details>
       {{if .PingAlias}}
         <details class="permanent-ping">
           <summary>Permanent ping URL</summary>

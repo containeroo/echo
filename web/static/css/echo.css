@@ -4941,3 +4941,7 @@ form
 .badge-draft svg {
   max-width: 100%;
 }
+
+.permanent-ping .detail-url-copy code {
+  white-space: pre-wrap;
+}

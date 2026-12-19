@@ -120,6 +120,7 @@ func NewPages(cfg PagesConfig) (*Pages, error) {
 
 	templates, err := parseTemplates(cfg.Assets, template.FuncMap{
 		"copyURL":           newCopyURL,
+		"pingSnippets":      pingSnippets,
 		"fmtTime":           formatTime,
 		"compactDuration":   compactDuration,
 		"contains":          slices.Contains[[]string, string],
