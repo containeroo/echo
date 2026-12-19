@@ -109,6 +109,9 @@
         {{else}}
           <strong>—</strong>
         {{end}}{{end}}
+        {{if .Cron}}
+          <small class="muted"><span class="cron-expression">{{.Cron}}</span> · {{or .Timezone "UTC"}}</small>
+        {{end}}
       </section>
       <section
         class="

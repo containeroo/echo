@@ -1,20 +1,32 @@
 import { test, expect } from "../fixtures/echo";
 
 // A new signal suggests one minute without applying it or altering existing schedules.
-test("show cron timezone inline and suggest grace without setting it", async ({
+test("show cron timezone on demand and suggest grace without setting it", async ({
   page,
   dashboard: _dashboard,
 }) => {
-  const cron = page.locator('[data-cron-description="0 2 * * *"]').first();
-  await expect(cron.locator(".cron-timezone")).toHaveText("UTC");
+  const snapshots = page.getByRole("link", {
+    name: "Nightly snapshots",
+    exact: true,
+  });
+  const row = page.getByRole("row").filter({ has: snapshots });
+  const schedule = row.locator("[data-schedule]");
+  await expect(schedule).toHaveText("0 2 * * *");
+  await expect(row.locator('[data-label="Grace"]')).toHaveText("1h");
+
+  const tooltip = page.getByRole("tooltip");
+  await schedule.hover();
+  await expect(tooltip).toContainText("Every day at 02:00");
+  await expect(tooltip).toContainText("Timezone: UTC");
+  await page.keyboard.press("Escape");
+  await expect(tooltip).toBeHidden();
+
+  await schedule.focus();
+  await expect(schedule).toHaveAccessibleDescription(/Every day at 02:00/);
+  await snapshots.click();
   await expect(
-    page
-      .locator('[data-cron-description="0 2 * * *"] + [data-cron-label]')
-      .first(),
-  ).toHaveText("Every day at 02:00");
-  await page
-    .getByRole("link", { name: "Nightly snapshots", exact: true })
-    .click();
+    page.locator(".cron-expression").first().locator(".."),
+  ).toContainText("UTC");
   await page
     .getByRole("link", { name: "View configuration", exact: true })
     .click();

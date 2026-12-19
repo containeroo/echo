@@ -123,6 +123,7 @@
               <th scope="col">Status</th>
               <th scope="col">Last ping</th>
               <th scope="col">Schedule</th>
+              <th scope="col">Grace</th>
               <th scope="col">Receivers</th>
               <th
                 scope="col"
@@ -214,14 +215,22 @@
                 <td
                   data-label="Schedule"
                   class="schedule-cell"
+                  tabindex="0"
+                  data-schedule="{{.Cron}}"
+                  {{if .Cron}} data-timezone="{{or .Timezone "UTC"}}"{{end}}
+                  {{if eq .Status "paused"}}data-paused{{else if .NextExpected}}
+                    data-expected="{{.NextExpected.UTC.Format "2006-01-02T15:04:05Z07:00"}}"
+                    data-deadline="{{(.NextExpected.Add .GracePeriod).UTC.Format "2006-01-02T15:04:05Z07:00"}}"
+                  {{end}}
                 >
                   {{if .Cron}}
-                    <span><span data-cron-description="{{.Cron}}"><span class="cron-expression">{{.Cron}}</span> <small class="muted cron-timezone">{{.Timezone}}</small></span><small class="muted cron-description" data-cron-label hidden></small></span>
+                    <span class="cron-expression">{{.Cron}}</span>
                   {{else}}
-                    <span>Every <span data-compact-duration>{{.ExpectedEvery}}</span>
-                    </span>
+                    <span>Every <span data-compact-duration>{{.ExpectedEvery}}</span></span>
                   {{end}}
-
+                </td>
+                <td data-label="Grace" class="numeric">
+                  <span data-compact-duration>{{.GracePeriod}}</span>
                 </td>
                 <td data-label="Receivers">
                   <div class="receiver-list">
@@ -301,7 +310,7 @@
             {{else}}
               <tr>
                 <td
-                  colspan="{{if $.GroupID}}6{{else}}7{{end}}"
+                  colspan="{{if $.GroupID}}7{{else}}8{{end}}"
                   class="empty"
                 >
                   <div class="empty-icon">
@@ -330,7 +339,7 @@
               hidden
             >
               <td
-                colspan="{{if $.GroupID}}6{{else}}7{{end}}"
+                colspan="{{if $.GroupID}}7{{else}}8{{end}}"
                 class="empty"
               >
                 <strong>No matching signals</strong>

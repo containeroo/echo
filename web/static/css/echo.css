@@ -561,10 +561,6 @@ a.signal-name:not([data-row-link]):is(:hover, :focus-visible),
 .numeric {
   font-variant-numeric: tabular-nums;
 }
-.schedule-cell small {
-  display: block;
-  font-size: 0.75rem;
-}
 .receiver-list {
   display: flex;
   flex-wrap: wrap;
@@ -4038,6 +4034,7 @@ input[type="checkbox"]:disabled {
   border-radius: 0.25rem;
   cursor: default;
 }
+.schedule-tooltip,
 .receiver-tooltip {
   position: fixed;
   z-index: 1000;
@@ -4815,22 +4812,21 @@ input[type="checkbox"]:disabled {
   border-radius: 0.4rem;
 }
 
-/* Keep the timezone attached to the expression and the description secondary. */
-.cron-timezone,
-.schedule-cell small.cron-timezone {
-  display: inline;
-  font-size: 0.8em;
-  font-weight: 400;
+.schedule-tooltip {
+  white-space: pre-line;
+  line-height: 1.55;
+  padding: 0.5rem 0.75rem;
+  max-width: min(24rem, calc(100vw - 1rem));
 }
-.cron-description {
-  display: block;
-  font-weight: 400;
+.schedule-tooltip::first-line {
+  font-weight: 600;
+}
+.schedule-cell:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
 }
 .cron-expression {
   font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-}
-.cron-description[hidden] {
-  display: none;
 }
 .secret-input-create {
   display: block;

@@ -205,6 +205,39 @@ func TestInvalidSignalInterval(t *testing.T) {
 	})
 }
 
+func TestDashboardSchedule(t *testing.T) {
+	t.Parallel()
+
+	p, err := NewPages(testPagesConfig(t, "/echo", slog.Default(), ""))
+	require.NoError(t, err)
+
+	expected := time.Date(2026, time.December, 20, 1, 0, 0, 0, time.UTC)
+	data := dashboardData{
+		Page:  "dashboard",
+		Theme: p.catalog[0],
+		Signals: []signal.Record{{
+			Status:       "active",
+			NextExpected: &expected,
+			Cron:         "0 2 * * *",
+			Timezone:     "Europe/Zurich",
+			GracePeriod:  30 * time.Minute,
+		}},
+	}
+
+	var body bytes.Buffer
+	require.NoError(t, p.templates["dashboard"].ExecuteTemplate(&body, "base", data))
+
+	root := parseRenderedHTML(t, body.String())
+	requireElement(t, root, "td", map[string]string{
+		"data-label":    "Schedule",
+		"data-schedule": "0 2 * * *",
+		"data-timezone": "Europe/Zurich",
+		"data-expected": "2026-12-20T01:00:00Z",
+		"data-deadline": "2026-12-20T01:30:00Z",
+	})
+	requireElement(t, root, "td", map[string]string{"data-label": "Grace"})
+}
+
 func TestDashboardPingURL(t *testing.T) {
 	t.Parallel()
 

@@ -98,7 +98,7 @@ func NewInfrastructure(ctx context.Context, cfg cli.Flags, logger *slog.Logger, 
 
 	return &Infrastructure{
 		deliveryWorkers: cfg.DeliveryWorkers,
-		readiness:       roleReadiness{
+		readiness: roleReadiness{
 			roles: slices.Clone(cfg.Roles),
 		},
 		store:         store,

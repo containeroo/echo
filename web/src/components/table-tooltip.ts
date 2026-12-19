@@ -1,25 +1,37 @@
 import { target } from "../lib/dom";
 
-// Keep receiver names visible above scrolling tables on hover or keyboard focus.
-export function initReceiverTooltips(table: HTMLTableElement): () => void {
+// Keep dashboard tooltips visible above scrolling tables on hover or keyboard focus.
+export function initTableTooltips(
+  table: HTMLTableElement,
+  describeSchedule: (cell: HTMLElement) => string,
+): () => void {
   const tooltip = document.createElement("div");
-  tooltip.className = "receiver-tooltip";
+  tooltip.id = "signal-table-tooltip";
+  tooltip.setAttribute("role", "tooltip");
   tooltip.hidden = true;
-  // The trigger already exposes the same name to assistive technology.
-  tooltip.setAttribute("aria-hidden", "true");
   document.body.append(tooltip);
   let active: HTMLElement | null = null;
 
   // Dismiss the current tooltip, including before a live table refresh.
   function hide(): void {
+    if (active?.hasAttribute("data-schedule"))
+      active.removeAttribute("aria-describedby");
     tooltip.hidden = true;
     active = null;
   }
 
   // Position the tooltip inside the viewport, independently of the table's overflow.
   function show(trigger: HTMLElement): void {
+    hide();
     active = trigger;
-    tooltip.textContent = trigger.dataset.tooltip ?? "";
+    const schedule = trigger.hasAttribute("data-schedule");
+    tooltip.className = schedule ? "schedule-tooltip" : "receiver-tooltip";
+    tooltip.textContent = schedule
+      ? describeSchedule(trigger)
+      : (trigger.dataset.tooltip ?? "");
+    // Receiver controls already have an accessible name.
+    tooltip.setAttribute("aria-hidden", String(!schedule));
+    if (schedule) trigger.setAttribute("aria-describedby", tooltip.id);
     tooltip.hidden = false;
     const rect = trigger.getBoundingClientRect();
     const width = tooltip.offsetWidth;
@@ -34,7 +46,9 @@ export function initReceiverTooltips(table: HTMLTableElement): () => void {
 
   // Delegation keeps tooltips working when the dashboard replaces its rows.
   function enter(event: Event): void {
-    const trigger = target(event)?.closest<HTMLElement>("[data-tooltip]");
+    const trigger = target(event)?.closest<HTMLElement>(
+      "[data-tooltip], [data-schedule]",
+    );
     if (
       trigger &&
       trigger !== active &&

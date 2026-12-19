@@ -1,7 +1,7 @@
-import { renderCronDescriptions } from "./schedule";
+import { scheduleTooltip } from "./schedule-tooltip";
 import { required, optional, target } from "../lib/dom";
 import { createPagination } from "../components/pagination";
-import { initReceiverTooltips } from "../components/receiver-tooltip";
+import { initTableTooltips } from "../components/table-tooltip";
 import { initReceiverControls } from "../components/receiver-controls";
 
 const MILLISECONDS_PER_SECOND = 1000;
@@ -14,11 +14,11 @@ const DASHBOARD_REFRESH_INTERVAL_MS = 10_000;
 export function initDashboard(): void {
   const signalTable = optional(document, "#signal-status", HTMLTableElement);
   if (!signalTable) return;
-  const hideReceiverTooltip = initReceiverTooltips(signalTable);
+  const hideTableTooltip = initTableTooltips(signalTable, scheduleTooltip);
   let assignmentRevision = 0;
   const receiverControlsBusy = initReceiverControls(
     signalTable,
-    hideReceiverTooltip,
+    hideTableTooltip,
     () => {
       assignmentRevision++;
     },
@@ -74,7 +74,6 @@ export function initDashboard(): void {
   // Update summary counts and apply the selected status and search without a reload.
   function filterSignals(reset = false): void {
     if (!signalTable || !signalSearch) return;
-    renderCronDescriptions(signalTable);
     const rows = [
       ...signalTable.querySelectorAll<HTMLTableRowElement>(
         "tbody tr[data-status]",
@@ -243,7 +242,7 @@ export function initDashboard(): void {
       if (!body) throw new Error("Unexpected response");
       // Never replace a newer assignment state with HTML fetched before the mutation.
       if (revision !== assignmentRevision || refreshBlocked(table)) return;
-      hideReceiverTooltip();
+      hideTableTooltip();
       table.tBodies.item(0)?.replaceWith(body);
       updateLabelOptions();
       filterSignals();

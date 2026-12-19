@@ -11,7 +11,7 @@ const INTERACTIVE_CONTENT = [
   "summary",
   "form",
   "[contenteditable]",
-  "[tabindex]",
+  "[tabindex]:not([data-schedule])",
   "[role='button']",
   "[role='link']",
   "[data-tooltip]",

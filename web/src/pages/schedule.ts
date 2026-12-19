@@ -18,27 +18,8 @@ type PreviewRun = {
   deadline_label: string;
 };
 
-// Render common cron patterns alongside their exact expressions.
-export function renderCronDescriptions(root: ParentNode = document): void {
-  for (const expression of root.querySelectorAll<HTMLElement>(
-    "[data-cron-description]",
-  )) {
-    const label = expression.nextElementSibling;
-    const cron = expression.dataset.cronDescription ?? "";
-    const description = describeCron(cron);
-    if (
-      !(label instanceof HTMLElement) ||
-      !label.hasAttribute("data-cron-label")
-    )
-      continue;
-    label.hidden = description === `Cron: ${cron}`;
-    label.textContent = label.hidden ? "" : description;
-  }
-}
-
 // Initialize the interval and cron editor.
 export function initSchedules(): void {
-  renderCronDescriptions();
   const form = optional(document, "[data-signal-schedule]", HTMLFormElement);
   if (form) initSchedule(form);
 }
@@ -238,7 +219,7 @@ function renderRun(
 }
 
 // Describe common validated cron patterns without guessing about complex expressions.
-function describeCron(expression: string): string {
+export function describeCron(expression: string): string {
   const parts = expression.trim().split(/\s+/);
   if (parts.length !== 5) return `Cron: ${expression}`;
   const [minute, hour, day, month, weekday] = parts;
@@ -258,6 +239,10 @@ function describeCron(expression: string): string {
       if ([2, 3, 4, 5, 6, 10, 12, 15, 20, 30].includes(step))
         return `Every ${step} minutes`;
     }
+  }
+  if (minute === "0" && hour.startsWith("*/") && weekday === "*") {
+    const step = Number(hour.slice(2));
+    if ([2, 3, 4, 6, 8, 12].includes(step)) return `Every ${step} hours`;
   }
   if (!isNumericField(minute, 59) || !isNumericField(hour, 23))
     return `Cron: ${expression}`;
