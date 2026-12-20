@@ -189,5 +189,47 @@ VALUES ($1, 'restored', now() - interval '2 hours', now() - interval '3 hours')
 		require.Len(t, a.Days, 30)
 		assert.Nil(t, a.Days[0].Percent)
 		assert.NotNil(t, a.Days[29].Percent)
+		assert.Equal(t, 3600.0, a.Days[29].LongestSeconds)
+		assert.Equal(t, 3600.0, a.Days[29].DownSeconds)
 	})
+}
+
+func TestActivityWindow(t *testing.T) {
+	t.Parallel()
+	s := testStore(t)
+	ctx := scoped(t, "admin", createGroup(t, s, "Activity"))
+	record := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour})
+	end := time.Now().UTC().Truncate(time.Microsecond)
+	window := signal.ActivityWindow{From: end.Add(-time.Hour), Until: end}
+
+	_, err := s.db.Exec(ctx, `
+INSERT INTO signal_events (signal_id,kind,occurred_at,reason)
+VALUES ($1, 'ping', $2, ''),
+       ($1, 'failure', $2, 'Reported failure'),
+       ($1, 'missing', $2, 'Reported failure'),
+       ($1, 'missing', $2, 'Ping deadline exceeded'),
+       ($1, 'ping', $3, '')
+`, record.ID, window.From, window.Until)
+	require.NoError(t, err)
+
+	counts, err := s.ActivityCounts(ctx, record.ID, window)
+	require.NoError(t, err)
+	assert.Equal(t, new(int64(1)), counts.Pings)
+	assert.Equal(t, new(int64(1)), counts.Failures)
+	assert.Equal(t, new(int64(1)), counts.Deadlines)
+
+	page, err := s.History(ctx, signal.HistoryQuery{SignalID: record.ID, Kind: "all", Window: &window})
+	require.NoError(t, err)
+	require.Len(t, page.Entries, 4)
+	for _, entry := range page.Entries {
+		assert.True(t, window.From.Equal(entry.At))
+	}
+
+	_, err = s.db.Exec(ctx, "UPDATE maintenance_status SET pruned_ping_events = 1 WHERE singleton")
+	require.NoError(t, err)
+
+	trimmed, err := s.ActivityCounts(ctx, record.ID, window)
+	require.NoError(t, err)
+	assert.Nil(t, trimmed.Pings)
+	assert.Equal(t, counts.Failures, trimmed.Failures)
 }

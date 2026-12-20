@@ -5016,3 +5016,64 @@ form
 .badge-draft svg {
   max-width: 100%;
 }
+
+.availability-bars .availability-day {
+  display: block;
+}
+.availability-bars .availability-day:is(:hover, :focus-visible) {
+  outline: 2px solid var(--echo-text);
+  outline-offset: 1px;
+}
+.availability-tip {
+  position: fixed;
+  z-index: 100;
+  width: min(19rem, calc(100vw - 16px));
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--echo-border);
+  border-radius: 0.8rem;
+  background: var(--echo-panel);
+  color: var(--echo-text);
+  box-shadow: 0 8px 30px rgb(0 0 0 / 16%);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.availability-tip > div,
+.activity-window {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.18rem 0;
+}
+.activity-window {
+  flex-wrap: wrap;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--echo-border);
+  font-size: 0.9rem;
+}
+.availability-tip .availability-period {
+  color: var(--echo-muted);
+  font-size: 0.79rem;
+}
+.availability-tip .availability-score {
+  margin: 0.32rem 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+.availability-score.active strong {
+  color: var(--echo-success);
+}
+.availability-score.missing strong,
+.availability-tip .incident {
+  color: var(--echo-danger);
+}
+.availability-tip .availability-counts {
+  border-top: 1px solid var(--echo-border);
+  margin-top: 0.5rem;
+  padding-top: 0.65rem;
+}
+.availability-tip small {
+  display: block;
+  margin-top: 0.6rem;
+  color: var(--echo-accent);
+}

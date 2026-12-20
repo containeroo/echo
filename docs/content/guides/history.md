@@ -12,6 +12,10 @@ Availability coverage begins when monitoring starts and is limited by retained h
 
 ## Availability
 
+Hover over a bar or focus it with the keyboard to inspect the UTC interval, measured coverage, downtime, longest outage and paused time. Echo loads successful ping, explicit failure and missed ping deadline counts on demand. A missed deadline is a recorded transition, not an estimate of lost network requests. Counts show **Unavailable** when retention prevents a reliable total.
+
+Select a bar to open **Activity** with all event types for that exact interval. The start is inclusive and the end is exclusive. Search, event filters and pagination preserve the interval. Select **Clear time range** to keep the other filters and search across retained history.
+
 Open a signal overview to see up to 30 days of measured availability. The daily bars represent rolling 24-hour intervals: green indicates no recorded downtime in the measured portion, red indicates downtime, and gray indicates no coverage. Time before monitoring starts or outside retained history is excluded. See [Signals](signal.md#signal-overview-and-history) for the overview and [Operations](../administration/operations.md) for delivery retry policy.
 
 ## Resource tables

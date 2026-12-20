@@ -28,6 +28,8 @@ var ErrRetryUnavailable = errors.New("notification cannot be retried")
 
 // HistoryQuery selects authorized timeline entries before a stable cursor.
 type HistoryQuery struct {
+	// Window restricts activity to one rolling availability bucket.
+	Window *ActivityWindow
 	// SignalID filters a specific signal, if supplied.
 	SignalID string
 	// Kind selects significant, all, ping, lifecycle, or notification events.
@@ -97,6 +99,9 @@ func (c HistoryCursor) Encode() string {
 
 // Validate checks accepted timeline filters without interpreting user text as SQL.
 func (q HistoryQuery) Validate() error {
+	if q.Window != nil && (q.SignalID == "" || !q.Window.Valid()) {
+		return ErrInvalid
+	}
 	if !q.Kind.Valid() {
 		return ErrInvalid
 	}
@@ -223,6 +228,12 @@ func (a Availability) Measured() bool { return a.From != nil && a.From.Before(a.
 
 // AvailabilityDay describes coverage and availability for one rolling 24-hour interval.
 type AvailabilityDay struct {
+	// LongestSeconds measures the longest continuous outage inside this interval.
+	LongestSeconds float64 `json:"longest_seconds"`
+	// PausedSeconds measures explicitly suspended time in this interval.
+	PausedSeconds float64 `json:"paused_seconds"`
+	// DownSeconds measures observed outage time without percentage rounding.
+	DownSeconds float64 `json:"down_seconds"`
 	// From is the beginning of the interval.
 	From time.Time `json:"from"`
 	// Until is the end of the interval.
@@ -246,21 +257,31 @@ func (d AvailabilityDay) Class() string {
 	return "active"
 }
 
+// CoverageSeconds falls back to the measured span for uninterrupted snapshots.
+func (d AvailabilityDay) CoverageSeconds() float64 {
+	if d.CoveredSeconds != nil {
+		return *d.CoveredSeconds
+	}
+	if d.MeasuredFrom == nil {
+		return 0
+	}
+	return d.Until.Sub(*d.MeasuredFrom).Seconds()
+}
+
 // Description describes the interval and observed coverage for accessibility and tooltips.
 func (d AvailabilityDay) Description() string {
 	interval := fmt.Sprintf("%s – %s UTC", d.From.UTC().Format("Jan 2 15:04"), d.Until.UTC().Format("Jan 2 15:04"))
 	if d.Percent == nil || d.MeasuredFrom == nil {
 		return interval + ": No monitoring coverage"
 	}
-	covered := d.Until.Sub(*d.MeasuredFrom)
-	if d.CoveredSeconds != nil {
-		covered = time.Duration(*d.CoveredSeconds * float64(time.Second))
-	}
+	covered := time.Duration(d.CoverageSeconds() * float64(time.Second))
 	return fmt.Sprintf("%s: %.2f%% available · %.2f%% downtime over %s of measured coverage", interval, *d.Percent, 100-*d.Percent, covered.Round(time.Second))
 }
 
 // HistoryRepository exposes the browser operational timeline and explicit retries.
 type HistoryRepository interface {
+	// ActivityCounts counts retained reports in one authorized signal window.
+	ActivityCounts(context.Context, string, ActivityWindow) (ActivityCounts, error)
 	// History reads one authorized page.
 	History(context.Context, HistoryQuery) (HistoryPage, error)
 	// Availability reads coverage and downtime for one scoped signal.

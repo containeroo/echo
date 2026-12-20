@@ -196,17 +196,27 @@
         role="list"
         aria-label="Availability over rolling 24-hour intervals"
       >
-        {{range .Availability.Days}}
-          <div
-            role="listitem"
-            class="
-              availability-day
-              {{.Class}}
-            "
-            title="{{.Description}}"
-            tabindex="0"
-          >
-            <span class="sr-only">{{.Description}}</span>
+        {{range $index, $day := .Availability.Days}}
+          <div role="listitem">
+            <a class="availability-day {{.Class}}" data-availability-day
+              href="?tab=activity&amp;kind=all&amp;start={{.Window.StartText}}&amp;end={{.Window.EndText}}"
+              aria-label="View activity for {{.Description}}" aria-describedby="availability-{{$index}}"></a>
+            <div class="availability-tip" id="availability-{{$index}}" role="tooltip" hidden>
+              <div class="availability-period">{{.From.UTC.Format "Jan 2, 15:04"}} – {{.Until.UTC.Format "Jan 2, 15:04"}} UTC</div>
+              {{if .Percent}}
+                <div class="availability-score {{.Class}}">Availability <strong>{{availabilityPercent .Percent}}</strong></div>
+                <div>Downtime <strong>{{availabilityDuration .DownSeconds}}</strong></div>
+                {{if .LongestSeconds}}<div>Longest outage <strong>{{availabilityDuration .LongestSeconds}}</strong></div>{{end}}
+                <div>Measured coverage <strong>{{availabilityDuration .CoverageSeconds}}</strong></div>
+              {{else}}
+                <div class="availability-score">No monitoring coverage</div>
+              {{end}}
+              {{if .PausedSeconds}}<div>Paused <strong>{{availabilityDuration .PausedSeconds}}</strong></div>{{end}}
+              <div class="availability-counts">Pings received <strong data-count="pings">…</strong></div>
+              <div>Failed reports <strong data-count="failures">…</strong></div>
+              <div>Missed deadlines <strong data-count="deadlines">…</strong></div>
+              <small>View activity →</small>
+            </div>
           </div>
         {{end}}
       </div>

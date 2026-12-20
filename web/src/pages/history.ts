@@ -141,6 +141,14 @@ export function initHistory(): void {
           "href",
           nextRefresh.getAttribute("href") || url.href,
         );
+        const clear =
+          panel?.querySelector<HTMLAnchorElement>(".activity-window a");
+        if (clear) {
+          const unbounded = new URL(url);
+          unbounded.searchParams.delete("start");
+          unbounded.searchParams.delete("end");
+          clear.href = unbounded.href;
+        }
         window.history.replaceState(window.history.state, "", url);
         document.dispatchEvent(new Event("echo:history-filtered"));
       }

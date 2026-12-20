@@ -220,3 +220,29 @@ test("ping integration examples", async ({
   await expect(dialog).toBeHidden();
   await expect(opener).toBeFocused();
 });
+
+test("availability links retain the selected activity window", async ({
+  page,
+  dashboard: _dashboard,
+}) => {
+  await openBackupDetail(page);
+  const bar = page.locator("[data-availability-day]").last();
+  await bar.focus();
+  const tip = page.locator(".availability-tip:visible");
+  await expect(tip).toContainText("Missed deadlines");
+  await expect(tip.locator('[data-count="pings"]')).not.toHaveText("…");
+  const target = new URL((await bar.getAttribute("href"))!, page.url());
+  await bar.press("Enter");
+  await expect(page).toHaveURL(target.href);
+  await expect(page.getByLabel("Event type")).toHaveValue("all");
+  await page.getByLabel("Event type").selectOption("ping");
+  await expect(page).toHaveURL(/kind=ping/);
+  for (const key of ["start", "end"]) {
+    expect(new URL(page.url()).searchParams.get(key)).toEqual(
+      target.searchParams.get(key),
+    );
+  }
+  await page.getByRole("link", { name: "Clear time range" }).click();
+  await expect(page).not.toHaveURL(/start=/);
+  await expect(page.getByLabel("Event type")).toHaveValue("ping");
+});

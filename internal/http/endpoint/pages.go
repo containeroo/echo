@@ -119,14 +119,16 @@ func NewPages(cfg PagesConfig) (*Pages, error) {
 	}
 
 	templates, err := parseTemplates(cfg.Assets, template.FuncMap{
-		"copyURL":           newCopyURL,
-		"pingSnippets":      pingSnippets,
-		"fmtTime":           formatTime,
-		"compactDuration":   compactDuration,
-		"contains":          slices.Contains[[]string, string],
-		"join":              strings.Join,
-		"receiverIcons":     cfg.Icons.Icons,
-		"receiverIconLabel": func(id string) string { return receiverIconLabel(cfg.Icons, id) },
+		"copyURL":              newCopyURL,
+		"pingSnippets":         pingSnippets,
+		"fmtTime":              formatTime,
+		"compactDuration":      compactDuration,
+		"availabilityDuration": availabilityDuration,
+		"availabilityPercent":  func(value float64) string { return fmt.Sprintf("%.2f%%", value) },
+		"contains":             slices.Contains[[]string, string],
+		"join":                 strings.Join,
+		"receiverIcons":        cfg.Icons.Icons,
+		"receiverIconLabel":    func(id string) string { return receiverIconLabel(cfg.Icons, id) },
 		"receiverImageURL": func(id, receiver, prefix, fallback string) string {
 			return receiverImageURL(cfg.Icons, id, receiver, prefix, fallback)
 		},

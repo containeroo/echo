@@ -42,6 +42,11 @@ func (s *Store) History(ctx context.Context, q signal.HistoryQuery) (signal.Hist
 		before = &q.Before.At
 	}
 
+	var start, end *time.Time
+	if q.Window != nil {
+		start, end = &q.Window.From, &q.Window.Until
+	}
+
 	// Use (timestamp, source, ID) as a total ordering: IDs from the two event tables can overlap.
 	query := historyTimelineSQLPrefix + where + historyTimelineSQLSuffix
 	rows, err := s.db.Query(ctx, query, append(args,
@@ -53,7 +58,7 @@ func (s *Store) History(ctx context.Context, q signal.HistoryQuery) (signal.Hist
 		q.Before.ID,
 		q.Kind,
 		signal.HistoryPageSize+1,
-		historyAttemptPreviewLimit,
+		historyAttemptPreviewLimit, start, end,
 	)...)
 	if err != nil {
 		return signal.HistoryPage{}, err
@@ -358,6 +363,8 @@ const historyTimelineSQLSuffix = `
             lower($5)
         ) > 0
     )
+        AND ($12::timestamptz IS NULL OR t.at >= $12)
+        AND ($13::timestamptz IS NULL OR t.at < $13)
         AND ($6::timestamptz IS NULL OR (t.at, t.source, t.id) < ($6, $7, $8))
     ORDER BY at DESC, source DESC, id DESC
     LIMIT $10
@@ -491,6 +498,11 @@ const availabilitySQLSuffix = `
     SELECT b.*, tstzrange(bucket_from, bucket_until, '[)') AS span FROM buckets b
 ), bucket_coverage AS (
     SELECT b.*,
+        coalesce((SELECT max(extract(epoch FROM upper(o.span * b.span) - lower(o.span * b.span)))
+                  FROM outage_segments o WHERE o.span && b.span), 0) AS longest,
+        coalesce((SELECT sum(extract(epoch FROM least(p.ended_at, b.bucket_until) - greatest(p.started_at, b.bucket_from)))
+                  FROM signal_pauses p JOIN coverage c ON c.id = p.signal_id
+                  WHERE p.started_at < b.bucket_until AND (p.ended_at IS NULL OR p.ended_at > b.bucket_from)), 0) AS paused,
         (SELECT min(lower(s.span * b.span)) FROM segments s WHERE s.span && b.span) AS measured_from,
         coalesce((SELECT sum(extract(epoch FROM upper(s.span * b.span) - lower(s.span * b.span)))
                   FROM segments s WHERE s.span && b.span), 0) AS covered,
@@ -498,7 +510,7 @@ const availabilitySQLSuffix = `
                   FROM outage_segments o WHERE o.span && b.span), 0) AS downtime
     FROM bucket_ranges b
 ), daily AS (
-    SELECT bucket_from, bucket_until, measured_from, covered,
+    SELECT bucket_from, bucket_until, measured_from, covered, downtime, longest, paused,
         CASE WHEN covered > 0 THEN greatest(0, least(100, 100 * (covered - downtime) / covered))::float8 END AS percent
     FROM bucket_coverage
 )
@@ -518,6 +530,9 @@ SELECT
                     'until', bucket_until,
                     'measured_from', measured_from,
                     'covered_seconds', covered,
+                    'down_seconds', downtime,
+                    'longest_seconds', longest,
+                    'paused_seconds', paused,
                     'percent', percent
                 ) ORDER BY bucket_from
             ),

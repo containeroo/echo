@@ -1,3 +1,4 @@
+import { initAvailability } from "./availability";
 import { clearFieldError } from "../components/field-errors";
 import { initDurationChart } from "./duration-chart";
 import { initExecutionDiagnostics } from "./execution-diagnostics";
@@ -8,6 +9,7 @@ const SIGNAL_DETAIL_REFRESH_INTERVAL_MS = 10_000;
 // Update live signal details without replacing configuration controls or activity filters.
 export function initSignalDetail(): void {
   if (!document.querySelector("[data-signal-detail]")) return;
+  initAvailability();
   initDurationChart(document);
   initExecutionDiagnostics();
   initBadgeDraft();
@@ -117,6 +119,7 @@ export function initSignalDetail(): void {
 
 // Preserve expanded statistics, focus and horizontal table position during refresh.
 function replaceLiveSection(current: HTMLElement, next: HTMLElement): void {
+  if (current.querySelector(".availability-tip:not([hidden])")) return;
   const active = document.activeElement;
   const details = current.querySelector<HTMLDetailsElement>(
     "[data-execution-details]",

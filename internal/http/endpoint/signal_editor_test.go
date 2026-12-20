@@ -84,6 +84,10 @@ func (f *signalEditorFixture) Availability(context.Context, string) (signal.Avai
 	return signal.Availability{}, nil
 }
 
+func (f *signalEditorFixture) ActivityCounts(context.Context, string, signal.ActivityWindow) (signal.ActivityCounts, error) {
+	return signal.ActivityCounts{}, nil
+}
+
 func TestSignalEditorPages(t *testing.T) {
 	t.Parallel()
 

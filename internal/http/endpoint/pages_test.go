@@ -260,6 +260,9 @@ func TestSignalDetailOverview(t *testing.T) {
 	require.Contains(t, body.String(), `href="/echo/groups/hq/signals/backup/view"`)
 	require.Contains(t, body.String(), "Overdue · grace expired 13:38:54")
 	require.Contains(t, body.String(), "25.00% downtime")
+	require.Contains(t, body.String(), `href="?tab=activity&amp;kind=all&amp;start=2026-12-06T12%3a38%3a54Z&amp;end=2026-12-06T13%3a38%3a54Z"`)
+	require.Contains(t, body.String(), "Availability <strong>75.00%</strong>")
+	require.Contains(t, body.String(), `Measured coverage <strong>1h</strong>`)
 	require.NotContains(t, body.String(), `<th scope="col">Signal</th>`)
 	require.NotContains(t, body.String(), `aria-label="Execution history"`)
 	require.NotContains(t, body.String(), `data-history-filters`)
@@ -292,8 +295,12 @@ func TestSignalDetailOverview(t *testing.T) {
 
 	body.Reset()
 	data.DetailTab = "activity"
+	data.HistoryQuery.Window = &signal.ActivityWindow{From: from, Until: now}
 	require.NoError(t, p.templates["signal-detail"].ExecuteTemplate(&body, "base", data))
 	assert.Contains(t, body.String(), `name="tab" value="activity"`)
+	assert.Contains(t, body.String(), `name="start" value="2026-12-06T12:38:54Z"`)
+	assert.Contains(t, body.String(), `name="end" value="2026-12-06T13:38:54Z"`)
+	data.HistoryQuery.Window = nil
 	assert.Contains(t, body.String(), `data-history-filters`)
 	assert.NotContains(t, body.String(), `aria-label="Execution history"`)
 	assert.NotContains(t, body.String(), `aria-label="Signal configuration"`)

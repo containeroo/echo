@@ -7,6 +7,12 @@
     aria-label="Operational history"
     data-history
   >
+    {{with .HistoryQuery.Window}}
+      <div class="activity-window">
+        <span>{{fmtTime .From}} – {{fmtTime .Until}}</span>
+        <a class="row-link" href="?tab=activity&amp;kind={{$.HistoryQuery.Kind}}&amp;q={{$.HistoryQuery.Search}}">Clear time range</a>
+      </div>
+    {{end}}
     <form
       class="
         list-toolbar
@@ -15,6 +21,10 @@
       method="get"
       data-history-filters
     >
+      {{with .HistoryQuery.Window}}
+        <input type="hidden" name="start" value="{{.StartText}}" />
+        <input type="hidden" name="end" value="{{.EndText}}" />
+      {{end}}
       {{if eq .Page "signal-detail"}}<input type="hidden" name="tab" value="activity" />{{end}}
       <div
         class="

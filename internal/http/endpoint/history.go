@@ -27,7 +27,13 @@ func historyQuery(values url.Values, id string) (signal.HistoryQuery, error) {
 		return signal.HistoryQuery{}, err
 	}
 
+	window, err := activityWindow(values)
+	if err != nil {
+		return signal.HistoryQuery{}, err
+	}
+
 	q := signal.HistoryQuery{
+		Window:   window,
 		SignalID: id,
 		Kind:     kind,
 		Search:   strings.TrimSpace(values.Get("q")),
@@ -50,6 +56,11 @@ func historyLinks(data *historyData, q signal.HistoryQuery) {
 
 	if q.Search != "" {
 		values.Set("q", q.Search)
+	}
+
+	if q.Window != nil {
+		values.Set("start", q.Window.StartText())
+		values.Set("end", q.Window.EndText())
 	}
 
 	data.HistoryNewest = "?" + values.Encode()
@@ -83,6 +94,10 @@ func SignalDetail(repo historyQueries, p *Pages) http.HandlerFunc {
 		}
 		if err != nil {
 			p.failure(r, w, err, "Unable to load signal.")
+			return
+		}
+		if r.URL.Query().Get("summary") == "activity" {
+			activitySummary(w, r, repo, record.ID)
 			return
 		}
 		renderHistory(w, r, repo, p, record.ID, nil)
