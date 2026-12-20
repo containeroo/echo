@@ -5,15 +5,11 @@ import (
 	"embed"
 	"encoding/json"
 	"errors"
-	"fmt"
-	"io/fs"
-	"os"
-	"path"
-	"slices"
+
 	"strings"
 
 	"github.com/containeroo/echo/internal/signal"
-	"go.yaml.in/yaml/v4"
+	"github.com/containeroo/notifykit/presets"
 )
 
 // files contains the bundled preset directories.
@@ -104,107 +100,54 @@ type Catalog map[string][]Preset
 
 // Load overlays complete preset directories in argument order.
 func Load(dirs []string) (Catalog, error) {
-	sources, err := templateSources(dirs)
+	sources, err := presets.Sources(files, dirs...)
 	if err != nil {
 		return nil, err
 	}
+
 	catalog := Catalog{}
 	for _, kind := range []signal.ReceiverKind{signal.ReceiverWebhook, signal.ReceiverEmail} {
-		byID := map[string]Preset{}
-		for _, source := range sources {
-			if err := loadDirectory(source, kind, byID); err != nil {
-				return nil, err
-			}
+		bundles, err := presets.Load(sources, string(kind), func(bundle presets.Bundle[Preset]) error {
+			return validatePreset(kind, bundle)
+		})
+		if err != nil {
+			return nil, err
 		}
-		for _, preset := range byID {
-			catalog[string(kind)] = append(catalog[string(kind)], preset)
+
+		for _, bundle := range bundles {
+			p := bundle.Metadata
+			p.ID, p.Title, p.Body = bundle.ID, bundle.Title, bundle.Body
+			catalog[string(kind)] = append(catalog[string(kind)], p)
 		}
-		slices.SortFunc(catalog[string(kind)], func(a, b Preset) int { return strings.Compare(a.ID, b.ID) })
 	}
 	return catalog, nil
 }
 
-// templateSources validates deployment directories and keeps their override order.
-func templateSources(dirs []string) ([]fs.FS, error) {
-	sources := []fs.FS{files}
-	for _, dir := range dirs {
-		info, err := os.Stat(dir)
-		if err != nil {
-			return nil, err
-		}
-		if !info.IsDir() {
-			return nil, fmt.Errorf("template directory %q is not a directory", dir)
-		}
-		sources = append(sources, os.DirFS(dir))
+// validatePreset enforces Echo's title, receiver and variable requirements before overlays.
+func validatePreset(kind signal.ReceiverKind, bundle presets.Bundle[Preset]) error {
+	if bundle.Title == "" {
+		return errors.New("title template is required")
 	}
-	return sources, nil
-}
-
-// loadDirectory reads each complete preset in one delivery directory.
-func loadDirectory(source fs.FS, kind signal.ReceiverKind, byID map[string]Preset) error {
-	entries, err := fs.ReadDir(source, string(kind))
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	for _, entry := range entries {
-		if !entry.IsDir() {
-			continue
-		}
-		preset, err := loadPreset(source, kind, entry.Name())
-		if err != nil {
-			return fmt.Errorf("preset %s/%s: %w", kind, entry.Name(), err)
-		}
-		byID[preset.ID] = preset
-	}
-	return nil
-}
-
-// loadPreset reads strict YAML and both required template files.
-func loadPreset(source fs.FS, kind signal.ReceiverKind, id string) (Preset, error) {
-	root := path.Join(string(kind), id)
-	data, err := fs.ReadFile(source, path.Join(root, "preset.yaml"))
-	if err != nil {
-		return Preset{}, err
-	}
-	var p Preset
-	if err := yaml.Load(data, &p, yaml.WithKnownFields(), yaml.WithUniqueKeys()); err != nil {
-		return p, err
-	}
-	p.ID = id
+	p := bundle.Metadata
 	if strings.TrimSpace(p.Name) == "" {
-		return p, errors.New("name is required")
+		return errors.New("name is required")
 	}
 	if !p.matchesConnectionKind(kind) {
-		return p, errors.New("connection defaults do not match preset kind")
+		return errors.New("connection defaults do not match preset kind")
 	}
 	if err := (signal.PresetMetadata{
 		Name:        p.Name,
 		Description: p.Description,
 		Vars:        p.Vars,
 	}).Validate(); err != nil {
-		return p, err
+		return err
 	}
 	if p.Webhook != nil {
 		if err := p.Webhook.Response.Rule().Validate(); err != nil {
-			return p, err
+			return err
 		}
 	}
-	title, err := fs.ReadFile(source, path.Join(root, "title.tmpl"))
-	if err != nil {
-		return p, err
-	}
-	body, err := fs.ReadFile(source, path.Join(root, "body.tmpl"))
-	if err != nil {
-		return p, err
-	}
-	p.Title, p.Body = string(title), string(body)
-	if strings.TrimSpace(p.Title) == "" || strings.TrimSpace(p.Body) == "" {
-		return p, errors.New("title and body templates must not be empty")
-	}
-	return p, nil
+	return nil
 }
 
 // matchesConnectionKind rejects connection defaults belonging to another receiver kind.

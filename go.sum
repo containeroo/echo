@@ -6,8 +6,8 @@ github.com/containeroo/appkit v0.15.0 h1:UJoJ/2shhUi77VplUl+EJ1VEVW/MGticI8WgGOP
 github.com/containeroo/appkit v0.15.0/go.mod h1:XkMUjNIHEGxKLN85n6pBAmcT8cj3P8bJhrcgXdgbAoY=
 github.com/containeroo/httpkit v0.4.1 h1:+zaOIskwru97HNrvKosTvcqdXHmKvlaeKquVmfNK47k=
 github.com/containeroo/httpkit v0.4.1/go.mod h1:Bls6WhCGipr/1GfPq/pNNfTVyBTaKM76c6/nqR0ep+4=
-github.com/containeroo/notifykit v0.14.1 h1:X4DZWd681BhAIlhP03buJsRYyI0pFLZamLvB2iUxDy0=
-github.com/containeroo/notifykit v0.14.1/go.mod h1:qHCwCQWcZYuqoAXWyss2L+RENzfqoPEjBPnZoTgqhcQ=
+github.com/containeroo/notifykit v0.15.0 h1:E7PJPY5J9mJk10j/uy29zGy9HolUXT1YAnXY235tuQo=
+github.com/containeroo/notifykit v0.15.0/go.mod h1:whVcHyww/fer6FLdCN5x4Rql3h/7cAwQIPvWy+JZZKg=
 github.com/containeroo/resolver v0.6.1 h1:sBEEMY0qt4yfMr7CsM8Osws+U0i+uvdCP0AyTaMHI8I=
 github.com/containeroo/resolver v0.6.1/go.mod h1:CFeRcfiisKdaTyyy7BpeqjjLDSORGq5dbVN3sC4IZrE=
 github.com/containeroo/themekit v0.2.0 h1:VA89B1AGSM8yu4ehhkHO/zBTTr8wJAnpyWjRPe1M+Z8=
