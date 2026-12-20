@@ -65,7 +65,7 @@ func NewInfrastructure(ctx context.Context, cfg cli.Flags, logger *slog.Logger, 
 
 	store, err := postgres.Open(
 		ctx,
-		cfg.Database.URL,
+		cfg.Database.URL.Reveal(),
 		cfg.ReceiverEncryptionKey,
 		cfg.Database.MaxConns,
 		cfg.Database.MinIdleConns,

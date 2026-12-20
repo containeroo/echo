@@ -18,8 +18,8 @@ func newOIDC(ctx context.Context, cfg appkitconfig.OIDC, publicURL, routePrefix 
 	return oidc.New(ctx, oidc.Config{
 		Issuer:       cfg.Issuer,
 		ClientID:     cfg.ClientID,
-		ClientSecret: cfg.ClientSecret,
-		StateSecret:  cfg.SessionSecret,
+		ClientSecret: cfg.ClientSecret.Reveal(),
+		StateSecret:  cfg.SessionSecret.Reveal(),
 		CallbackURL:  publicURL + "/auth/callback",
 		CookieName:   oidcStateCookieName,
 		CookiePath:   cookiePath(routePrefix),
