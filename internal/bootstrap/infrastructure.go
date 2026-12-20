@@ -140,7 +140,7 @@ func (i *Infrastructure) Close() {
 // newStatusInfrastructure avoids migrations, credential handling and notification setup.
 func newStatusInfrastructure(ctx context.Context, cfg cli.Flags, version string) (*Infrastructure, error) {
 	db := cfg.Database
-	reader, err := postgres.OpenStatus(ctx, db.URL, db.MaxConns, db.MinIdleConns)
+	reader, err := postgres.OpenStatus(ctx, db.URL.Reveal(), db.MaxConns, db.MinIdleConns)
 	if err != nil {
 		return nil, fmt.Errorf("open status projections: %w", err)
 	}
