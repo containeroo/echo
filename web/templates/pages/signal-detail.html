@@ -134,7 +134,7 @@
         <h2>Ping URL</h2>
         <div class="ping-header-actions">
           <small class="ping-auth">{{if .Secure}}{{template "ui-lock"}} Bearer token required{{else}}Public · no token required{{end}}</small>
-          <button type="button" class="secondary-action" data-open-dialog="ping-integrations" aria-haspopup="dialog" aria-label="Integration examples" title="Integration examples">{{template "ui-code"}}</button>
+          <button type="button" class="ping-examples" data-open-dialog="ping-integrations" aria-haspopup="dialog" aria-label="Integration examples">{{template "ui-terminal"}}</button>
         </div>
       </div>
       {{template "copy-url" (copyURL "Copy ping URL" (print $.PingBase .PingPath))}}

@@ -3773,6 +3773,37 @@ input[type="checkbox"]:disabled {
 }
 .ping-header-actions {
   justify-content: flex-end;
+  flex-wrap: nowrap;
+}
+.ping-examples {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.4rem;
+  color: var(--echo-muted);
+}
+.ping-examples:is(:hover, :focus-visible) {
+  color: var(--echo-accent);
+  background: var(--echo-hover);
+}
+.ping-examples:is(:hover, :focus-visible)::after {
+  content: attr(aria-label);
+  position: absolute;
+  bottom: calc(100% + 0.35rem);
+  right: 0;
+  z-index: 10;
+  padding: 0.3rem 0.55rem;
+  border: 1px solid var(--echo-border);
+  border-radius: 0.35rem;
+  background: var(--echo-panel);
+  color: var(--echo-text);
+  box-shadow: 0 4px 12px #0002;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  pointer-events: none;
 }
 .ping-integrations-title {
   display: grid;
@@ -3838,6 +3869,8 @@ input[type="checkbox"]:disabled {
   margin-top: 1rem;
 }
 .ping-auth {
+  padding-inline-end: 1rem;
+  border-inline-end: 1px solid var(--echo-border);
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
