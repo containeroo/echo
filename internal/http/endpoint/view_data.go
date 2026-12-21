@@ -170,6 +170,8 @@ type historyData struct {
 	Signals []signal.Record
 	// HistorySignal identifies a selected or detailed signal.
 	HistorySignal *signal.Record
+	// Period keeps a quick range relative across refreshes.
+	Period string
 	// HistoryQuery preserves the current filters.
 	HistoryQuery signal.HistoryQuery
 	// Timeline contains the selected page of operational history.

@@ -1,3 +1,4 @@
+import { initHistoryRange } from "./history-range";
 import { optional, target } from "../lib/dom";
 
 // Wait briefly for typing to stop before requesting a new history page.
@@ -141,14 +142,7 @@ export function initHistory(): void {
           "href",
           nextRefresh.getAttribute("href") || url.href,
         );
-        const clear =
-          panel?.querySelector<HTMLAnchorElement>(".activity-window a");
-        if (clear) {
-          const unbounded = new URL(url);
-          unbounded.searchParams.delete("start");
-          unbounded.searchParams.delete("end");
-          clear.href = unbounded.href;
-        }
+        syncRange(html);
         window.history.replaceState(window.history.state, "", url);
         document.dispatchEvent(new Event("echo:history-filtered"));
       }
@@ -190,6 +184,7 @@ export function initHistory(): void {
 
   submit.hidden = true;
   clear.hidden = !search.value;
+  const syncRange = initHistoryRange(panel, form, () => schedule(0));
   form.classList.add("history-enhanced");
   search.addEventListener("input", () => {
     clear.hidden = !search.value;

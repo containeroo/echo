@@ -7,12 +7,6 @@
     aria-label="Operational history"
     data-history
   >
-    {{with .HistoryQuery.Window}}
-      <div class="activity-window">
-        <span>{{fmtTime .From}} – {{fmtTime .Until}}</span>
-        <a class="row-link" href="?tab=activity&amp;kind={{$.HistoryQuery.Kind}}&amp;q={{$.HistoryQuery.Search}}">Clear time range</a>
-      </div>
-    {{end}}
     <form
       class="
         list-toolbar
@@ -21,10 +15,6 @@
       method="get"
       data-history-filters
     >
-      {{with .HistoryQuery.Window}}
-        <input type="hidden" name="start" value="{{.StartText}}" />
-        <input type="hidden" name="end" value="{{.EndText}}" />
-      {{end}}
       {{if eq .Page "signal-detail"}}<input type="hidden" name="tab" value="activity" />{{end}}
       <div
         class="
@@ -99,6 +89,13 @@
           </select>
         </label>
       {{end}}
+      <input type="hidden" name="period" value="{{.Period}}" {{if not .Period}}disabled{{end}} />
+      <input type="hidden" name="start" value="{{with .HistoryQuery.Window}}{{.StartText}}{{end}}" {{if or .Period (not .HistoryQuery.Window)}}disabled{{end}} />
+      <input type="hidden" name="end" value="{{with .HistoryQuery.Window}}{{.EndText}}{{end}}" {{if or .Period (not .HistoryQuery.Window)}}disabled{{end}} />
+      <button type="button" class="history-range" popovertarget="history-picker" aria-haspopup="dialog"
+        {{with .HistoryQuery.Window}}title="{{fmtTime .From}} – {{fmtTime .Until}}"{{end}}>
+        {{template "ui-clock"}} <span>{{.RangeLabel}}</span> {{template "ui-chevron"}}
+      </button>
       <button
         class="secondary-action"
         type="submit"
@@ -135,6 +132,24 @@
         role="status"
       ></span>
     </form>
+    <div popover id="history-picker" role="dialog" aria-label="Time range">
+      <div class="history-presets">
+        <strong>Quick ranges</strong>
+        <button type="button" data-period="">All time</button>
+        {{range .HistoryPeriods}}
+          <button type="button" data-period="{{.Key}}">{{.Label}}</button>
+        {{end}}
+      </div>
+      <form class="history-custom">
+        <strong>Custom range · UTC</strong>
+        <label>From <input type="datetime-local" step="1" required name="from" /></label>
+        <label>To <input type="datetime-local" step="1" required name="to" /></label>
+        <div class="dialog-actions">
+          <button type="button" class="secondary-action" popovertarget="history-picker" popovertargetaction="hide">Cancel</button>
+          <button type="submit" class="primary-action">Apply</button>
+        </div>
+      </form>
+    </div>
     <div data-history-results>
       <div class="table-scroll">
         <table

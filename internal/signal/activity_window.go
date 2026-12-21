@@ -10,9 +10,14 @@ type ActivityWindow struct {
 	Until time.Time
 }
 
-// Valid bounds each request to one chart bucket.
+// Valid requires a nonempty interval in chronological order.
 func (w ActivityWindow) Valid() bool {
-	return !w.From.IsZero() && w.From.Before(w.Until) && w.Until.Sub(w.From) <= 24*time.Hour
+	return !w.From.IsZero() && w.From.Before(w.Until)
+}
+
+// ValidBucket limits on-demand availability counts to a single day.
+func (w ActivityWindow) ValidBucket() bool {
+	return w.Valid() && w.Until.Sub(w.From) <= 24*time.Hour
 }
 
 // StartText preserves the original database timestamp across navigation.

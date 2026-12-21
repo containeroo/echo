@@ -59,7 +59,7 @@ func signalEditorQuery(values url.Values) string {
 			query.Set("runs", window)
 		}
 	case "activity":
-		for _, key := range []string{"kind", "q", "before", "start", "end"} {
+		for _, key := range []string{"kind", "q", "before", "start", "end", "period"} {
 			if value := values.Get(key); value != "" {
 				query.Set(key, value)
 			}

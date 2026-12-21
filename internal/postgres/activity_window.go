@@ -12,7 +12,7 @@ import (
 // ActivityCounts reads one signal and one interval without changing ping persistence.
 func (s *Store) ActivityCounts(ctx context.Context, id string, window signal.ActivityWindow) (signal.ActivityCounts, error) {
 	var counts signal.ActivityCounts
-	if !window.Valid() {
+	if !window.ValidBucket() {
 		return counts, signal.ErrInvalid
 	}
 

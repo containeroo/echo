@@ -67,3 +67,44 @@ test("history columns stay in place when delivery details expand", async ({
     }
   }
 });
+
+test("history supports rolling and custom UTC filters", async ({
+  page,
+  dashboard: _dashboard,
+}) => {
+  await page.goto("/history?kind=ping");
+  const trigger = page.locator(".history-range");
+  const picker = page.getByRole("dialog", { name: "Time range" });
+  await expect(trigger).toHaveText("All time");
+  await trigger.click();
+  await picker.getByRole("button", { name: "Last 7 days" }).click();
+  await expect(page).toHaveURL(/period=7d/);
+  await page.getByRole("link", { name: "Refresh history" }).click();
+  await expect(trigger).toHaveText("Last 7 days");
+
+  await trigger.click();
+  await picker.getByLabel("From").fill("2026-12-10T11:30:15");
+  await picker.getByLabel("To", { exact: true }).fill("2026-12-09T11:30:15");
+  await picker.getByRole("button", { name: "Apply" }).click();
+  await expect(
+    picker.getByText("Choose an end time after the start time."),
+  ).toBeVisible();
+  await picker.locator('[name="to"]').fill("2026-12-12T12:45:59");
+  await picker.getByRole("button", { name: "Apply" }).click();
+  await expect(page).toHaveURL(/start=/);
+  const params = new URL(page.url()).searchParams;
+  expect(params.has("period")).toBe(false);
+  expect(params.get("start")).toBe("2026-12-10T11:30:15.000Z");
+  await expect(trigger).toHaveAttribute("title", /12:45:59 UTC/);
+
+  await trigger.click();
+  await picker.getByRole("button", { name: "All time" }).click();
+  await expect(page).not.toHaveURL(/start=/);
+  await expect(page.getByLabel("Event type")).toHaveValue("ping");
+  await trigger.click();
+  await picker.getByRole("button", { name: "Today" }).click();
+  await expect(page).toHaveURL(/period=today/);
+  await page.getByRole("link", { name: "Clear filters" }).click();
+  await expect(trigger).toHaveText("All time");
+  await expect(page.getByLabel("Event type")).toHaveValue("significant");
+});

@@ -28,7 +28,7 @@ var ErrRetryUnavailable = errors.New("notification cannot be retried")
 
 // HistoryQuery selects authorized timeline entries before a stable cursor.
 type HistoryQuery struct {
-	// Window restricts activity to one rolling availability bucket.
+	// Window restricts activity to a selected time interval.
 	Window *ActivityWindow
 	// SignalID filters a specific signal, if supplied.
 	SignalID string
@@ -99,7 +99,7 @@ func (c HistoryCursor) Encode() string {
 
 // Validate checks accepted timeline filters without interpreting user text as SQL.
 func (q HistoryQuery) Validate() error {
-	if q.Window != nil && (q.SignalID == "" || !q.Window.Valid()) {
+	if q.Window != nil && !q.Window.Valid() {
 		return ErrInvalid
 	}
 	if !q.Kind.Valid() {

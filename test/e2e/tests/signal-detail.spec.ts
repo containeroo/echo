@@ -242,7 +242,8 @@ test("availability links retain the selected activity window", async ({
       target.searchParams.get(key),
     );
   }
-  await page.getByRole("link", { name: "Clear time range" }).click();
+  await page.locator(".history-range").click();
+  await page.getByRole("button", { name: "All time", exact: true }).click();
   await expect(page).not.toHaveURL(/start=/);
   await expect(page.getByLabel("Event type")).toHaveValue("ping");
 });

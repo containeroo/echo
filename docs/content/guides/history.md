@@ -2,6 +2,10 @@
 
 ## Explore the timeline
 
+Use the clock in **History** or a signal’s **Activity** tab to filter by time. **All time** searches retained history. Quick ranges are recalculated on refresh, with Today and Yesterday following UTC calendar days. **Load more** keeps the original interval for consistent pagination.
+
+For a fixed range, enter **From** and **To** in UTC and select **Apply**. Copy the page URL to share your filters. **All time** removes only the time range. **Clear filters** restores all defaults.
+
 The History page defaults to significant activity, hiding ordinary pings. Filter by event type, signal or literal search; filters apply automatically and search covers retained history rather than only the visible page. History initially loads 20 entries. Select **Load more** to append the next 20 older entries, using the existing exclusive cursor. Individual signal pages omit the redundant Signal column; the Group column appears only in All groups history. Changing filters or refreshing returns to the newest matching entries. Each notification has one timeline row showing its latest state and an expandable list of the most recent 20 attempts; all completed attempts are retained until the delivery expires. A response accepted by the receiver is not proof that a person read the notification. Only safe diagnostic categories and HTTP status codes are retained, not response bodies or credentials.
 
 Failed deliveries retry with capped exponential backoff. Exhausted deliveries leave the pending queue; a group manager or instance administrator can retry one if its receiver is still assigned, enabled and accessible. A retry uses the original event and current receiver settings, which may no longer reflect the signal's current state. It starts a new budget without resetting lifetime attempt numbers. Test notifications do not enter operational history. Muting or removing an assignment cancels its pending work and preserves delivery history. An already claimed send may still reach its destination; its late acknowledgement is ignored. Interrupted attempts without a committed acknowledgement do not consume the retry budget. Deleting a signal or group also removes its associated history. Receiver information from previous groups is redacted when viewing a moved signal.
@@ -14,7 +18,7 @@ Availability coverage begins when monitoring starts and is limited by retained h
 
 Hover over a bar or focus it with the keyboard to inspect the UTC interval, measured coverage, downtime, longest outage and paused time. Echo loads successful ping, explicit failure and missed ping deadline counts on demand. A missed deadline is a recorded transition, not an estimate of lost network requests. Counts show **Unavailable** when retention prevents a reliable total.
 
-Select a bar to open **Activity** with all event types for that exact interval. The start is inclusive and the end is exclusive. Search, event filters and pagination preserve the interval. Select **Clear time range** to keep the other filters and search across retained history.
+Select a bar to open **Activity** with all event types for that exact interval. The start is inclusive and the end is exclusive. Search, event filters and pagination preserve the interval. Select **All time** in the time picker to keep the other filters and search across retained history.
 
 Open a signal overview to see up to 30 days of measured availability. The daily bars represent rolling 24-hour intervals: green indicates no recorded downtime in the measured portion, red indicates downtime, and gray indicates no coverage. Time before monitoring starts or outside retained history is excluded. See [Signals](signal.md#signal-overview-and-history) for the overview and [Operations](../administration/operations.md) for delivery retry policy.
 

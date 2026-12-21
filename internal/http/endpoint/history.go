@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/containeroo/echo/internal/group"
 	"github.com/containeroo/echo/internal/signal"
@@ -27,7 +28,7 @@ func historyQuery(values url.Values, id string) (signal.HistoryQuery, error) {
 		return signal.HistoryQuery{}, err
 	}
 
-	window, err := activityWindow(values)
+	window, err := historyWindow(values, time.Now())
 	if err != nil {
 		return signal.HistoryQuery{}, err
 	}
@@ -58,13 +59,21 @@ func historyLinks(data *historyData, q signal.HistoryQuery) {
 		values.Set("q", q.Search)
 	}
 
-	if q.Window != nil {
+	if data.Period != "" {
+		values.Set("period", data.Period)
+	} else if q.Window != nil {
 		values.Set("start", q.Window.StartText())
 		values.Set("end", q.Window.EndText())
 	}
 
 	data.HistoryNewest = "?" + values.Encode()
 	if data.Timeline.Next != "" {
+		// Freeze rolling bounds while paging so midnight cannot change the result set.
+		if data.Period != "" && q.Window != nil {
+			values.Del("period")
+			values.Set("start", q.Window.StartText())
+			values.Set("end", q.Window.EndText())
+		}
 		values.Set("before", data.Timeline.Next)
 		data.HistoryOlder = "?" + values.Encode()
 	}
@@ -117,6 +126,7 @@ func renderHistory(w http.ResponseWriter, r *http.Request, repo historyQueries, 
 		Title:        "History",
 		User:         currentUser(r).Name,
 		HistoryQuery: q,
+		Period:       r.URL.Query().Get("period"),
 		SignalEditor: editor,
 	}
 	if id == "" {
