@@ -8,6 +8,7 @@ import (
 	"testing/fstest"
 
 	"github.com/containeroo/echo/internal/apitoken"
+	"github.com/containeroo/echo/web"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -237,5 +238,29 @@ func TestPageNavigation(t *testing.T) {
 		nav, context := pageNavigation(&tokenData{Page: "api-tokens", TokenKind: apitoken.Personal})
 		assert.Empty(t, nav)
 		assert.Equal(t, "Account / API tokens", context)
+	})
+}
+
+func TestFooter(t *testing.T) {
+	t.Parallel()
+
+	footer, err := template.ParseFS(web.Assets, "templates/components/footer.html")
+	require.NoError(t, err)
+
+	t.Run("release links to its tag and repository", func(t *testing.T) {
+		t.Parallel()
+		var out bytes.Buffer
+		require.NoError(t, footer.ExecuteTemplate(&out, "footer", layoutData{Version: "v0.32.0"}))
+		assert.Contains(t, out.String(), `href="https://github.com/containeroo/echo/releases/tag/v0.32.0"`)
+		assert.Contains(t, out.String(), `href="https://github.com/containeroo/echo"`)
+		assert.Contains(t, out.String(), `aria-label="View Echo on GitHub"`)
+	})
+
+	t.Run("development build has no release link", func(t *testing.T) {
+		t.Parallel()
+		var out bytes.Buffer
+		require.NoError(t, footer.ExecuteTemplate(&out, "footer", layoutData{Version: "dev"}))
+		assert.Contains(t, out.String(), "dev")
+		assert.NotContains(t, out.String(), "/releases/tag/")
 	})
 }
