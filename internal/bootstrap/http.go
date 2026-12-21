@@ -65,7 +65,9 @@ func newHTTPConfig(cfg cli.Flags, infrastructure *Infrastructure, logger *slog.L
 // RunHTTP starts the selected listeners and shuts them down together on failure.
 func RunHTTP(ctx context.Context, cfg cli.Flags, config server.Config, logger *slog.Logger) error {
 	handlers := server.New(config)
+
 	var listeners []kitserver.Listener
+
 	add := func(name, address string, handler http.Handler) {
 		listeners = append(listeners, kitserver.Listener{
 			Address: address,
@@ -74,29 +76,35 @@ func RunHTTP(ctx context.Context, cfg cli.Flags, config server.Config, logger *s
 			Options: []grace.Option{grace.WithMaxHeaderValueCount(100)},
 		})
 	}
+
 	if handlers.Application != nil {
 		if cfg.Server.ListenAddress == "" {
 			return errors.New("application listen address is required")
 		}
 		add("application", cfg.Server.ListenAddress, handlers.Application)
 	}
+
 	if handlers.Ingestion != nil {
 		if cfg.IngestionListenAddress == nil {
 			return errors.New("ingestion listen address is required")
 		}
 		add("ingestion", cfg.IngestionListenAddress.String(), handlers.Ingestion)
 	}
+
 	if handlers.Status != nil {
 		if cfg.StatusListenAddress == nil {
 			return errors.New("status listen address is required")
 		}
 		add("status", cfg.StatusListenAddress.String(), handlers.Status)
 	}
+
 	if cfg.Server.ManagementListenAddress != "" {
 		add("management", cfg.Server.ManagementListenAddress, handlers.Management)
 	}
+
 	if len(listeners) == 0 {
 		return errors.New("at least one HTTP listener is required")
 	}
+
 	return kitserver.Run(ctx, listeners...)
 }
