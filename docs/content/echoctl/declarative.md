@@ -36,7 +36,7 @@ resources:
 
   - key: backup-webhook-secret
     kind: Secret
-    group: "@infrastructure"
+    group: infrastructure
     spec:
       name: backup-webhook
       source: encrypted
@@ -45,7 +45,7 @@ resources:
 
   - key: backup-notifications
     kind: Receiver
-    group: "@infrastructure"
+    group: infrastructure
     spec:
       name: Backup notifications
       kind: webhook
@@ -55,7 +55,7 @@ resources:
 
   - key: nightly-backup
     kind: Signal
-    group: "@infrastructure"
+    group: infrastructure
     spec:
       title: Nightly backup
       every: 24h
@@ -64,14 +64,30 @@ resources:
       max_runtime: 2h
       failure_messages: true
       secure: true
-      receiver_ids: ["@backup-notifications"]
+      receiver_ids: [backup-notifications]
     value_from_env:
       ping_token: BACKUP_PING_TOKEN
 ```
 
 Set `BACKUP_WEBHOOK_URL` and `BACKUP_PING_TOKEN` in the environment from your secret store before validation or application. The ping token must satisfy Echo's 32–256-character token policy. Do not place raw credentials in version control. `value_from_env` injects a value into a selected field; it does not interpret arbitrary strings, run shell commands or expand Echo's `${name}` receiver references. Supported paths are `value` for secrets, `ping_token` for signals, and `settings.url`, `settings.signing_key`, `settings.user`, `settings.password`, `settings.headers.<name>` and `settings.vars.<name>` for receivers. Do not also specify a literal value for the selected field.
 
-Use a lowercase immutable group UUID instead of `@group-key` to manage resources in an existing group without managing the group itself. `group: global` selects global receivers or secrets. A signal's `receiver_ids` and `disabled_receiver_ids` accept immutable receiver UUIDs or `@receiver-key` references to desired receivers in the same group (use the same scope spelling) or global scope. Quote `@` references in YAML.
+## Resource references
+
+Reference another resource in the same manifest by its `key`. In the example above, `group: infrastructure` selects the group with `key: infrastructure`, and `receiver_ids: [backup-notifications]` assigns the receiver with that key. Echoctl resolves these keys to UUIDs during reconciliation. It never looks up a group or receiver by display name or slug.
+
+| Group field | Meaning |
+| --- | --- |
+| `group: infrastructure` | Use the group declared with `key: infrastructure` in this manifest. |
+| `group: "018f1234-5678-4000-8000-000000000001"` | Use an existing group by its lowercase UUID without managing the group itself. |
+| `group: global` | Create or manage a global receiver or secret. Signals must belong to a group. |
+
+Omit `group` on a `Group` resource. Resource keys must be unique across the manifest. Use 1–64 lowercase ASCII letters, digits, underscores or hyphens. The word `global` and UUIDs are reserved.
+
+A signal's `receiver_ids` and `disabled_receiver_ids` accept receiver keys and existing receiver UUIDs. A receiver declared in the manifest must be global or have the same `group` value as the signal. Use the same spelling on both resources, even if a UUID and a key identify the same group.
+
+**Migrating existing manifests** — Remove the leading `@` from group and receiver references, including disabled receivers. For example, change `group: "@infrastructure"` to `group: infrastructure` and `receiver_ids: ["@slack"]` to `receiver_ids: [slack]`. The old syntax fails validation. Keep secret placeholders such as `${backup-webhook}` unchanged.
+
+## Existing resources
 
 To explicitly update an existing resource, set its `id` to the immutable UUID (or the immutable name for a secret). Echoctl does not adopt resources by display name, slug or alias. Explicitly addressed existing resources are not added to local creation ownership and cannot be pruned through that state. To retain an existing secured signal's token, omit `ping_token` while keeping `secure: true`; newly created secured signals need a token. Full replacement settings are required for receivers; `keep_signing_key: true` is available for eligible updates. Secrets require their value and original source; update requests rotate only the value.
 

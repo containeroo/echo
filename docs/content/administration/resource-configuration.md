@@ -29,6 +29,16 @@ All resource documents use `version: 1`, `kind`, `metadata` and `spec`. `metadat
 
 Groups, receivers and signals use `spec.title`; omitting it defaults to `metadata.name`. An explicit empty or otherwise invalid title is rejected. The group's entire `spec` may be omitted. Signal ping aliases remain independent of resource names.
 
+### Resource references
+
+Echo resolves references by `metadata.name` within the configuration directory. If a group has `metadata.name: hq`, use `group: hq` under the signal's `metadata`. [Echoctl manifests](../echoctl/declarative.md#resource-references) use the same bare key syntax but resolve references by `key`.
+
+| Reference                           | Echo deployment YAML             | echoctl manifest                                                  |
+| ----------------------------------- | -------------------------------- | ----------------------------------------------------------------- |
+| Group declared alongside the signal | `metadata.group: hq`             | `group: hq`                                                       |
+| Receiver in the signal's group      | `spec.receivers: [slack]`        | `spec.receiver_ids: [slack]`                                      |
+| Global receiver                     | `spec.receivers: [global.slack]` | `spec.receiver_ids: [slack]` with `group: global` on the receiver |
+
 ## Optional resource revisions
 
 No manifest or revision is required. Echo reconciles changed resources and skips identical effective definitions. To protect an individual group, secret, receiver or signal against stale replicas, set `metadata.revision` to a positive integer:
