@@ -262,9 +262,8 @@ test("documentation screenshots", async ({ page, stack, browser }) => {
     .fill("C0123456789");
   await editor.getByText("Preview", { exact: true }).click();
   await editor.locator("[data-preview-event]").selectOption("restored");
-  await editor.getByRole("button", { name: "Render preview" }).click();
-  await expect(editor.locator("[data-preview-result]")).toHaveText(
-    "Preview rendered. Nothing was sent.",
+  await expect(editor.locator("[data-preview-title]")).toHaveValue(
+    "Nightly backup: Restored",
   );
   await capture(page, "notification-preview");
 

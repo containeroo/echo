@@ -3160,8 +3160,7 @@ input[type="checkbox"]:disabled {
   gap: 0.65rem;
 }
 [data-apply-preset],
-[data-add-var],
-[data-preview-render] {
+[data-add-var] {
   justify-self: start;
 }
 [data-var-description]:empty,
@@ -3276,7 +3275,10 @@ input[type="checkbox"]:disabled {
 .preview-controls > label:first-child {
   flex: 1 1 10rem;
 }
-.preview-controls > button {
+.preview-controls > label:last-child {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
   min-height: var(--form-control-height);
 }
 .signal-description {

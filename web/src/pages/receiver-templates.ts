@@ -86,6 +86,7 @@ function initTemplateFields(form: HTMLFormElement): void {
   picker.addEventListener("change", describePreset);
   describePreset();
 
+  const refreshPreview = initPreview(form);
   apply.addEventListener("click", () => {
     const preset = selectedPreset(picker);
     if (!preset) return;
@@ -114,11 +115,11 @@ function initTemplateFields(form: HTMLFormElement): void {
     required(form, "[data-connection-section]", HTMLDetailsElement).open = true;
     required(form, "[data-variable-section]", HTMLDetailsElement).open = true;
     updateSummaries(form);
+    refreshPreview();
   });
   form.addEventListener("input", () => updateSummaries(form));
   form.addEventListener("change", () => updateSummaries(form));
   updateSummaries(form);
-  initPreview(form);
 }
 
 // Copy webhook defaults, clearing old headers to avoid forwarding previous credentials.
@@ -219,19 +220,48 @@ function updateSummaries(form: HTMLFormElement): void {
     field(form, "key_action").value === "disabled" ? "Disabled" : "Configured";
 }
 
-// Render unsaved templates using synthetic data; never submit connection settings or secrets.
-function initPreview(form: HTMLFormElement): void {
+// Preview only template fields, without submitting connection settings.
+function initPreview(form: HTMLFormElement): () => void {
   const section = required(form, "[data-template-preview]", HTMLElement);
-  const button = required(section, "[data-preview-render]", HTMLButtonElement);
+  const details = section.closest("details");
   const result = required(section, "[data-preview-result]", HTMLElement);
   const output = required(section, "[data-preview-output]", HTMLElement);
-  button.addEventListener("click", async () => {
-    if (!section.dataset.templatePreview || button.disabled) return;
-    button.disabled = true;
-    output.hidden = true;
+  const event = required(section, "[data-preview-event]", HTMLSelectElement);
+  const test = required(section, "[data-preview-test]", HTMLInputElement);
+  let timer: number | undefined;
+  let pending: AbortController | undefined;
+
+  // Invalidate stale requests immediately, even during the debounce interval.
+  function refresh(delay = 0): void {
+    window.clearTimeout(timer);
+    pending?.abort();
+    if (!details?.open) return;
+    timer = window.setTimeout(() => void render(), delay);
+  }
+
+  details?.addEventListener("toggle", () => refresh());
+  event.addEventListener("change", () => refresh());
+  test.addEventListener("change", () => refresh());
+  const edited = () => refresh(500);
+  field(form, "title").addEventListener("input", edited);
+  field(form, "body").addEventListener("input", edited);
+  required(form, "[data-vars]", HTMLElement).addEventListener("input", edited);
+
+  // Removing a variable row does not trigger a native input event.
+  const rows = required(form, "[data-var-rows]", HTMLElement);
+  new MutationObserver(edited).observe(rows, { childList: true });
+  return refresh;
+
+  // Keep the previous preview visible while waiting for the latest edit.
+  async function render(): Promise<void> {
+    const url = section.dataset.templatePreview;
+    if (!details?.open || !url) return;
+    pending = new AbortController();
+    const { signal } = pending;
     result.textContent = "Rendering…";
     try {
-      const response = await fetch(section.dataset.templatePreview, {
+      const response = await fetch(url, {
+        signal,
         method: "POST",
         redirect: "error",
         headers: {
@@ -246,18 +276,18 @@ function initPreview(form: HTMLFormElement): void {
           preset_metadata: JSON.parse(
             field(form, "preset_metadata").value || "null",
           ),
-          test: required(section, "[data-preview-test]", HTMLInputElement)
-            .checked,
-          event: required(section, "[data-preview-event]", HTMLSelectElement)
-            .value,
+          test: test.checked,
+          event: event.value,
         }),
       });
       const data = object(await response.json());
+      if (signal.aborted) return;
       if (
         !response.ok ||
         typeof data?.title !== "string" ||
         typeof data.body !== "string"
       ) {
+        output.hidden = true;
         result.textContent = text(data?.error) || "Unable to render preview.";
         return;
       }
@@ -266,14 +296,14 @@ function initPreview(form: HTMLFormElement): void {
       required(section, "[data-preview-body]", HTMLTextAreaElement).value =
         data.body;
       output.hidden = false;
-      result.textContent = "Preview rendered. Nothing was sent.";
+      result.textContent = "";
     } catch (err) {
+      if (signal.aborted) return;
+      output.hidden = true;
       result.textContent =
         err instanceof Error && err.message === "Enter unique variable names."
           ? err.message
           : "Unable to render preview.";
-    } finally {
-      button.disabled = false;
     }
-  });
+  }
 }

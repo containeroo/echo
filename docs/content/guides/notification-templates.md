@@ -10,6 +10,8 @@ The built-in presets are Generic webhook, Slack Bot, Slack Incoming Webhook, Dis
 
 For Slack Bot, set `channel` to the destination channel ID, and add `Authorization: Bearer ${slack-token}` with a secret in the receiver's scope. The preset targets `https://slack.com/api/chat.postMessage`, and requires a JSON boolean `true` at `/ok` even when HTTP returns 200. Slack Incoming Webhook instead uses a channel-bound URL and expects HTTP 200 with the text `ok`. Both Slack presets use a clickable signal title, colored attachment, reason or downtime, description, labels and scheduling fields. Optional metadata is omitted when unavailable. Both presets use native attachment title links and plain-text fields, with no provider-specific Go template functions. Long label lists are bounded in the templates. The default title prefix is empty. Existing receivers keep their saved templates. Reapplying a preset replaces connection defaults and headers, so preserve or re-add authorization and verify the destination before saving. See [Upgrading](../administration/upgrading.md#notification-template-compatibility) for older preset formats.
 
+Open **Preview** to render the selected event without sending a notification. Changing the event or **Show test formatting** updates the preview immediately. Editing a template or variable refreshes it after you pause typing for half a second. Test formatting sets `.Test` to true and adds the `[TEST]` title prefix. The Slack presets also change the accent color.
+
 ![Slack Bot notification preview rendered without sending a notification](/assets/notification-preview.png)
 
 ## Variables and rendering

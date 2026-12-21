@@ -178,12 +178,17 @@ test("configure Slack Bot and preview a restored notification", async ({
     .fill("production");
   await editor.getByText("Preview", { exact: true }).click();
   const simulate = editor.getByRole("checkbox", {
-    name: "Simulate test delivery",
+    name: "Show test formatting",
   });
   await expect(simulate).toBeVisible();
   await expect(simulate).not.toBeChecked();
+  const title = editor.locator("[data-preview-title]");
+  await expect(title).toHaveValue("Nightly backup: Missing");
+  await simulate.check();
+  await expect(title).toHaveValue("[TEST] Nightly backup: Missing");
+  await simulate.uncheck();
+  await expect(title).toHaveValue("Nightly backup: Missing");
   await editor.locator("[data-preview-event]").selectOption("restored");
-  await editor.getByRole("button", { name: "Render preview" }).click();
   await expect(editor.locator("[data-preview-title]")).toHaveValue(
     "Nightly backup: Restored",
   );
@@ -196,9 +201,13 @@ test("configure Slack Bot and preview a restored notification", async ({
   await expect(editor.locator("[data-preview-body]")).toHaveValue(
     /environment=production/,
   );
-  await expect(editor.locator("[data-preview-result]")).toHaveText(
-    "Preview rendered. Nothing was sent.",
+  await channelEditor.fill("C9876543210");
+  await expect(editor.locator("[data-preview-body]")).toHaveValue(
+    /C9876543210/,
   );
+  await editor.locator("[data-template-section] > summary").click();
+  await editor.locator('[name="title"]').fill("Updated {{ .SignalTitle }}");
+  await expect(title).toHaveValue("Updated Nightly backup");
 });
 
 test("edit receiver with a removed preset", async ({
@@ -367,7 +376,6 @@ test("use secret references in preset and custom variables", async ({
   await count.getByRole("button", { name: "Use literal value" }).click();
   await expect(count.locator('[name="var_value"]')).toHaveValue("2");
   await editor.getByText("Preview", { exact: true }).click();
-  await editor.getByRole("button", { name: "Render preview" }).click();
   await expect(editor.locator("[data-preview-title]")).toHaveValue(
     "secret-value",
   );
