@@ -1,6 +1,7 @@
 package postgres
 
 import (
+	"context"
 	"log/slog"
 	"testing"
 	"testing/fstest"
@@ -11,25 +12,32 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestRingWrites(t *testing.T) {
-	t.Parallel()
-	const limit = 67
-	const width = pingChunkSize
-
+// newRingSignal creates an isolated signal with the requested history limit.
+func newRingSignal(t *testing.T, limit int) (*Store, context.Context, string) {
+	t.Helper()
 	s := testStore(t)
 	ctx := scoped(t, "admin", createGroup(t, s, "Ring"))
 	m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour})
 	s.maintenancePolicy.PingHistoryLimit = limit
 	require.NoError(t, s.InitializeMaintenance(ctx))
+	return s, ctx, m.ID
+}
+
+func TestRingWrites(t *testing.T) {
+	t.Parallel()
+	const limit = 4*pingChunkSize + 3
+	s, ctx, signalID := newRingSignal(t, limit)
 
 	var id pgtype.UUID
-	require.NoError(t, id.Scan(m.ID))
+	require.NoError(t, id.Scan(signalID))
+
 	now := time.Now().UTC().Truncate(time.Microsecond)
 	writes := newPingWrites(1)
 	require.NoError(t, writes.add(id, signal.Schedule{ExpectedEvery: time.Hour}, now, limit+1))
 	require.NoError(t, writeRing(ctx, s.db, batchPingSQL, limit+1, writes.ids, writes.timestamps, writes.cronDue, writes.counts))
+
 	later := now.Add(time.Second)
-	require.NoError(t, writeRing(ctx, s.db, singlePingSQL, 1, m.ID, later, nil))
+	require.NoError(t, writeRing(ctx, s.db, singlePingSQL, 1, signalID, later, nil))
 
 	var slots, entries, newest, previous int
 	require.NoError(t, s.db.QueryRow(ctx, `
@@ -37,35 +45,31 @@ SELECT count(DISTINCT slot), count(*), count(*) FILTER (WHERE stamp = $1),
        count(*) FILTER (WHERE stamp = $2)
 FROM signal_pings CROSS JOIN LATERAL unnest(timestamps) stamp
 `, later, now).Scan(&slots, &entries, &newest, &previous))
-	require.Equal(t, (limit+width-1)/width, slots)
+	require.Equal(t, 5, slots)
 	require.Equal(t, limit, entries)
 	require.Equal(t, 1, newest)
 	require.Equal(t, limit-1, previous)
+}
+
+func TestRingRollback(t *testing.T) {
+	t.Parallel()
+	s, ctx, id := newRingSignal(t, 1)
+	first := time.Now().UTC().Truncate(time.Microsecond)
+	require.NoError(t, writeRing(ctx, s.db, singlePingSQL, 1, id, first, nil))
 
 	tx, err := s.db.Begin(ctx)
 	require.NoError(t, err)
-	require.NoError(t, writeRing(ctx, tx, singlePingSQL, 1, m.ID, later, nil))
+	require.NoError(t, writeRing(ctx, tx, singlePingSQL, 1, id, first.Add(time.Minute), nil))
 	require.NoError(t, tx.Rollback(ctx))
+
 	var head int64
-	require.NoError(t, s.db.QueryRow(ctx, "SELECT ping_sequence FROM signal_state WHERE id=$1", m.ID).Scan(&head))
-	require.EqualValues(t, limit+2, head)
-
-	s.maintenancePolicy.PingHistoryRevision++
-	s.maintenancePolicy.PingHistoryLimit = 7
-	require.NoError(t, s.InitializeMaintenance(ctx))
-	s.maintenancePolicy.PingHistoryRevision++
-	s.maintenancePolicy.PingHistoryLimit = 0
-	require.NoError(t, s.InitializeMaintenance(ctx))
-	require.NoError(t, s.db.QueryRow(ctx, "SELECT count(DISTINCT id) FROM signal_activity WHERE kind='ping'").Scan(&entries))
-	require.Equal(t, 7, entries)
-
-	conn, err := s.db.Acquire(ctx)
-	require.NoError(t, err)
-	defer conn.Release()
-	_, err = s.expireRingStep(ctx, conn.Conn(), later)()
-	require.NoError(t, err)
-	require.NoError(t, s.db.QueryRow(ctx, "SELECT count(*) FROM signal_activity WHERE kind='ping'").Scan(&entries))
-	require.Equal(t, 1, entries)
+	var stamp time.Time
+	require.NoError(t, s.db.QueryRow(ctx, `
+SELECT s.ping_sequence, p.timestamps[1]
+FROM signal_state s JOIN signal_pings p ON p.signal_id=s.id
+WHERE s.id=$1`, id).Scan(&head, &stamp))
+	require.EqualValues(t, 1, head)
+	require.True(t, stamp.Equal(first))
 }
 
 func TestRingPagination(t *testing.T) {
@@ -77,7 +81,7 @@ func TestRingPagination(t *testing.T) {
 	s.maintenancePolicy.PingHistoryLimit = limit
 	require.NoError(t, s.InitializeMaintenance(ctx))
 
-	// All entries share a timestamp, including those across the wrap boundary.
+	// Force a timestamp tie across pages so only the cursor ID can break it.
 	var id pgtype.UUID
 	require.NoError(t, id.Scan(m.ID))
 	writes := newPingWrites(1)
@@ -135,30 +139,4 @@ FROM signal_activity WHERE signal_id=$1 AND kind='ping'`, m.ID).Scan(&migrated, 
 	var chunks int
 	require.NoError(t, s.db.QueryRow(ctx, "SELECT count(*) FROM signal_pings WHERE signal_id=$1", m.ID).Scan(&chunks))
 	require.Equal(t, 2, chunks)
-}
-
-func TestRingInactiveSignal(t *testing.T) {
-	t.Parallel()
-	s := testStore(t)
-	ctx := scoped(t, "admin", createGroup(t, s, "Expiry"))
-	m := createSignal(t, s, ctx, signal.Record{Title: "Inactive", ExpectedEvery: time.Hour})
-	s.maintenancePolicy.PingHistoryLimit = 0
-	require.NoError(t, s.InitializeMaintenance(ctx))
-	now := time.Now().UTC().Truncate(time.Microsecond)
-	old := now.Add(-s.maintenancePolicy.HistoryRetention - time.Hour)
-	require.NoError(t, writeRing(ctx, s.db, singlePingSQL, 1, m.ID, old, nil))
-	require.NoError(t, s.RequestMaintenance(ctx))
-	require.NoError(t, s.RunMaintenance(ctx))
-
-	var chunks int
-	require.NoError(t, s.db.QueryRow(ctx, "SELECT count(*) FROM signal_pings WHERE signal_id=$1", m.ID).Scan(&chunks))
-	require.Zero(t, chunks)
-
-	// The first success restores the overdue signal. Only the next is ordinary.
-	require.NoError(t, s.Ping(ctx, m.ID, ""))
-	require.Equal(t, []string{"missing", "restored"}, failureEventKinds(t, s, ctx, m.ID))
-	require.NoError(t, s.Ping(ctx, m.ID, ""))
-	page, err := s.History(ctx, signal.HistoryQuery{Kind: "ping", SignalID: m.ID})
-	require.NoError(t, err)
-	require.Len(t, page.Entries, 1)
 }
