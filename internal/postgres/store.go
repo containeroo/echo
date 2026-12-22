@@ -9,6 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/containeroo/echo/internal/group"
 	"github.com/containeroo/echo/internal/icon"
 	"github.com/containeroo/echo/internal/ingestion"
 	"github.com/containeroo/echo/internal/maintenance"
@@ -17,6 +18,8 @@ import (
 
 // Store persists Echo application data.
 type Store struct {
+	// quotas limits resource admission within the organization write lock.
+	quotas group.Quotas
 	// reportLimits applies shared admission to authenticated reports.
 	reportLimits ingestion.ReportLimits
 	// pingQueue optionally batches ordinary successes; configured before serving HTTP.

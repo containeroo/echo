@@ -9,6 +9,7 @@ import (
 	"fmt"
 
 	"github.com/containeroo/echo/internal/configuration"
+	"github.com/containeroo/echo/internal/group"
 	"github.com/containeroo/echo/internal/signal"
 	"github.com/jackc/pgx/v5"
 )
@@ -146,6 +147,9 @@ func (r configurationReconciler) apply(ctx context.Context, cfg configuration.Co
 
 // configurationResourceError preserves actionable safe errors and suppresses database detail containing values.
 func configurationResourceError(origin string, err error) error {
+	if errors.Is(err, group.ErrQuota) {
+		return fmt.Errorf("%s: %w", origin, group.ErrQuota)
+	}
 	if safe, ok := errors.AsType[*configurationConflict](err); ok {
 		return fmt.Errorf("%s: %w", origin, safe)
 	}

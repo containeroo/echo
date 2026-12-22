@@ -416,3 +416,18 @@ func TestReceiverEncryptionKey(t *testing.T) {
 		require.ErrorContains(t, err, "must be exactly 32 bytes")
 	})
 }
+
+func TestResourceLimits(t *testing.T) {
+	t.Parallel()
+	flags, err := Parse([]string{
+		"--receiver-encryption-key", testReceiverEncryptionKey, "--database-url", "postgres://localhost/echo",
+		"--signal-rate-limit=2", "--group-rate-limit=25", "--max-signals-per-group=50",
+		"--max-receivers-per-group=10", "--max-secrets-per-group=5",
+	}, "test")
+	require.NoError(t, err)
+	require.Equal(t, 2, flags.ReportLimits.Signal)
+	require.Equal(t, 25, flags.ReportLimits.Group)
+	require.Equal(t, 50, flags.GroupQuotas.Signals)
+	require.Equal(t, 10, flags.GroupQuotas.Receivers)
+	require.Equal(t, 5, flags.GroupQuotas.Secrets)
+}

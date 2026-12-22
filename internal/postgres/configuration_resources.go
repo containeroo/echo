@@ -250,7 +250,7 @@ WHERE id = $1
 	}
 
 	created := m.ID == ""
-	id, err := persistSignal(ctx, r.tx, groupID, m, signalReconcile)
+	id, err := r.store.persistSignal(ctx, r.tx, groupID, m, signalReconcile)
 	if err != nil {
 		return err
 	}

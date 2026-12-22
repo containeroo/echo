@@ -78,6 +78,7 @@ func NewInfrastructure(ctx context.Context, cfg cli.Flags, logger *slog.Logger, 
 		return nil, err
 	}
 
+	store.SetGroupQuotas(cfg.GroupQuotas)
 	store.SetReportLimits(cfg.ReportLimits)
 	if err := configureRoleStore(ctx, store, cfg.SchedulerBatchSize, maintenanceRole); err != nil {
 		store.Close()

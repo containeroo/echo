@@ -28,7 +28,7 @@ func (s *Store) SaveSignal(ctx context.Context, m signal.Record) (string, error)
 	scope := group.FromContext(ctx)
 	err := s.organizationWrite(ctx, scope.Actor, func(tx pgx.Tx) error {
 		var err error
-		saved, err = saveSignal(ctx, tx, scope, m)
+		saved, err = s.saveSignal(ctx, tx, scope, m)
 		return err
 	})
 	if err != nil {
@@ -38,7 +38,7 @@ func (s *Store) SaveSignal(ctx context.Context, m signal.Record) (string, error)
 }
 
 // saveSignal authorizes an ordinary signal replacement before shared persistence.
-func saveSignal(ctx context.Context, tx pgx.Tx, scope group.Scope, m signal.Record) (string, error) {
+func (s *Store) saveSignal(ctx context.Context, tx pgx.Tx, scope group.Scope, m signal.Record) (string, error) {
 	if err := requireGroup(ctx, tx, scope.Actor, scope.GroupID, group.Member); err != nil {
 		return "", err
 	}
@@ -47,7 +47,7 @@ func saveSignal(ctx context.Context, tx pgx.Tx, scope group.Scope, m signal.Reco
 			return "", err
 		}
 	}
-	return persistSignal(ctx, tx, scope.GroupID, m, signalReplace)
+	return s.persistSignal(ctx, tx, scope.GroupID, m, signalReplace)
 }
 
 // signalSaveMode distinguishes full user replacements from declarative reconciliation.
@@ -62,9 +62,15 @@ const (
 
 // persistSignal writes signal configuration, schedule changes and assignments atomically.
 // The caller must hold the organization lock and authorize the mutation or adoption.
-func persistSignal(ctx context.Context, tx pgx.Tx, groupID string, m signal.Record, mode signalSaveMode) (string, error) {
+func (s *Store) persistSignal(ctx context.Context, tx pgx.Tx, groupID string, m signal.Record, mode signalSaveMode) (string, error) {
 	if err := validateReceiverScope(ctx, tx, groupID, m.Receivers); err != nil {
 		return "", err
+	}
+
+	if m.ID == "" {
+		if err := checkGroupQuota(ctx, tx, groupID, s.quotas.Signals, signalQuotaSQL); err != nil {
+			return "", err
+		}
 	}
 
 	recalculate := m.ID == ""

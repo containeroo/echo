@@ -66,7 +66,7 @@ func (r *ResourceTransaction) CreateSignal(ctx context.Context, groupID string, 
 		return "", err
 	}
 
-	id, err := persistSignal(ctx, r.tx, groupID, record, signalReplace)
+	id, err := r.store.persistSignal(ctx, r.tx, groupID, record, signalReplace)
 	if err == nil {
 		r.created[id] = struct{}{}
 	}

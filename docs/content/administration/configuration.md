@@ -10,6 +10,12 @@ Use `--signal-rate-limit` (`ECHO__SIGNAL_RATE_LIMIT`) and `--group-rate-limit` (
 
 Each budget resets on the first report at least one second after its window started. Enabling either shared limit switches ordinary pings to individual database transactions and adds counter writes. A busy group can contend on its shared counter. Keep the instance limits for protection before database access and benchmark with your chosen settings.
 
+### Group quotas
+
+Set `--max-signals-per-group`, `--max-receivers-per-group` and `--max-secrets-per-group` (or `ECHO__MAX_SIGNALS_PER_GROUP`, `ECHO__MAX_RECEIVERS_PER_GROUP` and `ECHO__MAX_SECRETS_PER_GROUP`) to limit each resource independently. Values range from 0 (default, disabled) to 1,000,000. Apply identical settings on every replica. These limits apply to new group resources including configuration reconciliation and transfers into a full group. Global receivers and secrets are exempt. Lowering a quota preserves existing resources and allows edits and deletions. The UI and API report HTTP 409 when a group is full.
+
+### Listeners and URLs
+
 | Flag                          | Environment variable              | Purpose                                                                              |
 | ----------------------------- | --------------------------------- | ------------------------------------------------------------------------------------ |
 | `--listen-address`            | `ECHO__LISTEN_ADDRESS`            | Application listener, default `127.0.0.1:8080`                                       |

@@ -103,6 +103,8 @@ func (a API) apiError(w http.ResponseWriter, r *http.Request, err error) bool {
 		return false
 	}
 	switch {
+	case errors.Is(err, group.ErrQuota):
+		response.Problem(w, http.StatusConflict, "The group has reached its resource quota.", nil)
 	case errors.Is(err, group.ErrManaged):
 		response.Problem(w, http.StatusForbidden, "Resource is managed by configuration.", nil)
 	case errors.Is(err, group.ErrForbidden), errors.Is(err, appkitauth.ErrForbidden):

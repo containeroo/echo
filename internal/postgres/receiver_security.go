@@ -74,6 +74,9 @@ func (s *Store) persistReceiver(ctx context.Context, tx pgx.Tx, groupID string, 
 		return r.ID, s.updateReceiver(ctx, tx, groupID, r, contentType)
 	}
 
+	if err := checkGroupQuota(ctx, tx, groupID, s.quotas.Receivers, receiverQuotaSQL); err != nil {
+		return "", err
+	}
 	if err := tx.QueryRow(ctx, `
 SELECT gen_random_uuid()::text
 `).Scan(&r.ID); err != nil {

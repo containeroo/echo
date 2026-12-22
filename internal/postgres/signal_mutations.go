@@ -19,6 +19,9 @@ func (s *Store) MoveSignal(ctx context.Context, actor, source, destination, id s
 		if err := prepareSignalTransfer(ctx, tx, actor, source, destination, id, receivers); err != nil {
 			return err
 		}
+		if err := checkGroupQuota(ctx, tx, destination, s.quotas.Signals, signalQuotaSQL); err != nil {
+			return err
+		}
 		if err := removeGroupReceiverAssignments(ctx, tx, id, destination); err != nil {
 			return err
 		}

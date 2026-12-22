@@ -137,6 +137,8 @@ func finishSecretMutation(p *Pages, w http.ResponseWriter, r *http.Request, err 
 	switch {
 	case err == nil:
 		p.redirect(w, r, scopePath(r)+"/secrets")
+	case errors.Is(err, group.ErrQuota):
+		p.formProblem(r, w, http.StatusConflict, "The group has reached its resource quota.", nil)
 	case errors.Is(err, group.ErrManaged):
 		p.formProblem(r, w, http.StatusForbidden, "Resource is managed by configuration.", nil)
 	case errors.Is(err, group.ErrForbidden):

@@ -13,6 +13,7 @@ import (
 	appkitconfig "github.com/containeroo/appkit/config"
 	"github.com/containeroo/tinyflags"
 
+	"github.com/containeroo/echo/internal/group"
 	"github.com/containeroo/echo/internal/ingestion"
 	"github.com/containeroo/echo/internal/maintenance"
 	"github.com/containeroo/echo/internal/role"
@@ -87,6 +88,8 @@ type Flags struct {
 	SystemDashboard bool
 	// SystemTargets lists trusted management host:port addresses.
 	SystemTargets []string
+	// GroupQuotas limits resource creation independently in each group.
+	GroupQuotas group.Quotas
 	// ReportLimits bounds authenticated reports across ingestion replicas.
 	ReportLimits ingestion.ReportLimits
 	// PingRateLimit is the per-process average accepted ping requests per second; zero disables it.
@@ -145,6 +148,7 @@ func Parse(args []string, version string) (flags Flags, err error) {
 	registerConfigurationFlags(tf, &flags)
 	registerAppearanceFlags(tf, &flags)
 	registerNotificationFlags(tf, &flags)
+	registerQuotaFlags(tf, &flags.GroupQuotas)
 	registerMaintenanceFlags(tf, &flags.Housekeeping)
 	finalizeLogging := appkitconfig.RegisterLogging(tf, &flags.Logging)
 
@@ -364,4 +368,20 @@ func (f *Flags) validateRetryPolicy() error {
 	}
 
 	return nil
+}
+
+// registerQuotaFlags binds optional deployment-wide ceilings applied separately to each group.
+func registerQuotaFlags(tf *tinyflags.FlagSet, quotas *group.Quotas) {
+	tf.IntVar(&quotas.Signals, "max-signals-per-group", 0, "Maximum signals per group (0 disables)").
+		Section(sectionConfiguration).
+		Validate(tinyflags.Between(0, 1_000_000)).
+		Placeholder("N")
+	tf.IntVar(&quotas.Receivers, "max-receivers-per-group", 0, "Maximum receivers per group (0 disables)").
+		Section(sectionConfiguration).
+		Validate(tinyflags.Between(0, 1_000_000)).
+		Placeholder("N")
+	tf.IntVar(&quotas.Secrets, "max-secrets-per-group", 0, "Maximum secrets per group (0 disables)").
+		Section(sectionConfiguration).
+		Validate(tinyflags.Between(0, 1_000_000)).
+		Placeholder("N")
 }

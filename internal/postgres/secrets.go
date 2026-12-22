@@ -139,6 +139,9 @@ func (s *Store) CreateSecret(ctx context.Context, input secret.Input) error {
 func (s *Store) persistSecret(ctx context.Context, tx pgx.Tx, groupID, id string, input secret.Input) (string, error) {
 	created := id == ""
 	if created {
+		if err := checkGroupQuota(ctx, tx, groupID, s.quotas.Secrets, secretQuotaSQL); err != nil {
+			return "", err
+		}
 		if err := tx.QueryRow(ctx, `
 SELECT gen_random_uuid()::text
 `).Scan(&id); err != nil {
