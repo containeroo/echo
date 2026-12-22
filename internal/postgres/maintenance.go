@@ -50,7 +50,7 @@ SELECT
     deleted_events,
     deleted_sessions,
     deleted_deliveries,
-    pruned_ping_events, pending_general, pending_pings
+    pruned_ping_events, pending_general, pending_pings, last_successful_cleanup
 FROM maintenance_status
 WHERE singleton
 `, s.maintenancePolicy.PingHistoryLimit > 0).Scan(
@@ -63,7 +63,7 @@ WHERE singleton
 		&status.Sessions,
 		&status.Deliveries,
 		&status.PrunedPings,
-		&status.PendingGeneral, &status.PendingPings,
+		&status.PendingGeneral, &status.PendingPings, &status.LastCleanup,
 	)
 	status.Policy = s.maintenancePolicy
 	return status, err
@@ -121,6 +121,9 @@ SELECT pg_try_advisory_lock($1::int, 'maintenance_status'::regclass::oid::int)
 
 	err = s.finishMaintenance(finish, conn, due, result, workErr)
 	err = errors.Join(workErr, err)
+	if due.general && err == nil {
+		sampleStorage(ctx, conn)
+	}
 	s.observeMaintenanceCycle(started, result.pendingGeneral > 0 || result.pingMore, err)
 	return err
 }
@@ -201,6 +204,10 @@ SET state = $1,
         WHEN requested THEN now()
         WHEN $5::boolean THEN now() + $6::integer * interval '1 second'
         ELSE next_ping_run
+    END,
+    last_successful_cleanup = CASE
+        WHEN $2 AND $7::integer = 0 AND $1 = 'completed' THEN now()
+        ELSE last_successful_cleanup
     END,
     pending_general = CASE WHEN $2 THEN $7 ELSE pending_general END,
     pending_pings = $4 AND CASE WHEN $5 THEN $8 ELSE pending_pings END,

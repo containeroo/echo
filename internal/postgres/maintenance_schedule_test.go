@@ -260,6 +260,7 @@ func TestMaintenanceBacklog(t *testing.T) {
 	require.NoError(t, s.finishMaintenance(ctx, conn.Conn(), maintenanceDue{general: true}, retentionResult{}, nil))
 	status, err := s.MaintenanceStatus(ctx)
 	require.NoError(t, err)
+	assert.NotNil(t, status.LastCleanup)
 	assert.Zero(t, status.PendingGeneral)
 	assert.True(t, status.PendingPings)
 }

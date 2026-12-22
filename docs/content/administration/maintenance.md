@@ -33,6 +33,12 @@ Flags also accept the corresponding `ECHO__` environment variables. Use the same
 
 See [Operations](operations.md) for worker concurrency and delivery retries. Back up the database and encryption key as described in [Upgrading](upgrading.md).
 
+## Storage dashboard
+
+Administrators can open **Maintenance → Storage** to see the size of the entire PostgreSQL database, including any unrelated tables in the same database. The history table shows allocated space including indexes and PostgreSQL live row estimates, which can lag recent writes. Deleting rows makes space available for reuse and may leave allocated size unchanged.
+
+General housekeeping samples size at most hourly and discards samples older than seven days. Estimated daily change uses the newest sample at least 24 hours old and normalizes the difference to one day. **Scan history** requests the exact oldest event timestamp with a two-second timeout. It may scan the entire event table. Unfinished sweeps on the page show the last recorded progress of each schedule and include skipped work due to contention.
+
 ## Maintenance diagnostics
 
 Maintenance-role processes expose optional process-local Prometheus counters and histograms for completed passes, batch attempts and committed primary record deletions. A `deferred` batch encountered a lock, statement deadline or deadlock; a deferred pass can also simply mean its work budget expired with more work remaining. Counts exclude rolled-back deletions. Skipped locked rows do not appear as failed batches. Compare the rate of ping history pruning with the committed ping rate while a backlog exists, and monitor event table allocation and ingestion latency. Cleanup can exceed the eventual count target while under sustained overload.

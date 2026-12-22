@@ -1,5 +1,61 @@
 {{define "content"}}
   <h1>{{.Title}}</h1>
+  <section class="panel maintenance-card" id="storage">
+    <header class="panel-heading">
+      <h2>Storage</h2>
+      {{if or .Maintenance.PendingGeneral .Maintenance.PendingPings}}
+        <span class="receiver-tag">Cleanup pending</span>
+      {{end}}
+    </header>
+    {{with .Storage}}
+      <dl class="run-results">
+        <div>
+          <dt>Database size</dt>
+          <dd>{{.Size}}</dd>
+        </div>
+        <div>
+          <dt>Estimated daily change</dt>
+          <dd>{{if .DailyChange}}{{.DailyChange}}{{else}}Awaiting 24h of samples{{end}}</dd>
+        </div>
+        <div>
+          <dt>Oldest signal event</dt>
+          <dd>
+            {{if .ScanFailed}}
+              Scan unavailable
+            {{else if .Oldest}}
+              {{fmtTime .Oldest}}
+            {{else if .Scanned}}
+              No events
+            {{else}}
+              <a class="row-link" href="{{$.Prefix}}/maintenance?oldest=1#storage">Scan history</a>
+            {{end}}
+          </dd>
+        </div>
+      </dl>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">History</th>
+              <th scope="col">Estimated rows</th>
+              <th scope="col">Size with indexes</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{range .Tables}}
+              <tr>
+                <td>{{.Name}}</td>
+                <td>{{.Rows}}</td>
+                <td>{{.Size}}</td>
+              </tr>
+            {{end}}
+          </tbody>
+        </table>
+      </div>
+    {{else}}
+      <p class="maintenance-body muted">Storage statistics unavailable.</p>
+    {{end}}
+  </section>
   {{with .Maintenance}}
     <section
       class="
@@ -13,6 +69,10 @@
       </header>
       <div class="maintenance-body">
         <dl>
+          <dt>Last successful general cleanup</dt>
+          <dd>{{if .LastCleanup}}{{fmtTime .LastCleanup}}{{else}}No completed sweep recorded{{end}}</dd>
+          <dt>Unfinished cleanup sweeps</dt>
+          <dd>{{.PendingGeneral}} general · {{if .PendingPings}}1{{else}}0{{end}} ping</dd>
           <dt>Next housekeeping run</dt>
           <dd>
             {{fmtTime .Next}}
@@ -33,6 +93,16 @@
           events are preserved. Expired sessions are removed in small background batches. PostgreSQL manages vacuuming.
           {{if .NextPing}}Ping count retention keeps the newest {{.Policy.PingHistoryLimit}} pings per signal and adapts its interval between one second and one minute.{{end}}
         </p>
+        <details>
+          <summary>History limits per signal</summary>
+          <dl class="run-results">
+            <div><dt>Pings</dt><dd>{{or .Policy.PingHistoryLimit "Disabled"}}</dd></div>
+            <div><dt>Other events</dt><dd>{{or .Policy.EventHistoryLimit "Disabled"}}</dd></div>
+            <div><dt>Completed runs</dt><dd>{{or .Policy.RunHistoryLimit "Disabled"}}</dd></div>
+            <div><dt>Terminal notifications</dt><dd>{{or .Policy.NotificationHistoryLimit "Disabled"}}</dd></div>
+            <div><dt>Closed pauses</dt><dd>{{or .Policy.PauseHistoryLimit "Disabled"}}</dd></div>
+          </dl>
+        </details>
         <form
           method="post"
           action="{{$.Prefix}}/maintenance"

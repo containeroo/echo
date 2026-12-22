@@ -39,6 +39,8 @@ type Status struct {
 	Deliveries int64
 	// Policy contains the configured retention and schedule.
 	Policy Policy
+	// LastCleanup records the last completed general sweep without pending categories.
+	LastCleanup *time.Time
 	// PendingGeneral counts general cleanup sweeps still unfinished after the last pass.
 	PendingGeneral int
 	// PendingPings reports an unfinished count-based ping sweep.
@@ -60,6 +62,8 @@ type Store interface {
 
 // RequestStore is the browser's narrow housekeeping interface; it cannot execute cleanup.
 type RequestStore interface {
+	// Storage loads the admin dashboard with an optional oldest-event scan.
+	Storage(context.Context, bool) (Storage, error)
 	// MaintenanceStatus reads the last run and next deadline.
 	MaintenanceStatus(context.Context) (Status, error)
 	// RequestMaintenance schedules a background pass.

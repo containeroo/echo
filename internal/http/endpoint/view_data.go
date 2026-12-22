@@ -238,6 +238,8 @@ type maintenanceData struct {
 	layoutData
 	// Maintenance contains persisted database housekeeping status.
 	Maintenance maintenance.Status
+	// Storage is absent when database statistics are unavailable.
+	Storage *maintenance.Storage
 }
 
 // tokenData contains data for the API token management.

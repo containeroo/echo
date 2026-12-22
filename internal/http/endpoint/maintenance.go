@@ -15,12 +15,17 @@ func Maintenance(store maintenance.RequestStore, p *Pages) http.HandlerFunc {
 			return
 		}
 
-		p.render(r, w, http.StatusOK, &maintenanceData{
+		data := &maintenanceData{
 			Title:       "Maintenance",
 			Page:        "maintenance",
 			User:        currentUser(r).Name,
 			Maintenance: status,
-		})
+		}
+		storage, err := store.Storage(r.Context(), r.URL.Query().Get("oldest") == "1")
+		if err == nil {
+			data.Storage = &storage
+		}
+		p.render(r, w, http.StatusOK, data)
 	}
 }
 

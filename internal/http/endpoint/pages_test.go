@@ -11,6 +11,7 @@ import (
 
 	"github.com/containeroo/appkit/auth"
 	"github.com/containeroo/echo/internal/group"
+	"github.com/containeroo/echo/internal/maintenance"
 	"github.com/containeroo/echo/internal/signal"
 
 	"github.com/stretchr/testify/assert"
@@ -455,4 +456,25 @@ func TestEnhancedFormRedirect(t *testing.T) {
 		assert.Equal(t, http.StatusSeeOther, w.Code)
 		assert.Equal(t, "/groups/hq/signals", w.Header().Get("Location"))
 	})
+}
+
+func TestStorageDashboard(t *testing.T) {
+	t.Parallel()
+	p, err := NewPages(testPagesConfig(t, "/echo", slog.Default(), ""))
+	require.NoError(t, err)
+	data := maintenanceData{
+		layoutData:  layoutData{Page: "maintenance", Prefix: "/echo", Theme: p.catalog[0], Mode: auth.ModeLocal},
+		Maintenance: maintenance.Status{PendingGeneral: 2, Policy: maintenance.DefaultPolicy()},
+		Storage: &maintenance.Storage{
+			Size: "245 MB", DailyChange: "12 MB",
+			Tables: []maintenance.TableStorage{{Name: "Signal events", Rows: 4200, Size: "17 MB"}},
+		},
+	}
+	var body bytes.Buffer
+	require.NoError(t, p.templates["maintenance"].ExecuteTemplate(&body, "base", &data))
+	assert.Contains(t, body.String(), "245 MB")
+	assert.Contains(t, body.String(), "12 MB")
+	assert.Contains(t, body.String(), "4200")
+	assert.Contains(t, body.String(), "Cleanup pending")
+	assert.Contains(t, body.String(), "/echo/maintenance?oldest=1#storage")
 }
