@@ -30,6 +30,7 @@ SET next_run = least(next_run, now() + $1::bigint * interval '1 microsecond'),
         WHEN NOT $2::boolean THEN NULL
         ELSE coalesce(next_ping_run, least(next_run, now() + interval '1 minute'))
     END,
+    pending_pings = $2::boolean AND pending_pings,
     ping_delay_seconds = CASE WHEN $2::boolean THEN ping_delay_seconds ELSE 60 END
 WHERE singleton AND state <> 'running'
 `, s.maintenancePolicy.Interval.Microseconds(), s.maintenancePolicy.PingHistoryLimit > 0)
@@ -49,7 +50,7 @@ SELECT
     deleted_events,
     deleted_sessions,
     deleted_deliveries,
-    pruned_ping_events
+    pruned_ping_events, pending_general, pending_pings
 FROM maintenance_status
 WHERE singleton
 `, s.maintenancePolicy.PingHistoryLimit > 0).Scan(
@@ -62,6 +63,7 @@ WHERE singleton
 		&status.Sessions,
 		&status.Deliveries,
 		&status.PrunedPings,
+		&status.PendingGeneral, &status.PendingPings,
 	)
 	status.Policy = s.maintenancePolicy
 	return status, err
@@ -119,7 +121,7 @@ SELECT pg_try_advisory_lock($1::int, 'maintenance_status'::regclass::oid::int)
 
 	err = s.finishMaintenance(finish, conn, due, result, workErr)
 	err = errors.Join(workErr, err)
-	s.observeMaintenanceCycle(started, result.generalMore || result.pingMore, err)
+	s.observeMaintenanceCycle(started, result.pendingGeneral > 0 || result.pingMore, err)
 	return err
 }
 
@@ -129,6 +131,8 @@ type maintenanceDue struct {
 	general bool
 	// pings selects ordinary ping count retention.
 	pings bool
+	// catchingUp selects the shorter yield after an unfinished sweep.
+	catchingUp bool
 	// pingDelay is the previous persisted count-retention backoff.
 	pingDelay time.Duration
 }
@@ -152,8 +156,9 @@ WHERE singleton AND (
 )
 RETURNING next_run <= now(),
     $1::boolean AND coalesce(next_ping_run, next_run) <= now(),
-    ping_delay_seconds
-`, s.maintenancePolicy.PingHistoryLimit > 0).Scan(&due.general, &due.pings, &seconds)
+    ping_delay_seconds,
+    (next_run <= now() AND pending_general > 0) OR ($1::boolean AND coalesce(next_ping_run, next_run) <= now() AND pending_pings)
+`, s.maintenancePolicy.PingHistoryLimit > 0).Scan(&due.general, &due.pings, &seconds, &due.catchingUp)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return maintenanceDue{}, nil
 	}
@@ -172,7 +177,7 @@ func nextPingRetentionDelay(previous time.Duration, more, deleted bool) time.Dur
 // finishMaintenance independently advances only the schedules serviced by this pass.
 func (s *Store) finishMaintenance(ctx context.Context, conn *pgx.Conn, due maintenanceDue, result retentionResult, workErr error) error {
 	state, generalDelay := maintenance.Completed, s.maintenancePolicy.Interval
-	if result.generalMore {
+	if result.pendingGeneral > 0 {
 		generalDelay = time.Second
 	}
 	pingDelay := nextPingRetentionDelay(due.pingDelay, result.pingMore, result.pingDeleted)
@@ -180,7 +185,9 @@ func (s *Store) finishMaintenance(ctx context.Context, conn *pgx.Conn, due maint
 		state, generalDelay, pingDelay = maintenance.Failed, maintenanceFailureInterval, maintenanceFailureInterval
 	}
 
-	_, err := conn.Exec(ctx, `
+	var pending int
+	var pings bool
+	err := conn.QueryRow(ctx, `
 UPDATE maintenance_status
 SET state = $1,
     finished_at = now(),
@@ -195,9 +202,15 @@ SET state = $1,
         WHEN $5::boolean THEN now() + $6::integer * interval '1 second'
         ELSE next_ping_run
     END,
+    pending_general = CASE WHEN $2 THEN $7 ELSE pending_general END,
+    pending_pings = $4 AND CASE WHEN $5 THEN $8 ELSE pending_pings END,
     ping_delay_seconds = CASE WHEN $5::boolean THEN $6::integer ELSE ping_delay_seconds END
 WHERE singleton
-`, state, due.general, generalDelay.Microseconds(), s.maintenancePolicy.PingHistoryLimit > 0, due.pings, int(pingDelay/time.Second))
+RETURNING pending_general, pending_pings
+`, state, due.general, generalDelay.Microseconds(), s.maintenancePolicy.PingHistoryLimit > 0, due.pings, int(pingDelay/time.Second), result.pendingGeneral, result.pingMore).Scan(&pending, &pings)
+	if err == nil && s.maintenanceObserver != nil {
+		s.maintenanceObserver.ObserveBacklog(pending, pings)
+	}
 	return err
 }
 

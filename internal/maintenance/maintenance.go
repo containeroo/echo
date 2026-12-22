@@ -39,6 +39,10 @@ type Status struct {
 	Deliveries int64
 	// Policy contains the configured retention and schedule.
 	Policy Policy
+	// PendingGeneral counts general cleanup sweeps still unfinished after the last pass.
+	PendingGeneral int
+	// PendingPings reports an unfinished count-based ping sweep.
+	PendingPings bool
 	// Sessions counts expired sessions removed by the last housekeeping run.
 	Sessions int64
 }

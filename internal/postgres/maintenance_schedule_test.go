@@ -241,3 +241,25 @@ SELECT next_ping_run FROM maintenance_status WHERE singleton
 		assert.Nil(t, next)
 	})
 }
+
+func TestMaintenanceBacklog(t *testing.T) {
+	t.Parallel()
+	s := testStore(t)
+	ctx := t.Context()
+	conn, err := s.db.Acquire(ctx)
+	require.NoError(t, err)
+	defer conn.Release()
+
+	due := maintenanceDue{general: true, pings: true}
+	require.NoError(t, s.finishMaintenance(ctx, conn.Conn(), due, retentionResult{pendingGeneral: 2, pingMore: true}, nil))
+	require.NoError(t, s.RequestMaintenance(ctx))
+	due, err = s.claimMaintenance(ctx, conn.Conn())
+	require.NoError(t, err)
+	assert.True(t, due.catchingUp)
+
+	require.NoError(t, s.finishMaintenance(ctx, conn.Conn(), maintenanceDue{general: true}, retentionResult{}, nil))
+	status, err := s.MaintenanceStatus(ctx)
+	require.NoError(t, err)
+	assert.Zero(t, status.PendingGeneral)
+	assert.True(t, status.PendingPings)
+}

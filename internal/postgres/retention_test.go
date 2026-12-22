@@ -206,7 +206,7 @@ func TestRetentionBudgetVisitsEveryCategory(t *testing.T) {
 		general.track(func() (bool, error) { visits = append(visits, 2); return true, nil }),
 		pings.track(func() (bool, error) { visits = append(visits, 3); return false, nil }),
 	}
-	require.NoError(t, runRetentionSteps(t.Context(), steps, time.Now().Add(-time.Second)))
+	require.NoError(t, runRetentionSteps(t.Context(), steps, time.Now().Add(-time.Second), retentionBatchDelay))
 	assert.Equal(t, 2, general.remaining)
 	assert.Zero(t, pings.remaining)
 	assert.Equal(t, []int{1, 2, 3}, visits)
@@ -220,7 +220,7 @@ func TestRetentionDeferredCategory(t *testing.T) {
 		general.track(func() (bool, error) { return false, nil }),
 		pings.track(func() (bool, error) { return false, &pgconn.PgError{Code: "55P03"} }),
 	}
-	require.NoError(t, runRetentionSteps(t.Context(), steps, time.Now().Add(time.Second)))
+	require.NoError(t, runRetentionSteps(t.Context(), steps, time.Now().Add(time.Second), retentionBatchDelay))
 	assert.Zero(t, general.remaining)
 	assert.Equal(t, 1, pings.remaining)
 }

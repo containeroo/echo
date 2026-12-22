@@ -17,6 +17,8 @@ type maintenanceMetrics struct {
 	batches *prometheus.CounterVec
 	// batchDuration measures selection, deletion and commit wall time.
 	batchDuration *prometheus.HistogramVec
+	// pending shows unfinished sweeps on each independent schedule.
+	pending *prometheus.GaugeVec
 	// deleted counts committed primary deletions by category.
 	deleted *prometheus.CounterVec
 }
@@ -31,6 +33,7 @@ func (r *Registry) MaintenanceObserver() maintenance.Observer {
 		cycleDuration: prometheus.NewHistogram(prometheus.HistogramOpts{Name: "echo_maintenance_cycle_duration_seconds", Help: "Maintenance pass wall time including yields.", Buckets: []float64{.01, .1, .5, 1, 2, 5, 10, 15, 30}}),
 		batches:       prometheus.NewCounterVec(prometheus.CounterOpts{Name: "echo_maintenance_batches_total", Help: "Retention batch attempts by category and outcome."}, []string{"category", "outcome"}),
 		batchDuration: prometheus.NewHistogramVec(prometheus.HistogramOpts{Name: "echo_maintenance_batch_duration_seconds", Help: "Retention batch selection, deletion and commit wall time.", Buckets: prometheus.DefBuckets}, []string{"category"}),
+		pending:       prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "echo_maintenance_pending_sweeps", Help: "Unfinished retention sweeps after the most recent maintenance pass."}, []string{"schedule"}),
 		deleted:       prometheus.NewCounterVec(prometheus.CounterOpts{Name: "echo_maintenance_deleted_rows_total", Help: "Committed primary records removed by retention category."}, []string{"category"}),
 	}
 	for _, outcome := range maintenance.Outcomes() {
@@ -43,7 +46,8 @@ func (r *Registry) MaintenanceObserver() maintenance.Observer {
 			m.batches.WithLabelValues(string(category), string(outcome))
 		}
 	}
-	r.registry.MustRegister(m.cycles, m.cycleDuration, m.batches, m.batchDuration, m.deleted)
+	m.ObserveBacklog(0, false)
+	r.registry.MustRegister(m.pending, m.cycles, m.cycleDuration, m.batches, m.batchDuration, m.deleted)
 	return m
 }
 
@@ -60,4 +64,14 @@ func (m *maintenanceMetrics) ObserveBatch(category maintenance.Category, outcome
 func (m *maintenanceMetrics) ObserveCycle(outcome maintenance.Outcome, duration time.Duration) {
 	m.cycles.WithLabelValues(string(outcome)).Inc()
 	m.cycleDuration.Observe(duration.Seconds())
+}
+
+// ObserveBacklog publishes the persisted progress of both schedules.
+func (m *maintenanceMetrics) ObserveBacklog(general int, pings bool) {
+	m.pending.WithLabelValues("general").Set(float64(general))
+	var unfinished float64
+	if pings {
+		unfinished = 1
+	}
+	m.pending.WithLabelValues("pings").Set(unfinished)
 }

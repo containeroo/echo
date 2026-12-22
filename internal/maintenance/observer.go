@@ -46,6 +46,8 @@ func Outcomes() []Outcome {
 type Observer interface {
 	// ObserveBatch records one attempted retention batch and its committed primary rows.
 	ObserveBatch(Category, Outcome, int64, time.Duration)
+	// ObserveBacklog reports unfinished sweeps from the latest persisted pass.
+	ObserveBacklog(general int, pings bool)
 	// ObserveCycle records a due maintenance pass, including yields and final status persistence.
 	ObserveCycle(Outcome, time.Duration)
 }

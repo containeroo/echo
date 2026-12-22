@@ -97,8 +97,8 @@ type retentionStep func() (bool, error)
 
 // retentionResult reports pending work separately for the two maintenance schedules.
 type retentionResult struct {
-	// generalMore indicates unfinished age-based or session pruning.
-	generalMore bool
+	// pendingGeneral counts incomplete general sweeps.
+	pendingGeneral int
 	// pingMore indicates unfinished count retention.
 	pingMore bool
 	// pingDeleted records any committed count-retention deletions in this pass.
@@ -131,7 +131,7 @@ func (s *Store) pruneHistory(ctx context.Context, conn *pgx.Conn, now time.Time,
 	if due.general {
 		generalSteps, err := s.generalRetentionSteps(ctx, conn, now)
 		if err != nil {
-			return retentionResult{generalMore: true, pingMore: due.pings}, err
+			return retentionResult{pendingGeneral: 1, pingMore: due.pings}, err
 		}
 		for _, step := range generalSteps {
 			steps = append(steps, general.track(step))
@@ -140,8 +140,12 @@ func (s *Store) pruneHistory(ctx context.Context, conn *pgx.Conn, now time.Time,
 	if due.pings {
 		steps = append(steps, pings.track(s.pingHistoryStep(ctx, conn, s.maintenancePolicy.PingHistoryLimit, &result.pingDeleted)))
 	}
-	err := runRetentionSteps(ctx, steps, now.Add(retentionWorkBudget))
-	result.generalMore = general.remaining > 0
+	delay := retentionBatchDelay
+	if due.catchingUp {
+		delay /= 2
+	}
+	err := runRetentionSteps(ctx, steps, now.Add(retentionWorkBudget), delay)
+	result.pendingGeneral = general.remaining
 	result.pingMore = pings.remaining > 0
 	return result, err
 }
@@ -169,7 +173,7 @@ WHERE singleton
 }
 
 // runRetentionSteps yields between batches and gives every category a turn before repeating.
-func runRetentionSteps(ctx context.Context, steps []retentionStep, deadline time.Time) error {
+func runRetentionSteps(ctx context.Context, steps []retentionStep, deadline time.Time, delay time.Duration) error {
 	// Even when the first round exceeds the budget, every category gets one turn.
 	firstRound := len(steps)
 	var failures error
@@ -190,7 +194,7 @@ func runRetentionSteps(ctx context.Context, steps []retentionStep, deadline time
 		if err == nil && more {
 			steps = append(steps, step)
 		}
-		if !waitRetentionBatch(ctx) {
+		if !waitRetentionBatch(ctx, delay) {
 			return errors.Join(failures, ctx.Err())
 		}
 	}
@@ -212,8 +216,8 @@ func retentionContended(err error) bool {
 }
 
 // waitRetentionBatch allows cancellation during the maintenance throttle interval.
-func waitRetentionBatch(ctx context.Context) bool {
-	timer := time.NewTimer(retentionBatchDelay)
+func waitRetentionBatch(ctx context.Context, delay time.Duration) bool {
+	timer := time.NewTimer(delay)
 	defer timer.Stop()
 	select {
 	case <-ctx.Done():

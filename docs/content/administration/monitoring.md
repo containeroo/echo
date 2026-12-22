@@ -147,6 +147,7 @@ Each completed application request emits `event=request_complete` with its HTTP 
 
 | Metric                                    | Type      | Meaning / labels                                             |
 | ----------------------------------------- | --------- | ------------------------------------------------------------ |
+| `echo_maintenance_pending_sweeps`         | Gauge     | Unfinished sweeps on the last observed pass by `schedule` (general or pings) |
 | `echo_maintenance_cycles_total`           | Counter   | Due passes by `outcome` (`success`, `deferred`, `error`)     |
 | `echo_maintenance_cycle_duration_seconds` | Histogram | Pass duration, including yields and final status persistence |
 | `echo_maintenance_batches_total`          | Counter   | Batch attempts by `category` and `outcome`                   |
