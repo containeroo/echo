@@ -10,28 +10,36 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// configurePingCapacity serializes layout changes with writers across all replicas.
-func (s *Store) configurePingCapacity(ctx context.Context) error {
+// InitializeMaintenance commits the ring layout and cleanup schedule before HTTP startup.
+func (s *Store) InitializeMaintenance(ctx context.Context) error {
 	limit := s.maintenancePolicy.PingHistoryLimit
+	revision := s.maintenancePolicy.PingHistoryRevision
 	var started time.Time
 	var previous int
 	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
-		if err := tx.QueryRow(ctx, "SELECT ping_capacity FROM maintenance_status WHERE singleton FOR UPDATE").Scan(&previous); err != nil {
+		var err error
+		previous, err = lockPingPolicy(ctx, tx, revision, limit)
+		if err != nil {
 			return err
 		}
-		if previous == limit {
-			return nil
-		}
 
-		started = time.Now()
-		s.logger.InfoContext(ctx, "resizing ping history", "previous_limit", previous, "new_limit", limit)
-		return resizePingHistory(ctx, tx, limit)
+		if previous != limit {
+			started = time.Now()
+			s.logger.InfoContext(ctx, "resizing ping history", "previous_limit", previous, "new_limit", limit, "revision", revision)
+			if err := resizePingHistory(ctx, tx, limit); err != nil {
+				return err
+			}
+		}
+		if err := savePingPolicy(ctx, tx, revision, limit); err != nil {
+			return err
+		}
+		return s.initializeSchedule(ctx, tx)
 	})
 	if started.IsZero() {
 		return err
 	}
 
-	log := s.logger.With("previous_limit", previous, "new_limit", limit, "duration", time.Since(started))
+	log := s.logger.With("previous_limit", previous, "new_limit", limit, "revision", revision, "duration", time.Since(started))
 	if err != nil {
 		log.ErrorContext(ctx, "ping history resize failed", "error", err)
 		return err
@@ -40,25 +48,53 @@ func (s *Store) configurePingCapacity(ctx context.Context) error {
 	return nil
 }
 
-// resizePingHistory changes the slot layout and resets the expiry cursor atomically.
+// lockPingPolicy waits for any active pass before checking the requested revision.
+func lockPingPolicy(ctx context.Context, tx pgx.Tx, revision, limit int) (int, error) {
+	if _, err := tx.Exec(ctx, `
+SELECT pg_advisory_xact_lock($1::int, 'maintenance_status'::regclass::oid::int)
+`, workerLockNamespace); err != nil {
+		return 0, err
+	}
+
+	var current *int
+	var previous int
+	err := tx.QueryRow(ctx, `
+SELECT ping_capacity, ping_revision FROM maintenance_status WHERE singleton FOR UPDATE
+`).Scan(&previous, &current)
+	if err != nil {
+		return 0, err
+	}
+
+	// A NULL revision marks the first startup after migration 015.
+	if current == nil || revision > *current || (revision == *current && previous == limit) {
+		return previous, nil
+	}
+	return 0, fmt.Errorf("ping history revision %d (limit %d) conflicts with database revision %d (limit %d): use the current settings or increase --ping-history-revision", revision, limit, *current, previous)
+}
+
+// savePingPolicy resets age cleanup only when the slot layout changes.
+func savePingPolicy(ctx context.Context, tx pgx.Tx, revision, limit int) error {
+	_, err := tx.Exec(ctx, `
+UPDATE maintenance_status
+SET ping_revision = $1, ping_capacity = $2,
+    ping_age_signal = CASE WHEN ping_capacity = $2 THEN ping_age_signal END,
+    ping_age_slot = CASE WHEN ping_capacity = $2 THEN ping_age_slot END
+WHERE singleton AND ping_revision IS DISTINCT FROM $1
+`, revision, limit)
+	return err
+}
+
+// resizePingHistory blocks writers until all retained entries use the new layout.
 func resizePingHistory(ctx context.Context, tx pgx.Tx, limit int) error {
 	if _, err := tx.Exec(ctx, "LOCK TABLE signal_state, signal_pings IN SHARE ROW EXCLUSIVE MODE"); err != nil {
 		return err
 	}
 
-	if _, err := tx.Exec(ctx, resizeRingSQL, limit); err != nil {
-		return err
-	}
-
-	_, err := tx.Exec(ctx, `
-UPDATE maintenance_status
-SET ping_capacity = $1, ping_age_signal = NULL, ping_age_slot = NULL
-WHERE singleton
-`, limit)
+	_, err := tx.Exec(ctx, resizeRingSQL, limit)
 	return err
 }
 
-// resizeRingSQL retains the newest suffix and redistributes it across the new slots.
+// resizeRingSQL ranks entries from the current sequence head to preserve the next write position.
 var resizeRingSQL = fmt.Sprintf(`
 WITH removed AS (
     DELETE FROM signal_pings RETURNING signal_id, timestamps, event_ids
@@ -90,8 +126,7 @@ func (s *Store) expireRingStep(ctx context.Context, conn *pgx.Conn, cutoff time.
 	}
 }
 
-// expireRingSQL bounds both the index walk and the number of locked chunks.
-// Save the last examined key with the deletions so a restart resumes the sweep.
+// expireRingSQL saves the scan position in the same transaction as the deletions.
 const expireRingSQL = `
 WITH cursor_key AS MATERIALIZED (
     SELECT coalesce(ping_age_signal, '00000000-0000-0000-0000-000000000000') AS id,
@@ -121,6 +156,7 @@ WITH cursor_key AS MATERIALIZED (
 ), progress AS (
     SELECT coalesce(sum(n), 0) AS deleted, count(*) = $2 AS full_batch FROM expired
 ), next_key AS (
+    -- A full delete batch may stop partway through the page. Resume at the last expired slot.
     SELECT signal_id, slot FROM expired WHERE (SELECT full_batch FROM progress)
     UNION ALL
     SELECT signal_id, slot FROM boundary WHERE NOT (SELECT full_batch FROM progress)

@@ -50,8 +50,10 @@ FROM signal_pings CROSS JOIN LATERAL unnest(timestamps) stamp
 	require.NoError(t, s.db.QueryRow(ctx, "SELECT ping_sequence FROM signal_state WHERE id=$1", m.ID).Scan(&head))
 	require.EqualValues(t, limit+2, head)
 
+	s.maintenancePolicy.PingHistoryRevision++
 	s.maintenancePolicy.PingHistoryLimit = 7
 	require.NoError(t, s.InitializeMaintenance(ctx))
+	s.maintenancePolicy.PingHistoryRevision++
 	s.maintenancePolicy.PingHistoryLimit = 0
 	require.NoError(t, s.InitializeMaintenance(ctx))
 	require.NoError(t, s.db.QueryRow(ctx, "SELECT count(DISTINCT id) FROM signal_activity WHERE kind='ping'").Scan(&entries))

@@ -121,10 +121,11 @@ func TestPolicyFlags(t *testing.T) {
 		t.Parallel()
 		flags, err := Parse([]string{
 			"--receiver-encryption-key", testReceiverEncryptionKey, "--database-url", "postgres://localhost/echo",
-			"--event-history-limit", "0", "--run-history-limit", "7",
+			"--ping-history-revision", "3", "--event-history-limit", "0", "--run-history-limit", "7",
 			"--notification-history-limit", "23", "--pause-history-limit", "4",
 		}, "test")
 		require.NoError(t, err)
+		require.Equal(t, 3, flags.Housekeeping.PingHistoryRevision)
 		require.Zero(t, flags.Housekeeping.EventHistoryLimit)
 		require.Equal(t, 7, flags.Housekeeping.RunHistoryLimit)
 		require.Equal(t, 23, flags.Housekeeping.NotificationHistoryLimit)

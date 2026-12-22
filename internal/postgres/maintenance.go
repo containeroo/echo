@@ -21,12 +21,9 @@ const (
 	pingRetentionMaxDelay = time.Minute
 )
 
-// InitializeMaintenance applies the maintenance role policy without postponing due or running work.
-func (s *Store) InitializeMaintenance(ctx context.Context) error {
-	if err := s.configurePingCapacity(ctx); err != nil {
-		return err
-	}
-	_, err := s.db.Exec(ctx, `
+// initializeSchedule preserves deadlines already due or claimed by a worker.
+func (s *Store) initializeSchedule(ctx context.Context, tx pgx.Tx) error {
+	_, err := tx.Exec(ctx, `
 UPDATE maintenance_status
 SET next_run = least(next_run, now() + $1::bigint * interval '1 microsecond'),
     next_ping_run = CASE
@@ -156,7 +153,9 @@ SET state = 'running',
     deleted_events = 0,
     deleted_sessions = 0,
     deleted_deliveries = 0
-WHERE singleton AND (
+WHERE singleton
+  AND (ping_revision IS NULL OR (ping_revision = $2 AND ping_capacity = $3))
+  AND (
     next_run <= now()
     OR ($1::boolean AND coalesce(next_ping_run, next_run) <= now())
 )
@@ -164,7 +163,7 @@ RETURNING next_run <= now(),
     $1::boolean AND coalesce(next_ping_run, next_run) <= now(),
     ping_delay_seconds,
     (next_run <= now() AND pending_general > 0) OR ($1::boolean AND coalesce(next_ping_run, next_run) <= now() AND pending_pings)
-`, s.maintenancePolicy.PingHistoryLimit > 0).Scan(&due.general, &due.pings, &seconds, &due.catchingUp)
+`, s.maintenancePolicy.PingHistoryLimit > 0, s.maintenancePolicy.PingHistoryRevision, s.maintenancePolicy.PingHistoryLimit).Scan(&due.general, &due.pings, &seconds, &due.catchingUp)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return maintenanceDue{}, nil
 	}

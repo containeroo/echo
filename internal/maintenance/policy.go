@@ -31,6 +31,8 @@ type Policy struct {
 	HistoryRetention time.Duration
 	// PingHistoryLimit bounds retained ping events per signal; zero disables the count limit.
 	PingHistoryLimit int
+	// PingHistoryRevision orders limit changes across rolling deployments.
+	PingHistoryRevision int
 	// EventHistoryLimit bounds non-ping events per signal.
 	EventHistoryLimit int
 	// RunHistoryLimit bounds completed executions per signal.

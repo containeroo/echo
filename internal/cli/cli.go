@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"math"
 	"net"
 	"strconv"
 	"time"
@@ -329,6 +330,11 @@ func registerMaintenanceFlags(tf *tinyflags.FlagSet, policy *maintenance.Policy)
 		Section(sectionMaintenance).
 		Placeholder("N").
 		Validate(tinyflags.Between(0, maintenance.MaxHistoryLimit))
+
+	tf.IntVar(&policy.PingHistoryRevision, "ping-history-revision", 0, "Increase when changing the ping history limit across replicas").
+		Section(sectionMaintenance).
+		Placeholder("N").
+		Validate(tinyflags.Between(0, math.MaxInt32))
 
 	tf.IntVar(&policy.EventHistoryLimit, "event-history-limit", defaults.EventHistoryLimit, "Maximum retained non-ping events per signal (0 disables the count limit)").
 		Section(sectionMaintenance).
