@@ -102,10 +102,10 @@ type ReportMetrics interface {
 	RecordReport(kind ReportKind)
 }
 
-// noopReportMetrics provides a default observer for services constructed without instrumentation.
+// noopReportMetrics lets services run without a metrics collector.
 type noopReportMetrics struct{}
 
-// RecordReport intentionally discards accepted report metrics.
+// RecordReport ignores reports when metrics are disabled.
 func (noopReportMetrics) RecordReport(ReportKind) {}
 
 // serviceOperations promotes only application operations, never persistence-only credential reads.

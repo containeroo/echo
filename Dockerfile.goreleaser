@@ -1,4 +1,3 @@
-
 # syntax=docker/dockerfile:1.29
 
 FROM --platform=$BUILDPLATFORM alpine:3.25 AS prep
@@ -8,8 +7,6 @@ FROM --platform=$BUILDPLATFORM alpine:3.25 AS prep
 # OpenShift's arbitrary UID model while still running as a non-root user.
 RUN install -d -o 0 -g 0 -m 2775 /outfs/config /outfs/data /outfs/tmp
 
-# Use distroless as a minimal base image for the Echo server binary.
-# Refer to https://github.com/GoogleContainerTools/distroless for more details.
 FROM gcr.io/distroless/static:nonroot
 
 ARG TARGETPLATFORM
@@ -26,9 +23,7 @@ ENV HOME=/tmp \
 
 WORKDIR /work
 
-# Run as a non-root user by default.
-# Use GID 0 so the process can write to root-group-owned writable paths,
-# which keeps the image compatible with OpenShift's arbitrary UID model.
+# Group 0 grants write access to the runtime directories.
 USER 65532:0
 
 ENTRYPOINT ["/echo"]

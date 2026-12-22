@@ -108,7 +108,6 @@ func (d layoutData) GroupPath(id string) string {
 
 // dashboardData contains data for the signal dashboard.
 type dashboardData struct {
-	// layoutData provides the shared page shell and scope.
 	layoutData
 	// Signals lists the signal records displayed by a page.
 	Signals []signal.Record
@@ -122,7 +121,6 @@ type receiversData struct {
 	Inspect bool
 	// ShowSettings permits rendering the filtered delivery settings.
 	ShowSettings bool
-	// layoutData provides the shared page shell and scope.
 	layoutData
 	// Receivers lists the receiver definitions displayed by a page.
 	Receivers []signal.ReceiverMetadata
@@ -142,7 +140,6 @@ type signalFormData struct {
 	scope group.Scope
 	// Inspect presents the signal settings without mutation controls.
 	Inspect bool
-	// layoutData provides the shared page shell and scope.
 	layoutData
 	// Receivers lists the receiver definitions displayed by a page.
 	Receivers []signal.ReceiverMetadata
@@ -164,7 +161,6 @@ type historyData struct {
 	SharingEnabled bool
 	// Sharing contains publication links only on the sharing tab.
 	Sharing sharingView
-	// layoutData provides the shared page shell and scope.
 	layoutData
 	// Signals lists the signal records displayed by a page.
 	Signals []signal.Record
@@ -194,7 +190,6 @@ type historyData struct {
 
 // secretsData contains data for the secret management.
 type secretsData struct {
-	// layoutData provides the shared page shell and scope.
 	layoutData
 	// Secrets contains only scope-local credential metadata, never resolved values.
 	Secrets []secret.Entry
@@ -202,7 +197,6 @@ type secretsData struct {
 
 // groupsData contains data for the instance group management.
 type groupsData struct {
-	// layoutData provides the shared page shell and scope.
 	layoutData
 	// ManagedGroups lists the groups shown in instance administration.
 	ManagedGroups []group.Group
@@ -210,7 +204,6 @@ type groupsData struct {
 
 // groupSettingsData contains data for the group membership settings.
 type groupSettingsData struct {
-	// layoutData provides the shared page shell and scope.
 	layoutData
 	// Members lists the selected group's memberships.
 	Members []group.Membership
@@ -218,7 +211,6 @@ type groupSettingsData struct {
 
 // usersData contains data for the account administration.
 type usersData struct {
-	// layoutData provides the shared page shell and scope.
 	layoutData
 	// Users lists administrator accounts on the administration page.
 	Users []accounts.LocalUser
@@ -234,7 +226,6 @@ type usersData struct {
 
 // maintenanceData contains data for the maintenance status.
 type maintenanceData struct {
-	// layoutData provides the shared page shell and scope.
 	layoutData
 	// Maintenance contains persisted database housekeeping status.
 	Maintenance maintenance.Status
@@ -244,7 +235,6 @@ type maintenanceData struct {
 
 // tokenData contains data for the API token management.
 type tokenData struct {
-	// layoutData provides the shared page shell and scope.
 	layoutData
 	// APITokens contains safe machine credential metadata.
 	APITokens []apitoken.Entry
@@ -260,7 +250,6 @@ type tokenData struct {
 
 // pingTokenData contains data for the one-time ping token display.
 type pingTokenData struct {
-	// layoutData provides the shared page shell and scope.
 	layoutData
 	// PingToken is displayed only in the response to a successful token creation or rotation.
 	PingToken string
@@ -270,7 +259,6 @@ type pingTokenData struct {
 
 // preferencesData contains data for the account preferences.
 type preferencesData struct {
-	// layoutData provides the shared page shell and scope.
 	layoutData
 	// Themes lists choices for the preferences form.
 	Themes []themes.Theme

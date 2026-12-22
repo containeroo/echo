@@ -138,11 +138,32 @@ Both presets use a 60-second measurement after a 5-second warmup, four Echo proc
 make benchmark-throughput
 ```
 
-This preset measures the high-throughput profile once on the current checkout. At revision `ffe490e`, the profile reached a median of **95,653 committed pings/sec** over three runs. Use `make benchmark-ingestion BENCH_REPEATS=3` to reproduce the [six-profile comparison](performance.md#compare-ingestion-configurations). It runs six Echo processes (four ingestion, one server and one scheduler/dispatcher/maintenance), each limited to one CPU and 512 MiB, with a total application database pool budget of 72 connections (12 per process). The Docker-native client uses 1,024 concurrent clients against 100,000 signals with 100 seeded history events per signal (10 million events), a 15-second warmup and a 60-second measurement. It uses PostgreSQL 19, LZ4 WAL compression, 16 GB maximum WAL size, ingestion batches of 128 with a 5ms delay and two workers, queue size 4096, scheduler batch size 100, a B-tree event age index, no ping count retention, diagnostics and post-warmup analysis. Profiling and execution-plan sampling are disabled by default.
+The default split deployment runs four ingestion processes, one server and one process for scheduling, dispatch and maintenance. Each gets one CPU, 512 MiB of memory and 12 database connections. See [Benchmark topology](performance.md#benchmark-topology) for the container layout.
 
-See [Benchmark topology](performance.md#benchmark-topology) for the container diagram, role responsibilities and ingestion scaling behaviour.
+The Docker client runs 1,024 concurrent workers against 100,000 signals. Setup seeds 100 pings per signal (10 million rows). After a 15-second warmup, the runner refreshes PostgreSQL statistics and measures traffic for 60 seconds.
 
-The benchmark prints a compact verified throughput, latency and resource summary and saves `throughput.json` in `BENCH_RESULTS_DIR` (default `test/benchmark/results`). Successful reruns replace that report; use `BENCH_OUTPUT` for distinct runs. Full diagnostics remain in the JSON report; set `BENCH_SUMMARY=false` on any preset for detailed console output. Generic `benchmark-ping` and `benchmark-scheduler` remain detailed by default. Existing `BENCH_*` overrides allow controlled variations of the preset; `BENCH_LAYOUT` remains `split`. This is a heavier workload than the one-minute deployment presets and requires substantial disposable database storage. The measurement is one minute, not the entire fixture lifecycle. Results depend on hardware, Docker resource allocation, PostgreSQL and the checked-out revision; the historical throughput is not a pass/fail threshold or a production capacity guarantee.
+Each ingestion process uses two workers, a queue of 4,096 and batches of up to 128 pings with a 5 ms delay. The scheduler processes up to 100 signals per batch. PostgreSQL 19 uses LZ4 WAL compression, a 16 GB maximum WAL size and a BRIN index on event age. Count-based ping retention, profiling and query plan sampling are off by default.
+
+The runner prints a summary and saves diagnostics in `test/benchmark/results/throughput.json`. Set `BENCH_OUTPUT` to keep separate runs, `BENCH_RESULTS_DIR` to change the directory or `BENCH_SUMMARY=false` for detailed console output.
+
+At revision `ffe490e`, three runs produced a median of 95,653 committed pings/sec. That profile used a B-tree index on event age. Run `make benchmark-ingestion BENCH_REPEATS=3` for the [six-profile comparison](performance.md#compare-ingestion-configurations).
+
+### Burst benchmark
+
+Run `make benchmark-burst` to send one ordinary ping per signal. Each run starts with a fresh PostgreSQL database, an empty ping history with a limit of 500 per signal, and no warmup. The default deployment uses four ingestion replicas and 1,024 concurrent clients.
+
+| Scenario |   Signals | Window | Target pings/sec |
+| -------- | --------: | -----: | ---------------: |
+| Small    |    10,000 |    1 s |           10,000 |
+| Medium   |   100,000 |    1 s |          100,000 |
+| Large    |   500,000 |    5 s |          100,000 |
+| Extreme  | 1,000,000 |   10 s |          100,000 |
+
+The client spaces requests evenly across the window. When all workers are busy, pending requests wait for a free worker, even past the deadline. Check how many started and received acknowledgements within the window before interpreting throughput. Drain time includes late starts. The tail starts at the last dispatch and ends at the final response. Latency percentiles exclude time waiting for a client worker.
+
+Queue wait and rejected pings indicate ingestion pressure. After drain, the runner times how long it takes to confirm readiness on all ingestion replicas. Short runs may finish before Docker reports a CPU sample.
+
+Each verified run writes `burst-<scenario>.json` in `test/benchmark/results/`. Verification requires one committed ping per signal, matching HTTP acknowledgements and no unexpected Missing events. The seeded signals have long deadlines, so this check does not exercise pings racing a deadline. A failed run stops the suite and leaves any previous verified report in place.
 
 ### README performance runs
 
@@ -672,7 +693,7 @@ Use `make seed-isolated` for the former disposable Docker demo workflow. It prin
 | `demo`        | Curated examples plus one day of historical pings (default)                                                  |
 | `large`       | 40 additional signals with 28 measured executions each, including failures and degradation/recovery patterns |
 
-Run `make seed SEED_PROFILE=large` or `make seed-isolated SEED_PROFILE=large`. Use `SEED_RANDOM_SEED` (default `1`) for deterministic duration variation and `SEED_REFERENCE_TIME` (optional RFC3339 timestamp) to anchor historical activity. With a historical reference time, live scheduler deadlines can already be overdue. Existing complete fixtures are never replaced; remove only the example groups and resources before selecting a different profile. Credentials and resource IDs are intentionally not deterministic.
+Run `make seed SEED_PROFILE=large` or `make seed-isolated SEED_PROFILE=large`. Use `SEED_RANDOM_SEED` (default `1`) for deterministic duration variation and `SEED_REFERENCE_TIME` (optional RFC3339 timestamp) to anchor historical activity. With a historical reference time, live scheduler deadlines can already be overdue. Existing complete fixtures are never replaced; remove only the example groups and resources before selecting a different profile. The seed controls timing only. Credentials and resource IDs still vary.
 
 Shared Go test infrastructure lives under `test/internal/docker`, `test/internal/stack`, `test/internal/fixture` and `test/internal/profile/protocol`. Tool-specific implementations live under each tool’s own `internal/` directory; the shared profiling protocol is available to both the benchmark runner and the private profiling server. The latter embeds the shared YAML resource definitions and applies activity through the trusted storage transaction API; production PostgreSQL code does not contain example definitions. `test/seed/cmd`, `test/stack/cmd`, `test/reliability/cmd` and the benchmark harness provide command entry points. Browser-specific tests and screenshots remain under `test/e2e`. The benchmark uses dedicated bulk SQL fixtures rather than UI example data. The trusted proxy is a separate test-only Go executable.
 

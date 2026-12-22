@@ -4,7 +4,7 @@
   <img src="web/static/assets/logo.svg" alt="echo" width="240" />
 </p>
 
-Echo is a self-hosted monitoring platform for scheduled jobs, backups, scripts and recurring processes. It combines dead man's switch monitoring with execution tracking, runtime warnings, heartbeat and progress monitoring, failure diagnostics and reliable notifications.
+Echo monitors scheduled jobs, backups and scripts on your own server. It alerts you when a job misses its deadline, reports a failure or stops sending heartbeats.
 
 Echo succeeds [Heartbeats](https://github.com/containeroo/heartbeats) with durable PostgreSQL storage, flexible schedules and group-based access.
 
@@ -14,15 +14,14 @@ Echo succeeds [Heartbeats](https://github.com/containeroo/heartbeats) with durab
 
 ## Features
 
-- **Signal monitoring** — Interval and timezone-aware cron schedules, configurable grace periods, failure reporting, pauses and recovery detection.
-- **Execution monitoring** — Start and completion reports, exit codes, runtime warnings, automatic runtime degradation detection, heartbeats and progress tracking.
-- **Execution diagnostics** — Optional failure messages, success summaries and progress messages.
-- **Notifications** — Webhook and email receivers, popular integration presets, customizable templates and durable delivery with retries.
-- **History and availability** — Execution history, activity timelines, downtime statistics and notification diagnostics.
-- **Multi-user access** — Group-based permissions, local authentication, OIDC and trusted-proxy authentication.
-- **Automation** — Scoped API tokens, REST API and declarative YAML configuration.
-- **[Status pages and badges](docs/content/administration/deployment.md#public-status-and-badges)** — Publish selected signals on a dedicated listener with embeddable status and availability badges.
-- **Scalability** — Durable PostgreSQL storage, high availability, independently deployable runtime roles and Prometheus metrics.
+- Set an interval or a timezone-aware cron schedule, add a grace period and pause monitoring during maintenance.
+- Track starts, completions, exit codes and progress. Get warnings when jobs run longer than usual.
+- Send email or webhook notifications with custom templates and automatic retries.
+- Review outages, recovery times, job summaries, failure messages and delivery attempts.
+- Control access by group. Sign in with local accounts, OIDC or a trusted proxy.
+- Automate configuration with YAML or the REST API and scoped tokens.
+- Publish selected signals on a dedicated listener with [status pages and badges](docs/content/administration/deployment.md#public-status-and-badges).
+- Run multiple replicas against PostgreSQL, deploy roles separately and monitor them with Prometheus.
 
 See the [complete feature list](https://containeroo.github.io/echo/features/) for details.
 
@@ -53,9 +52,9 @@ The four runs take 32 minutes plus warmup and setup. Each uses 100,000 signals, 
 
 ## Getting started
 
-Run the published Docker image with an existing PostgreSQL database. For a complete stack including PostgreSQL, see the [Docker Compose example](deploy/docker-compose.yaml). For Kubernetes, see the [combined](deploy/kubernetes/combined/) and [distributed](deploy/kubernetes/distributed/) deployment examples.
+The Docker image needs a PostgreSQL database it can reach from inside the container. Replace the example hostname and credentials below. Use the database service name instead of `localhost` when PostgreSQL runs in another container. Generate the setup token and encryption key once and save them securely.
 
-Echo requires a reachable PostgreSQL database. Replace the example connection URL with your database credentials and hostname (not `localhost` inside the container). Generate the setup token and encryption key once, then keep them securely for subsequent starts.
+The [Docker Compose example](deploy/docker-compose.yaml) includes PostgreSQL. For Kubernetes, see the [combined](deploy/kubernetes/combined/) and [distributed](deploy/kubernetes/distributed/) examples.
 
 ```sh
 export ECHO__DATABASE_URL='postgres://echo:CHANGE_ME@postgres:5432/echo?sslmode=require'

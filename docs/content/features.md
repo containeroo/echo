@@ -1,7 +1,5 @@
 # Features
 
-Echo combines dead man's switch monitoring with execution-level tracking, configurable notification delivery, multi-user access and durable PostgreSQL storage. This page summarizes its capabilities; the linked guides explain configuration, behavior and limitations.
-
 ## Signal monitoring
 
 See [Signals](guides/signal.md) for schedules, ping endpoints, authentication and monitoring controls.

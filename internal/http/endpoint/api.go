@@ -35,15 +35,15 @@ type apiSecrets interface {
 	secret.Mutations
 }
 
-// API holds the existing services used by machine-readable resource endpoints.
+// API groups the services available to REST handlers.
 type API struct {
-	// Groups manages organizational resource boundaries.
+	// Groups stores groups and their memberships.
 	Groups group.Repository
 	// Signals validates and persists signals and receivers.
 	Signals apiOperations
-	// Secrets manages scoped credential metadata and mutations.
+	// Secrets lists metadata and updates credentials without revealing their values.
 	Secrets apiSecrets
-	// Accounts provides read-only instance directory access.
+	// Accounts looks up users in the instance directory.
 	Accounts *accounts.Service
 	// Logger records safe mutation outcomes.
 	Logger *slog.Logger

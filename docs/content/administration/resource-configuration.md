@@ -1,6 +1,6 @@
 # Declarative resource configuration
 
-This page describes deployment-managed YAML reconciled by Echo. To manage API-owned resources with a local manifest instead, see [echoctl declarative configuration](../echoctl/declarative.md).
+Echo reads deployment configuration from YAML files on the server. To manage resources through the API from a local manifest, see [echoctl declarative configuration](../echoctl/declarative.md).
 
 Set `--config-directory` (`ECHO__CONFIG_DIRECTORY`) to a dedicated read-only directory of desired groups, secrets, receivers and signals. Echo validates and resolves the complete configuration before reconciling it into PostgreSQL at startup. An empty flag disables provisioning without deleting or unlocking previously managed resources.
 

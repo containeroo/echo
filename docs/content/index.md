@@ -1,6 +1,6 @@
 # Echo
 
-Echo is a self-hosted monitoring platform for scheduled jobs, backups, scripts and recurring processes. It combines dead man's switch monitoring with execution tracking, runtime warnings, heartbeat and progress monitoring, failure diagnostics and reliable notifications.
+Echo monitors scheduled jobs, backups and scripts on your own server. It alerts you when a job misses its deadline, reports a failure or stops sending heartbeats.
 
 ![Signals dashboard with active, running, missing, waiting and paused signals](/assets/dashboard.png)
 
@@ -11,11 +11,9 @@ Echo is a self-hosted monitoring platform for scheduled jobs, backups, scripts a
 3. Send a ping after a successful job, or append `/fail` to report a failure immediately.
 4. Echo records transitions and notifies the configured receivers.
 
-Echo uses PostgreSQL for durable schedules, history, notification delivery and authentication. Multiple replicas share the database; one elected scheduler handles monitoring, and dispatchers share notification delivery.
+Echo stores schedules, history, notifications and authentication data in PostgreSQL. Replicas share one database, elect one scheduler and split notification delivery across dispatchers.
 
-## Features
-
-Monitor schedules and individual executions, detect stalled jobs, retain diagnostic messages, and send reliable notifications. Manage resources through the browser, REST API or declarative YAML. See the [complete feature list](features.md) and [Performance](reference/performance.md) for benchmark results and tuning guidance.
+See [Features](features.md) for monitoring and configuration options, and [Performance](reference/performance.md) for benchmarks and tuning.
 
 ## Start here
 
@@ -27,4 +25,4 @@ Monitor schedules and individual executions, detect stalled jobs, retain diagnos
 - [echoctl](echoctl/overview.md): monitor commands and manage resources from the command line.
 - [REST API](reference/api.md): manage Echo programmatically.
 
-Echo is designed for self-hosting. Review the [configuration](administration/configuration.md) and [authentication](administration/authentication.md) before exposing a deployment to other users.
+Review the [configuration](administration/configuration.md) and [authentication](administration/authentication.md) before exposing a deployment to other users.

@@ -1,6 +1,5 @@
 # syntax=docker/dockerfile:1.29
 
-# Compile frontend assets on the native build platform.
 FROM --platform=$BUILDPLATFORM node:26 AS frontend
 WORKDIR /workspace/web
 COPY web/package.json web/package-lock.json web/tsconfig.json ./
@@ -15,11 +14,9 @@ ENV CGO_ENABLED=0
 
 WORKDIR /workspace
 
-# Copy the Go module manifests first so dependency downloads can be cached.
+# Keep source and version changes out of the dependency layer.
 COPY go.mod go.sum ./
 
-# Download modules before introducing build-specific arguments or source files.
-# This keeps the dependency layer stable across normal source and version changes.
 RUN --mount=type=cache,target=/go/pkg/mod \
   go mod download
 
@@ -28,7 +25,6 @@ ARG TARGETARCH
 ARG VERSION=dev
 ARG LDFLAGS="-s -w -X main.Version=${VERSION}"
 
-# Copy the Go source and templates.
 COPY test/profile/ test/profile/
 COPY test/internal/profile/ test/internal/profile/
 COPY internal/ internal/
@@ -41,14 +37,10 @@ COPY web/static/ web/static/
 COPY --from=frontend /workspace/web/static/js/ web/static/js/
 COPY web/web.go web/web.go
 
-# Create writable runtime directories owned by the root group.
-# The setgid bit keeps new files/directories in group 0, which supports
-# OpenShift's arbitrary UID model while still running as a non-root user.
+# OpenShift can assign any UID. Setgid keeps new files in group 0.
 RUN install -d -o 0 -g 0 -m 2775 /outfs/config /outfs/data /outfs/tmp
 
-# Build the binary.
-# TARGETARCH defaults to the builder architecture for regular Docker builds,
-# but can be set by buildx for cross-platform builds.
+# Fall back to the builder architecture when buildx omits TARGETARCH.
 RUN --mount=type=cache,target=/go/pkg/mod \
   --mount=type=cache,target=/root/.cache/go-build \
   GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH:-$(go env GOARCH)} \
@@ -57,11 +49,8 @@ RUN --mount=type=cache,target=/go/pkg/mod \
   -o /outfs/echo \
   ./test/profile/cmd
 
-# Use distroless as a minimal base image for the Echo server binary.
-# Refer to https://github.com/GoogleContainerTools/distroless for more details.
 FROM gcr.io/distroless/static:nonroot
 
-# Copy the binary and runtime directories while preserving directory permissions.
 COPY --from=prep /outfs/ /
 
 ENV HOME=/tmp \
@@ -71,9 +60,7 @@ ENV HOME=/tmp \
 
 WORKDIR /work
 
-# Run as a non-root user by default.
-# Use GID 0 so the process can write to root-group-owned writable paths,
-# which keeps the image compatible with OpenShift's arbitrary UID model.
+# Group 0 grants write access to the runtime directories.
 USER 65532:0
 
 ENTRYPOINT ["/echo"]

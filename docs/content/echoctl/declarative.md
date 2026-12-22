@@ -24,7 +24,7 @@ The deployment URL includes any configured route prefix, but not `/api/v1`. Mana
 
 ## Desired manifest
 
-Use one YAML or JSON document with `version: 1`, a `resources` list and an optional `prune` list. Each resource has a unique local `key`, `kind`, optional existing `id`, a scope where appropriate and a `spec` using the input field names from Echo's [REST API](../reference/api.md). This is intentionally a separate format from deployment YAML, because presets, file bindings and server reconciliation are not exposed as equivalent REST operations.
+Use one YAML or JSON document with `version: 1`, a `resources` list and an optional `prune` list. Each resource has a unique local `key`, `kind`, optional existing `id`, a scope where appropriate and a `spec` using the input field names from Echo's [REST API](../reference/api.md). The manifest format differs from deployment YAML because the REST API has no equivalent for presets, file bindings or server reconciliation.
 
 ```yaml
 version: 1
@@ -85,7 +85,7 @@ Omit `group` on a `Group` resource. Resource keys must be unique across the mani
 
 A signal's `receiver_ids` and `disabled_receiver_ids` accept receiver keys and existing receiver UUIDs. A receiver declared in the manifest must be global or have the same `group` value as the signal. Use the same spelling on both resources, even if a UUID and a key identify the same group.
 
-**Migrating existing manifests** — Remove the leading `@` from group and receiver references, including disabled receivers. For example, change `group: "@infrastructure"` to `group: infrastructure` and `receiver_ids: ["@slack"]` to `receiver_ids: [slack]`. The old syntax fails validation. Keep secret placeholders such as `${backup-webhook}` unchanged.
+To migrate an existing manifest, remove the leading `@` from group and receiver references, including disabled receivers. For example, change `group: "@infrastructure"` to `group: infrastructure` and `receiver_ids: ["@slack"]` to `receiver_ids: [slack]`. The old syntax fails validation. Keep secret placeholders such as `${backup-webhook}` unchanged.
 
 ## Existing resources
 
@@ -137,4 +137,4 @@ echoctl export --group 550e8400-e29b-41d4-a716-446655440000 > group.json
 echoctl export --global > instance.json
 ```
 
-The JSON inventory includes only documented readable group, signal, receiver and secret metadata. The default exports all groups visible to the token; `--group` selects one immutable group UUID and `--global` additionally requests administrator-only global resources. The inventory is **not an apply manifest or a backup**. Echo intentionally does not return receiver delivery settings, secret values or ping credentials. Keep original desired definitions and credentials separately, and back up the server database for disaster recovery.
+The JSON inventory includes only documented readable group, signal, receiver and secret metadata. The default exports all groups visible to the token; `--group` selects one immutable group UUID and `--global` additionally requests administrator-only global resources. The inventory is **not an apply manifest or a backup**. Echo omits receiver delivery settings, secret values or ping credentials. Keep original desired definitions and credentials separately, and back up the server database for disaster recovery.

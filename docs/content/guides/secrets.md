@@ -42,7 +42,7 @@ volumes:
 
 Register the binding as `slack-token`, then set the receiver's `Authorization` header to `Bearer ${slack-token}`. Direct `${env:...}` and `${file:...}` references are not accepted in receiver fields. Literal values remain supported; `${...}` in supported fields is reserved for named secret references. When introducing secrets, replace previously saved raw credentials with references and rotate them if they were exposed elsewhere. Resolved webhook signing keys must satisfy the same 32–256 URL-safe character policy as literal keys.
 
-Global secrets are intentionally not shown in group secret lists or pickers. Groups consume the global receiver rather than its private credentials.
+Groups can use a global receiver without seeing its credentials. Global secrets stay hidden in group secret lists and pickers.
 
 Administrator secret editors load the environment binding policy once per page and validate names immediately, including when creating a secret from a receiver editor. The policy is the same one used by the server for configuration, mutations and delivery-time resolution. If it cannot be loaded, saving still uses authoritative backend validation. The policy response contains only rules, not environment variable values or information about which variables are set.
 

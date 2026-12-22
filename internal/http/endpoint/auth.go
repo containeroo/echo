@@ -111,7 +111,7 @@ func OIDCCallback(identity *auth.Service, pages *Pages) http.HandlerFunc {
 	}
 }
 
-// oidcFailureMessage provides actionable guidance only after the identity was verified.
+// oidcFailureMessage reveals account status only after identity verification.
 func oidcFailureMessage(err error) string {
 	if errors.Is(err, auth.ErrExternalAccountUnavailable) {
 		return "Your account is not enabled for sign-in. Ask an administrator to approve or link your account, or check whether it is enabled."

@@ -71,9 +71,7 @@ ENV HOME=/tmp \
 
 WORKDIR /work
 
-# Run as a non-root user by default.
-# Use GID 0 so the process can write to root-group-owned writable paths,
-# which keeps the image compatible with OpenShift's arbitrary UID model.
+# Group 0 grants write access to the runtime directories.
 USER 65532:0
 
 ENTRYPOINT ["/echo"]

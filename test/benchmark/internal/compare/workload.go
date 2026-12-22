@@ -9,14 +9,13 @@ import (
 
 // compatibleWorkloads reports whether both runs used the same load and database environment.
 func compatibleWorkloads(baseline, candidate benchreport.Workload) bool {
-	// Pool limits describe deployment resources and may intentionally differ in scaling experiments.
-	// Concurrency and client placement can intentionally differ in scaling experiments.
+	// Scaling experiments vary client placement, concurrency and connection budgets.
 	baseline.Concurrency, candidate.Concurrency = 0, 0
 	baseline.Platform, candidate.Platform = "", ""
 	baseline.ClientLocation, candidate.ClientLocation = "", ""
 	baseline.DatabaseConnections = 0
 	candidate.DatabaseConnections = 0
-	// These are diagnostic interventions, not changes to the generated request workload.
+	// Planner diagnostics leave the request schedule unchanged.
 	baseline.AnalyzeAfterWarmup = false
 	candidate.AnalyzeAfterWarmup = false
 	baseline.ExplainSampleRate = 0
@@ -28,7 +27,7 @@ func compatibleWorkloads(baseline, candidate benchreport.Workload) bool {
 	return baseline == candidate
 }
 
-// compareHistoryModels identifies retention and storage changes that may intentionally differ.
+// compareHistoryModels reports differences in history storage and retention.
 func (c *comparison) compareHistoryModels(baseline, candidate benchreport.Workload) {
 	if baseline.HistoryModel != candidate.HistoryModel {
 		c.output.Printf("History storage models differ (%s vs %s).\n", baseline.HistoryModel, candidate.HistoryModel)

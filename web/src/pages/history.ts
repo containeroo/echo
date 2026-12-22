@@ -42,7 +42,7 @@ export function initHistory(): void {
     pending = undefined;
   }
 
-  // Build a fresh URL from the form, intentionally dropping the older-events cursor.
+  // A cursor from the previous filter could skip matching events.
   function filterURL(form: HTMLFormElement): URL {
     const url = new URL(form.action || window.location.href);
     url.search = "";
