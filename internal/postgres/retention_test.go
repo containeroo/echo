@@ -193,7 +193,7 @@ ORDER BY occurred_at, id LIMIT 1 FOR UPDATE
 	require.NoError(t, err)
 	assert.EqualValues(t, 2, status.PrunedPings)
 	var pings int
-	require.NoError(t, s.db.QueryRow(ctx, `SELECT count(*) FROM signal_events WHERE signal_id = $1 AND kind = 'ping'`, m.ID).Scan(&pings))
+	require.NoError(t, s.db.QueryRow(ctx, `SELECT count(*) FROM signal_activity WHERE signal_id = $1 AND kind = 'ping'`, m.ID).Scan(&pings))
 	assert.Equal(t, 2, pings)
 }
 

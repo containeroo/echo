@@ -23,6 +23,9 @@ const (
 
 // InitializeMaintenance applies the maintenance role policy without postponing due or running work.
 func (s *Store) InitializeMaintenance(ctx context.Context) error {
+	if err := s.configurePingCapacity(ctx); err != nil {
+		return err
+	}
 	_, err := s.db.Exec(ctx, `
 UPDATE maintenance_status
 SET next_run = least(next_run, now() + $1::bigint * interval '1 microsecond'),

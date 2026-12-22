@@ -79,7 +79,7 @@ FOR EACH ROW EXECUTE FUNCTION count_test_ping_update();
 	var earliest, latest time.Time
 	require.NoError(t, s.db.QueryRow(ctx, `
 SELECT array_agg(kind ORDER BY id), min(occurred_at), max(occurred_at)
-FROM signal_events
+FROM signal_activity
 WHERE signal_id = $1
 `, m.ID).Scan(&kinds, &earliest, &latest))
 	assert.Equal(t, []string{"started", "ping", "ping", "ping"}, kinds)

@@ -107,7 +107,7 @@ func TestStandaloneSuccess(t *testing.T) {
 		assert.Equal(t, 1, numericCompletions)
 
 		var kinds []string
-		require.NoError(t, s.db.QueryRow(ctx, `SELECT array_agg(kind ORDER BY id) FROM signal_events WHERE signal_id = $1`, m.ID).Scan(&kinds))
+		require.NoError(t, s.db.QueryRow(ctx, `SELECT array_agg(kind ORDER BY id) FROM signal_activity WHERE signal_id = $1`, m.ID).Scan(&kinds))
 		assert.Equal(t, []string{"started", "ping", "ping"}, kinds)
 		page, err := s.History(ctx, signal.HistoryQuery{Kind: signal.HistoryAll, SignalID: m.ID, Search: "42 files"})
 		require.NoError(t, err)
@@ -185,7 +185,7 @@ func TestStandaloneSuccess(t *testing.T) {
 		require.NoError(t, err)
 		require.NoError(t, s.Ping(ctx, m.ID, ""))
 		var warnings, running int
-		require.NoError(t, s.db.QueryRow(ctx, `SELECT count(*) FROM signal_events WHERE signal_id = $1 AND kind = 'runtime_warning'`, m.ID).Scan(&warnings))
+		require.NoError(t, s.db.QueryRow(ctx, `SELECT count(*) FROM signal_activity WHERE signal_id = $1 AND kind = 'runtime_warning'`, m.ID).Scan(&warnings))
 		require.NoError(t, s.db.QueryRow(ctx, `SELECT count(*) FROM signal_runs WHERE signal_id = $1 AND outcome = 'running' AND warned_at IS NOT NULL`, m.ID).Scan(&running))
 		assert.Equal(t, 1, warnings)
 		assert.Equal(t, 1, running)
@@ -197,7 +197,7 @@ func TestStandaloneSuccess(t *testing.T) {
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Batch rollback"))
 		m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour})
-		_, err := s.db.Exec(ctx, `ALTER TABLE signal_events ADD CONSTRAINT reject_ping CHECK (kind <> 'ping')`)
+		_, err := s.db.Exec(ctx, `ALTER TABLE signal_pings ADD CONSTRAINT reject_ping CHECK (false)`)
 		require.NoError(t, err)
 		require.Error(t, s.Ping(ctx, m.ID, ""))
 
@@ -207,11 +207,11 @@ func TestStandaloneSuccess(t *testing.T) {
 		assert.Nil(t, state.LastPing)
 		var runs, events int
 		require.NoError(t, s.db.QueryRow(ctx, `SELECT count(*) FROM signal_runs WHERE signal_id = $1`, m.ID).Scan(&runs))
-		require.NoError(t, s.db.QueryRow(ctx, `SELECT count(*) FROM signal_events WHERE signal_id = $1`, m.ID).Scan(&events))
+		require.NoError(t, s.db.QueryRow(ctx, `SELECT count(*) FROM signal_activity WHERE signal_id = $1`, m.ID).Scan(&events))
 		assert.Zero(t, runs)
 		assert.Zero(t, events)
 
-		_, err = s.db.Exec(ctx, `ALTER TABLE signal_events DROP CONSTRAINT reject_ping`)
+		_, err = s.db.Exec(ctx, `ALTER TABLE signal_pings DROP CONSTRAINT reject_ping`)
 		require.NoError(t, err)
 		require.NoError(t, s.Ping(ctx, m.ID, ""))
 	})
@@ -306,7 +306,7 @@ func TestOrdinaryActivityDoesNotCreateRuns(t *testing.T) {
 	assert.Zero(t, history.Statistics.Total)
 	var kinds []string
 	require.NoError(t, s.db.QueryRow(ctx, `
-SELECT array_agg(kind ORDER BY id) FROM signal_events
+SELECT array_agg(kind ORDER BY id) FROM signal_activity
 WHERE signal_id = $1 AND kind <> 'started'
 `, m.ID).Scan(&kinds))
 	assert.Equal(t, []string{"ping", "failure", "missing", "failure", "restored"}, kinds)

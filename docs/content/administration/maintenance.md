@@ -2,19 +2,32 @@
 
 ## Retention and housekeeping
 
-A maintenance-role process initializes the shared maintenance schedule and runs general housekeeping every minute by default under a PostgreSQL advisory lock. Other roles and development seed commands do not reconfigure the persisted schedule. Ping count retention uses a separate adaptive schedule under the same lock. Signal events, completed executions and closed pause intervals default to 30 days of history retention; terminal notification deliveries have an independent 30-day retention. Pending and retrying deliveries, active runs and open pauses are never pruned. Events referenced by retained notification records are preserved. Expired sessions are removed by maintenance, not by login or ingestion handlers. Expired API tokens and pending identity requests are not removed by this job.
+By default, Echo keeps the last 1,000 ordinary successful pings per signal for up to 30 days. Once the ring fills, each new ping replaces the oldest one. Maintenance removes expired timestamps even if a signal stops pinging.
 
-Housekeeping also keeps the newest 1,000 `ping` events per signal by default. Set `--ping-history-limit` (or `ECHO__PING_HISTORY_LIMIT`) to a count from 1 to 1,000,000, or to `0` to disable the count limit. Time-based history retention still applies. The count limit does not remove failures, recovery events or other transitions, and actual execution records are retained independently. Events needed by delivery processing may remain longer. This is an eventual limit, not a per-request storage quota. Count retention retries one second after productive or unfinished passes, doubles its delay after empty passes up to one minute, and persists both its deadline and backoff across restarts. General housekeeping keeps its own configured interval; disabling ping count retention skips only its own schedule. An idle installation may still accumulate up to a minute of new history before the first cleanup.
+Set `--ping-history-limit` or `ECHO__PING_HISTORY_LIMIT` on the maintenance role. All ingestion replicas use that value. Choose 1 to 1,000,000, or set `0` to keep only the age limit. **Changing the limit rewrites ping history under a write lock.** See [Ping history migration](upgrading.md#ping-history-migration).
 
-General housekeeping applies four additional per-signal count limits independently of the ping schedule. It orders non-ping events by occurrence time, completed runs and terminal notifications by finish time, and closed pauses by end time. Higher IDs win timestamp ties. Set any limit to `0` to disable that count limit while keeping age retention. Each category saves its own signal cursor across restarts. Pending work, open pauses and active runs do not consume the completed-history quotas. Older events required by notifications can remain above the event limit.
+Detailed ping events, such as completions with execution summaries, have a separate limit of the same size. A background worker trims them, so their count can temporarily exceed the limit. The ping deletion counter excludes timestamps replaced during ingestion.
 
-**Upgrade impact.** Migration 010 backfills signal IDs on notification records and builds indexes. Plan for write locks and additional storage during the upgrade. The first maintenance pass can permanently remove recent history above the new limits. Set the limits before starting maintenance if you need to preserve existing records. Removing older transitions or pauses can shorten the availability reporting window for that signal. These asynchronous limits do not guarantee a maximum database size.
+### Other history
 
-Cleanup rotates between categories using independently committed batches of at most 1,000 primary records (4,000 for ordinary ping count retention). Batches normally yield for 2 ms. When a due schedule has unfinished sweeps from its previous pass, batches yield for 1 ms until that pass ends. The pending sweep count measures unfinished work, including contention, without counting every expired row. The worker attempts every category and then stops after a roughly ten-second work budget. A pass can overrun that budget while finishing an operation or the first round. Remaining work resumes after a short delay. Both schedules share the same worker, connection and cooperative budget; when both are due, categories rotate together. The ping-history scan cursor is persisted so large installations continue from the previous page across passes and restarts. Locked rows are skipped where possible and revisited later; the dedicated connection has a 100 ms lock timeout and a two-second statement timeout. Cascaded dependent records may exceed the primary batch size. Maintenance shares PostgreSQL CPU, storage and locks with foreground traffic, so the bounds reduce interference but do not guarantee zero latency impact. If deletion throughput is lower than ingestion, retained history can exceed the target.
+Echo keeps signal events, completed runs, closed pauses and terminal notifications for 30 days by default. Each category has its own count limit. Echo keeps the newest entries by occurrence, finish or pause end time. Higher IDs break ties. Setting a count limit to `0` leaves age retention in place.
 
-Availability coverage advances using a persisted monotonic retention boundary before age-based deletion. Earlier per-signal boundaries remain valid. Deletion counters reflect committed work even if a later batch fails. Lowering retention is irreversible once records are deleted.
+Active runs, open pauses and pending or retrying deliveries stay in the database. Echo also keeps events that notifications still reference. Maintenance removes expired sessions. It leaves expired API tokens and pending identity requests alone.
 
-Open **Maintenance** to inspect the schedule and latest pass, or select **Request maintenance** to persist a background request. A maintenance-role worker observes the request on its next check (normally within five seconds when idle); repeated requests coalesce. The browser never runs the cleanup itself. If no maintenance-role process is running, the request remains pending. Pending work is rescheduled after one second; failed passes retry after one minute. A manual request makes both enabled schedules due. The maintenance page shows both deadlines and the most recent pass, which may have processed count retention alone. PostgreSQL autovacuum and autoanalyze manage reusable space and planner statistics; Echo no longer issues routine `VACUUM (ANALYZE)`. Deletion does not guarantee that physical database files shrink. Monitor dead tuples, autovacuum, disk growth and cleanup throughput on busy installations.
+Migration 010 adds signal IDs to notifications and builds indexes. Allow for write locks and extra disk space. Set retention limits before the first cleanup. Deleting old transitions or pauses can shorten the availability window. Increasing a limit later cannot restore deleted records.
+
+### Request cleanup
+
+Open **Maintenance** to see the latest pass and the next scheduled runs. Select **Request maintenance** to make both enabled schedules due. An idle worker usually picks up the request within five seconds. Repeated requests merge into one. If no maintenance process is running, the request stays pending.
+
+### Cleanup schedule
+
+The maintenance role runs general housekeeping every minute by default. A PostgreSQL advisory lock lets one worker run at a time. The worker alternates between due categories and saves its progress across restarts.
+
+- Each batch commits up to 1,000 primary records, or 4,000 for detailed ping count cleanup. Cascading deletes can remove additional rows.
+- Batches pause for 2 ms, or 1 ms while catching up. A pass gives each category a turn before checking its ten-second budget.
+- The worker retries unfinished work after one second and failed passes after one minute. It skips locked rows where possible and revisits them later. The connection uses a 100 ms lock timeout and a two-second statement timeout.
+- The availability window advances before age cleanup begins. Deletion counters include each committed batch even if a later batch fails.
 
 ![Maintenance page showing housekeeping schedule and retention settings](/assets/maintenance.png)
 
@@ -25,7 +38,7 @@ Open **Maintenance** to inspect the schedule and latest pass, or select **Reques
 | `--run-history-limit`          | `1000`  | Maximum completed executions per signal                                 |
 | `--notification-history-limit` | `500`   | Maximum terminal notifications per signal                               |
 | `--pause-history-limit`        | `100`   | Maximum closed pauses per signal                                        |
-| `--ping-history-limit`         | `1000`  | Ping events per signal; `0` disables the count limit                    |
+| `--ping-history-limit`         | `1000`  | Ordinary and detailed ping limits per signal, each disabled by `0`      |
 | `--notification-retention`     | `720h`  | Terminal delivery and attempt retention (1h–8760h)                      |
 | `--maintenance-interval`       | `1m`    | Normal housekeeping interval (1m–8760h)                                 |
 
@@ -35,12 +48,14 @@ See [Operations](operations.md) for worker concurrency and delivery retries. Bac
 
 ## Storage dashboard
 
-Administrators can open **Maintenance → Storage** to see the size of the entire PostgreSQL database, including any unrelated tables in the same database. The history table shows allocated space including indexes and PostgreSQL live row estimates, which can lag recent writes. Deleting rows makes space available for reuse and may leave allocated size unchanged.
+Open **Maintenance → Storage** to see the size of the entire PostgreSQL database, including unrelated tables. Table sizes include indexes. PostgreSQL estimates live rows, so recent writes can take time to appear. A ping row holds up to 16 timestamps and their timeline IDs.
 
-General housekeeping samples size at most hourly and discards samples older than seven days. Estimated daily change uses the newest sample at least 24 hours old and normalizes the difference to one day. **Scan history** requests the exact oldest event timestamp with a two-second timeout. It may scan the entire event table. Unfinished sweeps on the page show the last recorded progress of each schedule and include skipped work due to contention.
+Echo records at most one size sample per hour and keeps seven days of samples. The daily growth estimate uses the most recent sample at least 24 hours old. **Scan history** looks for the oldest event across ping chunks and signal events. It stops after two seconds.
+
+PostgreSQL can reuse space after vacuum without shrinking the database files. Check allocated bytes and dead rows alongside the retained ping count.
 
 ## Maintenance diagnostics
 
-Maintenance-role processes expose optional process-local Prometheus counters and histograms for completed passes, batch attempts and committed primary record deletions. A `deferred` batch encountered a lock, statement deadline or deadlock; a deferred pass can also simply mean its work budget expired with more work remaining. Counts exclude rolled-back deletions. Skipped locked rows do not appear as failed batches. Compare the rate of ping history pruning with the committed ping rate while a backlog exists, and monitor event table allocation and ingestion latency. Cleanup can exceed the eventual count target while under sustained overload.
+A `deferred` batch hit a lock, statement timeout or deadlock. A pass can also defer work when it runs out of time. Skipping a locked row does not count as a failed batch. The pending count measures unfinished sweeps.
 
-See [Monitoring and metrics](monitoring.md#maintenance) for the metric names and [Development](../reference/development.md) for the retention benchmark.
+See [Monitoring and metrics](monitoring.md#maintenance) for the counters and [Retention under sustained ingestion](../reference/development.md#retention-under-sustained-ingestion) for the benchmark.

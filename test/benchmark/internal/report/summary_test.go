@@ -3,6 +3,7 @@ package report
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestPrintSummary(t *testing.T) {
@@ -44,4 +45,23 @@ func TestPrintSummary(t *testing.T) {
 			t.Fatal("summary includes detailed or unavailable diagnostics")
 		}
 	})
+}
+
+func TestFinalFiveMinutes(t *testing.T) {
+	t.Parallel()
+	r := Report{
+		Workload:            Workload{Duration: 15 * time.Minute},
+		SuccessfulPerSecond: make([]int64, 901),
+	}
+	r.SuccessfulPerSecond[599] = 999
+	r.SuccessfulPerSecond[600] = 300
+	r.SuccessfulPerSecond[899] = 600
+	r.SuccessfulPerSecond[900] = 999
+	if rate, ok := r.FinalFiveMinutes(); !ok || rate != 3 {
+		t.Fatalf("final window including both boundaries: %v, %v", rate, ok)
+	}
+	r.SuccessfulPerSecond = nil
+	if _, ok := r.FinalFiveMinutes(); ok {
+		t.Fatal("missing timeline returned a rate")
+	}
 }

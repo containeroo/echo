@@ -118,18 +118,22 @@ type Report struct {
 	Resources map[string]ResourceUsage `json:"resources,omitempty"`
 }
 
-// PingHistoryCounts describes ordinary activity retained or removed by maintenance.
+// PingHistoryCounts accounts for retained, pruned and overwritten ordinary pings.
 type PingHistoryCounts struct {
 	// Retained counts physical ordinary ping events visible at the snapshot.
 	Retained int64 `json:"retained"`
+	// Overwritten counts replaced logical pings in a ring since seeding.
+	Overwritten int64 `json:"overwritten,omitempty"`
 	// Pruned counts events removed by maintenance since schema upgrade.
 	Pruned int64 `json:"pruned"`
+	// Excess sums rows above each individual signal limit in compact snapshots.
+	Excess *int64 `json:"excess,omitempty"`
 	// Expired counts retained ordinary pings past the age cutoff in age-retention experiments.
 	Expired *int64 `json:"expired,omitempty"`
 }
 
 // Total returns the number of recorded pings accounted for by both counts.
-func (c PingHistoryCounts) Total() int64 { return c.Retained + c.Pruned }
+func (c PingHistoryCounts) Total() int64 { return c.Retained + c.Pruned + c.Overwritten }
 
 // PingHistoryChange records the storage population at both measurement boundaries.
 type PingHistoryChange struct {

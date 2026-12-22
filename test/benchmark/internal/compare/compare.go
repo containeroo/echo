@@ -36,6 +36,11 @@ func Compare(output io.Writer, baseline, candidate benchreport.Report) error {
 	c.compareSchedulerBatchSize(baseline.SchedulerBatchSize, candidate.SchedulerBatchSize)
 	c.output.Printf("%-58s %14s %14s %12s\n", "Metric", "Baseline", "Candidate", "Change")
 	c.compareValue("Pings/sec", baseline.PingsPerSecond, candidate.PingsPerSecond)
+	firstRate, firstOK := baseline.FinalFiveMinutes()
+	lastRate, lastOK := candidate.FinalFiveMinutes()
+	if firstOK && lastOK {
+		c.compareValue("Pings/sec in final five minutes", firstRate, lastRate)
+	}
 	for _, key := range []string{"p50", "p95", "p99"} {
 		c.compareOptional("Latency "+key+" (ms)", key, baseline.LatencyMillis, candidate.LatencyMillis)
 	}

@@ -294,7 +294,7 @@ const historyTimelineSQLSuffix = `
         0 AS attempts,
         false AS can_retry,
         false AS show_attempts
-    FROM signal_events e
+    FROM signal_activity e
     JOIN visible m ON m.id = e.signal_id
     WHERE $9 = 'all'
         OR ($9 = 'significant' AND e.kind <> 'ping')

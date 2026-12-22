@@ -715,7 +715,7 @@ Retained containers consume disk and memory until explicitly removed.
 
 Use `BENCH_EXPLAIN=true` to preload `auto_explain` in the disposable PostgreSQL container and sample actual execution plans, including buffer usage, without logging bind parameter values. The default `BENCH_EXPLAIN_SAMPLE_RATE=0.001` samples approximately 0.1% of statements (decimal fraction greater than zero and at most one). Per-node timing is disabled; plan logging still introduces overhead. The runner also logs automatic vacuum/analyze activity and saves timestamped PostgreSQL logs as `<report>.postgres.log` in the results directory, including on failure when the container is available. Use only disposable benchmark fixtures. These logs are diagnostics, not official performance results. `BENCH_KEEP_DATABASE=true` remains independent.
 
-`BENCH_HISTORY_PER_SIGNAL=100` inserts 100 ordinary ping events per healthy signal before warmup, using the real migrated schema. Rows are interleaved across signals to approximate live ingestion order; the fixture does not replay historical monitoring transitions. Zero (default) starts with empty ordinary ping history. The limit is 1000 per signal and 10 million seeded events in total. Statistics are refreshed after fixture preparation. The benchmark verifies retained ping events plus the cumulative maintenance-pruned ping count from consistent measurement-boundary snapshots, excluding seeded and warmup pings. `BENCH_ANALYZE_AFTER_WARMUP=true` additionally analyzes the fixture tables after warmup, before baseline counters and measurement; it is disabled by default. Compare runs with identical seeded populations. The comparator warns about live plan logging or mismatched post-warmup analysis settings.
+`BENCH_HISTORY_PER_SIGNAL=100` inserts 100 ordinary ping events per healthy signal before warmup, using the real migrated schema. The fixture seeds chunks directly without replaying historical monitoring transitions. Zero (default) starts with empty ordinary ping history. The limit is 1000 per signal and 10 million seeded events in total. Statistics are refreshed after fixture preparation. The benchmark verifies retained ping events plus cumulative overwritten and pruned counts from consistent measurement-boundary snapshots, excluding seeded and warmup pings. `BENCH_ANALYZE_AFTER_WARMUP=true` additionally analyzes the fixture tables after warmup, before baseline counters and measurement; it is disabled by default. Compare runs with identical seeded populations. The comparator warns about live plan logging or mismatched post-warmup analysis settings.
 
 ```sh
 make benchmark-ping \
@@ -769,6 +769,21 @@ make benchmark-ping \
 
 Inspect actual plan shapes and autoanalyze timestamps with `grep -A 30 'Query Text: SELECT NOT EXISTS' test/benchmark/results/eligibility-live-cold.json.postgres.log` and `grep 'automatic analyze' test/benchmark/results/eligibility-live-cold.json.postgres.log`. Extended diagnostics or live plan sampling also record `measurement_started_at` (UTC) and `successful_per_second` in the JSON report. Element zero counts acknowledgements completing in the first second; zero-traffic intervals are represented by zero, and the final partial second includes drain completions. Compare those timestamps with PostgreSQL log timestamps; these are completed-request counts, not offered arrival rates. Ordinary runs do not collect the timeline. Repeat with live plan sampling disabled for throughput measurements.
 
+### Bounded ping history
+
+Run the production writer for an hour with a limit of 500 pings per signal. The benchmark defaults to `BENCH_PING_HISTORY_LIMIT=0`, which disables count retention. Echo itself defaults to 1,000.
+
+```sh
+make benchmark-throughput \
+  BENCH_DURATION=1h \
+  BENCH_PING_HISTORY_LIMIT=500 \
+  BENCH_OUTPUT=throughput-ring-16-1h.json
+```
+
+With a positive limit, the runner checks each signal’s retained count and slot positions before and after measurement. The [prototype results](performance.md#ping-history-benchmarks) explain why Echo uses 16 timestamps per row.
+
+The event index tests below seed `signal_events` directly to measure age-based cleanup. They exercise a different table from the ping ring.
+
 ### Event history index experiment
 
 Migration 009 replaces the global timestamp B-tree with `signal_events_retention_brin` using 32-page ranges and autosummarization. Allow time for an index build that blocks writes during migration. The per-signal B-tree and identity primary key remain. The benchmark defaults to `BENCH_EVENT_AGE_INDEX=brin`. Select `btree` to restore the previous index in the disposable database. Both layouts now use the same ID-based deletion algorithm.
@@ -804,11 +819,9 @@ Eligible duplicate reports now share a runtime state update, not a history row. 
 
 ### Retention under sustained ingestion
 
-Normal throughput fixtures disable count retention and postpone periodic housekeeping beyond short benchmark runs. Set `BENCH_PING_HISTORY_LIMIT=1000` (or a smaller positive limit to accelerate the experiment) to enable the real maintenance worker with a one-minute general housekeeping interval and adaptive ping count retention (one second after productive or unfinished passes, backing off to one minute after empty passes). The JSON `ping_history.before` and `ping_history.after` objects report physical retained ordinary pings and cumulative pruned pings. The increase in their sums must equal the acknowledged and committed count. This assumes the isolated fixture receives only benchmark traffic and no manual resource deletions. The report also contains allocated database and relation growth and WAL generation. An older duplicate-history report can be compared with the event-only model, but the comparator warns about the storage model and retention configuration differences.
+Run the [bounded history benchmark](#bounded-ping-history) twice on the same revision, once with the limit enabled and once with `BENCH_PING_HISTORY_LIMIT=0`. Use different output filenames. Compare throughput over the final five minutes, p99 latency, WAL per ping and disk usage.
 
-For example, start with 1,000 signals, 100 seeded pings each, a count limit of 100 and a ten-minute duration. Compare with a second otherwise identical run using `BENCH_PING_HISTORY_LIMIT=0`. Retention is eventual and autovacuum can reuse physical pages without shrinking files; repeat longer runs and inspect retained row counts, relation allocation and dead tuples before claiming steady-state storage stability.
-
-With `BENCH_DIAGNOSTICS=true`, the existing activity sampler also records `extended_diagnostics.history_samples`: the database timestamp, estimated live and dead event tuples, allocated event relation bytes (including indexes) and the durable cumulative ping deletion count. Live and dead estimates include all event kinds and can lag; exact retained ping counts are taken only at measurement boundaries to avoid repeatedly scanning a large history table during ingestion. The optional maintenance metrics in `counter_deltas` report committed rows, batch counts and durations per retention category, and pass outcomes. Compare retention-on and retention-off runs built from the same revision; repeat long enough to observe a plateau in allocation and retained history rather than relying on a single final snapshot.
+With `BENCH_DIAGNOSTICS=true`, `extended_diagnostics.history_samples` records allocated bytes, estimated live and dead chunks and cumulative deletions. For exact ping counts, use `ping_history.before` and `ping_history.after`. PostgreSQL can reuse space after vacuum without shrinking the files.
 
 ### Go runtime profiling
 

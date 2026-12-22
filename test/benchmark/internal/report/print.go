@@ -37,6 +37,9 @@ func (r Report) PrintDiagnostics(output *Writer) {
 			"Retained ping events: %d -> %d | pruned during measurement: %d\n",
 			r.PingHistory.Before.Retained, r.PingHistory.After.Retained,
 			r.PingHistory.After.Pruned-r.PingHistory.Before.Pruned)
+		if r.PingHistory.After.Overwritten > 0 {
+			output.Printf("Overwritten pings: %d\n", r.PingHistory.After.Overwritten-r.PingHistory.Before.Overwritten)
+		}
 	}
 	if r.Storage != nil {
 		output.Printf(

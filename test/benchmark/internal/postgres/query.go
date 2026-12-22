@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"strings"
 
+	"github.com/containeroo/echo/test/benchmark/internal/config"
 	benchreport "github.com/containeroo/echo/test/benchmark/internal/report"
 	"github.com/containeroo/echo/test/internal/docker"
 )
@@ -84,13 +85,17 @@ func Query(ctx context.Context, container, query string) ([]byte, error) {
 }
 
 // PingHistorySnapshot reads retained and pruned ping counts from one MVCC snapshot.
-func PingHistorySnapshot(ctx context.Context, container string, includeExpired bool) (benchreport.PingHistoryCounts, error) {
-	if includeExpired {
+func PingHistorySnapshot(ctx context.Context, db config.Database) (benchreport.PingHistoryCounts, error) {
+	container := db.Container
+	if db.PingHistoryLimit > 0 {
+		return ringSnapshot(ctx, db)
+	}
+	if db.ExpiredHistoryPerSignal > 0 {
 		return expiredPingHistorySnapshot(ctx, container)
 	}
 
 	raw, err := Query(ctx, container, `
-SELECT (SELECT count(*) FROM signal_events WHERE kind = 'ping'), pruned_ping_events
+SELECT (SELECT coalesce(sum(cardinality(timestamps)),0) FROM signal_pings) + (SELECT count(*) FROM signal_events WHERE kind = 'ping'), pruned_ping_events
 FROM maintenance_status WHERE singleton
 `)
 	if err != nil {
@@ -109,7 +114,7 @@ FROM maintenance_status WHERE singleton
 // expiredPingHistorySnapshot measures age-retention progress with consistent exact counts.
 func expiredPingHistorySnapshot(ctx context.Context, container string) (benchreport.PingHistoryCounts, error) {
 	raw, err := Query(ctx, container, `
-SELECT h.retained, m.pruned_ping_events, h.expired
+SELECT h.retained + (SELECT coalesce(sum(cardinality(timestamps)),0) FROM signal_pings), m.pruned_ping_events, h.expired
 FROM maintenance_status m
 CROSS JOIN (
     SELECT count(*) AS retained,

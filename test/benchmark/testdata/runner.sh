@@ -381,6 +381,12 @@ old_line=$(grep -n 'history_age_days=31' "$test_dir/trace" | cut -d: -f1)
 new_line=$(grep -n 'history_age_days=0' "$test_dir/trace" | cut -d: -f1)
 [ "$old_line" -lt "$new_line" ] || fail 'expired history must precede recent history'
 
+# Production ring uses the migrated schema and the configured shared limit.
+run 0 BENCH_HISTORY_PER_SIGNAL=100 BENCH_PING_HISTORY_LIMIT=500
+contains "$test_dir/trace" 'ECHO__PING_HISTORY_LIMIT=500'
+contains "$test_dir/trace" 'INSERT INTO signal_pings'
+argument --ping-history-limit 500
+
 # Scattered runs use one mixed insert and carry the layout into report metadata.
 run 0 BENCH_SCATTER_HISTORY=true BENCH_EXPIRED_HISTORY_PER_SIGNAL=10 BENCH_HISTORY_PER_SIGNAL=90
 contains "$test_dir/trace" 'expired=10'

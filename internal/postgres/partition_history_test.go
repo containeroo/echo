@@ -33,7 +33,7 @@ func TestPartitionHistory(t *testing.T) {
 	require.Equal(t, len(requests), result.Committed)
 	assertBatchHistory(t, s, ctx, m.ID, 65)
 	var partitions int
-	require.NoError(t, s.db.QueryRow(ctx, "SELECT count(DISTINCT tableoid) FROM signal_events").Scan(&partitions))
+	require.NoError(t, s.db.QueryRow(ctx, "SELECT count(*) FROM pg_inherits WHERE inhparent = 'signal_events'::regclass").Scan(&partitions))
 	require.Equal(t, 4, partitions)
 	// The status view must still read the replacement history table.
 	settings := status.Settings{Visibility: status.Public, Label: "Partition"}

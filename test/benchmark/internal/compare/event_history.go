@@ -21,6 +21,16 @@ func (c *comparison) compareExpiredHistory(baseline, candidate benchreport.Repor
 		return
 	}
 	first, last := baseline.PingHistory, candidate.PingHistory
+	if baseline.Workload.PingHistoryLimit > 0 && candidate.Workload.PingHistoryLimit > 0 {
+		c.compareValue("Retained pings at end", float64(first.After.Retained), float64(last.After.Retained))
+		c.compareValue("Pings pruned during measurement", float64(first.After.Pruned-first.Before.Pruned), float64(last.After.Pruned-last.Before.Pruned))
+	}
+	if first.After.Overwritten > 0 || last.After.Overwritten > 0 {
+		c.compareValue("Pings overwritten during measurement", float64(first.After.Overwritten-first.Before.Overwritten), float64(last.After.Overwritten-last.Before.Overwritten))
+	}
+	if first.After.Excess != nil && last.After.Excess != nil {
+		c.compareValue("Pings above signal limits", float64(*first.After.Excess), float64(*last.After.Excess))
+	}
 	if first.Before.Expired == nil || first.After.Expired == nil || last.Before.Expired == nil || last.After.Expired == nil {
 		return
 	}
@@ -43,6 +53,15 @@ func (c *comparison) compareEventIndexStorage(baseline, candidate benchreport.Re
 	first, ok := baseline.Postgres.Tables["public.signal_events"]
 	last, exists := candidate.Postgres.Tables["public.signal_events"]
 	if !ok || !exists {
+		return
+	}
+	// The compact fixture keeps lifecycle events in the original relation.
+	firstPings, splitFirst := baseline.Postgres.Tables["public.signal_pings"]
+	lastPings, splitLast := candidate.Postgres.Tables["public.signal_pings"]
+	c.compareValue("Combined history storage at end (bytes)",
+		float64(first.After.TotalBytes+firstPings.After.TotalBytes),
+		float64(last.After.TotalBytes+lastPings.After.TotalBytes))
+	if splitFirst || splitLast {
 		return
 	}
 	c.comparePerSignalHistoryIndex(baseline, candidate, first, last)

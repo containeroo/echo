@@ -38,7 +38,7 @@ SELECT jsonb_build_object(
         )
         FROM pg_stat_user_tables stats
         CROSS JOIN maintenance_status m
-        WHERE stats.relid = 'signal_events'::regclass AND m.singleton
+        WHERE stats.relid = coalesce(to_regclass('signal_pings'), 'signal_events'::regclass) AND m.singleton
     )
 )`
 

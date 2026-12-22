@@ -73,7 +73,7 @@ func TestPingBatch(t *testing.T) {
 		ctx := scoped(t, "admin", createGroup(t, s, "Batch rollback"))
 		a := createSignal(t, s, ctx, signal.Record{Title: "A", ExpectedEvery: time.Hour})
 		b := createSignal(t, s, ctx, signal.Record{Title: "B", ExpectedEvery: time.Hour})
-		_, err := s.db.Exec(ctx, `ALTER TABLE signal_events ADD CONSTRAINT reject_batch_ping CHECK (kind <> 'ping')`)
+		_, err := s.db.Exec(ctx, `ALTER TABLE signal_pings ADD CONSTRAINT reject_batch_ping CHECK (false) NOT VALID`)
 		require.NoError(t, err)
 		result := s.processPingBatch(ctx, []ingestion.Ping{{Address: a.ID}, {Address: b.ID}, {Address: a.ID}})
 		assert.Zero(t, result.Committed)
@@ -295,7 +295,7 @@ func assertPingHistory(t *testing.T, s *Store, ctx context.Context, id string, w
 	t.Helper()
 	var runs, events int
 	require.NoError(t, s.db.QueryRow(ctx, `SELECT count(*) FROM signal_runs WHERE signal_id=$1`, id).Scan(&runs))
-	require.NoError(t, s.db.QueryRow(ctx, `SELECT count(*) FROM signal_events WHERE signal_id=$1 AND kind='ping'`, id).Scan(&events))
+	require.NoError(t, s.db.QueryRow(ctx, `SELECT count(*) FROM signal_activity WHERE signal_id=$1 AND kind='ping'`, id).Scan(&events))
 	assert.Equal(t, wantRuns, runs)
 	assert.Equal(t, want, events)
 }
@@ -306,7 +306,7 @@ func TestPingBatchIsolatesRolledBackStatement(t *testing.T) {
 	ctx := scoped(t, "admin", createGroup(t, s, "Batch rollback isolation"))
 	bad := createSignal(t, s, ctx, signal.Record{Title: "Rejected", ExpectedEvery: time.Hour})
 	good := createSignal(t, s, ctx, signal.Record{Title: "Accepted", ExpectedEvery: time.Hour})
-	_, err := s.db.Exec(ctx, fmt.Sprintf(`ALTER TABLE signal_events ADD CONSTRAINT reject_one_ping CHECK (kind <> 'ping' OR signal_id <> '%s'::uuid)`, bad.ID))
+	_, err := s.db.Exec(ctx, fmt.Sprintf(`ALTER TABLE signal_pings ADD CONSTRAINT reject_one_ping CHECK (signal_id <> '%s'::uuid)`, bad.ID))
 	require.NoError(t, err)
 	result := s.processPingBatch(ctx, []ingestion.Ping{{Address: bad.ID}, {Address: good.ID}})
 	require.Error(t, result.Errors[0])
@@ -404,9 +404,9 @@ BEGIN
 END;
 $$;
 CREATE CONSTRAINT TRIGGER reject_ping
-AFTER INSERT ON signal_events
+AFTER INSERT ON signal_pings
 DEFERRABLE INITIALLY DEFERRED
-FOR EACH ROW WHEN (NEW.kind = 'ping')
+FOR EACH ROW
 EXECUTE FUNCTION reject_ping_commit();
 `)
 	require.NoError(t, err)

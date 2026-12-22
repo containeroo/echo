@@ -1,6 +1,6 @@
 # Performance
 
-Echo uses bounded, durable PostgreSQL transactions for ordinary ping ingestion and set-based deadline processing with a single elected scheduler. The defaults prioritize useful throughput, short collection delays, limited concurrent database work and predictable transaction sizes rather than the highest result in a single synthetic benchmark.
+Echo acknowledges a ping after PostgreSQL commits the transaction. Throughput includes the time it takes to finish requests still in flight when the load generator stops.
 
 ## Benchmark highlights
 
@@ -9,13 +9,29 @@ Echo uses bounded, durable PostgreSQL transactions for ordinary ping ingestion a
 | One combined Echo process                                           |        About 25,300 |       23 ms | `b43d92a` |
 | Four ingestion replicas, one server and one combined worker process |              95,653 |       27 ms | `ffe490e` |
 
-The distributed result is the median of three 60-second runs for the fastest of six ingestion profiles. The single-process result is one earlier measurement. Both workloads used ordinary unauthenticated pings and recorded zero failed requests. The different revisions, signal populations, client locations, concurrency and database settings mean these two headline results do not constitute a controlled horizontal scaling comparison. In a separate workload, a single elected scheduler processed 100,000 overdue signals in 8.812 seconds including fixture admission while healthy signals continued receiving pings.
+The distributed figure is the median of three 60-second runs. The single-process figure comes from one earlier run with different clients, concurrency, signal counts and database settings. Both runs had zero failed requests. Use these figures as historical references for each setup.
 
-**Committed throughput, not queue admission:** Echo acknowledges ordinary pings only after their PostgreSQL transactions commit. The benchmark counts verified successful responses, not submitted requests or events accepted into an in-memory queue. It does not relax PostgreSQL commit durability to obtain higher throughput. This is a local single-database fixture, not a measurement of synchronous database replication or failover.
+## Ping history benchmarks
+
+Echo stores up to **16 pings per row**. In the prototype, 16 and 8 pings per row both sustained about 100,000 pings/sec over the final five minutes. The 16-ping layout used 1.19 GiB of history storage versus 1.60 GiB for 8, at the cost of about 43 extra WAL bytes per ping.
+
+These measurements come from **one 15-minute prototype run per layout**. The production writer also stores an ID for each timestamp so the activity page can paginate pings that arrive together. The prototype measurements exclude that cost.
+
+| Pings per row | Pings/sec | Final 5 min (pings/sec) | p99 (ms) | WAL (B/ping) | History at end (GiB) |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 77,563 | 57,237 | 37 | 554.8 | 7.31 |
+| 8 | 107,046 | 100,266 | 21 | 555.1 | 1.60 |
+| 16 | 108,067 | 99,725 | 20 | 598.3 | 1.19 |
+| 32 | 101,832 | 90,168 | 22 | 690.4 | 0.90 |
+| 64 | 99,258 | 90,699 | 25 | 883.6 | 0.92 |
+
+Four ingestion processes served 1,024 clients across 100,000 signals on PostgreSQL 19. Each signal started with 100 pings and had a limit of 500. Every run finished with exactly 50 million retained pings, zero signals over the limit and zero failed requests.
+
+The final five minutes show throughput after the rings filled. WAL includes all database writes during measurement. History size includes the ping table and its indexes. [Run the production benchmark](development.md#bounded-ping-history) to measure the current writer.
 
 ## Benchmark environment
 
-The headline distributed result was recorded at revision `ffe490e914d1e64348af5eb72d6e1d006008d335` on a local ARM64 Docker environment. The current `make benchmark-throughput` preset uses BRIN for event age. Set `BENCH_EVENT_AGE_INDEX=btree` to reproduce the historical index layout. Both modes now prune by ID windows.
+The 60-second distributed result was recorded at revision `ffe490e914d1e64348af5eb72d6e1d006008d335` on a local ARM64 Docker environment. The current `make benchmark-throughput` preset uses BRIN for event age. Set `BENCH_EVENT_AGE_INDEX=btree` to reproduce the historical index layout. Both modes now prune by ID windows.
 
 | Parameter                              | Distributed benchmark settings                                                      |
 | -------------------------------------- | ---------------------------------------------------------------------------------- |
@@ -91,7 +107,7 @@ The runner publishes a successful result only after the following checks pass:
 
 - All measured requests returned the required acknowledgement and at least one ping succeeded.
 - Each ingestion listener's successful HTTP acknowledgement count matches the increase in its committed ping metric (`echo_signal_reports_total{kind="ping"}`); every configured load listener must receive traffic. Non-ingestion observers must not commit pings during the test.
-- The database's increase in retained ordinary ping events plus cumulative committed maintenance-pruned pings equals the committed count. Seeded and warmup events are excluded by subtracting the initial snapshot. This check assumes an isolated fixture without external writers or manual resource deletions.
+- The runner subtracts the initial counts from the final counts for retained, overwritten and pruned pings. Their combined change must match committed pings. Other writers or manual deletions invalidate the comparison.
 - With batching enabled, ingestion batch accounting reconciles with committed pings and contains no failed or rejected pings; available fallback-reason counters reconcile with the aggregate fallback count.
 - Required metrics and snapshots are present, counters have not unexpectedly reset and expired-history accounting is consistent where applicable.
 
@@ -115,16 +131,11 @@ For a secured signal, include `-H "Authorization: Bearer $PING_TOKEN"` with its 
 
 ## Ingestion architecture
 
-Echo reduces per-ping database overhead without weakening its acknowledgement contract:
+Each ingestion process has its own queue, workers and database pool. A worker locks signals in a consistent order and checks which reports it can process together. Multiple ordinary pings for the same signal share one state update. Reports that require lifecycle checks or encounter contention fall back to synchronous processing.
 
-- **Durable microbatching.** Bounded collection windows and worker counts combine ordinary pings into shared transactions, amortizing database round trips and commit costs.
-- **Set-based persistence.** The current fast path locks signal configurations in canonical order, reads current state, checks execution eligibility in bulk and uses typed-array SQL operations for runtime updates and event inserts.
-- **Shared runtime updates.** Eligible duplicate targets within a batch share a state update while retaining one history event per acknowledged ping. Complex or contended reports fall back to synchronous processing.
-- **Separate runtime state.** The current schema separates static signal configuration from frequently updated runtime state, reducing the need to rewrite configuration and allowing eligible HOT updates.
-- **Independent ingestion replicas.** Each ingestion process has its own bounded queue, workers and database pool. All share PostgreSQL; increasing replica counts does not remove database CPU, WAL or lock contention limits.
-- **Background retention and persistent connections.** History cleanup runs separately from ordinary ingestion, and the application and load generator reuse database and HTTP connections respectively.
+The same SQL statement updates `signal_state` and writes timestamps and timeline IDs to `signal_pings`. When a signal reaches its limit, new pings replace the oldest entries. Maintenance removes expired timestamps, including those for signals that stopped pinging.
 
-The benchmark measures these optimizations together. It does not isolate the contribution of each one. See [Durable ingestion batch experiments](development.md#durable-ingestion-batch-experiments) and [Signal configuration and runtime persistence](development.md#signal-configuration-and-runtime-persistence) for implementation details.
+All replicas share PostgreSQL. Check database CPU, WAL volume and lock waits before adding replicas. See [batch experiments](development.md#durable-ingestion-batch-experiments) and [signal storage](development.md#signal-configuration-and-runtime-persistence).
 
 ## Recommended defaults
 
@@ -280,6 +291,6 @@ The summary rejects reports with failed requests, inconsistent commit counts or 
 
 ## Limitations
 
-Neither short throughput runs nor isolated outage tests establish sustainable production capacity. Verify low-concurrency latency, recurring healthy deadline checks, overlapping recovery, notification delivery, sustained retention and completed checkpoints under the expected workload. PostgreSQL and the load generator consume resources beyond the Echo container limits; size the database separately. See [Deployment](../administration/deployment.md#ingestion-tuning) for practical configuration and [PostgreSQL tuning](../administration/deployment.md#postgresql-tuning) for WAL and durability considerations.
+The 60-second throughput runs used unauthenticated pings without receivers or concurrent maintenance. Test your own workload with authentication, execution tracking, deadline checks, notification delivery and retention enabled as needed. Run long enough to see several PostgreSQL checkpoints and autovacuum cycles.
 
-The distributed benchmark measures ordinary unauthenticated pings without receivers or concurrent maintenance. It does not establish throughput for secured signals, correlated execution reports, progress updates, notification delivery or long-term retention. For repeatable published results, retain the verified JSON reports and record the host CPU and memory, OS and Docker VM resource allocation, database storage configuration, exact PostgreSQL image version or digest, revision, workload settings and multiple independent runs. Keep changes to durability settings explicit and do not compare asynchronous queue acceptance with committed throughput.
+Record the host and Docker resource limits, storage, PostgreSQL image, durability settings and Echo revision with each JSON report. The local tests used one database and did not measure synchronous replication or failover. See [ingestion tuning](../administration/deployment.md#ingestion-tuning) and [PostgreSQL tuning](../administration/deployment.md#postgresql-tuning).

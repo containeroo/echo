@@ -13,7 +13,7 @@ func TestStorage(t *testing.T) {
 	initial, err := s.Storage(ctx, false)
 	require.NoError(t, err)
 	require.NotEmpty(t, initial.Size)
-	require.Len(t, initial.Tables, 6)
+	require.Len(t, initial.Tables, 7)
 	require.Empty(t, initial.DailyChange)
 	require.False(t, initial.Scanned)
 

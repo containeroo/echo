@@ -24,6 +24,7 @@ func (s *Store) ExecutionHistory(ctx context.Context, id, window string) (signal
 	if err != nil {
 		return signal.ExecutionHistory{}, err
 	}
+
 	scope := group.FromContext(ctx)
 	if !isBrowserGroupHistoryScope(ctx, scope) {
 		return signal.ExecutionHistory{}, group.ErrForbidden
@@ -31,8 +32,10 @@ func (s *Store) ExecutionHistory(ctx context.Context, id, window string) (signal
 	if window == "" {
 		window = "30d"
 	}
+
 	result := signal.ExecutionHistory{Now: time.Now(), Range: window}
 	from := result.Now.Add(-period)
+
 	err = pgx.BeginTxFunc(ctx, s.db, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
 		if err := requireExecutionHistorySignal(ctx, tx, scope, id); err != nil {
 			return err
@@ -43,6 +46,7 @@ func (s *Store) ExecutionHistory(ctx context.Context, id, window string) (signal
 	if err != nil {
 		return signal.ExecutionHistory{}, err
 	}
+
 	return result, nil
 }
 

@@ -13,7 +13,7 @@ import (
 // retentionBatchSize limits the number of primary records changed in one pruning transaction.
 const retentionBatchSize = 1000
 
-// pingRetentionBatchSize limits high-volume ordinary ping deletions independently of lifecycle history.
+// pingRetentionBatchSize limits detailed ping event deletions independently of lifecycle history.
 const pingRetentionBatchSize = 4000
 
 // pingRetentionSignalsPerBatch bounds each scan of signal retention boundaries.
@@ -165,6 +165,7 @@ WHERE singleton
 	steps := []retentionStep{
 		s.historyStep(ctx, conn, now.Add(-s.maintenancePolicy.NotificationRetention), pruneDeliveriesSQL, countPrunedDeliveriesSQL, maintenance.Deliveries),
 		s.eventHistoryStep(ctx, conn, cutoff),
+		s.expireRingStep(ctx, conn, cutoff),
 		s.historyStep(ctx, conn, cutoff, pruneRunsSQL, "", maintenance.Runs),
 		s.historyStep(ctx, conn, cutoff, prunePausesSQL, "", maintenance.Pauses),
 		s.sessionHistoryStep(ctx, conn, now.UnixNano()),
@@ -267,11 +268,12 @@ func prunePingHistoryBatch(ctx context.Context, conn *pgx.Conn, limit int) (int6
 		// Compute each signal's count boundary once and share the batch quota across eligible signals.
 		return tx.QueryRow(ctx, `
 WITH page AS MATERIALIZED (
-    SELECT id
-    FROM signals
-    WHERE id >= coalesce((SELECT nullif(ping_cursor, '')::uuid FROM maintenance_status WHERE singleton),
+    SELECT DISTINCT signal_id AS id
+    FROM signal_events
+    WHERE kind = 'ping'
+      AND signal_id >= coalesce((SELECT nullif(ping_cursor, '')::uuid FROM maintenance_status WHERE singleton),
                          '00000000-0000-0000-0000-000000000000'::uuid)
-      AND id IS DISTINCT FROM (SELECT nullif(ping_cursor, '')::uuid FROM maintenance_status WHERE singleton)
+      AND signal_id IS DISTINCT FROM (SELECT nullif(ping_cursor, '')::uuid FROM maintenance_status WHERE singleton)
     ORDER BY id
     LIMIT $1
 ), boundaries AS MATERIALIZED (

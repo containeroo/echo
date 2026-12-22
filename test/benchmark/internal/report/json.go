@@ -63,6 +63,19 @@ func (r Report) pingHistoryMatchesCommitted() bool {
 		return true
 	}
 	before, after := r.PingHistory.Before, r.PingHistory.After
+	switch r.Workload.HistoryModel {
+	case "ring-1", "ring-8", "ring-16", "ring-32", "ring-64":
+		if !validRingBoundary(before, r.Workload) || !validRingBoundary(after, r.Workload) {
+			return false
+		}
+	default:
+		if before.Overwritten != 0 || after.Overwritten != 0 {
+			return false
+		}
+	}
+	if before.Overwritten < 0 || after.Overwritten < before.Overwritten {
+		return false
+	}
 	return before.Retained >= 0 && before.Pruned >= 0 && after.Retained >= 0 &&
 		after.Pruned >= before.Pruned && after.Total()-before.Total() == r.Committed
 }
@@ -138,4 +151,10 @@ func Write(path string, report Report) error {
 	}
 
 	return os.Rename(file.Name(), path)
+}
+
+// validRingBoundary requires inline replacement without count sweeps or excess rows.
+func validRingBoundary(counts PingHistoryCounts, workload Workload) bool {
+	return workload.PingHistoryLimit > 0 && counts.Pruned == 0 && counts.Excess != nil && *counts.Excess == 0 &&
+		counts.Retained <= int64(workload.Signals)*int64(workload.PingHistoryLimit)
 }

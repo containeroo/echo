@@ -63,3 +63,23 @@ func TestExpiredHistoryMatchesPruned(t *testing.T) {
 		t.Fatal("mixed retention experiment accepted")
 	}
 }
+
+func TestRingHistoryMatchesCommitted(t *testing.T) {
+	t.Parallel()
+	r := Report{
+		Workload:  Workload{HistoryModel: "ring-32", Signals: 1, PingHistoryLimit: 500},
+		Committed: 123,
+		PingHistory: &PingHistoryChange{
+			Before: PingHistoryCounts{Retained: 499, Excess: new(int64)},
+			After:  PingHistoryCounts{Retained: 500, Overwritten: 122, Excess: new(int64)},
+		},
+	}
+	if !r.pingHistoryMatchesCommitted() {
+		t.Fatal("valid wraparound rejected")
+	}
+	r.PingHistory.After.Retained++
+	r.PingHistory.After.Overwritten--
+	if r.pingHistoryMatchesCommitted() {
+		t.Fatal("overfull ring accepted")
+	}
+}

@@ -135,6 +135,11 @@ func (h seeder) seedSignals(ctx context.Context) error {
 
 // seedEventHistory preserves the same per-signal populations in both layouts.
 func (h seeder) seedEventHistory(ctx context.Context) error {
+	if h.settings.ExpiredHistory == 0 {
+		return h.sqlFile(ctx, "seed-ring-pings.sql", os.Stdout,
+			"-v", "capacity="+strconv.Itoa(h.settings.PingLimit),
+			"-v", "history_per_signal="+strconv.Itoa(h.settings.History))
+	}
 	if h.settings.ScatterHistory {
 		fmt.Printf("Interleaving %d expired and %d recent pings per signal\n", h.settings.ExpiredHistory, h.settings.History)
 		return h.sqlFile(ctx, "seed-scattered-history.sql", os.Stdout,

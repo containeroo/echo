@@ -31,7 +31,7 @@ func compatibleWorkloads(baseline, candidate benchreport.Workload) bool {
 // compareHistoryModels identifies retention and storage changes that may intentionally differ.
 func (c *comparison) compareHistoryModels(baseline, candidate benchreport.Workload) {
 	if baseline.HistoryModel != candidate.HistoryModel {
-		c.output.Println("History storage models differ; compare as a history optimization experiment.")
+		c.output.Printf("History storage models differ (%s vs %s).\n", baseline.HistoryModel, candidate.HistoryModel)
 	}
 	if baseline.PingHistoryLimit != candidate.PingHistoryLimit {
 		c.output.Printf("Ping retention limits differ: %d vs %d (0 disables fixture cleanup).\n", baseline.PingHistoryLimit, candidate.PingHistoryLimit)

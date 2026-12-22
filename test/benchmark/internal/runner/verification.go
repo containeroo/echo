@@ -158,6 +158,10 @@ func newReport(
 	committed int64,
 	counters map[string]float64,
 ) benchreport.Report {
+	historyModel := "ring-16-age-only"
+	if config.Database.PingHistoryLimit > 0 {
+		historyModel = "ring-16"
+	}
 	report := benchreport.Report{
 		SchemaVersion:           benchreport.SchemaVersion,
 		Client:                  measured.Client,
@@ -180,7 +184,7 @@ func newReport(
 			ExpiredHistoryPerSignal: config.Database.ExpiredHistoryPerSignal,
 			EventAgeIndex:           config.Database.EventAgeIndex,
 			PingHistoryLimit:        config.Database.PingHistoryLimit,
-			HistoryModel:            "events-only",
+			HistoryModel:            historyModel,
 			AnalyzeAfterWarmup:      config.Database.AnalyzeAfterWarmup,
 			ExplainSampleRate:       config.Database.ExplainSampleRate,
 			PostgresImage:           config.Database.Image,

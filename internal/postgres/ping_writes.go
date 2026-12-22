@@ -50,41 +50,12 @@ func (w *pingWrites) add(id pgtype.UUID, schedule signal.Schedule, now time.Time
 	return nil
 }
 
-// updateBatchSuccessSQL applies the same state transition as updateSignalSuccessSQL.
-const updateBatchSuccessSQL = `
-UPDATE signal_state AS s
-SET last_ping = ping.occurred_at,
-    schedule_anchor = NULL,
-    cron_due = ping.cron_due,
-    alerting = false,
-    missing_since = NULL,
-    last_failure_at = NULL,
-    failure_reason = ''
-FROM unnest($1::uuid[], $2::timestamptz[], $3::timestamptz[])
-    AS ping(signal_id, occurred_at, cron_due)
-WHERE s.id = ping.signal_id
-`
-
-// insertBatchPingSQL records ordinary activity without execution metadata or notification snapshots.
-const insertBatchPingSQL = `
-INSERT INTO signal_events (signal_id, kind, occurred_at)
-SELECT ping.signal_id, 'ping', ping.occurred_at
-FROM unnest($1::uuid[], $2::timestamptz[], $3::integer[])
-    AS ping(signal_id, occurred_at, reports)
-CROSS JOIN LATERAL generate_series(1, ping.reports)
-`
-
-// persist pipelines two set-based statements and verifies that every intended report was written.
+// persist writes every authenticated group in the same statement as its state update.
 func (w *pingWrites) persist(ctx context.Context, conn *pgx.Conn) error {
 	if len(w.ids) == 0 {
 		return nil
 	}
-
-	var batch pgx.Batch
-	// Separate statements let monitoring-start triggers finish before ordinary activity is inserted.
-	batch.Queue(updateBatchSuccessSQL, w.ids, w.timestamps, w.cronDue)
-	batch.Queue(insertBatchPingSQL, w.ids, w.timestamps, w.counts)
-	return verifyPingBatch(conn.SendBatch(ctx, &batch), len(w.ids), w.events)
+	return writeRing(ctx, conn, batchPingSQL, w.events, w.ids, w.timestamps, w.cronDue, w.counts)
 }
 
 // verifyPingBatch checks both writes before the transaction can commit.

@@ -38,18 +38,22 @@ WITH visible AS (
 ), retained AS (
     SELECT v.id,
            $4::timestamptz >= greatest(ms.history_floor, now() - $7::bigint * interval '1 microsecond') AS complete,
-           ms.pruned_ping_events = 0 OR EXISTS (
+           (st.ping_sequence = 0 OR EXISTS (
+               SELECT 1 FROM signal_pings p WHERE p.signal_id = v.id AND p.timestamps[1] < $4
+           ) OR st.ping_sequence = (
+               SELECT coalesce(sum(cardinality(timestamps)), 0) FROM signal_pings WHERE signal_id = v.id
+           )) AND (ms.pruned_ping_events = 0 OR EXISTS (
                SELECT 1 FROM signal_events e
                WHERE e.signal_id = v.id AND e.kind = 'ping' AND e.occurred_at < $4
-           ) AS pings_complete
-    FROM visible v CROSS JOIN maintenance_status ms
+           )) AS pings_complete
+    FROM visible v JOIN signal_state st ON st.id = v.id CROSS JOIN maintenance_status ms
     WHERE ms.singleton
 )
 SELECT CASE WHEN r.complete AND r.pings_complete THEN count(*) FILTER (WHERE e.kind = 'ping') END,
        CASE WHEN r.complete THEN count(*) FILTER (WHERE e.kind = 'failure') END,
        CASE WHEN r.complete THEN count(*) FILTER (WHERE e.kind = 'missing' AND e.reason = $6) END
 FROM retained r
-LEFT JOIN signal_events e ON e.signal_id = r.id
+LEFT JOIN signal_activity e ON e.signal_id = r.id
     AND e.occurred_at >= $4 AND e.occurred_at < $5
 GROUP BY r.id, r.complete, r.pings_complete
 `

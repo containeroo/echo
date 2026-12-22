@@ -76,7 +76,7 @@ func TestBulkPingLifecycle(t *testing.T) {
 		var last time.Time
 		require.NoError(t, s.db.QueryRow(ctx, `
 SELECT array_agg(kind ORDER BY id), max(occurred_at)
-FROM signal_events
+FROM signal_activity
 WHERE signal_id = $1
 `, m.ID).Scan(&kinds, &last))
 		assert.Equal(t, []string{"started", "ping", "ping"}, kinds)
@@ -104,27 +104,27 @@ func TestBulkPingWriteCountMismatch(t *testing.T) {
 	_, err := s.db.Exec(ctx, `
 CREATE FUNCTION suppress_test_ping() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
-    IF NEW.kind = 'ping' THEN
+    IF NEW.slot >= 0 THEN
         RETURN NULL;
     END IF;
     RETURN NEW;
 END;
 $$;
 CREATE TRIGGER suppress_test_ping
-BEFORE INSERT ON signal_events
+BEFORE INSERT ON signal_pings
 FOR EACH ROW EXECUTE FUNCTION suppress_test_ping();
 `)
 	require.NoError(t, err)
 
 	// A direct ping must also roll back its state update when the history insert is suppressed.
 	err = s.Ping(ctx, a.ID, "")
-	require.ErrorContains(t, err, "batch insert ping events affected 0 rows, expected 1")
+	require.ErrorContains(t, err, "ring wrote 0 of 1 pending slots")
 	assertRolledBackPing(t, s, ctx, a.ID)
 
 	result := s.processPingBatch(ctx, []ingestion.Ping{{Address: a.ID}, {Address: b.ID}, {Address: a.ID}})
 	assert.Zero(t, result.Committed)
 	for _, err := range result.Errors {
-		require.ErrorContains(t, err, "batch insert ping events affected 0 rows, expected 3")
+		require.ErrorContains(t, err, "ring wrote 0 of 2 pending slots")
 	}
 	for _, id := range []string{a.ID, b.ID} {
 		state, err := s.Signal(ctx, id)
@@ -190,8 +190,8 @@ func pingTriggerCalls(t *testing.T, s *Store, id pgtype.UUID, at time.Time) map[
 			Calls int    `json:"Calls"`
 		}
 	}
-	const explain = "EXPLAIN (ANALYZE, FORMAT JSON) " + updateBatchSuccessSQL
-	err := s.db.QueryRow(t.Context(), explain, writes.ids, writes.timestamps, writes.cronDue).Scan(&plans)
+	const explain = "EXPLAIN (ANALYZE, FORMAT JSON) " + batchPingSQL
+	err := s.db.QueryRow(t.Context(), explain, writes.ids, writes.timestamps, writes.cronDue, writes.counts).Scan(&plans)
 	require.NoError(t, err)
 	require.Len(t, plans, 1)
 

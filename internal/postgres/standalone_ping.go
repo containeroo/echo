@@ -75,6 +75,10 @@ func batchStandaloneSuccess(ctx context.Context, tx pgx.Tx, state *reportState, 
 		return err
 	}
 
+	if report.ExitCode == nil && report.ExecutionSummary == "" {
+		return writeRing(ctx, tx, singlePingSQL, 1, state.id, now, nextDue)
+	}
+
 	var batch pgx.Batch
 	// Keep statement order so the first-ping trigger records monitoring start before the ping event.
 	if report.ExitCode != nil {

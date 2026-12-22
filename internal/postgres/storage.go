@@ -47,6 +47,7 @@ FROM current_size c
 	rows, err := s.db.Query(ctx, `
 SELECT t.label, pg_stat_get_live_tuples(t.relation), pg_size_pretty(pg_total_relation_size(t.relation))
 FROM (VALUES
+    ('Ping chunks', 'signal_pings'::regclass),
     ('Signal events', 'signal_events'::regclass),
     ('Executions', 'signal_runs'::regclass),
     ('Notifications', 'notification_deliveries'::regclass),
@@ -67,6 +68,6 @@ ORDER BY pg_total_relation_size(t.relation) DESC, t.label
 	scanCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
 	result.Scanned = true
-	result.ScanFailed = s.db.QueryRow(scanCtx, "SELECT min(occurred_at) FROM signal_events").Scan(&result.Oldest) != nil
+	result.ScanFailed = s.db.QueryRow(scanCtx, "SELECT min(occurred_at) FROM signal_activity").Scan(&result.Oldest) != nil
 	return result, nil
 }

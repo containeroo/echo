@@ -241,7 +241,7 @@ func failureEventKinds(
 		ctx,
 		`
 SELECT array_agg(kind ORDER BY id)
-FROM signal_events
+FROM signal_activity
 WHERE signal_id = $1 AND kind IN ('ping', 'missing', 'restored')
 `,
 		id,
@@ -411,7 +411,7 @@ ORDER BY e.id
 			ctx,
 			`
 SELECT array_agg(kind ORDER BY id)
-FROM signal_events
+FROM signal_activity
 WHERE signal_id = $1 AND kind IN ('ping', 'missing', 'restored')
 `,
 			m.ID,
@@ -825,7 +825,7 @@ WHERE id = $1
 			ctx,
 			`
 SELECT array_agg(kind ORDER BY id)
-FROM signal_events
+FROM signal_activity
 WHERE signal_id = $1 AND kind IN ('ping', 'missing', 'restored')
 `,
 			m.ID,

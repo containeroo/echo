@@ -1,13 +1,13 @@
--- Offline, optional conversion for Echo schemas 005 and 006. Run as the schema owner.
+-- Offline, optional conversion for Echo schemas 005, 006 and 014. Run as the schema owner.
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 LOCK TABLE signal_events, deliveries, notification_deliveries IN ACCESS EXCLUSIVE MODE;
 
 DO $$
 BEGIN
-    IF coalesce((SELECT max(version) FROM echo_schema_migrations), 0) NOT IN (5, 6) OR
+    IF coalesce((SELECT max(version) FROM echo_schema_migrations), 0) NOT IN (5, 6, 14) OR
        (SELECT relkind FROM pg_class WHERE oid = 'signal_events'::regclass) <> 'r' THEN
-        RAISE EXCEPTION 'Expected an unpartitioned Echo schema at version 005 or 006';
+        RAISE EXCEPTION 'Expected an unpartitioned Echo schema at version 005, 006 or 014';
     END IF;
 END
 $$;
@@ -37,14 +37,22 @@ ALTER TABLE notification_deliveries DROP CONSTRAINT notification_deliveries_even
 DO $$
 DECLARE
     availability_sql text;
+    activity_sql text;
 BEGIN
-    IF (SELECT max(version) FROM echo_schema_migrations) = 6 THEN
+    IF (SELECT max(version) FROM echo_schema_migrations) >= 6 THEN
         availability_sql := pg_get_viewdef('published_availability'::regclass);
+    END IF;
+
+    IF (SELECT max(version) FROM echo_schema_migrations) = 14 THEN
+        activity_sql := pg_get_viewdef('signal_activity'::regclass);
     END IF;
 
     ALTER TABLE signal_events RENAME TO unpartitioned_events;
     ALTER TABLE partitioned_events RENAME TO signal_events;
 
+    IF activity_sql IS NOT NULL THEN
+        EXECUTE 'CREATE OR REPLACE VIEW signal_activity AS ' || activity_sql;
+    END IF;
     IF availability_sql IS NOT NULL THEN
         EXECUTE 'CREATE OR REPLACE VIEW published_availability WITH (security_barrier = true) AS ' || availability_sql;
     END IF;

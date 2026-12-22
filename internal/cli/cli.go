@@ -325,7 +325,7 @@ func registerMaintenanceFlags(tf *tinyflags.FlagSet, policy *maintenance.Policy)
 		Placeholder("DUR").
 		Validate(tinyflags.Between(maintenance.MinRetention, maintenance.MaxRetention))
 
-	tf.IntVar(&policy.PingHistoryLimit, "ping-history-limit", defaults.PingHistoryLimit, "Maximum retained ping events per signal (0 disables the count limit)").
+	tf.IntVar(&policy.PingHistoryLimit, "ping-history-limit", defaults.PingHistoryLimit, "Maximum ordinary pings per signal and separate limit for detailed ping events (0 disables the count limit)").
 		Section(sectionMaintenance).
 		Placeholder("N").
 		Validate(tinyflags.Between(0, maintenance.MaxHistoryLimit))

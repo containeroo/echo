@@ -696,7 +696,7 @@ SELECT
     e.occurred_at,
     g.name,
     m.title
-FROM signal_events e
+FROM signal_activity e
 JOIN signals m ON m.id = e.signal_id
 JOIN groups g ON g.id = m.group_id
 ` + where + `
