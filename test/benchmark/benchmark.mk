@@ -43,7 +43,7 @@ benchmark-ping: ## Measure committed HTTP ping throughput against an isolated Ec
 benchmark-scheduler: ## Measure overdue processing while healthy signals receive pings.
 	@BENCH_OUTAGE_SIGNALS="$${BENCH_OUTAGE_SIGNALS:-10000}" $(BENCH_RUNNER) run
 
-benchmark-combined benchmark-distributed benchmark-throughput benchmark-ingestion: BENCH_SUMMARY := $(or $(BENCH_SUMMARY),true)
+benchmark-combined benchmark-distributed benchmark-throughput benchmark-ingestion benchmark-performance: BENCH_SUMMARY := $(or $(BENCH_SUMMARY),true)
 
 # Use identical process and workload budgets for the one-minute role presets.
 benchmark-combined benchmark-distributed: BENCH_REPLICAS := $(or $(BENCH_REPLICAS),4)
@@ -65,7 +65,7 @@ benchmark-distributed: ## Benchmark distributed roles for one minute and print v
 
 # Reproduce the documented high-throughput profile independently of generic defaults.
 .PHONY: benchmark-throughput
-THROUGHPUT_TARGETS := benchmark-throughput benchmark-ingestion
+THROUGHPUT_TARGETS := benchmark-throughput benchmark-ingestion benchmark-performance
 $(THROUGHPUT_TARGETS): override BENCH_LAYOUT := split
 $(THROUGHPUT_TARGETS): BENCH_REPLICAS := $(or $(BENCH_REPLICAS),6)
 $(THROUGHPUT_TARGETS): BENCH_DB_CONNECTIONS := $(or $(BENCH_DB_CONNECTIONS),72)
@@ -97,6 +97,17 @@ benchmark-throughput: ## Reproduce the documented high-throughput workload for o
 
 benchmark-ping benchmark-combined benchmark-distributed benchmark-throughput:
 	@BENCH_OUTAGE_SIGNALS=0 $(BENCH_RUNNER) run
+
+.PHONY: benchmark-performance
+benchmark-performance: ## Measure one process and four ingestion replicas for 1 and 15 minutes each.
+	@set -eu; for duration in 1m 15m; do \
+		for layout in combined split; do \
+			replicas=1; if [ "$$layout" = split ]; then replicas=6; fi; \
+			BENCH_LAYOUT=$$layout BENCH_REPLICAS=$$replicas BENCH_DURATION=$$duration \
+				BENCH_OUTAGE_SIGNALS=0 BENCH_PING_HISTORY_LIMIT=500 \
+				BENCH_OUTPUT=performance-$$layout-$$duration.json $(BENCH_RUNNER) run; \
+		done; \
+	done
 
 .PHONY: benchmark-ingestion
 benchmark-ingestion: ## Compare six ingestion configurations using the throughput workload.

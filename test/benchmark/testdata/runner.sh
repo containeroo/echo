@@ -205,6 +205,18 @@ contains "$test_dir/trace" 'docker build --file test/benchmark/Dockerfile'
 contains "$test_dir/trace" 'ECHO__ROLES=server '
 contains "$test_dir/trace" 'ECHO__ROLES=scheduler,dispatcher,maintenance'
 
+# Both layouts run at each duration and write separate production reports.
+run_fixture 0 make -f "$benchmark_dir/benchmark.mk" benchmark-performance
+for layout in combined split; do
+  for duration in 1m 15m; do
+    contains "$test_dir/trace" "performance-$layout-$duration.json"
+  done
+done
+argument --duration 15m0s
+argument --topology split
+argument --process-count 6
+argument --ping-history-limit 500
+
 # The throughput preset reproduces the historical peak workload with four ingestion processes.
 run_fixture 0 BENCH_SIGNALS= make -f "$benchmark_dir/benchmark.mk" benchmark-throughput
 argument --duration 1m0s

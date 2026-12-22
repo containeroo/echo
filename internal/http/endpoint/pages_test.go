@@ -463,7 +463,7 @@ func TestStorageDashboard(t *testing.T) {
 	p, err := NewPages(testPagesConfig(t, "/echo", slog.Default(), ""))
 	require.NoError(t, err)
 	data := maintenanceData{
-		layoutData:  layoutData{Page: "maintenance", Prefix: "/echo", Theme: p.catalog[0], Mode: auth.ModeLocal},
+		Page: "maintenance", Prefix: "/echo", Theme: p.catalog[0], Mode: auth.ModeLocal,
 		Maintenance: maintenance.Status{PendingGeneral: 2, Policy: maintenance.DefaultPolicy()},
 		Storage: &maintenance.Storage{
 			Size: "245 MB", DailyChange: "12 MB",

@@ -32,22 +32,23 @@ Use [echoctl](https://github.com/containeroo/echoctl) to monitor commands, send 
 
 ## Performance
 
-Echo is designed for high-throughput, durable signal monitoring using PostgreSQL without additional message brokers.
+Echo acknowledges each ping after PostgreSQL commits it. The benchmark checks HTTP acknowledgements against commit counters and stored history.
 
-| Benchmark                                    |       Throughput | p99 latency |
-| :------------------------------------------- | ---------------: | ----------: |
-| Single Echo process                          | 25,300 pings/sec |       23 ms |
-| Four ingestion replicas (six Echo processes) | 95,653 pings/sec |       27 ms |
+| Deployment                             | Duration | Committed pings/sec | p99 latency | History layout |
+| :------------------------------------- | -------: | ------------------: | ----------: | :------------- |
+| Single process                         |    1 min |              25,297 |       23 ms | Event table    |
+| Four ingestion replicas, six processes |    1 min |              95,653 |       27 ms | Event table    |
+| Four ingestion replicas, six processes |   15 min |             108,067 |       20 ms | Ring prototype |
 
-The distributed results are medians across three 60-second runs. The single-process result is from an earlier run with a different workload. The distributed benchmark uses 100,000 signals, 10 million pre-existing history events and 1,024 concurrent HTTP clients with persistent connections. Every acknowledged ordinary ping is committed to PostgreSQL before the HTTP response is returned. The benchmark verifies HTTP acknowledgements against per-replica commit counters and persisted ping history. A separate scheduler benchmark processed 100,000 overdue signals in under 9 seconds, including fixture admission.
+The 15-minute run sustained **99,725 pings/sec** over the final five minutes with 50 million pings retained. The production ring also stores timeline IDs. These historical runs used different workloads and revisions. See [Performance](docs/content/reference/performance.md) for the settings and results.
 
-Reproduce the high-throughput workload using Docker, Go, curl and OpenSSL:
+Run both deployments for 1 and 15 minutes each with Docker, Go, curl and OpenSSL.
 
 ```sh
-make benchmark-throughput
+make benchmark-performance
 ```
 
-This runs the high-throughput profile once. To reproduce the full six-profile comparison with three runs per profile, use `make benchmark-ingestion BENCH_REPEATS=3`. Allow sufficient disk space for the disposable fixture. See [Performance](docs/content/reference/performance.md) for the benchmark environment, measurement methodology, detailed results and tuning recommendations.
+The four runs take 32 minutes plus warmup and setup. Each uses 100,000 signals, 1,024 clients and a limit of 500 pings per signal. Reports go to `test/benchmark/results/performance-{combined,split}-{1m,15m}.json`.
 
 ## Getting started
 

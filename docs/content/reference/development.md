@@ -144,6 +144,12 @@ See [Benchmark topology](performance.md#benchmark-topology) for the container di
 
 The benchmark prints a compact verified throughput, latency and resource summary and saves `throughput.json` in `BENCH_RESULTS_DIR` (default `test/benchmark/results`). Successful reruns replace that report; use `BENCH_OUTPUT` for distinct runs. Full diagnostics remain in the JSON report; set `BENCH_SUMMARY=false` on any preset for detailed console output. Generic `benchmark-ping` and `benchmark-scheduler` remain detailed by default. Existing `BENCH_*` overrides allow controlled variations of the preset; `BENCH_LAYOUT` remains `split`. This is a heavier workload than the one-minute deployment presets and requires substantial disposable database storage. The measurement is one minute, not the entire fixture lifecycle. Results depend on hardware, Docker resource allocation, PostgreSQL and the checked-out revision; the historical throughput is not a pass/fail threshold or a production capacity guarantee.
 
+### README performance runs
+
+Run `make benchmark-performance` to measure one combined process and six split processes (four ingestion replicas) for one minute and 15 minutes each. The four runs take 32 minutes plus setup, warmup and cleanup. Each starts with a fresh database, 100,000 signals, 100 pings per signal and a limit of 500. The load generator uses 1,024 clients and the application shares 72 database connections. Each Echo process gets one CPU and 512 MiB, so the split deployment has a larger total CPU and memory budget.
+
+Use `pings_per_second` and `latency_ms.p99` from the four verified JSON reports in `test/benchmark/results/`. The names follow `performance-<layout>-<duration>.json`, where the layout is `combined` or `split` and the duration is `1m` or `15m`. Rerunning the target replaces those files. The earlier [prototype results](performance.md#ping-history-benchmarks) used a different writer.
+
 ### Example results
 
 The combined result is a single local ARM64 run. The split result shows median throughput and median p99 across three local ARM64 runs. Both measured ordinary unauthenticated pings with batching. Both used PostgreSQL 19, 15 seconds of warmup, a 60-second measurement, 100 seeded history events per signal, post-warmup analysis and diagnostics. Echo processes were limited to one CPU and 512 MiB each. All runs disabled ping count retention and recorded zero failed requests.

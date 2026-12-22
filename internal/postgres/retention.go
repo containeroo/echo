@@ -128,6 +128,7 @@ func (s *Store) pruneHistory(ctx context.Context, conn *pgx.Conn, now time.Time,
 	var general, pings retentionWork
 	var result retentionResult
 	var steps []retentionStep
+
 	if due.general {
 		generalSteps, err := s.generalRetentionSteps(ctx, conn, now)
 		if err != nil {
@@ -137,16 +138,21 @@ func (s *Store) pruneHistory(ctx context.Context, conn *pgx.Conn, now time.Time,
 			steps = append(steps, general.track(step))
 		}
 	}
+
 	if due.pings {
 		steps = append(steps, pings.track(s.detailedPingStep(ctx, conn, s.maintenancePolicy.PingHistoryLimit, &result.pingDeleted)))
 	}
+
 	delay := retentionBatchDelay
 	if due.catchingUp {
 		delay /= 2
 	}
+
 	err := runRetentionSteps(ctx, steps, now.Add(retentionWorkBudget), delay)
+
 	result.pendingGeneral = general.remaining
 	result.pingMore = pings.remaining > 0
+
 	return result, err
 }
 
@@ -170,6 +176,7 @@ WHERE singleton
 		s.historyStep(ctx, conn, cutoff, prunePausesSQL, "", maintenance.Pauses),
 		s.sessionHistoryStep(ctx, conn, now.UnixNano()),
 	}
+
 	return append(steps, s.countHistorySteps(ctx, conn)...), nil
 }
 
@@ -177,27 +184,35 @@ WHERE singleton
 func runRetentionSteps(ctx context.Context, steps []retentionStep, deadline time.Time, delay time.Duration) error {
 	firstRound := len(steps)
 	var failures error
+
 	for len(steps) > 0 {
 		if err := ctx.Err(); err != nil {
 			return errors.Join(failures, err)
 		}
+
 		if firstRound <= 0 && time.Now().After(deadline) {
 			return failures
 		}
+
 		step := steps[0]
 		steps = steps[1:]
+
 		firstRound--
+
 		more, err := step()
 		if err != nil {
 			failures = errors.Join(failures, retentionFailure(err))
 		}
+
 		if err == nil && more {
 			steps = append(steps, step)
 		}
+
 		if !waitRetentionBatch(ctx, delay) {
 			return errors.Join(failures, ctx.Err())
 		}
 	}
+
 	return failures
 }
 
@@ -228,15 +243,24 @@ func waitRetentionBatch(ctx context.Context, delay time.Duration) bool {
 }
 
 // historyStep keeps a chronological cursor for this pass and revisits skipped rows next pass.
-func (s *Store) historyStep(ctx context.Context, conn *pgx.Conn, cutoff time.Time, query, counter string, category maintenance.Category) retentionStep {
+func (s *Store) historyStep(
+	ctx context.Context,
+	conn *pgx.Conn,
+	cutoff time.Time,
+	query, counter string,
+	category maintenance.Category,
+) retentionStep {
 	var cursor retentionCursor
 	return func() (bool, error) {
 		started := time.Now()
 		count, next, err := pruneHistoryBatch(ctx, conn, cutoff, query, counter, cursor)
+
 		s.observeRetentionBatch(category, started, count, err)
+
 		if err == nil && count > 0 {
 			cursor = next
 		}
+
 		return count > 0, err
 	}
 }
@@ -246,8 +270,11 @@ func (s *Store) detailedPingStep(ctx context.Context, conn *pgx.Conn, limit int,
 	var deleted bool
 	return func() (bool, error) {
 		started := time.Now()
+
 		count, end, err := pruneDetailedPingBatch(ctx, conn, limit)
+
 		s.observeRetentionBatch(maintenance.Pings, started, count, err)
+
 		deleted = deleted || count > 0
 		*removed = *removed || count > 0
 
@@ -256,6 +283,7 @@ func (s *Store) detailedPingStep(ctx context.Context, conn *pgx.Conn, limit int,
 			deleted = false
 			return true, nil
 		}
+
 		return !end, err
 	}
 }
@@ -264,6 +292,7 @@ func (s *Store) detailedPingStep(ctx context.Context, conn *pgx.Conn, limit int,
 func pruneDetailedPingBatch(ctx context.Context, conn *pgx.Conn, limit int) (int64, bool, error) {
 	var count int64
 	var next *string
+
 	err := pgx.BeginFunc(ctx, conn, func(tx pgx.Tx) error {
 		return tx.QueryRow(ctx, `
 WITH page AS MATERIALIZED (
@@ -318,7 +347,13 @@ RETURNING p.deleted, p.next
 }
 
 // pruneHistoryBatch commits deletions and their maintenance counter together before advancing the cursor.
-func pruneHistoryBatch(ctx context.Context, conn *pgx.Conn, cutoff time.Time, query, counter string, cursor retentionCursor) (int64, retentionCursor, error) {
+func pruneHistoryBatch(
+	ctx context.Context,
+	conn *pgx.Conn,
+	cutoff time.Time,
+	query, counter string,
+	cursor retentionCursor,
+) (int64, retentionCursor, error) {
 	var count int64
 	var next retentionCursor
 	err := pgx.BeginFunc(ctx, conn, func(tx pgx.Tx) error {
@@ -329,15 +364,19 @@ func pruneHistoryBatch(ctx context.Context, conn *pgx.Conn, cutoff time.Time, qu
 		if err != nil {
 			return err
 		}
+
 		if counter == "" {
 			return nil
 		}
+
 		_, err = tx.Exec(ctx, counter, count)
+
 		return err
 	})
 	if err != nil {
 		return 0, cursor, err
 	}
+
 	return count, next, nil
 }
 
@@ -355,10 +394,12 @@ DELETE FROM sessions s USING candidates c WHERE s.token_hash = c.token_hash
 		if err != nil {
 			return err
 		}
+
 		count = tag.RowsAffected()
 		if count == 0 {
 			return nil
 		}
+
 		_, err = tx.Exec(ctx, `
 UPDATE maintenance_status
 SET deleted_sessions = deleted_sessions + $1
@@ -369,6 +410,7 @@ WHERE singleton
 	if err != nil {
 		return 0, err
 	}
+
 	return count, nil
 }
 
@@ -376,8 +418,11 @@ WHERE singleton
 func (s *Store) sessionHistoryStep(ctx context.Context, conn *pgx.Conn, cutoff int64) retentionStep {
 	return func() (bool, error) {
 		started := time.Now()
+
 		count, err := pruneSessionsBatch(ctx, conn, cutoff)
+
 		s.observeRetentionBatch(maintenance.Sessions, started, count, err)
+
 		return count > 0, err
 	}
 }
@@ -387,7 +432,9 @@ func (s *Store) observeRetentionBatch(category maintenance.Category, started tim
 	if s.maintenanceObserver == nil {
 		return
 	}
+
 	outcome := maintenance.Success
+
 	if err != nil {
 		outcome = maintenance.Error
 		count = 0
@@ -395,5 +442,6 @@ func (s *Store) observeRetentionBatch(category maintenance.Category, started tim
 			outcome = maintenance.Deferred
 		}
 	}
+
 	s.maintenanceObserver.ObserveBatch(category, outcome, count, time.Since(started))
 }

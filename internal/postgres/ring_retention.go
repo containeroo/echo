@@ -14,6 +14,7 @@ import (
 func (s *Store) InitializeMaintenance(ctx context.Context) error {
 	limit := s.maintenancePolicy.PingHistoryLimit
 	revision := s.maintenancePolicy.PingHistoryRevision
+
 	var started time.Time
 	var previous int
 	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
@@ -30,21 +31,32 @@ func (s *Store) InitializeMaintenance(ctx context.Context) error {
 				return err
 			}
 		}
+
 		if err := savePingPolicy(ctx, tx, revision, limit); err != nil {
 			return err
 		}
+
 		return s.initializeSchedule(ctx, tx)
 	})
+
 	if started.IsZero() {
 		return err
 	}
 
-	log := s.logger.With("previous_limit", previous, "new_limit", limit, "revision", revision, "duration", time.Since(started))
+	log := s.logger.With(
+		"previous_limit", previous,
+		"new_limit", limit,
+		"revision", revision,
+		"duration", time.Since(started),
+	)
+
 	if err != nil {
 		log.ErrorContext(ctx, "ping history resize failed", "error", err)
 		return err
 	}
+
 	log.InfoContext(ctx, "resized ping history")
+
 	return nil
 }
 
@@ -69,7 +81,9 @@ SELECT ping_capacity, ping_revision FROM maintenance_status WHERE singleton FOR 
 	if current == nil || revision > *current || (revision == *current && previous == limit) {
 		return previous, nil
 	}
-	return 0, fmt.Errorf("ping history revision %d (limit %d) conflicts with database revision %d (limit %d): use the current settings or increase --ping-history-revision", revision, limit, *current, previous)
+
+	return 0, fmt.Errorf("ping history revision %d (limit %d) conflicts with database revision %d (limit %d): "+
+		"use the current settings or increase --ping-history-revision", revision, limit, *current, previous)
 }
 
 // savePingPolicy resets age cleanup only when the slot layout changes.
@@ -120,8 +134,11 @@ func (s *Store) expireRingStep(ctx context.Context, conn *pgx.Conn, cutoff time.
 		started := time.Now()
 		var deleted int64
 		var more bool
+
 		err := conn.QueryRow(ctx, expireRingSQL, cutoff, retentionBatchSize).Scan(&deleted, &more)
+
 		s.observeRetentionBatch(maintenance.Pings, started, deleted, err)
+
 		return more, err
 	}
 }
