@@ -16,6 +16,7 @@ export BENCH_REPLICAS BENCH_LAYOUT BENCH_CPUS \
 	BENCH_KEEP_DATABASE
 
 # History fixtures
+export BENCH_SCATTER_HISTORY
 export BENCH_HISTORY_PER_SIGNAL BENCH_EXPIRED_HISTORY_PER_SIGNAL BENCH_EVENT_AGE_INDEX \
 	BENCH_PING_HISTORY_LIMIT
 
@@ -114,3 +115,19 @@ test-benchmark-runner: ## Test benchmark fixture orchestration without Docker.
 	@set -eu; tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT INT TERM; \
 		go build -o "$$tmp/harness" ./test/benchmark/cmd/harness; \
 		sh test/benchmark/testdata/runner.sh "$$tmp/harness"
+
+.PHONY: benchmark-retention
+benchmark-retention: ## Compare B-tree and BRIN cleanup for scattered history and a large backlog.
+	@set -eu; for scenario in scattered backlog; do \
+		case "$$scenario" in \
+			scattered) scatter=true; expired=10; duration=60s ;; \
+			backlog) scatter=false; expired=50; duration=180s ;; \
+		esac; \
+		for index in btree brin; do \
+			$(MAKE) benchmark-throughput BENCH_SIGNALS=100000 BENCH_PING_HISTORY_LIMIT=0 \
+				BENCH_EVENT_AGE_INDEX=$$index BENCH_SCATTER_HISTORY=$$scatter \
+				BENCH_HISTORY_PER_SIGNAL=$$((100 - expired)) BENCH_EXPIRED_HISTORY_PER_SIGNAL=$$expired \
+				BENCH_DURATION=$$duration BENCH_OUTPUT=retention-$$scenario-$$index.json; \
+		done; \
+		$(MAKE) benchmark-compare BASELINE=retention-$$scenario-btree.json CANDIDATE=retention-$$scenario-brin.json; \
+	done

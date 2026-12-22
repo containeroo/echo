@@ -6,6 +6,9 @@ import (
 
 // compareEventAgeIndex labels intentional index layout changes without changing workload compatibility.
 func (c *comparison) compareEventAgeIndex(baseline, candidate benchreport.Workload) {
+	if baseline.ScatterHistory != candidate.ScatterHistory {
+		c.output.Printf("Warning: scattered history differs between runs (%t vs %t).\n", baseline.ScatterHistory, candidate.ScatterHistory)
+	}
 	if baseline.EventAgeIndex == candidate.EventAgeIndex {
 		return
 	}

@@ -74,6 +74,8 @@ type Database struct {
 	PingHistoryLimit int
 	// HistoryPerSignal records the number of pre-seeded ordinary pings per signal.
 	HistoryPerSignal int
+	// ScatterHistory interleaves expired and recent events in insertion order.
+	ScatterHistory bool
 	// ExpiredHistoryPerSignal seeds ordinary pings older than the history retention period.
 	ExpiredHistoryPerSignal int
 	// EventAgeIndex records the global event timestamp index selected by the fixture.
@@ -303,6 +305,9 @@ func (d Database) validateEventIndexExperiment() error {
 		return errors.New("expired history per signal must be between 0 and 1000")
 	}
 
+	if d.ScatterHistory && (d.HistoryPerSignal == 0 || d.ExpiredHistoryPerSignal == 0) {
+		return errors.New("scattered history requires both recent and expired pings")
+	}
 	if d.ExpiredHistoryPerSignal > 0 && d.PingHistoryLimit > 0 {
 		return errors.New("expired history experiments require count retention to be disabled")
 	}

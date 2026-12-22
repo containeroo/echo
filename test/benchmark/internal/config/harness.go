@@ -50,6 +50,8 @@ type Harness struct {
 	KeepDatabase bool
 	// History counts recent ordinary pings seeded per signal.
 	History int
+	// ScatterHistory interleaves expired and recent events in insertion order.
+	ScatterHistory bool
 	// ExpiredHistory counts expired ordinary pings seeded per signal.
 	ExpiredHistory int
 	// EventIndex selects the disposable event-age index.
@@ -152,6 +154,9 @@ func (s Harness) validateWorkload() error {
 
 // validateHistory bounds the fixture size and isolates age pruning from count retention.
 func (s Harness) validateHistory() error {
+	if s.ScatterHistory && (s.History == 0 || s.ExpiredHistory == 0) {
+		return errors.New("scattered history requires both recent and expired pings")
+	}
 	if s.ExpiredHistory > 0 && s.PingLimit > 0 {
 		return errors.New("expired-history fixtures require BENCH_PING_HISTORY_LIMIT=0 to isolate age pruning")
 	}

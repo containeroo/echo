@@ -51,6 +51,8 @@ func registerDatabaseFlags(tf *tinyflags.FlagSet, config *benchconfig.Database) 
 		Section(sectionDatabase)
 	tf.IntVar(&config.ExpiredHistoryPerSignal, "expired-history-per-signal", 0, "Pre-seeded expired pings per signal for age-retention experiments").
 		Section(sectionDatabase)
+	tf.BoolVar(&config.ScatterHistory, "scatter-history", false, "Interleaved expired and recent pings (metadata)").
+		Section(sectionDatabase)
 	tf.StringVar(&config.EventAgeIndex, "event-age-index", "", "Fixture global event timestamp index (btree or brin, metadata)").
 		Section(sectionDatabase)
 	tf.IntVar(&config.PingHistoryLimit, "ping-history-limit", 0, "Fixture ping count limit (metadata; zero disables count retention)").

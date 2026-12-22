@@ -52,7 +52,7 @@ func (h seeder) query(ctx context.Context, query string) error {
 	return docker.SQL(ctx, h.postgres, "postgres", "postgres", nil, os.Stdout, "-c", query)
 }
 
-// seed prepares indexed history in chronological order and verifies the UUID population.
+// seed prepares indexed history in the requested order and verifies the UUID population.
 func (h seeder) seed(ctx context.Context) error {
 	if h.settings.EventIndex == config.EventIndexBRIN {
 		fmt.Println("Testing BRIN instead of the global event age B-tree")
@@ -66,11 +66,7 @@ func (h seeder) seed(ctx context.Context) error {
 		return err
 	}
 
-	if err := h.seedHistory(ctx, h.settings.ExpiredHistory, 31); err != nil {
-		return err
-	}
-
-	if err := h.seedHistory(ctx, h.settings.History, 0); err != nil {
+	if err := h.seedEventHistory(ctx); err != nil {
 		return err
 	}
 
@@ -135,6 +131,22 @@ func (h seeder) seedSignals(ctx context.Context) error {
 	}
 
 	return nil
+}
+
+// seedEventHistory preserves the same per-signal populations in both layouts.
+func (h seeder) seedEventHistory(ctx context.Context) error {
+	if h.settings.ScatterHistory {
+		fmt.Printf("Interleaving %d expired and %d recent pings per signal\n", h.settings.ExpiredHistory, h.settings.History)
+		return h.sqlFile(ctx, "seed-scattered-history.sql", os.Stdout,
+			"-v", "expired="+strconv.Itoa(h.settings.ExpiredHistory),
+			"-v", "total="+strconv.Itoa(h.settings.History+h.settings.ExpiredHistory),
+		)
+	}
+
+	if err := h.seedHistory(ctx, h.settings.ExpiredHistory, 31); err != nil {
+		return err
+	}
+	return h.seedHistory(ctx, h.settings.History, 0)
 }
 
 // seedHistory inserts an optional ordinary ping population using its explicit age.

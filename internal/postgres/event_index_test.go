@@ -60,15 +60,17 @@ SELECT id, $3, 'Ops', 'webhook', 'delivered', now() FROM finished
 	conn, err := s.db.Acquire(ctx)
 	require.NoError(t, err)
 	defer conn.Release()
-	count, cursor, err := pruneHistoryBatch(ctx, conn.Conn(), cutoff, pruneEventsSQL, countPrunedEventsSQL, retentionCursor{})
+	step := s.brinEventStep(ctx, conn.Conn(), cutoff)
+	more, err := step()
 	require.NoError(t, err)
-	require.EqualValues(t, retentionBatchSize, count)
-	count, cursor, err = pruneHistoryBatch(ctx, conn.Conn(), cutoff, pruneEventsSQL, countPrunedEventsSQL, cursor)
+	require.True(t, more)
+	status, err := s.MaintenanceStatus(ctx)
 	require.NoError(t, err)
-	require.EqualValues(t, 3, count)
-	count, _, err = pruneHistoryBatch(ctx, conn.Conn(), cutoff, pruneEventsSQL, countPrunedEventsSQL, cursor)
+	require.EqualValues(t, retentionBatchSize, status.PrunedPings)
+
+	more, err = step()
 	require.NoError(t, err)
-	assert.Zero(t, count)
+	require.False(t, more)
 
 	var expired, recent, protected int
 	require.NoError(t, s.db.QueryRow(ctx, `
@@ -80,15 +82,61 @@ FROM signal_events WHERE signal_id = $1
 	assert.Zero(t, expired)
 	assert.Equal(t, 3, recent)
 	assert.Equal(t, 2, protected)
-	status, err := s.MaintenanceStatus(ctx)
+	status, err = s.MaintenanceStatus(ctx)
 	require.NoError(t, err)
 	assert.EqualValues(t, total, status.PrunedPings)
 
 	// The existing per-signal index and count retention must still work.
-	count, _, err = prunePingHistoryBatch(ctx, conn.Conn(), 1)
+	count, _, err := prunePingHistoryBatch(ctx, conn.Conn(), 1)
 	require.NoError(t, err)
 	assert.EqualValues(t, 2, count)
 	var retained int
 	require.NoError(t, s.db.QueryRow(ctx, `SELECT count(*) FROM signal_events WHERE signal_id = $1 AND kind = 'ping'`, m.ID).Scan(&retained))
 	assert.Equal(t, 1, retained)
+}
+
+func TestBRINEventWindowSkipsLocksAndGaps(t *testing.T) {
+	t.Parallel()
+	s := testStore(t)
+	ctx := scoped(t, "admin", createGroup(t, s, "Sparse history"))
+	m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour})
+	cutoff := time.Now().UTC().Truncate(time.Microsecond).Add(-30 * 24 * time.Hour)
+	old := cutoff.Add(-time.Hour)
+
+	// The first window contains a locked event and a recent ping. A large ID
+	// gap separates both from a backdated event in the next window.
+	_, err := s.db.Exec(ctx, `
+INSERT INTO signal_events (id, signal_id, kind, occurred_at) OVERRIDING SYSTEM VALUE
+VALUES (100, $1, 'ping', $2), (101, $1, 'ping', $3), ($4, $1, 'ping', $2)
+`, m.ID, old, cutoff, 3*eventIDWindow)
+	require.NoError(t, err)
+
+	lock, err := s.db.Begin(ctx)
+	require.NoError(t, err)
+	defer lock.Rollback(ctx) //nolint:errcheck
+	_, err = lock.Exec(ctx, "SELECT id FROM signal_events WHERE id = 100 FOR UPDATE")
+	require.NoError(t, err)
+
+	conn, err := s.db.Acquire(ctx)
+	require.NoError(t, err)
+	defer conn.Release()
+	step := s.brinEventStep(ctx, conn.Conn(), cutoff)
+	more, err := step()
+	require.NoError(t, err)
+	require.True(t, more)
+	more, err = step()
+	require.NoError(t, err)
+	require.False(t, more)
+
+	var ids []int64
+	require.NoError(t, conn.QueryRow(ctx, "SELECT array_agg(id ORDER BY id) FROM signal_events WHERE kind = 'ping'").Scan(&ids))
+	assert.Equal(t, []int64{100, 101}, ids)
+
+	require.NoError(t, lock.Rollback(ctx))
+	more, err = s.brinEventStep(ctx, conn.Conn(), cutoff)()
+	require.NoError(t, err)
+	require.False(t, more)
+	status, err := s.MaintenanceStatus(ctx)
+	require.NoError(t, err)
+	assert.EqualValues(t, 2, status.PrunedPings)
 }

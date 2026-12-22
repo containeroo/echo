@@ -176,6 +176,7 @@ func newReport(
 			Warmup:                  config.Workload.Warmup,
 			DatabaseConnections:     config.Database.Connections,
 			HistoryPerSignal:        config.Database.HistoryPerSignal,
+			ScatterHistory:          config.Database.ScatterHistory,
 			ExpiredHistoryPerSignal: config.Database.ExpiredHistoryPerSignal,
 			EventAgeIndex:           config.Database.EventAgeIndex,
 			PingHistoryLimit:        config.Database.PingHistoryLimit,

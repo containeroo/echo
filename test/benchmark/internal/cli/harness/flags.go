@@ -97,6 +97,8 @@ func registerHistoryFlags(tf *tinyflags.FlagSet, s *config.Harness) {
 	tf.IntVar(&s.ExpiredHistory, "expired-history-per-signal", 0, "Expired pings per signal").
 		Section("History").
 		Validate(tinyflags.Between(0, 1000))
+	tf.BoolVar(&s.ScatterHistory, "scatter-history", false, "Interleave expired and recent pings").
+		Section("History")
 	tinyflags.EnumVar(tf, &s.EventIndex, "event-age-index", config.EventIndexBTree, "Event timestamp index",
 		config.EventIndexBTree,
 		config.EventIndexBRIN,

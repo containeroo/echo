@@ -381,6 +381,15 @@ old_line=$(grep -n 'history_age_days=31' "$test_dir/trace" | cut -d: -f1)
 new_line=$(grep -n 'history_age_days=0' "$test_dir/trace" | cut -d: -f1)
 [ "$old_line" -lt "$new_line" ] || fail 'expired history must precede recent history'
 
+# Scattered runs use one mixed insert and carry the layout into report metadata.
+run 0 BENCH_SCATTER_HISTORY=true BENCH_EXPIRED_HISTORY_PER_SIGNAL=10 BENCH_HISTORY_PER_SIGNAL=90
+contains "$test_dir/trace" 'expired=10'
+contains "$test_dir/trace" 'total=100'
+contains "$test_dir/trace" '--scatter-history=true'
+excludes "$test_dir/trace" 'history_age_days='
+run 1 BENCH_SCATTER_HISTORY=true BENCH_HISTORY_PER_SIGNAL=90
+run 1 BENCH_SCATTER_HISTORY=true BENCH_EXPIRED_HISTORY_PER_SIGNAL=10
+
 # Docker-native load mode forwards its network and image while retaining host-side observers.
 run 0 BENCH_CLIENT_LOCATION=docker BENCH_LAYOUT=split BENCH_REPLICAS=3 BENCH_DB_CONNECTIONS=12 BENCH_DIAGNOSTICS=true
 contains "$test_dir/trace" 'docker build --file test/benchmark/Dockerfile'

@@ -32,6 +32,8 @@ type Workload struct {
 	HistoryModel string `json:"history_model,omitempty"`
 	// HistoryPerSignal records the pre-seeded ordinary ping population per signal.
 	HistoryPerSignal int `json:"history_per_signal,omitempty"`
+	// ScatterHistory interleaves expired and recent events in insertion order.
+	ScatterHistory bool `json:"scatter_history,omitempty"`
 	// ExpiredHistoryPerSignal records the seeded expired ping population per signal.
 	ExpiredHistoryPerSignal int `json:"expired_history_per_signal,omitempty"`
 	// EventAgeIndex identifies the fixture's global timestamp index; old reports omit it.

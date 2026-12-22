@@ -92,6 +92,9 @@ func (args *measurementArguments) configureHistory(s config.Harness) {
 	args.integer("--history-per-signal", s.History)
 	args.integer("--ping-history-limit", s.PingLimit)
 	args.integer("--expired-history-per-signal", s.ExpiredHistory)
+	if s.ScatterHistory {
+		*args = append(*args, "--scatter-history=true")
+	}
 	args.set("--event-age-index", string(s.EventIndex))
 }
 

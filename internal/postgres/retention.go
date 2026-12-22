@@ -165,16 +165,24 @@ func (s *Store) pruneHistory(ctx context.Context, conn *pgx.Conn, now time.Time,
 func (s *Store) generalRetentionSteps(ctx context.Context, conn *pgx.Conn, now time.Time) ([]retentionStep, error) {
 	cutoff := now.Add(-s.maintenancePolicy.HistoryRetention)
 	// A global monotonic floor avoids updating and locking every signal on each pass.
-	if _, err := conn.Exec(ctx, `
+	var brin bool
+	if err := conn.QueryRow(ctx, `
 UPDATE maintenance_status
 SET history_floor = greatest(history_floor, $1)
 WHERE singleton
-`, cutoff); err != nil {
+RETURNING to_regclass('signal_events_retention') IS NULL
+      AND to_regclass('signal_events_retention_brin') IS NOT NULL
+`, cutoff).Scan(&brin); err != nil {
 		return nil, err
 	}
+	events := s.historyStep(ctx, conn, cutoff, pruneEventsSQL, countPrunedEventsSQL, maintenance.Events)
+	if brin {
+		events = s.brinEventStep(ctx, conn, cutoff)
+	}
+
 	return []retentionStep{
 		s.historyStep(ctx, conn, now.Add(-s.maintenancePolicy.NotificationRetention), pruneDeliveriesSQL, countPrunedDeliveriesSQL, maintenance.Deliveries),
-		s.historyStep(ctx, conn, cutoff, pruneEventsSQL, countPrunedEventsSQL, maintenance.Events),
+		events,
 		s.historyStep(ctx, conn, cutoff, pruneRunsSQL, "", maintenance.Runs),
 		s.historyStep(ctx, conn, cutoff, prunePausesSQL, "", maintenance.Pauses),
 		s.sessionHistoryStep(ctx, conn, now.UnixNano()),
