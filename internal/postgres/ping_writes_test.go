@@ -158,8 +158,14 @@ func TestBatchPingTriggerCalls(t *testing.T) {
 	repeated := pingTriggerCalls(t, s, id, first.Add(time.Second))
 	assert.Zero(t, repeated["initialize_signal_history"])
 	assert.Zero(t, repeated["record_monitoring_start"])
-	assert.Equal(t, 1, repeated["maintain_signal_check"])
+	assert.Zero(t, repeated["maintain_signal_check"])
 	assert.Zero(t, repeated["signal_schedule_changed"])
+
+	check, deadline := readScheduleCheck(t, s, ctx, m.ID)
+	require.NotNil(t, check)
+	require.NotNil(t, deadline)
+	assert.True(t, check.Equal(first.Add(time.Hour)))
+	assert.True(t, deadline.Equal(first.Add(time.Hour+time.Second)))
 
 	var starts int
 	err := s.db.QueryRow(ctx, `

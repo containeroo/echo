@@ -55,6 +55,58 @@ func TestLazyScheduleChecks(t *testing.T) {
 		assertBatchHistory(t, s, ctx, m.ID, 2)
 	})
 
+	t.Run("a backwards ping moves the indexed check earlier", func(t *testing.T) {
+		t.Parallel()
+
+		s := testStore(t)
+		ctx := scoped(t, "admin", createGroup(t, s, "Clock regression"))
+		m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour})
+		first := time.Now().Truncate(time.Microsecond)
+		const ping = `UPDATE signal_state SET last_ping = $2 WHERE id = $1`
+		_, err := s.db.Exec(ctx, ping, m.ID, first)
+		require.NoError(t, err)
+
+		earlier := first.Add(-time.Minute)
+		_, err = s.db.Exec(ctx, ping, m.ID, earlier)
+		require.NoError(t, err)
+
+		check, deadline := readScheduleCheck(t, s, ctx, m.ID)
+		require.NotNil(t, check)
+		require.NotNil(t, deadline)
+		assert.True(t, check.Equal(earlier.Add(time.Hour)))
+		assert.True(t, deadline.Equal(*check))
+	})
+
+	t.Run("clearing a later execution anchor can shorten the deadline", func(t *testing.T) {
+		t.Parallel()
+
+		s := testStore(t)
+		ctx := scoped(t, "admin", createGroup(t, s, "Execution anchor"))
+		m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour})
+		first := time.Now().Add(-time.Minute).Truncate(time.Microsecond)
+		_, err := s.db.Exec(ctx, `
+UPDATE signal_state
+SET last_ping = $2, schedule_anchor = $3
+WHERE id = $1
+`, m.ID, first, first.Add(time.Minute))
+		require.NoError(t, err)
+
+		// The ping advances last_ping but precedes the anchor it replaces.
+		ping := first.Add(30 * time.Second)
+		_, err = s.db.Exec(ctx, `
+UPDATE signal_state
+SET last_ping = $2, schedule_anchor = NULL
+WHERE id = $1
+`, m.ID, ping)
+		require.NoError(t, err)
+
+		check, deadline := readScheduleCheck(t, s, ctx, m.ID)
+		require.NotNil(t, check)
+		require.NotNil(t, deadline)
+		assert.True(t, check.Equal(ping.Add(time.Hour)))
+		assert.True(t, deadline.Equal(*check))
+	})
+
 	t.Run("stale checks are refreshed without recording an outage", func(t *testing.T) {
 		t.Parallel()
 		s := testStore(t)
