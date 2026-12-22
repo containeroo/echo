@@ -118,7 +118,7 @@ func (s *Store) countHistorySteps(ctx context.Context, conn *pgx.Conn) []retenti
 			started := time.Now()
 			var count int64
 			var more bool
-			err := conn.QueryRow(ctx, query, string(category), pingRetentionSignalsPerBatch, limit, retentionBatchSize).Scan(&count, &more)
+			err := conn.QueryRow(ctx, query, string(category), retentionSignalsPerBatch, limit, retentionBatchSize).Scan(&count, &more)
 			s.observeRetentionBatch(category, started, count, err)
 			return more, err
 		})

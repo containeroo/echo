@@ -190,7 +190,7 @@ func pingTriggerCalls(t *testing.T, s *Store, id pgtype.UUID, at time.Time) map[
 			Calls int    `json:"Calls"`
 		}
 	}
-	const explain = "EXPLAIN (ANALYZE, FORMAT JSON) " + batchPingSQL
+	explain := "EXPLAIN (ANALYZE, FORMAT JSON) " + batchPingSQL
 	err := s.db.QueryRow(t.Context(), explain, writes.ids, writes.timestamps, writes.cronDue, writes.counts).Scan(&plans)
 	require.NoError(t, err)
 	require.Len(t, plans, 1)

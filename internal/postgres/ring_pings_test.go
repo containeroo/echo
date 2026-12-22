@@ -14,7 +14,7 @@ import (
 func TestRingWrites(t *testing.T) {
 	t.Parallel()
 	const limit = 67
-	const width = 16
+	const width = pingChunkSize
 
 	s := testStore(t)
 	ctx := scoped(t, "admin", createGroup(t, s, "Ring"))

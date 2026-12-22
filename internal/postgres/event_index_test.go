@@ -87,7 +87,7 @@ FROM signal_events WHERE signal_id = $1
 	assert.EqualValues(t, total, status.PrunedPings)
 
 	// The existing per-signal index and count retention must still work.
-	count, _, err := prunePingHistoryBatch(ctx, conn.Conn(), 1)
+	count, _, err := pruneDetailedPingBatch(ctx, conn.Conn(), 1)
 	require.NoError(t, err)
 	assert.EqualValues(t, 2, count)
 	var retained int

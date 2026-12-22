@@ -13,11 +13,11 @@ import (
 // retentionBatchSize limits the number of primary records changed in one pruning transaction.
 const retentionBatchSize = 1000
 
-// pingRetentionBatchSize limits detailed ping event deletions independently of lifecycle history.
-const pingRetentionBatchSize = 4000
+// detailedPingBatchSize limits detailed ping event deletions independently of lifecycle history.
+const detailedPingBatchSize = 4000
 
-// pingRetentionSignalsPerBatch bounds each scan of signal retention boundaries.
-const pingRetentionSignalsPerBatch = 100
+// retentionSignalsPerBatch limits how many signals each count-based sweep checks per query.
+const retentionSignalsPerBatch = 100
 
 // pruneRunsSQL deletes completed executions in chronological batches, never active runs.
 const pruneRunsSQL = `
@@ -99,9 +99,9 @@ type retentionStep func() (bool, error)
 type retentionResult struct {
 	// pendingGeneral counts incomplete general sweeps.
 	pendingGeneral int
-	// pingMore indicates unfinished count retention.
+	// pingMore keeps the detailed event sweep on its short retry interval.
 	pingMore bool
-	// pingDeleted records any committed count-retention deletions in this pass.
+	// pingDeleted prevents backoff after a productive sweep.
 	pingDeleted bool
 }
 
@@ -138,7 +138,7 @@ func (s *Store) pruneHistory(ctx context.Context, conn *pgx.Conn, now time.Time,
 		}
 	}
 	if due.pings {
-		steps = append(steps, pings.track(s.pingHistoryStep(ctx, conn, s.maintenancePolicy.PingHistoryLimit, &result.pingDeleted)))
+		steps = append(steps, pings.track(s.detailedPingStep(ctx, conn, s.maintenancePolicy.PingHistoryLimit, &result.pingDeleted)))
 	}
 	delay := retentionBatchDelay
 	if due.catchingUp {
@@ -175,7 +175,6 @@ WHERE singleton
 
 // runRetentionSteps yields between batches and gives every category a turn before repeating.
 func runRetentionSteps(ctx context.Context, steps []retentionStep, deadline time.Time, delay time.Duration) error {
-	// Even when the first round exceeds the budget, every category gets one turn.
 	firstRound := len(steps)
 	var failures error
 	for len(steps) > 0 {
@@ -242,16 +241,17 @@ func (s *Store) historyStep(ctx context.Context, conn *pgx.Conn, cutoff time.Tim
 	}
 }
 
-// pingHistoryStep visits one signal page at a time and persists progress across worker restarts.
-func (s *Store) pingHistoryStep(ctx context.Context, conn *pgx.Conn, limit int, removed *bool) retentionStep {
+// detailedPingStep trims ping events kept outside the ring.
+func (s *Store) detailedPingStep(ctx context.Context, conn *pgx.Conn, limit int, removed *bool) retentionStep {
 	var deleted bool
 	return func() (bool, error) {
 		started := time.Now()
-		count, end, err := prunePingHistoryBatch(ctx, conn, limit)
+		count, end, err := pruneDetailedPingBatch(ctx, conn, limit)
 		s.observeRetentionBatch(maintenance.Pings, started, count, err)
 		deleted = deleted || count > 0
 		*removed = *removed || count > 0
-		// Finish the sweep before starting another. Remaining excess is visited on the next pass.
+
+		// A signal can exceed the batch quota. Sweep again until a full pass deletes nothing.
 		if end && deleted && err == nil {
 			deleted = false
 			return true, nil
@@ -260,12 +260,11 @@ func (s *Store) pingHistoryStep(ctx context.Context, conn *pgx.Conn, limit int, 
 	}
 }
 
-// prunePingHistoryBatch commits bounded deletions and advances the durable page cursor.
-func prunePingHistoryBatch(ctx context.Context, conn *pgx.Conn, limit int) (int64, bool, error) {
+// pruneDetailedPingBatch commits bounded deletions and advances the durable page cursor.
+func pruneDetailedPingBatch(ctx context.Context, conn *pgx.Conn, limit int) (int64, bool, error) {
 	var count int64
 	var next *string
 	err := pgx.BeginFunc(ctx, conn, func(tx pgx.Tx) error {
-		// Compute each signal's count boundary once and share the batch quota across eligible signals.
 		return tx.QueryRow(ctx, `
 WITH page AS MATERIALIZED (
     SELECT DISTINCT signal_id AS id
@@ -310,7 +309,7 @@ SET deleted_events = m.deleted_events + p.deleted,
 FROM progress p
 WHERE m.singleton
 RETURNING p.deleted, p.next
-`, pingRetentionSignalsPerBatch, limit, pingRetentionBatchSize).Scan(&count, &next)
+`, retentionSignalsPerBatch, limit, detailedPingBatchSize).Scan(&count, &next)
 	})
 	if err != nil {
 		return 0, false, err

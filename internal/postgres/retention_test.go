@@ -109,7 +109,7 @@ INSERT INTO signal_events (signal_id, kind, occurred_at) VALUES ($1, 'failure', 
 	require.NoError(t, err)
 	defer conn.Release()
 	var deleted bool
-	step := s.pingHistoryStep(ctx, conn.Conn(), 5, &deleted)
+	step := s.detailedPingStep(ctx, conn.Conn(), 5, &deleted)
 	for {
 		more, err := step()
 		require.NoError(t, err)
@@ -231,7 +231,7 @@ func TestPingRetentionBatchBound(t *testing.T) {
 	ctx := scoped(t, "admin", createGroup(t, s, "Bounded ping pruning"))
 	m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour})
 	const keep = 10
-	const total = pingRetentionBatchSize + keep + 1
+	const total = detailedPingBatchSize + keep + 1
 	_, err := s.db.Exec(ctx, `
 INSERT INTO signal_events (signal_id, kind, occurred_at)
 SELECT $1, 'ping', now() FROM generate_series(1, $2::integer)
@@ -240,10 +240,10 @@ SELECT $1, 'ping', now() FROM generate_series(1, $2::integer)
 	conn, err := s.db.Acquire(ctx)
 	require.NoError(t, err)
 	defer conn.Release()
-	count, end, err := prunePingHistoryBatch(ctx, conn.Conn(), keep)
+	count, end, err := pruneDetailedPingBatch(ctx, conn.Conn(), keep)
 	require.NoError(t, err)
 	assert.False(t, end)
-	assert.EqualValues(t, pingRetentionBatchSize, count)
+	assert.EqualValues(t, detailedPingBatchSize, count)
 	status, err := s.MaintenanceStatus(ctx)
 	require.NoError(t, err)
 	assert.EqualValues(t, count, status.PrunedPings)
@@ -282,7 +282,7 @@ SELECT id, $2 FROM snapshot
 	conn, err := s.db.Acquire(ctx)
 	require.NoError(t, err)
 	defer conn.Release()
-	count, _, err := prunePingHistoryBatch(ctx, conn.Conn(), 1)
+	count, _, err := pruneDetailedPingBatch(ctx, conn.Conn(), 1)
 	require.NoError(t, err)
 	assert.EqualValues(t, 2, count)
 	var old, newest int
@@ -316,7 +316,7 @@ SELECT $1, 'ping', now() FROM generate_series(1, 10)
 	conn, err := s.db.Acquire(ctx)
 	require.NoError(t, err)
 	defer conn.Release()
-	count, _, err := prunePingHistoryBatch(ctx, conn.Conn(), 1)
+	count, _, err := pruneDetailedPingBatch(ctx, conn.Conn(), 1)
 	require.Error(t, err)
 	assert.Zero(t, count)
 	var retained int

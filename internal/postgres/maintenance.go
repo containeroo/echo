@@ -135,7 +135,7 @@ SELECT pg_try_advisory_lock($1::int, 'maintenance_status'::regclass::oid::int)
 type maintenanceDue struct {
 	// general selects age-based retention and expired sessions.
 	general bool
-	// pings selects ordinary ping count retention.
+	// pings selects count cleanup for detailed events in signal_events.
 	pings bool
 	// catchingUp selects the shorter yield after an unfinished sweep.
 	catchingUp bool

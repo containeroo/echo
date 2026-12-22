@@ -2,6 +2,8 @@ package postgres
 
 import (
 	"context"
+	"fmt"
+	"math"
 	"time"
 
 	"github.com/containeroo/echo/internal/maintenance"
@@ -20,25 +22,30 @@ func (s *Store) configurePingCapacity(ctx context.Context) error {
 			return nil
 		}
 
-		// Rebuild only on a policy change. Keep sequence heads and cursor IDs stable.
-		if _, err := tx.Exec(ctx, "LOCK TABLE signal_state, signal_pings IN SHARE ROW EXCLUSIVE MODE"); err != nil {
-			return err
-		}
-
-		if _, err := tx.Exec(ctx, resizeRingSQL, limit); err != nil {
-			return err
-		}
-
-		if _, err := tx.Exec(ctx, "UPDATE maintenance_status SET ping_capacity = $1, ping_age_signal = NULL, ping_age_slot = NULL WHERE singleton", limit); err != nil {
-			return err
-		}
-
-		return nil
+		return resizePingHistory(ctx, tx, limit)
 	})
 }
 
+// resizePingHistory changes the slot layout and resets the expiry cursor atomically.
+func resizePingHistory(ctx context.Context, tx pgx.Tx, limit int) error {
+	if _, err := tx.Exec(ctx, "LOCK TABLE signal_state, signal_pings IN SHARE ROW EXCLUSIVE MODE"); err != nil {
+		return err
+	}
+
+	if _, err := tx.Exec(ctx, resizeRingSQL, limit); err != nil {
+		return err
+	}
+
+	_, err := tx.Exec(ctx, `
+UPDATE maintenance_status
+SET ping_capacity = $1, ping_age_signal = NULL, ping_age_slot = NULL
+WHERE singleton
+`, limit)
+	return err
+}
+
 // resizeRingSQL retains the newest suffix and redistributes it across the new slots.
-const resizeRingSQL = `
+var resizeRingSQL = fmt.Sprintf(`
 WITH removed AS (
     DELETE FROM signal_pings RETURNING signal_id, timestamps, event_ids
 ), ranked AS (
@@ -52,10 +59,10 @@ WITH removed AS (
     FROM ranked WHERE $1::bigint = 0 OR age <= $1
 )
 INSERT INTO signal_pings (signal_id, slot, sequence, timestamps, event_ids)
-SELECT signal_id, mod(n - 1, coalesce(nullif($1, 0), 9223372036854775807)) / 16,
+SELECT signal_id, mod(n - 1, coalesce(nullif($1, 0), %d)) / %d,
        max(n), array_agg(at ORDER BY n), array_agg(id ORDER BY n)
 FROM retained GROUP BY 1, 2
-`
+`, math.MaxInt64, pingChunkSize)
 
 // expireRingStep trims expired prefixes and removes empty slots in bounded transactions.
 func (s *Store) expireRingStep(ctx context.Context, conn *pgx.Conn, cutoff time.Time) retentionStep {
