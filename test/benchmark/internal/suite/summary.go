@@ -43,7 +43,14 @@ func Summary(out io.Writer, dir, selection string) error {
 		}
 	}
 
-	return c.print()
+	if err := c.print(); err != nil {
+		return err
+	}
+
+	if len(names) == 1 {
+		c.baseline.PrintStatementWAL(c.out)
+	}
+	return c.out.Err()
 }
 
 // reportNames expands filename patterns without invoking a shell.

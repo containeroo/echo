@@ -20,4 +20,5 @@ func (r Report) PrintSummary(output *Writer) {
 	if r.Outage != nil {
 		output.Printf("  %-26s %d in %.3fs\n", "Overdue signals", r.Outage.Signals, r.Outage.CompletionSeconds)
 	}
+	r.printStatementWAL(output, 5)
 }

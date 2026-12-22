@@ -16,6 +16,8 @@ type ExtendedDiagnostics struct {
 	History []HistorySample `json:"history_samples,omitempty"`
 	// Statements contains the most expensive statements by cumulative execution time.
 	Statements []StatementCost `json:"statements"`
+	// StatementWAL ranks WAL producers independently of execution time.
+	StatementWAL *StatementWAL `json:"statement_wal,omitempty"`
 	// CPU records integrated PostgreSQL container CPU usage across its measurement boundaries.
 	CPU CPUUsage `json:"postgres_cpu"`
 }

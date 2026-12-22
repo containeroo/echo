@@ -95,7 +95,7 @@ func statementDifference(before, after statementSnapshot) ([]report.StatementCos
 		}
 	}
 	slices.SortFunc(result, compareStatements)
-	return result[:min(len(result), statementLimit)], nil
+	return result, nil
 }
 
 // statementDelta subtracts cumulative counters without treating reset entries as measurements.

@@ -3,6 +3,7 @@ package diagnostics
 import (
 	"context"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/containeroo/echo/test/benchmark/internal/report"
@@ -97,7 +98,8 @@ func (s *Session) Finish(ctx context.Context) (*report.ExtendedDiagnostics, erro
 		ActivitySamples: activity.samples,
 		Activity:        activity.activity,
 		History:         activity.history,
-		Statements:      costs,
+		Statements:      slices.Clone(costs[:min(len(costs), statementLimit)]),
+		StatementWAL:    report.RankStatementWAL(costs),
 		CPU:             usage,
 	}, nil
 }

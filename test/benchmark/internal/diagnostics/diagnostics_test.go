@@ -3,10 +3,13 @@ package diagnostics
 import (
 	"context"
 	"encoding/json"
+	"strconv"
 	"testing"
 	"time"
 
 	"github.com/containeroo/echo/test/benchmark/internal/report"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestStatementDifference(t *testing.T) {
@@ -174,4 +177,25 @@ func TestActivitySampleHistory(t *testing.T) {
 	if err != nil || sample.History.At.IsZero() || sample.History.PrunedPings != 4000 || sample.History.EstimatedLiveEvents != 12345 || sample.History.EventRelationBytes != 8192 {
 		t.Fatalf("unexpected history sample: %+v, %v", sample, err)
 	}
+}
+
+// TestStatementRankingWindow checks that the time cutoff cannot hide a large WAL producer.
+func TestStatementRankingWindow(t *testing.T) {
+	t.Parallel()
+
+	after := statementSnapshot{Statements: make(map[string]report.StatementCost)}
+	for i := range statementLimit {
+		key := strconv.Itoa(i)
+		after.Statements[key] = report.StatementCost{Query: "SELECT", Calls: 1, ExecutionMillis: 10}
+	}
+	after.Statements["writer"] = report.StatementCost{Query: "INSERT", Calls: 1, ExecutionMillis: 1, WALBytes: 4096}
+
+	costs, err := statementDifference(statementSnapshot{}, after)
+	require.NoError(t, err)
+	require.Len(t, costs, statementLimit+1)
+
+	wal := report.RankStatementWAL(costs)
+	require.Len(t, wal.Top, 1)
+	assert.Equal(t, "INSERT", wal.Top[0].Query)
+	assert.Equal(t, 4096.0, wal.TotalBytes)
 }

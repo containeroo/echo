@@ -55,6 +55,7 @@ func (r Report) PrintDiagnostics(output *Writer) {
 	}
 	if r.Extended != nil {
 		r.Extended.print(output)
+		r.PrintStatementWAL(output)
 	}
 	for _, role := range []string{"echo", "postgres"} {
 		if sample, ok := r.Resources[role]; ok {
