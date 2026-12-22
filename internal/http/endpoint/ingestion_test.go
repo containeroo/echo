@@ -7,9 +7,18 @@ import (
 	"testing"
 
 	"github.com/containeroo/echo/internal/ingestion"
+	"github.com/containeroo/echo/internal/signal"
 	"github.com/containeroo/echo/pkg/protocol"
 	"github.com/stretchr/testify/assert"
 )
+
+func TestReportRateLimit(t *testing.T) {
+	t.Parallel()
+	response := httptest.NewRecorder()
+	writePingError(response, signal.ErrRateLimited)
+	assert.Equal(t, http.StatusTooManyRequests, response.Code)
+	assert.Equal(t, "1", response.Header().Get("Retry-After"))
+}
 
 func TestIngestionOverload(t *testing.T) {
 	t.Parallel()

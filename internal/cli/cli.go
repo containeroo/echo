@@ -87,6 +87,8 @@ type Flags struct {
 	SystemDashboard bool
 	// SystemTargets lists trusted management host:port addresses.
 	SystemTargets []string
+	// ReportLimits bounds authenticated reports across ingestion replicas.
+	ReportLimits ingestion.ReportLimits
 	// PingRateLimit is the per-process average accepted ping requests per second; zero disables it.
 	PingRateLimit int
 	// PingConcurrency limits in-flight ping requests per process; zero disables it.
@@ -203,6 +205,15 @@ func registerServerFlags(tf *tinyflags.FlagSet, flags *Flags) func() {
 		Delimiter(",").
 		TrimSpace()
 	registerStatusFlags(tf, flags, localhost)
+	tf.IntVar(&flags.ReportLimits.Signal, "signal-rate-limit", 0, "Reports per second per signal across replicas (0 disables)").
+		Section(appkitconfig.SectionServer).
+		Validate(tinyflags.Between(0, maxPingLimit)).
+		Placeholder("N")
+	tf.IntVar(&flags.ReportLimits.Group, "group-rate-limit", 0, "Reports per second per group across replicas (0 disables)").
+		Section(appkitconfig.SectionServer).
+		Validate(tinyflags.Between(0, maxPingLimit)).
+		Placeholder("N")
+
 	tf.IntVar(&flags.PingRateLimit, "ping-rate-limit", pingLimitDisabled, "Per-instance ping requests per second (0 disables rate limiting)").
 		Section(appkitconfig.SectionServer).
 		Validate(tinyflags.Between(pingLimitDisabled, maxPingLimit)).

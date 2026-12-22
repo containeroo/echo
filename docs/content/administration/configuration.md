@@ -6,6 +6,10 @@ Echo uses command-line flags and environment variables. Flags use kebab-case; th
 
 Incoming ping traffic can be bounded per Echo instance with `--ping-rate-limit` (`ECHO__PING_RATE_LIMIT`, requests per second) and `--ping-concurrency` (`ECHO__PING_CONCURRENCY`, in-flight requests). Both default to `0`, which disables the corresponding limit. The rate limiter permits a burst of one second's configured rate. Excess requests receive HTTP 429 for the rate limit or HTTP 503 for exhausted concurrency, with `Retry-After: 1`. These limits are local to each replica, so aggregate capacity changes with the number of replicas. Clients should retry with backoff.
 
+Use `--signal-rate-limit` (`ECHO__SIGNAL_RATE_LIMIT`) and `--group-rate-limit` (`ECHO__GROUP_RATE_LIMIT`) for shared per-second report budgets across replicas. Both default to zero (off) and accept up to 1,000,000. Use the same values on every ingestion replica. UUIDs and aliases share an allowance. Successful pings, failures and execution actions consume slots after authentication. Rejected transactions roll back their charges. Exhaustion returns HTTP 429 with `Retry-After: 1`.
+
+Each budget resets on the first report at least one second after its window started. Enabling either shared limit switches ordinary pings to individual database transactions and adds counter writes. A busy group can contend on its shared counter. Keep the instance limits for protection before database access and benchmark with your chosen settings.
+
 | Flag                          | Environment variable              | Purpose                                                                              |
 | ----------------------------- | --------------------------------- | ------------------------------------------------------------------------------------ |
 | `--listen-address`            | `ECHO__LISTEN_ADDRESS`            | Application listener, default `127.0.0.1:8080`                                       |

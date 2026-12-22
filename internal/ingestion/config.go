@@ -57,3 +57,11 @@ func (c *Config) Validate() error {
 
 	return nil
 }
+
+// ReportLimits sets optional shared report budgets per second across ingestion replicas.
+type ReportLimits struct {
+	// Signal caps reports per signal, including all aliases and execution actions.
+	Signal int
+	// Group caps aggregate reports from all signals in one group.
+	Group int
+}

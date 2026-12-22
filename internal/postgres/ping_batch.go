@@ -17,7 +17,8 @@ func (s *Store) EnablePingBatching(config ingestion.Config, observer ingestion.O
 		return err
 	}
 
-	if config.Size == 0 {
+	// Shared limits require each report and its allowance to commit together.
+	if config.Size == 0 || s.reportLimits.Signal > 0 || s.reportLimits.Group > 0 {
 		return nil
 	}
 

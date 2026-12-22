@@ -17,6 +17,8 @@ import (
 
 // Store persists Echo application data.
 type Store struct {
+	// reportLimits applies shared admission to authenticated reports.
+	reportLimits ingestion.ReportLimits
 	// pingQueue optionally batches ordinary successes; configured before serving HTTP.
 	pingQueue *ingestion.Queue
 	// db owns the connection pool.

@@ -5,6 +5,9 @@ import (
 	"time"
 )
 
+// ErrRateLimited indicates the signal or group exhausted its report allowance.
+var ErrRateLimited = errors.New("report rate limit exceeded")
+
 // ErrUnauthorized indicates that a ping lacks its required credential.
 var ErrUnauthorized = errors.New("invalid ping token")
 

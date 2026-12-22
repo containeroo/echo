@@ -114,6 +114,9 @@ func (s *Store) ReportExecution(ctx context.Context, address, token string, repo
 		if !security.Matches(state.digest, token) {
 			return signal.ErrUnauthorized
 		}
+		if err := s.admitReport(ctx, tx, state.id); err != nil {
+			return err
+		}
 		if !state.failureMessages {
 			report.FailureMessage = ""
 		}
