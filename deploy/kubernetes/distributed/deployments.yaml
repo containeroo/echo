@@ -281,6 +281,7 @@ metadata:
   namespace: echo
 spec:
   # Multiple replicas provide failover; the database lock permits one active pass.
+  progressDeadlineSeconds: 1200
   replicas: 2
   selector:
     matchLabels:
@@ -315,11 +316,12 @@ spec:
           ports:
             - name: management
               containerPort: 8081
+          # Allow up to 15 minutes for a ping history resize before HTTP starts.
           startupProbe:
             httpGet:
               path: /healthz
               port: management
-            failureThreshold: 30
+            failureThreshold: 450
             periodSeconds: 2
           readinessProbe:
             httpGet:

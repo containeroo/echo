@@ -5,6 +5,7 @@ metadata:
   name: echo
   namespace: echo
 spec:
+  progressDeadlineSeconds: 1200
   replicas: 3
   selector:
     matchLabels:
@@ -56,11 +57,12 @@ spec:
             httpGet:
               path: /readyz
               port: management
+          # Allow up to 15 minutes for a ping history resize before HTTP starts.
           startupProbe:
             httpGet:
               path: /healthz
               port: management
-            failureThreshold: 30
+            failureThreshold: 450
             timeoutSeconds: 2
             periodSeconds: 2
           livenessProbe:
