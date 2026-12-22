@@ -313,7 +313,27 @@ func registerMaintenanceFlags(tf *tinyflags.FlagSet, policy *maintenance.Policy)
 	tf.IntVar(&policy.PingHistoryLimit, "ping-history-limit", defaults.PingHistoryLimit, "Maximum retained ping events per signal (0 disables the count limit)").
 		Section(sectionMaintenance).
 		Placeholder("N").
-		Validate(tinyflags.Between(0, maintenance.MaxPingHistoryLimit))
+		Validate(tinyflags.Between(0, maintenance.MaxHistoryLimit))
+
+	tf.IntVar(&policy.EventHistoryLimit, "event-history-limit", defaults.EventHistoryLimit, "Maximum retained non-ping events per signal (0 disables the count limit)").
+		Section(sectionMaintenance).
+		Placeholder("N").
+		Validate(tinyflags.Between(0, maintenance.MaxHistoryLimit))
+
+	tf.IntVar(&policy.RunHistoryLimit, "run-history-limit", defaults.RunHistoryLimit, "Maximum retained completed executions per signal (0 disables the count limit)").
+		Section(sectionMaintenance).
+		Placeholder("N").
+		Validate(tinyflags.Between(0, maintenance.MaxHistoryLimit))
+
+	tf.IntVar(&policy.NotificationHistoryLimit, "notification-history-limit", defaults.NotificationHistoryLimit, "Maximum retained terminal notifications per signal (0 disables the count limit)").
+		Section(sectionMaintenance).
+		Placeholder("N").
+		Validate(tinyflags.Between(0, maintenance.MaxHistoryLimit))
+
+	tf.IntVar(&policy.PauseHistoryLimit, "pause-history-limit", defaults.PauseHistoryLimit, "Maximum retained closed pauses per signal (0 disables the count limit)").
+		Section(sectionMaintenance).
+		Placeholder("N").
+		Validate(tinyflags.Between(0, maintenance.MaxHistoryLimit))
 
 	tf.DurationVar(&policy.NotificationRetention, "notification-retention", defaults.NotificationRetention, "Retention of terminal notification records and attempts").
 		Section(sectionMaintenance).

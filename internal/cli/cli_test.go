@@ -117,6 +117,21 @@ func TestDeliveryWorkers(t *testing.T) {
 func TestPolicyFlags(t *testing.T) {
 	t.Parallel()
 
+	t.Run("independent per-signal history limits", func(t *testing.T) {
+		t.Parallel()
+		flags, err := Parse([]string{
+			"--receiver-encryption-key", testReceiverEncryptionKey, "--database-url", "postgres://localhost/echo",
+			"--event-history-limit", "0", "--run-history-limit", "7",
+			"--notification-history-limit", "23", "--pause-history-limit", "4",
+		}, "test")
+		require.NoError(t, err)
+		require.Zero(t, flags.Housekeeping.EventHistoryLimit)
+		require.Equal(t, 7, flags.Housekeeping.RunHistoryLimit)
+		require.Equal(t, 23, flags.Housekeeping.NotificationHistoryLimit)
+		require.Equal(t, 4, flags.Housekeeping.PauseHistoryLimit)
+		require.Equal(t, maintenance.DefaultPingHistoryLimit, flags.Housekeeping.PingHistoryLimit)
+	})
+
 	t.Run("ping history limit rejects negative values", func(t *testing.T) {
 		t.Parallel()
 		_, err := Parse([]string{"--receiver-encryption-key", testReceiverEncryptionKey, "--database-url", "postgres://localhost/echo", "--ping-history-limit", "-1"}, "test")
@@ -147,10 +162,14 @@ func TestPolicyFlags(t *testing.T) {
 		}, "test")
 		require.NoError(t, err)
 		require.Equal(t, maintenance.Policy{
-			HistoryRetention:      time.Hour,
-			PingHistoryLimit:      maintenance.DefaultPingHistoryLimit,
-			NotificationRetention: time.Hour,
-			Interval:              time.Minute,
+			HistoryRetention:         time.Hour,
+			PingHistoryLimit:         maintenance.DefaultPingHistoryLimit,
+			EventHistoryLimit:        maintenance.DefaultEventHistoryLimit,
+			RunHistoryLimit:          maintenance.DefaultRunHistoryLimit,
+			NotificationHistoryLimit: maintenance.DefaultNotificationHistoryLimit,
+			PauseHistoryLimit:        maintenance.DefaultPauseHistoryLimit,
+			NotificationRetention:    time.Hour,
+			Interval:                 time.Minute,
 		}, flags.Housekeeping)
 		require.Equal(t, 1, flags.DeliveryWorkers)
 		require.Equal(t, signal.RetryPolicy{
@@ -175,10 +194,14 @@ func TestPolicyFlags(t *testing.T) {
 		}, "test")
 		require.NoError(t, err)
 		require.Equal(t, maintenance.Policy{
-			HistoryRetention:      8760 * time.Hour,
-			PingHistoryLimit:      maintenance.DefaultPingHistoryLimit,
-			NotificationRetention: 8760 * time.Hour,
-			Interval:              8760 * time.Hour,
+			HistoryRetention:         8760 * time.Hour,
+			PingHistoryLimit:         maintenance.DefaultPingHistoryLimit,
+			EventHistoryLimit:        maintenance.DefaultEventHistoryLimit,
+			RunHistoryLimit:          maintenance.DefaultRunHistoryLimit,
+			NotificationHistoryLimit: maintenance.DefaultNotificationHistoryLimit,
+			PauseHistoryLimit:        maintenance.DefaultPauseHistoryLimit,
+			NotificationRetention:    8760 * time.Hour,
+			Interval:                 8760 * time.Hour,
 		}, flags.Housekeeping)
 		require.Equal(t, 32, flags.DeliveryWorkers)
 		require.Equal(t, signal.RetryPolicy{
@@ -307,9 +330,13 @@ func TestPolicyEnvironment(t *testing.T) {
 		flags, err := Parse([]string{"--receiver-encryption-key", testReceiverEncryptionKey, "--database-url", "postgres://localhost/echo"}, "test")
 		require.NoError(t, err)
 		require.Equal(t, maintenance.Policy{
-			HistoryRetention:      48 * time.Hour,
-			NotificationRetention: 72 * time.Hour,
-			Interval:              2 * time.Hour,
+			HistoryRetention:         48 * time.Hour,
+			EventHistoryLimit:        maintenance.DefaultEventHistoryLimit,
+			RunHistoryLimit:          maintenance.DefaultRunHistoryLimit,
+			NotificationHistoryLimit: maintenance.DefaultNotificationHistoryLimit,
+			PauseHistoryLimit:        maintenance.DefaultPauseHistoryLimit,
+			NotificationRetention:    72 * time.Hour,
+			Interval:                 2 * time.Hour,
 		}, flags.Housekeeping)
 		require.Equal(t, 6, flags.DeliveryWorkers)
 		require.Equal(t, signal.RetryPolicy{

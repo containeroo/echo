@@ -13,8 +13,16 @@ const (
 	MinRetention = time.Hour
 	// DefaultPingHistoryLimit caps ordinary successful ping events per signal.
 	DefaultPingHistoryLimit = 1000
-	// MaxPingHistoryLimit bounds the work needed to find a signal's retention boundary.
-	MaxPingHistoryLimit = 1000000
+	// DefaultEventHistoryLimit caps non-ping events per signal.
+	DefaultEventHistoryLimit = 1000
+	// DefaultRunHistoryLimit caps completed executions per signal.
+	DefaultRunHistoryLimit = 1000
+	// DefaultNotificationHistoryLimit caps terminal notifications per signal.
+	DefaultNotificationHistoryLimit = 500
+	// DefaultPauseHistoryLimit caps closed pauses per signal.
+	DefaultPauseHistoryLimit = 100
+	// MaxHistoryLimit bounds the work needed to find a signal's retention boundary.
+	MaxHistoryLimit = 1000000
 )
 
 // Policy configures persisted history retention and maintenance scheduling.
@@ -23,6 +31,14 @@ type Policy struct {
 	HistoryRetention time.Duration
 	// PingHistoryLimit bounds retained ping events per signal; zero disables the count limit.
 	PingHistoryLimit int
+	// EventHistoryLimit bounds non-ping events per signal.
+	EventHistoryLimit int
+	// RunHistoryLimit bounds completed executions per signal.
+	RunHistoryLimit int
+	// NotificationHistoryLimit bounds terminal notifications per signal.
+	NotificationHistoryLimit int
+	// PauseHistoryLimit bounds closed pauses per signal.
+	PauseHistoryLimit int
 	// NotificationRetention bounds terminal delivery records and attempts.
 	NotificationRetention time.Duration
 	// Interval schedules successful housekeeping runs.
@@ -32,9 +48,13 @@ type Policy struct {
 // DefaultPolicy returns the standard maintenance configuration.
 func DefaultPolicy() Policy {
 	return Policy{
-		HistoryRetention:      Retention,
-		PingHistoryLimit:      DefaultPingHistoryLimit,
-		NotificationRetention: Retention,
-		Interval:              DefaultInterval,
+		HistoryRetention:         Retention,
+		PingHistoryLimit:         DefaultPingHistoryLimit,
+		EventHistoryLimit:        DefaultEventHistoryLimit,
+		RunHistoryLimit:          DefaultRunHistoryLimit,
+		NotificationHistoryLimit: DefaultNotificationHistoryLimit,
+		PauseHistoryLimit:        DefaultPauseHistoryLimit,
+		NotificationRetention:    Retention,
+		Interval:                 DefaultInterval,
 	}
 }

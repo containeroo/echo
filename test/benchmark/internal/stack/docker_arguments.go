@@ -67,6 +67,11 @@ func (args *dockerArguments) configureMaintenance(s config.Harness) {
 	}
 
 	args.env("ECHO__MAINTENANCE_INTERVAL", interval)
+	// Isolate the requested ping and age policies from unrelated count sweeps.
+	args.envInt("ECHO__EVENT_HISTORY_LIMIT", 0)
+	args.envInt("ECHO__NOTIFICATION_HISTORY_LIMIT", 0)
+	args.envInt("ECHO__RUN_HISTORY_LIMIT", 0)
+	args.envInt("ECHO__PAUSE_HISTORY_LIMIT", 0)
 	args.envInt("ECHO__PING_HISTORY_LIMIT", s.PingLimit)
 }
 

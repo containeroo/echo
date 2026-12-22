@@ -15,7 +15,7 @@ The distributed result is the median of three 60-second runs for the fastest of 
 
 ## Benchmark environment
 
-The headline distributed result was recorded at revision `ffe490e914d1e64348af5eb72d6e1d006008d335` on a local ARM64 Docker environment. The current `make benchmark-throughput` preset reproduces the documented workload and resource settings on the checked-out revision.
+The headline distributed result was recorded at revision `ffe490e914d1e64348af5eb72d6e1d006008d335` on a local ARM64 Docker environment. The current `make benchmark-throughput` preset uses BRIN for event age. Set `BENCH_EVENT_AGE_INDEX=btree` to reproduce the historical index layout. Both modes now prune by ID windows.
 
 | Parameter                              | Distributed benchmark settings                                                      |
 | -------------------------------------- | ---------------------------------------------------------------------------------- |

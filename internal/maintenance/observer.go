@@ -8,7 +8,7 @@ type Category string
 const (
 	// Deliveries identifies terminal notification records.
 	Deliveries Category = "deliveries"
-	// Events identifies age-based signal event pruning.
+	// Events identifies age-based and non-ping count pruning.
 	Events Category = "events"
 	// Runs identifies completed execution pruning.
 	Runs Category = "runs"

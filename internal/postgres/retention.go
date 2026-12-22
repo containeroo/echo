@@ -158,13 +158,14 @@ WHERE singleton
 		return nil, err
 	}
 
-	return []retentionStep{
+	steps := []retentionStep{
 		s.historyStep(ctx, conn, now.Add(-s.maintenancePolicy.NotificationRetention), pruneDeliveriesSQL, countPrunedDeliveriesSQL, maintenance.Deliveries),
 		s.eventHistoryStep(ctx, conn, cutoff),
 		s.historyStep(ctx, conn, cutoff, pruneRunsSQL, "", maintenance.Runs),
 		s.historyStep(ctx, conn, cutoff, prunePausesSQL, "", maintenance.Pauses),
 		s.sessionHistoryStep(ctx, conn, now.UnixNano()),
-	}, nil
+	}
+	return append(steps, s.countHistorySteps(ctx, conn)...), nil
 }
 
 // runRetentionSteps yields between batches and gives every category a turn before repeating.
