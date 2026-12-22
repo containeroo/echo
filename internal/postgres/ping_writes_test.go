@@ -136,3 +136,62 @@ FOR EACH ROW EXECUTE FUNCTION suppress_test_ping();
 		assert.Zero(t, events)
 	}
 }
+
+func TestBatchPingTriggerCalls(t *testing.T) {
+	t.Parallel()
+
+	s := testStore(t)
+	ctx := scoped(t, "admin", createGroup(t, s, "Trigger calls"))
+	m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour})
+	var id pgtype.UUID
+	require.NoError(t, id.Scan(m.ID))
+	first := time.Now().Add(-time.Minute).Truncate(time.Microsecond)
+
+	// The first ping arms the scheduler and starts history exactly once.
+	initial := pingTriggerCalls(t, s, id, first)
+	assert.Equal(t, 1, initial["initialize_signal_history"])
+	assert.Equal(t, 1, initial["record_monitoring_start"])
+	assert.Equal(t, 1, initial["maintain_signal_check"])
+	assert.Equal(t, 1, initial["signal_schedule_changed"])
+
+	// The next ping advances the exact deadline without changing the indexed check.
+	repeated := pingTriggerCalls(t, s, id, first.Add(time.Second))
+	assert.Zero(t, repeated["initialize_signal_history"])
+	assert.Zero(t, repeated["record_monitoring_start"])
+	assert.Equal(t, 1, repeated["maintain_signal_check"])
+	assert.Zero(t, repeated["signal_schedule_changed"])
+
+	var starts int
+	err := s.db.QueryRow(ctx, `
+SELECT count(*)
+FROM signal_events
+WHERE signal_id = $1 AND kind = 'started'
+`, m.ID).Scan(&starts)
+	require.NoError(t, err)
+	assert.Equal(t, 1, starts)
+}
+
+// pingTriggerCalls runs the production batch update and counts actual trigger invocations.
+func pingTriggerCalls(t *testing.T, s *Store, id pgtype.UUID, at time.Time) map[string]int {
+	t.Helper()
+
+	writes := newPingWrites(1)
+	require.NoError(t, writes.add(id, signal.Schedule{ExpectedEvery: time.Hour}, at, 1))
+
+	var plans []struct {
+		Triggers []struct {
+			Name  string `json:"Trigger Name"`
+			Calls int    `json:"Calls"`
+		}
+	}
+	const explain = "EXPLAIN (ANALYZE, FORMAT JSON) " + updateBatchSuccessSQL
+	err := s.db.QueryRow(t.Context(), explain, writes.ids, writes.timestamps, writes.cronDue).Scan(&plans)
+	require.NoError(t, err)
+	require.Len(t, plans, 1)
+
+	calls := make(map[string]int)
+	for _, trigger := range plans[0].Triggers {
+		calls[trigger.Name] += trigger.Calls
+	}
+	return calls
+}
