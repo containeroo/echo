@@ -22,13 +22,15 @@ Migration 004 adds opt-in runtime degradation settings, a small independent dete
 
 Migration 014 moves plain successful pings into per-signal chunks and preserves their timeline IDs. Execution summaries and events referenced by deliveries remain in the event table. Stop old writers, back up the database and budget for the data rewrite, temporary sort space and WAL. Start the maintenance role with the desired ping limit before resuming ingestion. The migration preserves all timestamps until maintenance initializes the shared limit. Reducing the limit permanently discards older timestamps. Changing it rewrites the ring under a write lock, so schedule changes during quiet periods.
 
+Migration 015 adds a revision to the shared ping limit. During the first upgrade, keep the existing limit on every replica. The first maintenance process records the revision (default `0`). Finish upgrading all replicas before [changing the limit](maintenance.md#changing-the-ping-limit). When rolling back, keep the current revision and limit on versions that support them. A binary that predates revisions cannot change a versioned limit.
+
 ## Optional history partitioning
 
 For databases already on the current 001 fresh baseline and 002 receiver lease migration, Echo applies 003 at startup without resetting data. It changes the signal state fillfactor from 80 to 70. This reserves more space for same-page updates as pages fill, at the cost of a larger working set.
 
 The optional `deploy/postgres/partition-history.sql` script distributes all signal events across four hash partitions by event ID. This preserves globally unique delivery references. Per-signal and age queries can touch every partition. Test ingestion, history reads and retention on a restored copy first. Leave the default table in place unless measurements justify conversion.
 
-Use only on an unmodified schema at version 005, 006 or 014. Back up the database, stop all Echo processes and allow disk space for a full copy, indexes and WAL. The script replaces the event table under exclusive locks. Custom grants, triggers and policies are not copied. From the repository root, connect as the schema owner with the Echo schema first in the search path.
+Use only on an unmodified schema at version 005, 006, 014 or 015. Back up the database, stop all Echo processes and allow disk space for a full copy, indexes and WAL. The script replaces the event table under exclusive locks. Custom grants, triggers and policies are not copied. From the repository root, connect as the schema owner with the Echo schema first in the search path.
 
 ```sh
 psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f deploy/postgres/partition-history.sql

@@ -6,6 +6,32 @@ By default, Echo keeps the last 1,000 ordinary successful pings per signal for u
 
 Set `--ping-history-limit` or `ECHO__PING_HISTORY_LIMIT` on the maintenance role. All ingestion replicas use that value. Choose 1 to 1,000,000, or set `0` to keep only the age limit. **Changing the limit rewrites ping history under a write lock.** See [Ping history migration](upgrading.md#ping-history-migration).
 
+### Changing the ping limit
+
+Echo reads flags and environment variables at startup. Increase `--ping-history-revision` (`ECHO__PING_HISTORY_REVISION`) when you change the limit. Restart the maintenance processes, or all replicas in a combined deployment. Keep the revision unchanged for routine restarts.
+
+For example, to lower the default limit from 1,000 to 500 for the first time, set both values in the Deployment.
+
+```yaml
+env:
+  - name: ECHO__PING_HISTORY_LIMIT
+    value: "500"
+  - name: ECHO__PING_HISTORY_REVISION
+    value: "1"
+```
+
+Use the same pair on every maintenance replica. The first replica waits for any running cleanup pass, rebuilds the ring and commits the policy before opening its HTTP listeners. Other replicas with the same settings skip the rebuild. A lower revision or a different limit at the same revision fails startup. Workers running an older revision stop claiming cleanup passes.
+
+**A smaller limit permanently deletes older pings.** To return to 1,000 after this example, use revision `2`. This allows more history to accumulate going forward.
+
+### Rolling restarts
+
+Existing ingestion replicas can still receive requests while PostgreSQL blocks writes to `signal_state` and `signal_pings`. Requests may time out. Schedule large changes during low traffic. Startup logs show the previous limit, new limit, revision and elapsed time.
+
+The Kubernetes examples allow 15 minutes for maintenance startup and 20 minutes for rollout progress. If a resize takes longer, increase the startup probe budget and deployment progress deadline before retrying. A failed transaction leaves the previous ring and policy intact.
+
+### Detailed ping events
+
 Detailed ping events, such as completions with execution summaries, have a separate limit of the same size. A background worker trims them, so their count can temporarily exceed the limit. The ping deletion counter excludes timestamps replaced during ingestion.
 
 ### Other history
@@ -39,6 +65,7 @@ The maintenance role runs general housekeeping every minute by default. A Postgr
 | `--notification-history-limit` | `500`   | Maximum terminal notifications per signal                               |
 | `--pause-history-limit`        | `100`   | Maximum closed pauses per signal                                        |
 | `--ping-history-limit`         | `1000`  | Ordinary and detailed ping limits per signal, each disabled by `0`      |
+| `--ping-history-revision`      | `0`     | Increase when changing the ping limit                                  |
 | `--notification-retention`     | `720h`  | Terminal delivery and attempt retention (1h–8760h)                      |
 | `--maintenance-interval`       | `1m`    | Normal housekeeping interval (1m–8760h)                                 |
 
