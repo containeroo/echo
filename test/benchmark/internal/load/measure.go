@@ -46,11 +46,16 @@ func measure(ctx context.Context, client *http.Client, urls [][]string, concurre
 	}
 	workers.Wait()
 
+	return combineResults(partials, len(urls), time.Since(start), timeline, connections.clientStats(before))
+}
+
+// combineResults merges worker-local histograms after all HTTP calls return.
+func combineResults(partials []*Result, replicas int, elapsed time.Duration, timeline *completionTimeline, client *ClientStats) Result {
 	combined := Result{
-		Replicas: make([]int64, len(urls)),
+		Replicas: make([]int64, replicas),
 		failures: make(map[string]int64),
-		Elapsed:  time.Since(start),
-		Client:   connections.clientStats(before),
+		Elapsed:  elapsed,
+		Client:   client,
 	}
 	for _, partial := range partials {
 		combined.merge(partial)
@@ -59,7 +64,7 @@ func measure(ctx context.Context, client *http.Client, urls [][]string, concurre
 		}
 	}
 	if timeline != nil {
-		combined.StartedAt = start
+		combined.StartedAt = timeline.start
 		combined.SuccessfulPerSecond = timeline.samples(combined.Elapsed)
 	}
 	return combined

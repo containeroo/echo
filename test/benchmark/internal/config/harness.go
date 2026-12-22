@@ -12,6 +12,8 @@ import (
 
 // Harness contains the validated benchmark fixture environment, independent of Docker resources.
 type Harness struct {
+	// Burst schedules one ping per signal.
+	Burst bool
 	// Signals is the healthy signal population.
 	Signals int
 	// Concurrency is the simultaneous HTTP request count.
@@ -127,6 +129,9 @@ func (s Harness) validateDeployment() error {
 
 // validateWorkload checks phase durations, location and ingestion bounds.
 func (s Harness) validateWorkload() error {
+	if s.Burst && (s.PingLimit <= 0 || s.Warmup != 0 || s.Outage != 0 || s.History != 0 || s.ExpiredHistory != 0) {
+		return errors.New("burst requires an empty ring fixture without warmup or outages")
+	}
 	if s.Duration <= 0 {
 		return errors.New("invalid BENCH_DURATION: must be positive")
 	}

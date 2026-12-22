@@ -61,6 +61,9 @@ func (args *measurementArguments) configureEndpoints(env *stack.Stack) {
 // configureWorkload passes the load phases and scheduler expectations.
 func (args *measurementArguments) configureWorkload(s config.Harness) {
 	args.integer("--concurrency", s.Concurrency)
+	if s.Burst {
+		*args = append(*args, "--burst=true")
+	}
 	args.duration("--duration", s.Duration)
 	args.duration("--warmup", s.Warmup)
 

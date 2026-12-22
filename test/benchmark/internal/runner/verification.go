@@ -172,7 +172,9 @@ func newReport(
 		CPUsPerProcess:          config.CPUsPerProcess,
 		MemoryPerProcess:        config.MemoryPerProcess,
 		SchedulerBatchSize:      config.Outage.SchedulerBatchSize,
+		Burst:                   measured.Burst,
 		Workload: benchreport.Workload{
+			Burst:                   config.Workload.Burst,
 			Signals:                 signals,
 			OutageSignals:           config.Outage.Signals,
 			Concurrency:             config.Workload.Concurrency,

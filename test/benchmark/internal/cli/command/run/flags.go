@@ -23,6 +23,7 @@ func registerWorkloadFlags(tf *tinyflags.FlagSet, config *benchconfig.Workload) 
 		Required()
 	tf.IntVar(&config.Concurrency, "concurrency", benchconfig.DefaultConcurrency, "Concurrent HTTP requests").
 		Section(sectionWorkload)
+	tf.BoolVar(&config.Burst, "burst", false, "Schedule one ping per signal across the measurement window").Section(sectionWorkload)
 	tf.DurationVar(&config.Duration, "duration", benchconfig.DefaultDuration, "Measurement duration").
 		Section(sectionWorkload)
 	tf.DurationVar(&config.Warmup, "warmup", benchconfig.DefaultWarmup, "Warmup duration").

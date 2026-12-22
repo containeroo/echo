@@ -36,6 +36,9 @@ func Read(path string) (Report, error) {
 
 // verified checks the JSON schema and success accounting before comparison.
 func (r Report) verified() bool {
+	if r.Workload.Burst != (r.Burst != nil) || (r.Workload.Burst && r.Committed != int64(r.Workload.Signals)) {
+		return false
+	}
 	if r.SchemaVersion != SchemaVersion || r.Successful <= 0 || r.Failed != 0 || r.Committed != r.Successful {
 		return false
 	}

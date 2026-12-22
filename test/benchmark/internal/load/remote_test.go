@@ -51,6 +51,11 @@ func TestRemoteSession(t *testing.T) {
 	if total != result.Successful {
 		t.Fatal("histogram did not survive the remote protocol")
 	}
+
+	burst, err := session.Burst(ctx, time.Millisecond)
+	if err != nil || burst.Burst == nil || burst.Successful != 1 || burst.PercentileMillis(99) <= 0 {
+		t.Fatalf("remote burst: %v, %v", burst.Burst, err)
+	}
 }
 
 func TestLoadWorkerProcess(t *testing.T) {

@@ -50,6 +50,9 @@ func measureWithResources(
 
 // measureLoad enables completion timeline accounting only for diagnostic runs.
 func measureLoad(ctx context.Context, session load.Session, config benchconfig.Config) (load.Result, error) {
+	if config.Workload.Burst {
+		return measureBurst(ctx, session, config)
+	}
 	timeline := config.DiagnosticsInterval > 0 || config.Database.ExplainSampleRate > 0
 	return session.Measure(ctx, config.Workload.Duration, 2, timeline)
 }

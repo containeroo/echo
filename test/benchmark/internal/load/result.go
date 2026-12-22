@@ -19,6 +19,8 @@ const (
 
 // Result accumulates outcomes and successful request latency without retaining individual samples.
 type Result struct {
+	// Burst records dispatch and drain timing.
+	Burst *BurstStats
 	// Client contains diagnostics from the process executing the HTTP workload.
 	Client *ClientStats
 	// Replicas counts HTTP acknowledgements per application listener.

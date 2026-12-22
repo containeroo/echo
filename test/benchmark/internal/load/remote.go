@@ -104,15 +104,20 @@ func (s *remoteSession) initialize(urls [][]string, concurrency int) error {
 
 // Measure requests one phase; the remote clock defines the measured duration, excluding Docker startup and JSON transfer.
 func (s *remoteSession) Measure(ctx context.Context, duration time.Duration, seed uint64, timeline bool) (Result, error) {
+	return s.runPhase(ctx, phaseRequest{Duration: duration, Seed: seed, Timeline: timeline})
+}
+
+// Burst schedules one ping per target in the load container.
+func (s *remoteSession) Burst(ctx context.Context, window time.Duration) (Result, error) {
+	return s.runPhase(ctx, phaseRequest{Duration: window, Burst: true})
+}
+
+// runPhase exchanges one request and its drained result.
+func (s *remoteSession) runPhase(ctx context.Context, phase phaseRequest) (Result, error) {
 	if err := ctx.Err(); err != nil {
 		return Result{}, err
 	}
-
-	if err := s.encoder.Encode(phaseRequest{
-		Duration: duration,
-		Seed:     seed,
-		Timeline: timeline,
-	}); err != nil {
+	if err := s.encoder.Encode(phase); err != nil {
 		return Result{}, err
 	}
 

@@ -5,7 +5,7 @@ BENCH_RUNNER ?= go run ./test/benchmark/cmd/harness
 BENCH_RESULTS_DIR ?= test/benchmark/results
 
 # Workload
-export BENCH_SIGNALS BENCH_CONCURRENCY BENCH_DURATION \
+export BENCH_BURST BENCH_SIGNALS BENCH_CONCURRENCY BENCH_DURATION \
 	BENCH_WARMUP BENCH_CLIENT_LOCATION BENCH_OUTAGE_SIGNALS \
 	BENCH_EXPECTED_BATCH_SIZE BENCH_SCHEDULER_BATCH_SIZE
 
@@ -43,7 +43,7 @@ benchmark-ping: ## Measure committed HTTP ping throughput against an isolated Ec
 benchmark-scheduler: ## Measure overdue processing while healthy signals receive pings.
 	@BENCH_OUTAGE_SIGNALS="$${BENCH_OUTAGE_SIGNALS:-10000}" $(BENCH_RUNNER) run
 
-benchmark-combined benchmark-distributed benchmark-throughput benchmark-ingestion benchmark-performance: BENCH_SUMMARY := $(or $(BENCH_SUMMARY),true)
+benchmark-combined benchmark-distributed benchmark-throughput benchmark-ingestion benchmark-performance benchmark-burst: BENCH_SUMMARY := $(or $(BENCH_SUMMARY),true)
 
 # Use identical process and workload budgets for the one-minute role presets.
 benchmark-combined benchmark-distributed: BENCH_REPLICAS := $(or $(BENCH_REPLICAS),4)
@@ -65,7 +65,7 @@ benchmark-distributed: ## Benchmark distributed roles for one minute and print v
 
 # Reproduce the documented high-throughput profile independently of generic defaults.
 .PHONY: benchmark-throughput
-THROUGHPUT_TARGETS := benchmark-throughput benchmark-ingestion benchmark-performance
+THROUGHPUT_TARGETS := benchmark-burst benchmark-throughput benchmark-ingestion benchmark-performance
 $(THROUGHPUT_TARGETS): override BENCH_LAYOUT := split
 $(THROUGHPUT_TARGETS): BENCH_REPLICAS := $(or $(BENCH_REPLICAS),6)
 $(THROUGHPUT_TARGETS): BENCH_DB_CONNECTIONS := $(or $(BENCH_DB_CONNECTIONS),72)
@@ -97,6 +97,20 @@ benchmark-throughput: ## Reproduce the documented high-throughput workload for o
 
 benchmark-ping benchmark-combined benchmark-distributed benchmark-throughput:
 	@BENCH_OUTAGE_SIGNALS=0 $(BENCH_RUNNER) run
+
+.PHONY: benchmark-burst
+benchmark-burst: ## Schedule one ping per signal in four fixed arrival windows.
+	@set -eu; run_burst() { \
+		echo "Burst $$1 ($$2 signals in $$3)"; \
+		BENCH_BURST=true BENCH_SIGNALS=$$2 BENCH_DURATION=$$3 \
+			BENCH_WARMUP=0s BENCH_HISTORY_PER_SIGNAL=0 BENCH_EXPIRED_HISTORY_PER_SIGNAL=0 \
+			BENCH_OUTAGE_SIGNALS=0 BENCH_PING_HISTORY_LIMIT=500 \
+			BENCH_OUTPUT=burst-$$1.json $(BENCH_RUNNER) run; \
+	}; \
+	run_burst small 10000 1s; \
+	run_burst medium 100000 1s; \
+	run_burst large 500000 5s; \
+	run_burst extreme 1000000 10s
 
 .PHONY: benchmark-performance
 benchmark-performance: ## Measure one process and four ingestion replicas for 1 and 15 minutes each.

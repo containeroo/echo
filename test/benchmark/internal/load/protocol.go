@@ -18,6 +18,8 @@ type sessionRequest struct {
 
 // phaseRequest selects a drained measurement phase.
 type phaseRequest struct {
+	// Burst selects a fixed population instead of random traffic.
+	Burst bool
 	// Duration bounds admission of new requests.
 	Duration time.Duration
 	// Seed makes signal selection reproducible.
@@ -94,7 +96,13 @@ func servePhase(ctx context.Context, session Session, encoder *json.Encoder, pha
 		return errors.New("load phase duration must be positive")
 	}
 
-	result, err := session.Measure(ctx, phase.Duration, phase.Seed, phase.Timeline)
+	var result Result
+	var err error
+	if phase.Burst {
+		result, err = session.Burst(ctx, phase.Duration)
+	} else {
+		result, err = session.Measure(ctx, phase.Duration, phase.Seed, phase.Timeline)
+	}
 	if err != nil {
 		return err
 	}

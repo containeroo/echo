@@ -148,6 +148,11 @@ func runMeasurement(
 		return benchreport.Report{}, err
 	}
 
+	if config.Workload.Burst {
+		if err := checkBurst(ctx, config, signals, &measurement.load, before, after, output); err != nil {
+			return benchreport.Report{}, err
+		}
+	}
 	report, err := verifiedReport(config, signals, &measurement.load, before, after)
 	if err != nil {
 		return benchreport.Report{}, err

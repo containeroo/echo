@@ -217,6 +217,20 @@ argument --topology split
 argument --process-count 6
 argument --ping-history-limit 500
 
+# A burst starts with an empty ring and schedules each seeded signal once.
+run_fixture 0 make -f "$benchmark_dir/benchmark.mk" benchmark-burst
+for name in small medium large extreme; do
+  contains "$test_dir/trace" "burst-$name.json"
+done
+contains "$test_dir/trace" '--burst=true'
+argument --duration 10s
+contains "$test_dir/stdout" 'Burst small (10000 signals in 1s)'
+contains "$test_dir/stdout" 'Burst medium (100000 signals in 1s)'
+contains "$test_dir/stdout" 'Burst large (500000 signals in 5s)'
+argument --warmup 0s
+argument --ping-history-limit 500
+contains "$test_dir/trace" 'signals=1000000'
+
 # The throughput preset reproduces the historical peak workload with four ingestion processes.
 run_fixture 0 BENCH_SIGNALS= make -f "$benchmark_dir/benchmark.mk" benchmark-throughput
 argument --duration 1m0s

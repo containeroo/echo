@@ -8,6 +8,7 @@ import (
 
 // Session keeps HTTP connections alive across warmup and measurement.
 type Session interface {
+	Burst(ctx context.Context, window time.Duration) (Result, error)
 	Measure(ctx context.Context, duration time.Duration, seed uint64, timeline bool) (Result, error)
 	Close() error
 }

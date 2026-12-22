@@ -44,8 +44,10 @@ type Observer struct {
 	Container string
 }
 
-// Workload controls the closed-loop HTTP load generator.
+// Workload controls the HTTP load generator.
 type Workload struct {
+	// Burst schedules one ping per signal.
+	Burst bool
 	// ClientNetwork selects the Docker fixture network; empty runs on the host.
 	ClientNetwork string
 	// ClientImage identifies the disposable native worker image.
@@ -152,6 +154,9 @@ func (c Config) Validate() error {
 		return errors.New("database connections cannot be negative")
 	}
 
+	if c.Workload.Burst && (c.Database.Container == "" || c.Database.PingHistoryLimit <= 0 || c.Workload.Warmup != 0 || c.Outage.Signals != 0 || c.Database.HistoryPerSignal != 0 || c.Database.ExpiredHistoryPerSignal != 0) {
+		return errors.New("burst requires an empty PostgreSQL ring fixture without warmup or outages")
+	}
 	if c.Workload.Duration <= 0 || c.Workload.Warmup < 0 {
 		return errors.New("duration must be positive and warmup must be nonnegative")
 	}
