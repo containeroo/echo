@@ -39,9 +39,9 @@ SELECT count(*), count(*) FILTER (WHERE kind = 'ping'), max(id)
 FROM removed
 `
 
-// brinEventStep scans a fixed expired ID span for the experimental benchmark index.
+// eventHistoryStep scans a fixed expired ID span using the age index.
 // Each pass rediscovers skipped locks, released references and late backdated inserts.
-func (s *Store) brinEventStep(ctx context.Context, conn *pgx.Conn, cutoff time.Time) retentionStep {
+func (s *Store) eventHistoryStep(ctx context.Context, conn *pgx.Conn, cutoff time.Time) retentionStep {
 	var first, last *int64
 	return func() (bool, error) {
 		started := time.Now()
@@ -80,7 +80,7 @@ func pruneEventWindow(ctx context.Context, conn *pgx.Conn, cutoff time.Time, fir
 			return err
 		}
 		if count > 0 {
-			if err := recordPrunedHistory(ctx, tx, countPrunedEventsSQL, count, pings); err != nil {
+			if _, err := tx.Exec(ctx, countPrunedEventsSQL, count, pings); err != nil {
 				return err
 			}
 		}

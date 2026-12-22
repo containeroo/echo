@@ -218,7 +218,7 @@ argument --memory-per-process 512m
 argument --postgres-image postgres:19
 argument --history-per-signal 100
 argument --expired-history-per-signal 0
-argument --event-age-index btree
+argument --event-age-index brin
 argument --ping-history-limit 0
 argument --ingestion-batch-size 128
 argument --ingestion-batch-delay 5ms
@@ -321,9 +321,9 @@ contains "$test_dir/trace" 'ANALYZE signal_events;'
 contains "$test_dir/trace" 'ANALYZE signal_runs;'
 contains "$test_dir/trace" 'docker image rm'
 contains "$test_dir/trace" 'docker network rm'
-contains "$test_dir/trace" 'btree'
+contains "$test_dir/trace" 'brin'
 contains "$test_dir/trace" 'mock-revision'
-excludes "$test_dir/trace" 'CREATE INDEX signal_events_retention_brin'
+excludes "$test_dir/trace" 'CREATE INDEX signal_events_retention ON'
 excludes "$test_dir/stdout" '[Round'
 excludes "$test_dir/trace" '--client-network'
 excludes "$test_dir/trace" 'test/benchmark/Dockerfile'
@@ -363,10 +363,10 @@ contains "$test_dir/stdout" '[Round 2/6] Completed: report.json'
 contains "$test_dir/stdout" 'Retained benchmark database:'
 [ -f "$test_dir/results with spaces/report.json.postgres.log" ] || fail 'missing saved PostgreSQL log'
 
-# BRIN and expired history remain usable experiments and old events are seeded first.
-run 0 BENCH_EVENT_AGE_INDEX=brin BENCH_EXPIRED_HISTORY_PER_SIGNAL=10 BENCH_HISTORY_PER_SIGNAL=20 BENCH_PROFILE=cpu
-contains "$test_dir/trace" 'CREATE INDEX signal_events_retention_brin'
-contains "$test_dir/trace" 'brin_summarize_new_values'
+# The legacy index replaces BRIN before expired and recent seeding.
+run 0 BENCH_EVENT_AGE_INDEX=btree BENCH_EXPIRED_HISTORY_PER_SIGNAL=10 BENCH_HISTORY_PER_SIGNAL=20 BENCH_PROFILE=cpu
+contains "$test_dir/trace" 'CREATE INDEX signal_events_retention ON'
+excludes "$test_dir/trace" 'brin_summarize_new_values'
 contains "$test_dir/trace" 'history_age_days=31'
 contains "$test_dir/trace" 'history_age_days=0'
 contains "$test_dir/trace" 'docker build --file test/profile/Dockerfile --tag echo-benchmark:'

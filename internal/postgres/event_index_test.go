@@ -1,7 +1,6 @@
 package postgres
 
 import (
-	"os"
 	"testing"
 	"time"
 
@@ -17,15 +16,16 @@ func TestBRINEventAgeRetention(t *testing.T) {
 	m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour})
 	r := createReceiver(t, s, ctx, signal.Receiver{Name: "Ops", Kind: "webhook"})
 
-	// Use the actual experimental DDL in this disposable schema.
-	ddl, err := os.ReadFile("../../test/benchmark/sql/event-age-brin.sql")
-	require.NoError(t, err)
-	_, err = s.db.Exec(ctx, string(ddl))
-	require.NoError(t, err)
+	var method string
+	require.NoError(t, s.db.QueryRow(ctx, `
+SELECT am.amname FROM pg_class c JOIN pg_am am ON am.oid = c.relam
+WHERE c.oid = 'signal_events_retention_brin'::regclass
+`).Scan(&method))
+	require.Equal(t, "brin", method)
 
 	cutoff := time.Now().UTC().Truncate(time.Microsecond).Add(-30 * 24 * time.Hour)
 	old := cutoff.Add(-time.Hour)
-	_, err = s.db.Exec(ctx, `
+	_, err := s.db.Exec(ctx, `
 INSERT INTO signal_events (signal_id, kind, occurred_at)
 VALUES ($1, 'ping', $2), ($1, 'ping', $2), ($1, 'ping', $3)
 `, m.ID, cutoff.Add(time.Hour), cutoff)
@@ -60,7 +60,7 @@ SELECT id, $3, 'Ops', 'webhook', 'delivered', now() FROM finished
 	conn, err := s.db.Acquire(ctx)
 	require.NoError(t, err)
 	defer conn.Release()
-	step := s.brinEventStep(ctx, conn.Conn(), cutoff)
+	step := s.eventHistoryStep(ctx, conn.Conn(), cutoff)
 	more, err := step()
 	require.NoError(t, err)
 	require.True(t, more)
@@ -120,7 +120,7 @@ VALUES (100, $1, 'ping', $2), (101, $1, 'ping', $3), ($4, $1, 'ping', $2)
 	conn, err := s.db.Acquire(ctx)
 	require.NoError(t, err)
 	defer conn.Release()
-	step := s.brinEventStep(ctx, conn.Conn(), cutoff)
+	step := s.eventHistoryStep(ctx, conn.Conn(), cutoff)
 	more, err := step()
 	require.NoError(t, err)
 	require.True(t, more)
@@ -133,7 +133,7 @@ VALUES (100, $1, 'ping', $2), (101, $1, 'ping', $3), ($4, $1, 'ping', $2)
 	assert.Equal(t, []int64{100, 101}, ids)
 
 	require.NoError(t, lock.Rollback(ctx))
-	more, err = s.brinEventStep(ctx, conn.Conn(), cutoff)()
+	more, err = s.eventHistoryStep(ctx, conn.Conn(), cutoff)()
 	require.NoError(t, err)
 	require.False(t, more)
 	status, err := s.MaintenanceStatus(ctx)

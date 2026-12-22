@@ -54,10 +54,10 @@ func (h seeder) query(ctx context.Context, query string) error {
 
 // seed prepares indexed history in the requested order and verifies the UUID population.
 func (h seeder) seed(ctx context.Context) error {
-	if h.settings.EventIndex == config.EventIndexBRIN {
-		fmt.Println("Testing BRIN instead of the global event age B-tree")
+	if h.settings.EventIndex == config.EventIndexBTree {
+		fmt.Println("Testing the legacy global event age B-tree")
 
-		if err := h.sqlFile(ctx, "event-age-brin.sql", os.Stdout); err != nil {
+		if err := h.sqlFile(ctx, "event-age-btree.sql", os.Stdout); err != nil {
 			return err
 		}
 	}

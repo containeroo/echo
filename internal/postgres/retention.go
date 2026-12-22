@@ -28,7 +28,7 @@ WITH candidates AS (
     ORDER BY finished_at, id LIMIT $2 FOR UPDATE SKIP LOCKED
 ), removed AS (
     DELETE FROM signal_runs r USING candidates c WHERE r.id = c.id
-    RETURNING r.finished_at AS at, r.id, false AS ping
+    RETURNING r.finished_at AS at, r.id
 )
 `
 
@@ -41,7 +41,7 @@ WITH candidates AS (
     ORDER BY ended_at, id LIMIT $2 FOR UPDATE SKIP LOCKED
 ), removed AS (
     DELETE FROM signal_pauses p USING candidates c WHERE p.id = c.id
-    RETURNING p.ended_at AS at, p.id, false AS ping
+    RETURNING p.ended_at AS at, p.id
 )
 `
 
@@ -55,28 +55,13 @@ WITH candidates AS (
     ORDER BY finished_at, id LIMIT $2 FOR UPDATE SKIP LOCKED
 ), removed AS (
     DELETE FROM notification_deliveries d USING candidates c WHERE d.id = c.id
-    RETURNING d.finished_at AS at, d.id, false AS ping
-)
-`
-
-// pruneEventsSQL preserves every event referenced by retained delivery history or pending work.
-const pruneEventsSQL = `
-WITH candidates AS (
-    SELECT e.id FROM signal_events e
-    WHERE e.occurred_at < $1 AND e.occurred_at >= coalesce($3::timestamptz, '-infinity')
-      AND (e.occurred_at, e.id) > (coalesce($3::timestamptz, '-infinity'), $4::bigint)
-      AND NOT EXISTS (SELECT 1 FROM notification_deliveries d WHERE d.event_id = e.id)
-      AND NOT EXISTS (SELECT 1 FROM deliveries d WHERE d.event_id = e.id)
-    ORDER BY e.occurred_at, e.id LIMIT $2 FOR UPDATE OF e SKIP LOCKED
-), removed AS (
-    DELETE FROM signal_events e USING candidates c WHERE e.id = c.id
-    RETURNING e.occurred_at AS at, e.id, e.kind = 'ping' AS ping
+    RETURNING d.finished_at AS at, d.id
 )
 `
 
 // pruneBatchResultSQL returns the count and last key from a bounded delete without transferring every row.
 const pruneBatchResultSQL = `
-SELECT count(*) OVER (), count(*) FILTER (WHERE ping) OVER (), at, id FROM removed ORDER BY at DESC, id DESC LIMIT 1
+SELECT count(*) OVER (), at, id FROM removed ORDER BY at DESC, id DESC LIMIT 1
 `
 
 // countPrunedEventsSQL records committed event deletion progress.
@@ -165,24 +150,17 @@ func (s *Store) pruneHistory(ctx context.Context, conn *pgx.Conn, now time.Time,
 func (s *Store) generalRetentionSteps(ctx context.Context, conn *pgx.Conn, now time.Time) ([]retentionStep, error) {
 	cutoff := now.Add(-s.maintenancePolicy.HistoryRetention)
 	// A global monotonic floor avoids updating and locking every signal on each pass.
-	var brin bool
-	if err := conn.QueryRow(ctx, `
+	if _, err := conn.Exec(ctx, `
 UPDATE maintenance_status
 SET history_floor = greatest(history_floor, $1)
 WHERE singleton
-RETURNING to_regclass('signal_events_retention') IS NULL
-      AND to_regclass('signal_events_retention_brin') IS NOT NULL
-`, cutoff).Scan(&brin); err != nil {
+`, cutoff); err != nil {
 		return nil, err
-	}
-	events := s.historyStep(ctx, conn, cutoff, pruneEventsSQL, countPrunedEventsSQL, maintenance.Events)
-	if brin {
-		events = s.brinEventStep(ctx, conn, cutoff)
 	}
 
 	return []retentionStep{
 		s.historyStep(ctx, conn, now.Add(-s.maintenancePolicy.NotificationRetention), pruneDeliveriesSQL, countPrunedDeliveriesSQL, maintenance.Deliveries),
-		events,
+		s.eventHistoryStep(ctx, conn, cutoff),
 		s.historyStep(ctx, conn, cutoff, pruneRunsSQL, "", maintenance.Runs),
 		s.historyStep(ctx, conn, cutoff, prunePausesSQL, "", maintenance.Pauses),
 		s.sessionHistoryStep(ctx, conn, now.UnixNano()),
@@ -335,10 +313,10 @@ RETURNING p.deleted, p.next
 
 // pruneHistoryBatch commits deletions and their maintenance counter together before advancing the cursor.
 func pruneHistoryBatch(ctx context.Context, conn *pgx.Conn, cutoff time.Time, query, counter string, cursor retentionCursor) (int64, retentionCursor, error) {
-	var count, pings int64
+	var count int64
 	var next retentionCursor
 	err := pgx.BeginFunc(ctx, conn, func(tx pgx.Tx) error {
-		err := tx.QueryRow(ctx, query+pruneBatchResultSQL, cutoff, retentionBatchSize, cursor.at, cursor.id).Scan(&count, &pings, &next.at, &next.id)
+		err := tx.QueryRow(ctx, query+pruneBatchResultSQL, cutoff, retentionBatchSize, cursor.at, cursor.id).Scan(&count, &next.at, &next.id)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
@@ -348,22 +326,13 @@ func pruneHistoryBatch(ctx context.Context, conn *pgx.Conn, cutoff time.Time, qu
 		if counter == "" {
 			return nil
 		}
-		return recordPrunedHistory(ctx, tx, counter, count, pings)
+		_, err = tx.Exec(ctx, counter, count)
+		return err
 	})
 	if err != nil {
 		return 0, cursor, err
 	}
 	return count, next, nil
-}
-
-// recordPrunedHistory counts deleted ping events in the same transaction as their removal.
-func recordPrunedHistory(ctx context.Context, tx pgx.Tx, counter string, count, pings int64) error {
-	if counter == countPrunedEventsSQL {
-		_, err := tx.Exec(ctx, counter, count, pings)
-		return err
-	}
-	_, err := tx.Exec(ctx, counter, count)
-	return err
 }
 
 // pruneSessionsBatch removes expired sessions and records progress in one transaction.

@@ -26,9 +26,9 @@ const (
 type EventIndex string
 
 const (
-	// EventIndexBTree uses the default B-tree index.
+	// EventIndexBTree restores the legacy B-tree index.
 	EventIndexBTree EventIndex = "btree"
-	// EventIndexBRIN uses a block range index.
+	// EventIndexBRIN uses the default block range index.
 	EventIndexBRIN EventIndex = "brin"
 )
 

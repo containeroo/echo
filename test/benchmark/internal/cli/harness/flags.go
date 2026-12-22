@@ -99,7 +99,7 @@ func registerHistoryFlags(tf *tinyflags.FlagSet, s *config.Harness) {
 		Validate(tinyflags.Between(0, 1000))
 	tf.BoolVar(&s.ScatterHistory, "scatter-history", false, "Interleave expired and recent pings").
 		Section("History")
-	tinyflags.EnumVar(tf, &s.EventIndex, "event-age-index", config.EventIndexBTree, "Event timestamp index",
+	tinyflags.EnumVar(tf, &s.EventIndex, "event-age-index", config.EventIndexBRIN, "Event timestamp index",
 		config.EventIndexBTree,
 		config.EventIndexBRIN,
 	).
