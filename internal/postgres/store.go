@@ -18,6 +18,8 @@ import (
 
 // Store persists Echo application data.
 type Store struct {
+	// logger reports database startup work.
+	logger *slog.Logger
 	// quotas limits resource admission within the organization write lock.
 	quotas group.Quotas
 	// reportLimits applies shared admission to authenticated reports.
@@ -54,6 +56,7 @@ func New(
 	}
 
 	return &Store{
+		logger:             slog.Default(),
 		db:                 db,
 		icons:              catalog,
 		cipher:             aead,
@@ -93,6 +96,7 @@ func Open(
 		return nil, err
 	}
 
+	store.logger = logger
 	if err := store.initialize(ctx, logger); err != nil {
 		store.Close()
 		return nil, err

@@ -13,8 +13,9 @@ import (
 // configurePingCapacity serializes layout changes with writers across all replicas.
 func (s *Store) configurePingCapacity(ctx context.Context) error {
 	limit := s.maintenancePolicy.PingHistoryLimit
-	return pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
-		var previous int
+	var started time.Time
+	var previous int
+	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		if err := tx.QueryRow(ctx, "SELECT ping_capacity FROM maintenance_status WHERE singleton FOR UPDATE").Scan(&previous); err != nil {
 			return err
 		}
@@ -22,8 +23,21 @@ func (s *Store) configurePingCapacity(ctx context.Context) error {
 			return nil
 		}
 
+		started = time.Now()
+		s.logger.InfoContext(ctx, "resizing ping history", "previous_limit", previous, "new_limit", limit)
 		return resizePingHistory(ctx, tx, limit)
 	})
+	if started.IsZero() {
+		return err
+	}
+
+	log := s.logger.With("previous_limit", previous, "new_limit", limit, "duration", time.Since(started))
+	if err != nil {
+		log.ErrorContext(ctx, "ping history resize failed", "error", err)
+		return err
+	}
+	log.InfoContext(ctx, "resized ping history")
+	return nil
 }
 
 // resizePingHistory changes the slot layout and resets the expiry cursor atomically.
