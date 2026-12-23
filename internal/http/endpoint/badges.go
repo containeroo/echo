@@ -3,13 +3,13 @@ package endpoint
 import (
 	"bytes"
 	"context"
-	_ "embed"
 	"html/template"
 	"net/http"
 	"strings"
 	"unicode"
 
 	"github.com/containeroo/echo/internal/status"
+	"github.com/containeroo/echo/web"
 )
 
 // badgeKind identifies an SVG resource on the public listener.
@@ -41,13 +41,8 @@ func StatusBadge(reader status.Reader) http.HandlerFunc {
 	})
 }
 
-// badgeSource keeps the same SVG geometry in public responses and editable previews.
-//
-//go:embed badge.svg
-var badgeSource string
-
 // badgeTemplate renders an isolated, escaped SVG document.
-var badgeTemplate = template.Must(template.New("svg").Parse(badgeSource))
+var badgeTemplate = template.Must(template.New("svg").Parse(web.StatusBadge))
 
 // badgeDesign describes one compact label and value pair.
 type badgeDesign struct {

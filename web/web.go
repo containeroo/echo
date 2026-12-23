@@ -1,4 +1,4 @@
-// Package web embeds the administrator HTML templates and styles into the binary.
+// Package web embeds the admin interface and public status templates.
 package web
 
 import (
@@ -11,5 +11,15 @@ import (
 //go:embed templates/layouts/*.html templates/components/*.html templates/pages/*.html static/css/*.css static/assets/*.svg static/js/app.js static/js/scalar.js static/js/api-reference.js
 var embedded embed.FS
 
-// Assets is the read-only filesystem served by the Echo.
+// Assets provides the admin templates and static files.
 var Assets fs.FS = embedded
+
+// StatusPage is the standalone public page rendered without the admin layout.
+//
+//go:embed templates/public/status.html
+var StatusPage string
+
+// StatusBadge is shared by public badges and their editor previews.
+//
+//go:embed templates/public/badge.svg
+var StatusBadge string

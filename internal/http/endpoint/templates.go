@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/containeroo/echo/internal/apitoken"
+	"github.com/containeroo/echo/web"
 )
 
 // parseTemplates clones the shared layout for each independent page at startup.
@@ -17,7 +18,7 @@ func parseTemplates(assets fs.FS, funcs template.FuncMap) (map[string]*template.
 		return nil, fmt.Errorf("parse shared templates: %w", err)
 	}
 
-	if _, err := base.Parse(badgeSource); err != nil {
+	if _, err := base.Parse(web.StatusBadge); err != nil {
 		return nil, fmt.Errorf("parse badge preview: %w", err)
 	}
 

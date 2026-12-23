@@ -2,7 +2,6 @@ package endpoint
 
 import (
 	"context"
-	_ "embed"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -12,16 +11,12 @@ import (
 	"uuid"
 
 	"github.com/containeroo/echo/internal/status"
+	"github.com/containeroo/echo/web"
 	"github.com/containeroo/echo/web/static/assets"
 )
 
 // statusCachePolicy limits the time a revoked publication may remain in compliant caches.
 const statusCachePolicy = "public, max-age=15, must-revalidate"
-
-// statusDocument is the standalone public page without authenticated UI dependencies.
-//
-//go:embed status.html
-var statusDocument string
 
 // statusIcon embeds the shared favicon without exposing a static asset route.
 var statusIcon = svgDataURL(assets.Icon)
@@ -38,7 +33,7 @@ var statusPage = newStatusTemplate()
 func newStatusTemplate() *template.Template {
 	page := template.New("status").Funcs(template.FuncMap{"percentage": percentage})
 	template.Must(page.New("logo").Parse(assets.Logo))
-	return template.Must(page.Parse(statusDocument))
+	return template.Must(page.Parse(web.StatusPage))
 }
 
 // percentage distinguishes a new signal from one with measured downtime.
