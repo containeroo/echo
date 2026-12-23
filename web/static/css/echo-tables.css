@@ -1,0 +1,177 @@
+.table-scroll {
+  overflow-x: auto;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: var(--font-size-0-875rem);
+}
+th,
+td {
+  padding: var(--space-0-8) var(--space-1);
+  vertical-align: middle;
+}
+thead th {
+  font-size: var(--font-size-0-75rem);
+  color: var(--echo-muted);
+  background: var(--echo-hover);
+  font-weight: var(--weight-600);
+  white-space: nowrap;
+}
+tbody tr + tr {
+  border-top: var(--border-default);
+}
+tbody tr:hover {
+  background: var(--echo-hover);
+}
+/* Only advertise row navigation when the progressive enhancement is active. */
+.clickable-rows tr[data-clickable-row] {
+  cursor: pointer;
+}
+.clickable-rows tr[data-clickable-row] [data-tooltip]:not(button) {
+  cursor: default;
+}
+.signal-table td:first-child {
+  min-width: 12rem;
+  max-width: 24rem;
+}
+.signal-title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-0-35);
+}
+.signal-name {
+  font-weight: var(--weight-650);
+  color: var(--echo-text);
+  overflow-wrap: anywhere;
+}
+/* Primary row links stay neutral; the row itself provides hover feedback. */
+a[data-row-link] {
+  color: var(--echo-text);
+  font-weight: var(--weight-620);
+  text-decoration: none;
+}
+a[data-row-link]:hover {
+  text-decoration: underline;
+}
+a.signal-name:not([data-row-link]):is(:hover, :focus-visible),
+.table-group:is(:hover, :focus-visible) {
+  color: var(--echo-accent);
+  text-decoration: underline;
+}
+.secure-indicator {
+  color: var(--echo-muted);
+  flex: none;
+}
+.signal-group {
+  display: block;
+  font-size: var(--font-size-0-75rem);
+  color: var(--echo-muted);
+}
+.text-action {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-0-35);
+  color: var(--echo-muted);
+  background: transparent;
+  border: 0;
+  font-size: var(--font-size-0-75rem);
+  padding: var(--space-0-15) 0;
+}
+.text-action:hover {
+  color: var(--echo-accent);
+}
+.numeric {
+  font-variant-numeric: tabular-nums;
+}
+.receiver-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-0-35);
+  max-width: 12rem;
+}
+.receiver-tag {
+  display: inline-block;
+  border: var(--border-default);
+  border-radius: var(--radius-0-35rem);
+  padding: 0.1rem var(--space-0-4);
+  font-size: var(--font-size-0-75rem);
+  overflow-wrap: anywhere;
+}
+.row-actions {
+  text-align: right;
+  white-space: nowrap;
+}
+.empty {
+  text-align: center;
+  padding: 3rem var(--space-1);
+}
+.empty strong {
+  font-size: 1rem;
+}
+.empty p {
+  color: var(--echo-muted);
+  margin: var(--space-0-3) 0 var(--space-0-9);
+}
+.empty-icon {
+  display: grid;
+  place-items: center;
+  margin: 0 auto var(--space-0-8);
+  width: 3rem;
+  height: 3rem;
+  border: var(--border-default);
+  border-radius: 0.75rem;
+  color: var(--echo-muted);
+}
+.list-help,
+.history-context {
+  padding: var(--space-0-7) 0.1rem;
+  font-size: var(--font-size-0-8rem);
+}
+.history-context {
+  padding-inline: var(--space-1);
+}
+.primary-action,
+.secondary-action,
+main button[type="submit"]:not(.row-link),
+main form > button:not([type]):not(.row-link),
+dialog form > button:not([type]) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-0-4);
+  padding: 0.48rem var(--space-0-8);
+  border: var(--border-default);
+  border-radius: var(--radius-0-4rem);
+  font-weight: var(--weight-550);
+  line-height: 1.4;
+}
+.primary-action,
+main button.primary-action,
+main form > button:not([type]):not(.row-link),
+dialog form > button:not([type]) {
+  color: var(--echo-primary-text);
+  background: var(--echo-primary-bg);
+  border-color: var(--echo-primary-bg);
+}
+.secondary-action,
+main button[type="submit"]:not(.row-link) {
+  background: var(--echo-panel);
+  color: var(--echo-text);
+}
+main button.primary-action[type="submit"] {
+  color: var(--echo-primary-text);
+  background: var(--echo-primary-bg);
+  border-color: var(--echo-primary-bg);
+}
+.primary-action:hover,
+.secondary-action:hover {
+  text-decoration: none;
+  filter: brightness(0.96);
+}
+.small-action {
+  font-size: var(--font-size-0-78rem);
+  padding: var(--space-0-35) var(--space-0-55);
+}

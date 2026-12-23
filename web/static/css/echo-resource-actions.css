@@ -1,0 +1,270 @@
+/* Compact resource actions, aligned copy controls and open webhook headers. */
+.ping-address,
+.alias-fields {
+  display: grid;
+  gap: var(--space-0-45);
+  min-width: 0;
+}
+.input-action {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-0-4);
+  min-width: 0;
+}
+.input-action input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  font-family: var(--font-mono, monospace);
+  font-size: var(--font-size-0-8rem);
+}
+.input-action button {
+  flex: none;
+  white-space: nowrap;
+}
+.input-action svg,
+.scope-tag svg {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+}
+.ping-mode {
+  margin-top: var(--space-0-35);
+}
+.alias-fields {
+  padding: var(--space-0-7) var(--space-0-8);
+  border: var(--border-default);
+  border-radius: var(--radius-0-45rem);
+}
+.alias-input {
+  flex-wrap: wrap;
+  align-items: center;
+}
+.url-prefix {
+  color: var(--echo-muted);
+  font-family: var(--font-mono, monospace);
+  font-size: var(--font-size-0-75rem);
+  overflow-wrap: anywhere;
+}
+.alias-input input {
+  min-width: 8rem;
+}
+.resource-actions {
+  max-width: 46rem;
+  padding: var(--space-1) 1.4rem;
+}
+.resource-actions h2 {
+  margin-bottom: var(--space-0-3);
+}
+.resource-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  padding: var(--space-0-85) 0;
+}
+.resource-action + .resource-action {
+  border-top: var(--border-default);
+}
+.resource-action p {
+  font-size: var(--font-size-0-8rem);
+  margin-top: var(--space-0-15);
+}
+.resource-action > :last-child {
+  flex: none;
+}
+.receiver-name {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-0-5);
+  min-width: 0;
+}
+.receiver-label {
+  font-size: var(--font-size-0-875rem);
+  font-weight: var(--weight-550);
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.scope-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-0-25);
+  color: var(--echo-muted);
+  white-space: nowrap;
+}
+.receiver-description,
+.receiver-managed {
+  font-size: var(--font-size-0-8rem);
+}
+.receiver-type {
+  color: var(--echo-muted);
+}
+.table-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-0-35);
+  flex-wrap: wrap;
+}
+.table-actions button {
+  background: transparent;
+  border: 0;
+}
+.danger-link {
+  color: var(--echo-danger-action);
+}
+.danger-link:not(:disabled):is(:hover, :focus-visible),
+.row-link.danger-link:not(:disabled):is(:hover, :focus-visible) {
+  color: var(--echo-danger-action);
+  background: var(--echo-hover);
+}
+button.danger-link:disabled {
+  /* Mix against the surface once instead of dimming an already muted color. */
+  color: var(--echo-danger-disabled);
+  opacity: 1;
+}
+.page-receivers #receiver-editor .header-settings,
+.page-receivers #receiver-editor .signing-section {
+  border: 0;
+  padding: 0;
+}
+.header-settings {
+  display: grid;
+  gap: var(--space-0-5);
+}
+.header-settings legend {
+  padding: 0;
+  margin-bottom: var(--space-0-45);
+  font-size: 0.83rem;
+}
+.header-settings .header-row {
+  gap: var(--space-0-5);
+  margin-bottom: var(--space-0-65);
+}
+.header-settings .header-row label + label {
+  margin-top: 0;
+}
+.header-settings [data-remove-header] {
+  align-self: end;
+  min-height: 2.4rem;
+}
+.header-settings [data-add-header] {
+  border: 0;
+  padding: var(--space-0-3) 0;
+  color: var(--echo-accent);
+}
+.page-receivers #receiver-editor label.receiver-kind[hidden] {
+  display: none !important;
+}
+.compact-dialog {
+  width: min(28rem, calc(100% - 2rem));
+  padding: 1.4rem;
+}
+.compact-dialog h2 {
+  font-size: 1.2rem;
+  overflow-wrap: anywhere;
+}
+.compact-dialog > p {
+  margin: var(--space-0-55) 0 1.15rem;
+}
+main .compact-dialog form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0;
+  gap: var(--space-0-85);
+}
+.compact-dialog form label {
+  display: grid;
+  gap: var(--space-0-35);
+}
+.compact-dialog .dialog-actions,
+.history-custom .dialog-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-0-5);
+}
+.compact-dialog button.danger-action[type="submit"] {
+  background: var(--echo-danger-action) !important;
+  color: var(--echo-on-danger-action) !important;
+  border-color: var(--echo-danger-action) !important;
+}
+button.secondary-action.danger-action {
+  border-color: var(--echo-border);
+  color: var(--echo-danger-action);
+  background: var(--echo-panel);
+}
+@media (max-width: 480px) {
+  .resource-action {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 0.55rem;
+  }
+  .resource-actions {
+    padding: 1rem;
+  }
+  .header-settings .header-row {
+    grid-template-columns: minmax(0, 1fr);
+    border-bottom: 1px solid var(--echo-border);
+    padding-bottom: 0.6rem;
+  }
+  .alias-input input {
+    flex-basis: 100%;
+  }
+}
+
+/* Use an accessible native checkbox with a switch-style indicator. */
+input[type="checkbox"][role="switch"] {
+  appearance: none;
+  width: 2rem;
+  height: 1.15rem;
+  border-radius: 1rem;
+  background: var(--echo-control);
+  border: var(--border-default);
+  margin: 0;
+  position: relative;
+  cursor: pointer;
+  transition: background var(--transition-fast);
+}
+input[type="checkbox"][role="switch"]::before {
+  content: "";
+  position: absolute;
+  left: 0.13rem;
+  top: 50%;
+  width: 0.78rem;
+  height: 0.78rem;
+  border-radius: 50%;
+  background: var(--echo-panel);
+  box-shadow: 0 1px 2px #0003;
+  transform: translateY(-50%);
+  transition: transform var(--transition-fast);
+}
+input[type="checkbox"][role="switch"]:checked {
+  background: var(--echo-accent);
+  border-color: var(--echo-accent);
+}
+input[type="checkbox"][role="switch"]:checked::before {
+  transform: translate(0.85rem, -50%);
+}
+
+input[type="checkbox"]:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+/* Let the operating system draw controls in forced-color accessibility modes. */
+@media (forced-colors: active) {
+  input[type="checkbox"]:not([role="switch"]),
+  input[type="checkbox"][role="switch"] {
+    appearance: auto;
+    display: inline-block;
+    width: 1rem;
+    height: 1rem;
+  }
+  input[type="checkbox"]:not([role="switch"])::before,
+  input[type="checkbox"][role="switch"]::before {
+    display: none;
+  }
+}

@@ -1,0 +1,177 @@
+.editor > [data-management-table] {
+  margin-top: var(--space-1);
+}
+
+.form-footer button.secondary-action.danger-action {
+  border-color: color-mix(
+    in srgb,
+    var(--echo-danger-action) 45%,
+    var(--echo-border)
+  ) !important;
+}
+.form-footer button.secondary-action.danger-action:hover {
+  background: color-mix(
+    in srgb,
+    var(--echo-danger-action) 7%,
+    var(--echo-panel)
+  ) !important;
+}
+.unavailable-action {
+  display: inline-flex;
+  border-radius: var(--radius-0-45rem);
+  cursor: not-allowed;
+}
+.unavailable-action > button {
+  pointer-events: none;
+}
+.unavailable-action:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: 2px;
+}
+.move-signal-dialog {
+  width: min(34rem, calc(100% - 2rem));
+}
+.move-dialog-heading,
+.move-source,
+.move-retained-receiver {
+  display: flex;
+  align-items: center;
+  gap: var(--space-0-5);
+}
+.move-dialog-heading,
+.move-source {
+  justify-content: space-between;
+}
+.move-dialog-heading > button {
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border: 0;
+  border-radius: var(--radius-0-4rem);
+  background: transparent;
+  color: var(--echo-muted);
+}
+.move-dialog-heading > button:hover {
+  background: var(--echo-hover);
+}
+.move-receivers,
+.move-unsaved {
+  display: grid;
+  gap: var(--space-0-5);
+}
+.move-receivers h3 {
+  font-size: var(--font-size-0-95rem);
+}
+.move-retained-receiver {
+  padding: var(--space-0-25) var(--space-0-65);
+  min-height: 2.375rem;
+  border: var(--border-default);
+  border-radius: var(--form-radius);
+}
+.move-retained-receiver .receiver-label {
+  flex: 1;
+}
+.move-retained-receiver .receiver-display-icon img {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+.move-receivers [data-move-receiver-status]:empty,
+.move-receivers [data-move-receiver-choices]:empty {
+  display: none;
+}
+.move-unsaved {
+  padding: var(--space-0-65);
+  border: var(--border-default);
+  border-radius: var(--form-radius);
+  background: var(--echo-hover);
+}
+
+/* Dashboard controls use native popover dismissal and retain per-assignment state. */
+.signal-table .receiver-list button.receiver-toggle {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+  cursor: pointer;
+}
+.signal-table
+  .receiver-list
+  button.receiver-toggle:is(:hover, :focus-visible, [aria-expanded="true"]) {
+  background: var(--echo-hover);
+}
+.receiver-list [data-receiver-enabled="false"] {
+  position: relative;
+}
+.receiver-list [data-receiver-enabled="false"] img {
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+.receiver-list [data-receiver-enabled="false"]::after {
+  content: "";
+  position: absolute;
+  width: 90%;
+  height: 1.5px;
+  background: var(--echo-muted);
+  transform: rotate(-45deg);
+  pointer-events: none;
+}
+.receiver-control-popover {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: min(17rem, calc(100vw - 1rem));
+  padding: var(--space-0-75);
+  border: var(--border-default);
+  border-radius: var(--form-radius);
+  background: var(--echo-panel);
+  color: var(--echo-text);
+  box-shadow: 0 4px 16px #0002;
+}
+.receiver-control-popover:popover-open {
+  display: grid;
+  gap: var(--space-0-5);
+}
+.receiver-control-popover small {
+  color: var(--echo-muted);
+  font-size: var(--font-size-0-75rem);
+}
+.receiver-control-popover .receiver-control-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-0-5);
+  font-size: var(--font-size-0-8rem);
+  padding: var(--space-0-4) 0;
+  border: 0;
+  border-top: var(--border-default);
+  border-radius: 0;
+  background: transparent;
+  color: var(--echo-text);
+  cursor: pointer;
+}
+.receiver-control-action::after {
+  content: "";
+  width: 2rem;
+  height: 1.1rem;
+  flex: none;
+  border-radius: 1rem;
+  background:
+    radial-gradient(
+      circle at 0.55rem center,
+      white 0.37rem,
+      transparent 0.4rem
+    ),
+    var(--echo-muted);
+}
+.receiver-control-action[aria-checked="true"]::after {
+  background:
+    radial-gradient(
+      circle at 1.45rem center,
+      white 0.37rem,
+      transparent 0.4rem
+    ),
+    var(--echo-accent);
+}

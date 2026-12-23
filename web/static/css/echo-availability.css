@@ -1,0 +1,174 @@
+.availability-bars {
+  display: grid;
+  grid-template-columns: repeat(30, minmax(0, 1fr));
+  gap: 3px;
+  margin-top: var(--space-0-25);
+}
+.availability-day {
+  height: 1.25rem;
+  border-radius: 3px;
+  background: var(--echo-border);
+}
+.availability-day.active {
+  background: var(--echo-success);
+}
+.availability-day.missing {
+  background: var(--echo-danger);
+}
+.availability-legend {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--font-size-0-75rem);
+}
+.availability-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-0-35) var(--space-0-8);
+  font-size: var(--font-size-0-75rem);
+}
+.availability-key span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-0-3);
+}
+.availability-key .availability-day {
+  display: inline-block;
+  width: 0.6rem;
+  height: 0.6rem;
+}
+@media (max-width: 480px) {
+  .availability-bars {
+    gap: 2px;
+  }
+}
+
+.nav-inner nav a,
+.menu-popover a,
+.menu-popover button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-0-45);
+}
+.nav-inner nav a,
+.menu-popover a > .ui-icon,
+.menu-popover button > .ui-icon {
+  flex-shrink: 0;
+}
+:is(
+    .nav-inner nav a,
+    .nav-menu summary,
+    .menu-popover a,
+    .menu-popover button,
+    .primary-action,
+    .secondary-action,
+    .row-link,
+    .danger-action
+  )
+  > .ui-icon {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+}
+.nav-menu summary > .ui-icon:last-child {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+.menu-popover a > span,
+.menu-popover button > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.menu-popover a:not([aria-current]) > .ui-icon,
+.menu-popover button > .ui-icon {
+  color: var(--echo-muted);
+}
+.menu-popover :is(a, button):is(:hover, :focus-visible) > .ui-icon {
+  color: currentColor;
+}
+.empty-icon {
+  width: 2rem;
+  height: 2rem;
+  border: 0;
+  margin-bottom: var(--space-0-5);
+}
+.empty-icon .ui-icon {
+  width: 1.35rem;
+  height: 1.35rem;
+}
+
+.page-password > .editor {
+  max-width: 36rem;
+  padding: 1.1rem var(--space-1-25);
+}
+.page-password .stack-form {
+  max-width: none;
+  gap: var(--space-0-85);
+}
+.page-password .section-description {
+  margin-bottom: var(--space-0-85);
+}
+.page-password .form-footer {
+  border: 0;
+  padding-top: var(--space-0-2);
+}
+/* Keep the native password input and its label independent of the toggle. */
+.password-control {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-0-35);
+}
+.password-field {
+  position: relative;
+  min-width: 0;
+}
+.password-field input {
+  width: 100%;
+}
+.password-field:has(.password-toggle:not([hidden])) input {
+  padding-inline-end: 2.75rem;
+}
+.password-toggle {
+  position: absolute;
+  inset-inline-end: 0.2rem;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 2.15rem;
+  height: 2.15rem;
+  border-radius: var(--radius-0-35rem);
+  color: var(--echo-muted);
+  cursor: pointer;
+}
+.password-toggle > span {
+  display: inline-flex;
+}
+.password-toggle:is(:hover, :focus-visible) {
+  color: var(--echo-text);
+  background: var(--echo-hover);
+}
+.password-toggle:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: -2px;
+}
+@media (max-width: 480px) {
+  .nav-inner nav {
+    gap: 1rem;
+  }
+  .admin-menu summary > .ui-icon:first-child {
+    display: none;
+  }
+  .page-password > .editor {
+    padding: 1rem;
+  }
+}
+
+/* Preserve icon alignment on receiver security actions with live labels. */
+[data-reveal-secret],
+[data-copy-secret],
+[data-regenerate-signing-key],
+[data-remove-signing-key] {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-0-35);
+}

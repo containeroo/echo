@@ -1,0 +1,67 @@
+/* Non-blocking feedback uses the active theme and never changes table geometry. */
+.toast-region {
+  position: fixed;
+  inset: auto 1rem 1rem auto;
+  z-index: 200;
+  display: grid;
+  gap: var(--space-0-5);
+  width: min(24rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  pointer-events: none;
+}
+.toast {
+  --toast-color: var(--echo-success);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-0-75);
+  padding: 0.875rem;
+  border: var(--border-default);
+  border-inline-start: 3px solid var(--toast-color);
+  border-radius: var(--echo-radius);
+  color: var(--echo-text);
+  background: var(--echo-panel);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 12%);
+  pointer-events: auto;
+}
+.toast[data-toast-kind="error"] {
+  --toast-color: var(--echo-danger);
+}
+.toast-icon {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  color: var(--toast-color);
+  background: color-mix(in srgb, var(--toast-color) 14%, var(--echo-panel));
+  font-weight: var(--weight-650);
+}
+.toast-content {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.toast-content strong {
+  display: block;
+}
+.toast-content p {
+  color: var(--echo-muted);
+  margin-top: var(--space-0-2);
+  font-size: var(--font-size-0-875rem);
+}
+.toast-close {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 0.25rem;
+  color: var(--echo-muted);
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.toast-close:hover {
+  color: var(--echo-text);
+  background: var(--echo-hover);
+}

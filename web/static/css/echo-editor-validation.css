@@ -1,0 +1,111 @@
+.schedule-tooltip {
+  white-space: pre-line;
+  line-height: 1.55;
+  padding: var(--space-0-5) var(--space-0-75);
+  max-width: min(24rem, calc(100vw - 1rem));
+}
+.schedule-tooltip::first-line {
+  font-weight: var(--weight-600);
+}
+.schedule-cell:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+.cron-expression {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+.secret-input-create {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: var(--space-0-45) var(--space-0-5);
+  font-size: var(--font-size-0-8rem);
+}
+#receiver-secret-create [data-secret-create-error]:empty {
+  display: none;
+}
+
+/* Preserve the editor grid while disabling the inspected controls as a group. */
+.inspection-fields {
+  display: contents;
+}
+
+.inspection-fields button:not(.receiver-icon-trigger),
+.inspection-fields .logo-change,
+.inspection-fields [data-token-options],
+.inspection-fields [data-preview],
+.inspection-fields [data-apply-preset] {
+  display: none;
+}
+
+/* Keep modal actions visible while configuration fields scroll. */
+.editor-dialog .form-footer {
+  border-top: var(--border-default);
+}
+#signal-editor[open]:not(:modal) {
+  position: relative;
+  margin: var(--space-1) auto;
+  max-height: none;
+}
+#signal-editor[open]:not(:modal) [data-close-dialog] {
+  display: none;
+}
+
+.sharing-panel,
+.sharing-panel form {
+  display: grid;
+  gap: var(--space-1);
+}
+.sharing-panel {
+  padding: var(--space-1-25);
+}
+.sharing-panel :is(h2, p) {
+  margin: 0;
+}
+.sharing-panel form > label,
+.sharing-label:not([hidden]) {
+  display: grid;
+  gap: var(--space-0-4);
+  max-width: 28rem;
+}
+.sharing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-0-75);
+}
+.sharing-actions :is(img, a) {
+  max-width: 100%;
+  margin-right: auto;
+}
+
+.field-error:not([hidden]) {
+  display: block;
+  color: var(--echo-danger);
+  font-size: var(--font-size-0-82rem);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+form
+  :is(input, select, textarea)[aria-invalid="true"][data-field-error]:not(
+    :disabled
+  ) {
+  border-color: var(--echo-danger);
+  outline-color: var(--echo-danger);
+}
+@media (prefers-reduced-motion: no-preference) {
+  form [data-field-error][aria-invalid="true"] {
+    animation: field-shake 260ms ease-out;
+  }
+}
+@keyframes field-shake {
+  25% {
+    transform: translateX(-4px);
+  }
+  50% {
+    transform: translateX(4px);
+  }
+  75% {
+    transform: translateX(-2px);
+  }
+}

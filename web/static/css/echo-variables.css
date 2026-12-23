@@ -1,0 +1,128 @@
+:root {
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, sans-serif;
+  --echo-bg: var(--palette-background, #111827);
+  --echo-panel: var(--palette-surface, #1f2937);
+  --echo-text: var(--palette-text, #f3f4f6);
+  --echo-muted: var(--palette-muted, #9ca3af);
+  --echo-border: var(--palette-border, #374151);
+  --echo-accent: var(--palette-accent, #818cf8);
+  --echo-on-accent: var(--palette-on-accent, #111827);
+  --echo-hover: color-mix(in srgb, var(--echo-text) 4%, var(--echo-panel));
+  --echo-success: var(--palette-success, #86efac);
+  --echo-danger: var(--palette-danger, #f87171);
+  --echo-warning: light-dark(#925200, #fbbf24);
+  --echo-primary-bg: light-dark(var(--echo-accent), #365f89);
+  --echo-primary-text: light-dark(var(--echo-on-accent), #fff);
+  --echo-danger-action: light-dark(
+    var(--echo-danger),
+    color-mix(in srgb, var(--echo-danger) 65%, white)
+  );
+  --echo-danger-disabled: light-dark(
+    color-mix(in srgb, var(--echo-danger) 55%, var(--echo-panel)),
+    color-mix(in srgb, var(--echo-danger-action) 70%, var(--echo-panel))
+  );
+  --echo-on-danger-action: light-dark(var(--echo-panel), #111827);
+  --echo-waiting: var(--palette-waiting, #6b7280);
+  --echo-radius: 0.75rem;
+  --echo-control: var(
+    --palette-control,
+    color-mix(in srgb, var(--echo-muted) 35%, var(--echo-panel))
+  );
+  --echo-accent-soft: color-mix(
+    in srgb,
+    var(--echo-accent) 8%,
+    var(--echo-panel)
+  );
+  --form-control-height: 38px;
+  --form-radius: 6px;
+  --form-gap: 16px;
+
+  --font-size-1-15rem: 1.15rem;
+  --font-size-0-75rem: 0.75rem;
+  --font-size-0-8rem: 0.8rem;
+  --font-size-0-875rem: 0.875rem;
+  --font-size-0-78rem: 0.78rem;
+  --font-size-0-82rem: 0.82rem;
+  --font-size-1-5rem: 1.5rem;
+  --font-size-0-85rem: 0.85rem;
+  --font-size-0-95rem: 0.95rem;
+  --radius-0-4rem: 0.4rem;
+  --radius-0-3rem: 0.3rem;
+  --radius-0-35rem: 0.35rem;
+  --radius-0-45rem: 0.45rem;
+  --weight-620: 620;
+  --weight-550: 550;
+  --weight-600: 600;
+  --weight-650: 650;
+  --weight-400: 400;
+  --space-0-15: 0.15rem;
+  --space-0-2: 0.2rem;
+  --space-0-25: 0.25rem;
+  --space-0-3: 0.3rem;
+  --space-0-35: 0.35rem;
+  --space-0-4: 0.4rem;
+  --space-0-45: 0.45rem;
+  --space-0-5: 0.5rem;
+  --space-0-55: 0.55rem;
+  --space-0-6: 0.6rem;
+  --space-0-65: 0.65rem;
+  --space-0-7: 0.7rem;
+  --space-0-75: 0.75rem;
+  --space-0-8: 0.8rem;
+  --space-0-85: 0.85rem;
+  --space-0-9: 0.9rem;
+  --space-1: 1rem;
+  --space-1-25: 1.25rem;
+  --border-default: 1px solid var(--echo-border);
+  --focus-outline: 2px solid var(--echo-accent);
+  --transition-fast: 0.15s;
+}
+
+h1,
+h2,
+h3,
+p,
+dl,
+dd,
+fieldset,
+figure {
+  margin: 0;
+}
+button {
+  color: inherit;
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+input,
+textarea,
+select {
+  margin: 0;
+}
+input[type="checkbox"],
+input[type="radio"] {
+  width: 1rem;
+  height: 1rem;
+}
+img,
+svg {
+  vertical-align: middle;
+}
+code,
+pre {
+  font-family: var(--font-mono);
+}
+strong {
+  font-weight: var(--weight-620);
+}
+@supports (color: oklch(from blue 0.52 calc(c * 0.8) h)) {
+  :root {
+    /* Preserve each theme's accent hue while keeping white button text legible. */
+    --echo-primary-bg: light-dark(
+      var(--echo-accent),
+      oklch(from var(--echo-accent) 0.52 calc(c * 0.8) h)
+    );
+  }
+}

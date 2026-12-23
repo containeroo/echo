@@ -1,0 +1,157 @@
+.sharing-link,
+.badge-draft:not([hidden]) {
+  display: grid;
+  gap: var(--space-0-65);
+  min-width: 0;
+}
+.sharing-link > a {
+  justify-self: start;
+}
+.sharing-link + .sharing-link {
+  padding-top: var(--space-1);
+  border-top: var(--border-default);
+}
+.badge-draft svg {
+  max-width: 100%;
+}
+
+.availability-bars .availability-day {
+  display: block;
+}
+.availability-bars .availability-day:is(:hover, :focus-visible) {
+  outline: 2px solid var(--echo-text);
+  outline-offset: 1px;
+}
+.availability-tip {
+  position: fixed;
+  z-index: 100;
+  width: min(19rem, calc(100vw - 16px));
+  padding: var(--space-0-9) var(--space-1);
+  border: var(--border-default);
+  border-radius: 0.8rem;
+  background: var(--echo-panel);
+  color: var(--echo-text);
+  box-shadow: 0 8px 30px rgb(0 0 0 / 16%);
+  font-size: var(--font-size-0-85rem);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.availability-tip > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-0-5);
+  padding: 0.18rem 0;
+}
+.availability-tip .availability-period {
+  color: var(--echo-muted);
+  font-size: 0.79rem;
+}
+.availability-tip .availability-score {
+  margin: 0.32rem 0;
+  font-size: 1rem;
+  font-weight: var(--weight-600);
+}
+.availability-score.active strong {
+  color: var(--echo-success);
+}
+.availability-score.missing strong,
+.availability-tip .incident {
+  color: var(--echo-danger);
+}
+.availability-tip .availability-counts {
+  border-top: var(--border-default);
+  margin-top: var(--space-0-5);
+  padding-top: var(--space-0-65);
+}
+.availability-tip small {
+  display: block;
+  margin-top: var(--space-0-6);
+  color: var(--echo-accent);
+}
+
+[data-metric-rows],
+.metric-definition,
+[data-conditions] {
+  display: grid;
+  gap: var(--space-0-75);
+}
+[data-metric-rows]:not(:has([data-metric])),
+[data-conditions]:empty {
+  display: none;
+}
+.metric-definition {
+  padding: 0.875rem;
+  border: var(--border-default);
+  border-radius: var(--echo-radius);
+}
+.metric-fields,
+.metric-condition {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr)) 2rem;
+  align-items: end;
+  gap: 0.625rem;
+}
+.metric-fields label:nth-child(2) {
+  grid-column: span 2;
+}
+.metric-fields label,
+.metric-condition label {
+  min-width: 0;
+}
+.metric-remove {
+  display: grid;
+  place-items: center;
+  min-height: var(--form-control-height);
+  color: var(--echo-muted);
+  border-radius: var(--form-radius);
+}
+.metric-remove:hover {
+  color: var(--echo-danger);
+  background: var(--echo-hover);
+}
+[data-add-metric],
+[data-add-condition] {
+  justify-self: start;
+}
+.metric-definition .text-action {
+  color: var(--echo-accent);
+  font-size: 0.8125rem;
+}
+.metric-chart {
+  display: grid;
+  gap: var(--space-0-75);
+  margin-block: var(--space-0-75);
+}
+.metric-rule {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-0-5);
+}
+.metric-chart svg {
+  width: 100%;
+  height: clamp(8rem, 16vw, 13rem);
+}
+.metric-alert {
+  color: var(--echo-danger);
+}
+.metric-samples {
+  max-height: 18rem;
+  overflow: auto;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 40rem) {
+  .metric-fields,
+  .metric-condition {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) 2rem;
+  }
+  .metric-fields label:nth-child(2) {
+    grid-column: auto;
+  }
+  .metric-condition label:first-child {
+    grid-column: span 2;
+  }
+  .metric-condition .metric-remove {
+    grid-area: 1 / 3;
+  }
+}

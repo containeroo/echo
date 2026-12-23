@@ -1,0 +1,131 @@
+dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(42rem, calc(100% - 2rem));
+  max-height: 90dvh;
+  overflow: auto;
+  background: var(--echo-panel);
+  color: var(--echo-text);
+  border: var(--border-default);
+  border-radius: 0.75rem;
+  box-shadow: 0 16px 60px #0004;
+  padding: 0;
+}
+dialog::backdrop {
+  background: #11182780;
+}
+.dialog-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-1) var(--space-1-25);
+  border-bottom: var(--border-default);
+}
+.dialog-heading button {
+  color: var(--echo-muted);
+  font-size: var(--font-size-1-5rem);
+  line-height: 1;
+  padding: var(--space-0-25) var(--space-0-4);
+}
+.receiver-kind {
+  margin: var(--space-1) var(--space-1-25);
+}
+.page-receivers dialog form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-0-8);
+  padding: 0 var(--space-1-25) var(--space-1-25);
+}
+.page-receivers dialog form label {
+  display: grid;
+  gap: var(--space-0-3);
+  min-width: 0;
+  font-weight: var(--weight-550);
+}
+.page-receivers
+  dialog
+  form
+  :is(
+    fieldset,
+    .advanced-settings,
+    .editor-actions,
+    [data-template-field],
+    label:has(textarea),
+    button[type="submit"],
+    [role="alert"]
+  ) {
+  grid-column: 1 / -1;
+}
+.page-receivers
+  dialog
+  form
+  :is(input:not([type="checkbox"]), select, textarea) {
+  width: 100%;
+  font-weight: var(--weight-400);
+}
+.header-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) auto;
+  gap: var(--space-0-5);
+  align-items: end;
+  margin-bottom: var(--space-0-5);
+}
+.copy-dialog,
+.ping-token-dialog {
+  padding: var(--space-1-25);
+  max-width: 34rem;
+}
+.copy-dialog input,
+.ping-token-dialog input {
+  width: 100%;
+  margin: var(--space-0-7) 0;
+  font-family: monospace;
+}
+.ping-token-dialog p {
+  color: var(--echo-muted);
+  margin: var(--space-0-65) 0;
+}
+.ping-token-dialog button {
+  border: var(--border-default);
+  padding: var(--space-0-45) var(--space-0-75);
+  border-radius: var(--radius-0-4rem);
+  margin-right: var(--space-0-4);
+}
+.ping-token-dialog button:last-child {
+  background: var(--echo-primary-bg);
+  color: var(--echo-primary-text);
+}
+[role="alert"]:not(:empty) {
+  color: var(--echo-danger);
+  overflow-wrap: anywhere;
+}
+main form [role="alert"]:empty {
+  display: none;
+}
+[aria-invalid="true"] {
+  outline: 2px solid var(--echo-danger);
+}
+.notice {
+  border: var(--border-default);
+  padding: var(--space-0-7) var(--space-1);
+  border-radius: var(--radius-0-4rem);
+  margin-bottom: var(--space-1);
+}
+.maintenance-card {
+  max-width: 54rem;
+}
+.maintenance-body,
+.run-results {
+  padding: var(--space-1) var(--space-1-25);
+  display: grid;
+  gap: var(--space-1);
+}
+.maintenance-body dt,
+.run-results dt {
+  color: var(--echo-muted);
+  font-size: var(--font-size-0-8rem);
+}
+.run-results {
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+}

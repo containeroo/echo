@@ -1,0 +1,377 @@
+body {
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+.header-inner,
+.nav-inner,
+main,
+footer {
+  max-width: 76rem;
+}
+.header-inner {
+  min-height: 3.65rem;
+}
+.group-menu summary {
+  color: var(--echo-text);
+}
+.nav-menu summary {
+  min-height: 2.25rem;
+}
+nav a {
+  font-size: 0.86rem;
+}
+main {
+  padding-top: 2rem;
+}
+h1 {
+  font-size: clamp(1.55rem, 3vw, 1.9rem);
+  font-weight: var(--weight-650);
+  letter-spacing: -0.045em;
+}
+h2 {
+  font-weight: var(--weight-620);
+}
+.page-heading {
+  margin-bottom: 1.4rem;
+}
+.eyebrow {
+  font-size: var(--font-size-0-75rem);
+  letter-spacing: 0.015em;
+}
+.panel {
+  box-shadow: 0 1px 2px #00000008;
+}
+.overview {
+  gap: var(--space-0-65);
+}
+.stat {
+  padding: var(--space-0-9) 1.1rem;
+  gap: var(--space-0-45);
+  position: relative;
+  color: var(--echo-text);
+}
+.stat[aria-pressed="true"] {
+  border-color: var(--echo-accent);
+  box-shadow: none;
+  background: var(--echo-accent-soft);
+}
+.stat strong {
+  font-size: 1.8rem;
+  letter-spacing: -0.035em;
+}
+.stat[data-filter="active"] strong {
+  color: var(--echo-success);
+}
+.stat[data-filter="missing"] strong {
+  color: var(--echo-danger);
+}
+.list-toolbar {
+  min-height: 3.65rem;
+}
+.search-field input[type="search"] {
+  border-color: var(--echo-border);
+  background: var(--echo-hover);
+}
+.table-scroll {
+  border-radius: inherit;
+}
+thead th {
+  font-size: var(--font-size-0-75rem);
+  letter-spacing: 0.015em;
+}
+th,
+td {
+  padding: 0.72rem 0.95rem;
+}
+.signal-table td:first-child {
+  min-width: 13rem;
+}
+.signal-title {
+  align-items: center;
+}
+.signal-name {
+  font-weight: var(--weight-620);
+}
+.status {
+  padding: 0.22rem var(--space-0-55);
+  border-radius: 999px;
+  font-size: 0.77rem;
+  background: var(--echo-hover);
+}
+.status-active {
+  background: color-mix(in srgb, var(--echo-success) 10%, var(--echo-panel));
+}
+.status-missing {
+  background: color-mix(in srgb, var(--echo-danger) 10%, var(--echo-panel));
+}
+.receiver-tag {
+  border-radius: var(--radius-0-35rem);
+}
+.row-actions,
+.action-column {
+  text-align: right;
+}
+.row-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-0-3);
+  min-height: 2rem;
+  padding: var(--space-0-35) var(--space-0-45);
+  border: 0;
+  border-radius: var(--radius-0-35rem);
+  color: var(--echo-muted);
+  background: transparent;
+  font-size: var(--font-size-0-8rem);
+  font-weight: var(--weight-550);
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.row-link:not(:disabled):is(:hover, :focus-visible) {
+  color: var(--echo-accent);
+  background: var(--echo-accent-soft);
+  text-decoration: none;
+}
+.primary-action,
+.secondary-action,
+main button[type="submit"]:not(.row-link),
+dialog button[type="submit"] {
+  min-height: 2.35rem;
+  border-radius: var(--radius-0-45rem);
+}
+input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+select,
+textarea {
+  border-color: var(--echo-control);
+  border-radius: var(--radius-0-45rem);
+  min-height: 2.4rem;
+}
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--echo-accent);
+}
+.editor form label,
+.signal-editor-form label,
+.page-receivers dialog form label {
+  font-size: 0.83rem;
+  font-weight: 570;
+}
+.editor form label input,
+.editor form label select {
+  font-size: var(--font-size-0-875rem);
+}
+.signal-editor-form {
+  padding: 1.4rem;
+  gap: 1.3rem;
+}
+.form-section {
+  gap: var(--space-0-85);
+}
+.form-section + .form-section {
+  padding-top: 1.2rem;
+}
+.schedule-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-0-25);
+  background: var(--echo-hover);
+  border: var(--border-default);
+  border-radius: 0.55rem;
+  padding: var(--space-0-25);
+}
+.schedule-switch label.check {
+  justify-content: center;
+  padding: var(--space-0-5) var(--space-0-65);
+  border: 1px solid transparent;
+  border-radius: var(--radius-0-4rem);
+  cursor: pointer;
+}
+.schedule-switch label:has(input:checked) {
+  background: var(--echo-panel);
+  border-color: var(--echo-border);
+  color: var(--echo-text);
+  box-shadow: 0 1px 2px #0000000a;
+}
+[data-interval],
+[data-cron],
+[data-signal-security],
+.receiver-choices {
+  border: 0;
+  padding: 0;
+}
+.advanced-settings summary {
+  min-height: 2.6rem;
+  color: var(--echo-text);
+}
+.advanced-settings summary:hover {
+  background: var(--echo-hover);
+}
+.form-footer {
+  justify-content: flex-start;
+}
+dialog {
+  width: min(44rem, calc(100% - 2rem));
+  max-height: 92dvh;
+  border-radius: 0.85rem;
+}
+.dialog-heading {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--echo-panel);
+}
+.dialog-heading h2 {
+  font-size: var(--font-size-1-15rem);
+}
+.dialog-heading button {
+  min-width: 2rem;
+  min-height: 2rem;
+  border-radius: var(--radius-0-4rem);
+}
+.dialog-heading button:hover {
+  background: var(--echo-hover);
+}
+.page-receivers dialog form {
+  gap: var(--space-0-9);
+}
+.editor-dialog .editor-actions.form-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  background: var(--echo-panel);
+  padding-block: var(--space-0-85);
+}
+.page-receivers dialog form .form-footer button {
+  width: auto;
+}
+.signing-section {
+  padding: var(--space-0-75);
+  border-color: var(--echo-border);
+}
+[data-signing-options],
+[data-saved-signing-key],
+[data-new-signing-key] {
+  display: grid;
+  gap: var(--space-0-65);
+}
+[data-add-signing-key],
+[data-regenerate-signing-key],
+[data-replace-signing-key],
+[data-keep-signing-key],
+[data-remove-signing-key] {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-0-35);
+  justify-self: start;
+  padding: var(--space-0-35) var(--space-0-6);
+  border: var(--border-default);
+  border-radius: var(--radius-0-4rem);
+  font-size: var(--font-size-0-8rem);
+}
+[data-add-signing-key] {
+  color: var(--echo-accent);
+}
+[data-remove-signing-key] {
+  color: var(--echo-danger);
+}
+[data-add-signing-key]:hover,
+[data-regenerate-signing-key]:hover,
+[data-replace-signing-key]:hover,
+[data-keep-signing-key]:hover,
+[data-remove-signing-key]:hover {
+  background: var(--echo-hover);
+}
+.page-receivers dialog > .danger-zone {
+  margin: 0 var(--space-1-25) var(--space-1-25);
+  border: var(--border-default);
+  border-radius: var(--radius-0-45rem);
+}
+.page-groups td details {
+  margin-top: var(--space-0-5);
+  font-size: var(--font-size-0-8rem);
+  color: var(--echo-muted);
+}
+.page-groups td details[open] {
+  color: var(--echo-danger);
+}
+.page-groups td details form {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-0-6);
+  padding-top: var(--space-0-6);
+}
+.page-users > h1 + section header,
+.page-password section header {
+  padding: var(--space-1) var(--space-1-25);
+}
+.page-users section,
+.page-password section {
+  border-color: var(--echo-border);
+  background: var(--echo-panel);
+}
+@media (max-width: 780px) {
+  main {
+    padding-top: 1.3rem;
+  }
+  .signal-table tr[data-status] {
+    gap: 0.75rem;
+    padding: 0.9rem 1rem;
+  }
+  .signal-table .row-actions {
+    display: flex;
+    justify-content: flex-end;
+    border-top: 1px solid var(--echo-border);
+    padding-top: 0.35rem;
+  }
+  .stat {
+    padding: 0.75rem 0.85rem;
+  }
+  .stat strong {
+    font-size: 1.55rem;
+  }
+}
+@media (max-width: 480px) {
+  .header-inner {
+    gap: 0.3rem;
+  }
+  .nav-menu summary {
+    padding-inline: 0.35rem;
+  }
+  .admin-menu .menu-popover {
+    right: -2rem;
+  }
+  .signal-editor-form {
+    padding: 1rem;
+  }
+  .page-receivers dialog form {
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: 1rem;
+  }
+  .receiver-kind {
+    margin-inline: 1rem;
+  }
+  dialog {
+    width: calc(100% - 1rem);
+  }
+  .form-footer {
+    gap: 0.45rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}
+/* Keep icon clearance and editor alignment independent of generic control rules. */
+.list-toolbar .search-field > input[type="search"] {
+  padding-inline-start: 2.25rem;
+}
+.editor form label small {
+  font-size: var(--font-size-0-78rem);
+  font-weight: var(--weight-400);
+}

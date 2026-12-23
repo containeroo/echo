@@ -1,0 +1,157 @@
+/* Share the same compact layout across unauthenticated pages. */
+main.anonymous-page {
+  width: min(100%, 30rem);
+  margin-inline: auto;
+  padding-inline: clamp(1rem, 4vw, 1.5rem);
+  padding-block: clamp(2rem, 8vh, 4rem) 3rem;
+}
+.auth-card {
+  display: grid;
+  gap: var(--space-1);
+  padding: clamp(1.25rem, 4vw, 1.75rem);
+}
+.auth-card h1 {
+  font-size: var(--font-size-1-5rem);
+  line-height: 1.25;
+  letter-spacing: -0.025em;
+}
+.auth-card form {
+  display: grid;
+  gap: var(--space-0-9);
+}
+.auth-card label {
+  display: grid;
+  gap: var(--space-0-35);
+  font-weight: var(--weight-550);
+}
+.auth-card input {
+  width: 100%;
+}
+.auth-card .primary-action {
+  width: 100%;
+  min-height: 2.6rem;
+}
+.auth-card > .notice {
+  margin-bottom: 0;
+}
+.page-password > section {
+  max-width: 47rem;
+}
+footer {
+  color: var(--echo-muted);
+  font-size: var(--font-size-0-75rem);
+  border-top: var(--border-default);
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding-block: var(--space-1);
+}
+footer a {
+  color: inherit;
+}
+footer a:hover,
+footer a:focus-visible {
+  color: var(--echo-text);
+}
+.footer-github {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: var(--space-0-25) var(--space-0-25) var(--space-0-25) 0;
+}
+.footer-github::before {
+  content: "";
+  height: 1rem;
+  border-left: var(--border-default);
+}
+@media (max-width: 780px) {
+  .header-inner {
+    gap: 0.25rem;
+  }
+  .group-label {
+    max-width: 9rem;
+  }
+  .account-name,
+  .workspace-context {
+    display: none;
+  }
+  nav {
+    gap: 1.1rem;
+  }
+  .overview {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .signal-table {
+    display: block;
+  }
+  .signal-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+  .signal-table tbody {
+    display: block;
+  }
+  .signal-table tr[data-status] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 0.8rem 1rem;
+    gap: 0.6rem;
+  }
+  .signal-table td {
+    display: block;
+    padding: 0;
+    min-width: 0 !important;
+    max-width: none !important;
+    overflow-wrap: anywhere;
+  }
+  .signal-table td:first-child,
+  .signal-table .row-actions {
+    grid-column: 1 / -1;
+  }
+  .signal-table td[data-label]:not(:first-child)::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 0.72rem;
+    color: var(--echo-muted);
+    margin-bottom: 0.1rem;
+  }
+  .signal-table td.empty {
+    padding: 2rem 1rem;
+  }
+  .signal-table .row-actions {
+    text-align: left;
+  }
+}
+@media (max-width: 480px) {
+  .admin-menu summary {
+    font-size: 0.75rem;
+  }
+  .group-label {
+    max-width: 5.5rem;
+  }
+  .nav-divider,
+  .account-menu summary > svg {
+    display: none;
+  }
+  .brand {
+    font-size: 1rem;
+  }
+  main {
+    padding-top: 1.2rem;
+  }
+  .form-grid,
+  .page-receivers dialog form,
+  .header-row {
+    grid-template-columns: 1fr;
+  }
+  .search-field {
+    max-width: none;
+    flex-basis: 100%;
+  }
+  footer > span:last-child {
+    display: none;
+  }
+}

@@ -1,0 +1,202 @@
+input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+select,
+textarea {
+  min-width: 0;
+  border: 1px solid var(--echo-control);
+  border-radius: var(--radius-0-4rem);
+  padding: var(--space-0-5) var(--space-0-65);
+  background: var(--echo-panel);
+  color: var(--echo-text);
+  font-weight: var(--weight-400);
+}
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--echo-accent);
+  flex: none;
+}
+/* Keep native checkbox behavior while giving all selections a shared appearance. */
+input[type="checkbox"]:not([role="switch"]) {
+  appearance: none;
+  display: inline-grid;
+  place-content: center;
+  border: 1px solid var(--echo-muted);
+  border-radius: 50%;
+  background: var(--echo-panel);
+  color: var(--echo-on-accent);
+  cursor: pointer;
+}
+input[type="checkbox"]:not([role="switch"]):checked,
+input[type="checkbox"]:not([role="switch"]):indeterminate {
+  background: var(--echo-accent);
+  border-color: var(--echo-accent);
+}
+input[type="checkbox"]:not([role="switch"]):checked::before {
+  content: "";
+  width: 0.3rem;
+  height: 0.5rem;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-0.06rem) rotate(45deg);
+}
+input[type="checkbox"]:not([role="switch"]):indeterminate::before {
+  content: "";
+  width: 0.5rem;
+  height: 2px;
+  border: 0;
+  background: currentColor;
+  transform: none;
+}
+input[readonly] {
+  background: var(--echo-hover) !important;
+}
+textarea {
+  resize: vertical;
+  font-family: var(--font-mono, monospace);
+  font-size: var(--font-size-0-82rem);
+}
+.editor {
+  padding: var(--space-1-25);
+}
+.editor > h2 + p {
+  margin-top: var(--space-0-35);
+}
+.editor > form,
+.editor > .table-scroll {
+  margin-top: var(--space-1);
+}
+.editor form label,
+.signal-editor-form label,
+.receiver-kind {
+  display: grid;
+  gap: var(--space-0-35);
+  font-weight: var(--weight-550);
+  min-width: 0;
+}
+.editor form label.check,
+.check {
+  display: flex !important;
+  align-items: center;
+  gap: var(--space-0-5);
+  font-weight: var(--weight-400);
+}
+.editor form p,
+dialog form p {
+  font-size: 0.83rem;
+}
+.editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-0-65);
+}
+.group-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-0-65);
+  align-items: end;
+}
+.group-form label {
+  min-width: min(10rem, 100%);
+}
+.signal-editor-form {
+  display: grid;
+  gap: 1.15rem;
+  padding: var(--space-1-25);
+}
+.form-section {
+  display: grid;
+  gap: var(--space-0-8);
+}
+.form-section + .form-section {
+  border-top: var(--border-default);
+  padding-top: var(--space-1);
+}
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-0-8);
+}
+.full-width {
+  grid-column: 1 / -1;
+}
+fieldset {
+  min-width: 0;
+  border: var(--border-default);
+  padding: var(--space-0-8);
+  border-radius: var(--radius-0-4rem);
+}
+fieldset legend {
+  padding: 0 var(--space-0-3);
+  font-weight: var(--weight-550);
+  font-size: var(--font-size-0-8rem);
+}
+fieldset p + *,
+fieldset label + label {
+  margin-top: var(--space-0-45);
+}
+.schedule-switch {
+  display: flex;
+  gap: 1.2rem;
+  border: 0;
+  padding: 0;
+}
+.schedule-switch label + label {
+  margin-top: 0;
+}
+[data-interval],
+[data-cron],
+[data-token-options] {
+  display: grid;
+  gap: var(--space-0-7);
+}
+[data-preview],
+[data-add-header],
+[data-remove-header],
+[data-reveal-secret],
+[data-copy-secret] {
+  justify-self: start;
+  border: var(--border-default);
+  padding: var(--space-0-35) var(--space-0-6);
+  border-radius: var(--radius-0-35rem);
+  background: var(--echo-panel);
+  color: var(--echo-text);
+  font-size: var(--font-size-0-8rem);
+}
+.advanced-settings {
+  border: var(--border-default);
+  border-radius: var(--radius-0-45rem);
+}
+.advanced-settings summary {
+  padding: var(--space-0-7) var(--space-0-85);
+  font-weight: var(--weight-550);
+}
+.advanced-content {
+  display: grid;
+  gap: var(--space-0-8);
+  padding: var(--space-0-25) var(--space-0-85) var(--space-0-85);
+}
+.form-footer {
+  border-top: var(--border-default);
+  padding-top: var(--space-1);
+}
+.danger-zone {
+  max-width: 50rem;
+  margin-top: var(--space-1);
+  padding: var(--space-1) var(--space-1-25);
+}
+.danger-zone summary {
+  font-weight: var(--weight-550);
+  color: var(--echo-muted);
+}
+.danger-zone form {
+  display: grid;
+  gap: var(--space-0-65);
+  margin-top: var(--space-0-8);
+  justify-items: start;
+}
+.danger-zone button,
+button.danger-action {
+  color: var(--echo-danger-action) !important;
+  border-color: var(--echo-danger-action) !important;
+  background: var(--echo-panel) !important;
+}
