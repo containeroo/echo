@@ -234,6 +234,9 @@ test("availability links retain the selected activity window", async ({
   const target = new URL((await bar.getAttribute("href"))!, page.url());
   await bar.press("Enter");
   await expect(page).toHaveURL(target.href);
+  await expect(page.locator("[data-history-filters]")).toHaveClass(
+    /history-enhanced/,
+  );
   await expect(page.getByLabel("Event type")).toHaveValue("all");
   await page.getByLabel("Event type").selectOption("ping");
   await expect(page).toHaveURL(/kind=ping/);

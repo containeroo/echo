@@ -37,6 +37,8 @@ test("opt into failure diagnostics and display them as plain text", async ({
     .getByRole("button", { name: "Failure message" })
     .first();
   const table = history.locator(".execution-table");
+  await page.waitForLoadState("load");
+  await detail.scrollIntoViewIfNeeded();
   const bounds = await table.boundingBox();
   await detail.click();
   const dialog = page.getByRole("dialog", { name: "Failure message" });

@@ -73,6 +73,9 @@ test("history supports rolling and custom UTC filters", async ({
   dashboard: _dashboard,
 }) => {
   await page.goto("/history?kind=ping");
+  await expect(page.locator("[data-history-filters]")).toHaveClass(
+    /history-enhanced/,
+  );
   const trigger = page.locator(".history-range");
   const picker = page.getByRole("dialog", { name: "Time range" });
   await expect(trigger).toHaveText("All time");
@@ -83,6 +86,7 @@ test("history supports rolling and custom UTC filters", async ({
   await expect(trigger).toHaveText("Last 7 days");
 
   await trigger.click();
+  await expect(picker.getByLabel("From")).not.toHaveValue("");
   await picker.getByLabel("From").fill("2026-12-10T11:30:15");
   await picker.getByLabel("To", { exact: true }).fill("2026-12-09T11:30:15");
   await picker.getByRole("button", { name: "Apply" }).click();
