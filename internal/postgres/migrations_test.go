@@ -1,8 +1,10 @@
 package postgres
 
 import (
+	"fmt"
 	"log/slog"
 	"testing"
+	"testing/fstest"
 
 	"github.com/containeroo/echo/internal/maintenance"
 	"github.com/containeroo/echo/internal/signal"
@@ -38,22 +40,25 @@ func TestMigrate(t *testing.T) {
 
 		s := testStore(t)
 		ctx := t.Context()
-		_, err := s.db.Exec(ctx, `
+		migrations, err := loadMigrations(migrationFiles)
+		require.NoError(t, err)
+		first := migrations[0]
+		_, err = s.db.Exec(ctx, `
 UPDATE echo_schema_migrations
 SET name = '001_initial.sql'
-WHERE version = 1
-`)
+WHERE version = $1
+`, first.version)
 		require.NoError(t, err)
 
 		migrateErr := s.Migrate(ctx, slog.Default())
-		assert.ErrorContains(t, migrateErr, "database records \"001_initial.sql\", expected \"001_fresh_baseline.sql\"")
+		assert.ErrorContains(t, migrateErr, "database records")
 
 		var name string
 		err = s.db.QueryRow(ctx, `
 SELECT name
 FROM echo_schema_migrations
-WHERE version = 1
-`).Scan(&name)
+WHERE version = $1
+`, first.version).Scan(&name)
 		require.NoError(t, err)
 		assert.Equal(t, "001_initial.sql", name)
 	})
@@ -66,6 +71,23 @@ func TestLoadMigrations(t *testing.T) {
 	require.NoError(t, err)
 	require.NotEmpty(t, migrations)
 
-	assert.Equal(t, int64(1), migrations[0].version)
-	assert.Equal(t, "001_fresh_baseline.sql", migrations[0].name)
+	assert.Equal(t, migrations[0].version-1, migrations[0].replacesThrough)
+}
+
+func TestBaselineAdoption(t *testing.T) {
+	t.Parallel()
+	s := testStore(t)
+	ctx := t.Context()
+	migrations, err := loadMigrations(migrationFiles)
+	require.NoError(t, err)
+	latest := migrations[len(migrations)-1].version
+	id := createGroup(t, s, "Preserved")
+	name := fmt.Sprintf("%04d_baseline.sql", latest+1)
+	source := fstest.MapFS{"migrations/" + name: {Data: []byte(fmt.Sprintf("-- echo:replaces-through=%d\nSELECT 1/0;", latest))}}
+	require.NoError(t, s.migrate(ctx, slog.Default(), source))
+	require.NoError(t, s.migrate(ctx, slog.Default(), source))
+	group, err := s.Group(ctx, "admin", id)
+	require.NoError(t, err)
+	assert.Equal(t, "Preserved", group.Name)
+	require.ErrorContains(t, s.Migrate(ctx, slog.Default()), "newer than this binary")
 }

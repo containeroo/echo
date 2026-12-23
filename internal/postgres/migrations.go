@@ -27,6 +27,8 @@ var migrationFiles embed.FS
 type migration struct {
 	// version orders and identifies the migration.
 	version int64
+	// replacesThrough identifies the last revision consolidated by a baseline.
+	replacesThrough int64
 	// name identifies the source file.
 	name string
 	// sql contains the migration statements.
@@ -46,21 +48,12 @@ func loadMigrations(source fs.FS) ([]migration, error) {
 			continue
 		}
 
-		version, err := migrationVersion(entry.Name())
+		m, err := readMigration(source, entry.Name())
 		if err != nil {
-			return nil, fmt.Errorf("invalid migration %q: %w", entry.Name(), err)
+			return nil, err
 		}
 
-		data, err := fs.ReadFile(source, "migrations/"+entry.Name())
-		if err != nil {
-			return nil, fmt.Errorf("read migration %q: %w", entry.Name(), err)
-		}
-
-		migrations = append(migrations, migration{
-			version: version,
-			name:    entry.Name(),
-			sql:     string(data),
-		})
+		migrations = append(migrations, m)
 	}
 
 	if len(migrations) == 0 {
@@ -72,12 +65,62 @@ func loadMigrations(source fs.FS) ([]migration, error) {
 	})
 
 	for index := 1; index < len(migrations); index++ {
-		if migrations[index-1].version == migrations[index].version {
-			return nil, fmt.Errorf("duplicate migration version %d", migrations[index].version)
+		if migrations[index].replacesThrough != 0 || migrations[index].version != migrations[index-1].version+1 {
+			return nil, fmt.Errorf("invalid migration sequence at %q", migrations[index].name)
 		}
 	}
 
+	if migrations[0].version != 1 && migrations[0].replacesThrough == 0 {
+		return nil, errors.New("migration lineage must start at version 1 or a baseline")
+	}
 	return migrations, nil
+}
+
+// readMigration reads and validates one migration file.
+func readMigration(source fs.FS, name string) (migration, error) {
+	version, err := migrationVersion(name)
+	if err != nil {
+		return migration{}, fmt.Errorf("invalid migration %q: %w", name, err)
+	}
+
+	data, err := fs.ReadFile(source, "migrations/"+name)
+	if err != nil {
+		return migration{}, fmt.Errorf("read migration %q: %w", name, err)
+	}
+
+	replaces, err := baselineReplacesThrough(name, string(data), version)
+	if err != nil {
+		return migration{}, err
+	}
+
+	return migration{version: version, replacesThrough: replaces, name: name, sql: string(data)}, nil
+}
+
+// baselineMarker identifies the revision replaced by a consolidated migration.
+const baselineMarker = "-- echo:replaces-through="
+
+// baselineReplacesThrough validates the optional baseline header.
+func baselineReplacesThrough(name, sql string, version int64) (int64, error) {
+	if !strings.HasSuffix(name, "_baseline.sql") || version == 1 {
+		return 0, nil
+	}
+	var replaces int64
+	for _, line := range strings.Split(sql, "\n") {
+		if strings.HasPrefix(line, baselineMarker) {
+			value, err := strconv.ParseInt(strings.TrimPrefix(line, baselineMarker), 10, 64)
+			if err != nil || value != version-1 || replaces != 0 {
+				return 0, fmt.Errorf("invalid baseline marker in %q", name)
+			}
+			replaces = value
+		}
+		if strings.TrimSpace(line) != "" && !strings.HasPrefix(line, "--") {
+			break
+		}
+	}
+	if replaces == 0 {
+		return 0, fmt.Errorf("missing baseline marker in %q", name)
+	}
+	return replaces, nil
 }
 
 // isMigrationFile selects regular SQL files from the migrations directory.
@@ -173,41 +216,76 @@ CREATE TABLE IF NOT EXISTS echo_schema_migrations (
 // applyMigrations runs and records changes within the migration transaction.
 func (s *Store) applyMigrations(ctx context.Context, tx pgx.Tx, migrations []migration) ([]string, error) {
 	var applied []string
+	var latest int64
+	if err := tx.QueryRow(ctx, `SELECT coalesce(max(version), 0) FROM echo_schema_migrations`).Scan(&latest); err != nil {
+		return nil, fmt.Errorf("read migration version: %w", err)
+	}
+	if latest > migrations[len(migrations)-1].version {
+		return nil, fmt.Errorf("database version %d is newer than this binary", latest)
+	}
+	baseline := migrations[0]
+	if latest > 0 && latest < baseline.version {
+		if latest != baseline.replacesThrough {
+			return nil, fmt.Errorf("database version %d must upgrade to version %d before adopting baseline %d", latest, baseline.replacesThrough, baseline.version)
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO echo_schema_migrations (version, name) VALUES ($1, $2)`, baseline.version, baseline.name); err != nil {
+			return nil, fmt.Errorf("adopt baseline: %w", err)
+		}
+		applied = append(applied, baseline.name)
+	}
 	for _, migration := range migrations {
-		var appliedName string
-		err := tx.QueryRow(ctx, `
-SELECT name
-FROM echo_schema_migrations
-WHERE version = $1
-`, migration.version).Scan(&appliedName)
-		if err == nil {
-			if appliedName != migration.name {
-				return nil, fmt.Errorf(
-					"migration version %d: database records %q, expected %q; initialize a fresh database",
-					migration.version,
-					appliedName,
-					migration.name,
-				)
-			}
+		changed, err := applyMigration(ctx, tx, migration, latest)
+		if err != nil {
+			return nil, err
+		}
+
+		if !changed {
 			continue
-		}
-		if !errors.Is(err, pgx.ErrNoRows) {
-			return nil, fmt.Errorf("check migration %q: %w", migration.name, err)
-		}
-
-		if _, err := tx.Exec(ctx, migration.sql); err != nil {
-			return nil, fmt.Errorf("apply migration %q: %w", migration.name, err)
-		}
-
-		if _, err := tx.Exec(ctx, `
-INSERT INTO echo_schema_migrations (version, name)
-VALUES ($1, $2)
-`, migration.version, migration.name); err != nil {
-			return nil, fmt.Errorf("record migration %q: %w", migration.name, err)
 		}
 
 		applied = append(applied, migration.name)
 	}
 
 	return applied, nil
+}
+
+// applyMigration checks, executes and records a single pending migration.
+func applyMigration(ctx context.Context, tx pgx.Tx, migration migration, latest int64) (bool, error) {
+	var appliedName string
+	err := tx.QueryRow(ctx, `
+SELECT name
+FROM echo_schema_migrations
+WHERE version = $1
+`, migration.version).Scan(&appliedName)
+	if err == nil {
+		if appliedName != migration.name {
+			return false, fmt.Errorf(
+				"migration version %d: database records %q, expected %q; initialize a fresh database",
+				migration.version,
+				appliedName,
+				migration.name,
+			)
+		}
+		return false, nil
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return false, fmt.Errorf("check migration %q: %w", migration.name, err)
+	}
+
+	if migration.version <= latest {
+		return false, fmt.Errorf("missing recorded migration %q", migration.name)
+	}
+
+	if _, err := tx.Exec(ctx, migration.sql); err != nil {
+		return false, fmt.Errorf("apply migration %q: %w", migration.name, err)
+	}
+
+	if _, err := tx.Exec(ctx, `
+INSERT INTO echo_schema_migrations (version, name)
+VALUES ($1, $2)
+`, migration.version, migration.name); err != nil {
+		return false, fmt.Errorf("record migration %q: %w", migration.name, err)
+	}
+
+	return true, nil
 }

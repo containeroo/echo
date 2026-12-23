@@ -23,3 +23,9 @@ Migration 004 adds opt-in runtime degradation settings, a small independent dete
 Migration 014 moves plain successful pings into per-signal chunks and preserves their timeline IDs. Execution summaries and events referenced by deliveries remain in the event table. Stop old writers, back up the database and budget for the data rewrite, temporary sort space and WAL. Start the maintenance role with the desired ping limit before resuming ingestion. The migration preserves all timestamps until maintenance initializes the shared limit. Reducing the limit permanently discards older timestamps. Changing it rewrites the ring under a write lock, so schedule changes during quiet periods.
 
 Migration 015 adds a revision to the shared ping limit. During the first upgrade, keep the existing limit on every replica. The first maintenance process records the revision (default `0`). Finish upgrading all replicas before [changing the limit](maintenance.md#changing-the-ping-limit). When rolling back, keep the current revision and limit on versions that support them. A binary that predates revisions cannot change a versioned limit.
+
+## Consolidated migrations
+
+A consolidated baseline replaces all migrations through the revision recorded in its `echo:replaces-through` header. Empty databases execute the baseline. Existing databases at the replaced revision adopt the baseline without executing its SQL. Older databases must first upgrade using a release that includes the missing migrations. Back up PostgreSQL before upgrading; downgrading across a baseline is not supported.
+
+Maintainers can run `make baseline-merge` to generate a candidate in `build/baseline`, then `make baseline-cleanup` to revalidate and install it. Both commands use disposable PostgreSQL containers.

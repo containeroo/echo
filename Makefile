@@ -412,3 +412,13 @@ golangci-lint: $(GO_INSTALL_TOOL) ## Download golangci-lint locally if necessary
 		--target "$(GOLANGCI_LINT)" \
 		--package github.com/golangci/golangci-lint/v2/cmd/golangci-lint \
 		--tool-version "$(GOLANGCI_LINT_VERSION)"
+
+.PHONY: baseline-merge baseline-cleanup baseline
+baseline-merge: ## Generate and verify a PostgreSQL baseline.
+	python3 scripts/baseline.py merge --migrations internal/postgres/migrations --output-dir build/baseline
+
+baseline-cleanup: ## Install the verified PostgreSQL baseline.
+	python3 scripts/baseline.py cleanup --migrations internal/postgres/migrations --generated-dir build/baseline
+
+baseline: baseline-merge ## Generate and install a PostgreSQL baseline.
+	$(MAKE) baseline-cleanup
