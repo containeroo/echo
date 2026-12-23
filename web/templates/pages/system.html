@@ -6,7 +6,7 @@
         <span class="system-icon">{{template "ui-layers"}}</span>
         <div>
           <h2>Operational snapshot</h2>
-          <p class="muted">Manual refresh only. Results are cached for 10 seconds per server.</p>
+          <p class="muted">Refresh to collect instance and database metrics. Each server caches results for 10 seconds.</p>
         </div>
       </div>
       <form method="post" action="{{.Prefix}}/admin/system">
@@ -18,8 +18,8 @@
         {{if .At.IsZero}}
           <div class="empty system-empty">
             <span class="empty-icon">{{template "ui-activity"}}</span>
-            <strong>No snapshot collected yet.</strong>
-            <p>Select Refresh to inspect the current operational state.</p>
+            <strong>No snapshot yet.</strong>
+            <p>Refresh to collect metrics.</p>
           </div>
         {{else}}
           <div class="system-collected">
@@ -87,7 +87,7 @@
       </summary>
       <div class="system-instance-body">
         <h3>Instance metrics</h3>
-        <p class="muted">Process-local gauges and cumulative counters.</p>
+        <p class="muted">Metrics from this instance.</p>
         {{if .Samples}}
           <dl class="system-samples">
             {{range .Samples}}

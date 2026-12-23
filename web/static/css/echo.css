@@ -5216,28 +5216,59 @@ form
   color: var(--echo-accent);
 }
 
+[data-metric-rows],
 .metric-definition,
+[data-conditions] {
+  display: grid;
+  gap: 0.75rem;
+}
+[data-metric-rows]:not(:has([data-metric])),
+[data-conditions]:empty {
+  display: none;
+}
+.metric-definition {
+  padding: 0.875rem;
+  border: 1px solid var(--echo-border);
+  border-radius: var(--echo-radius);
+}
+.metric-fields,
+.metric-condition {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr)) 2rem;
+  align-items: end;
+  gap: 0.625rem;
+}
+.metric-fields label:nth-child(2) {
+  grid-column: span 2;
+}
+.metric-fields label,
+.metric-condition label {
+  min-width: 0;
+}
+.metric-remove {
+  display: grid;
+  place-items: center;
+  min-height: var(--form-control-height);
+  color: var(--echo-muted);
+  border-radius: var(--form-radius);
+}
+.metric-remove:hover {
+  color: var(--echo-danger);
+  background: var(--echo-hover);
+}
+[data-add-metric],
+[data-add-condition] {
+  justify-self: start;
+}
+.metric-definition .text-action {
+  color: var(--echo-accent);
+  font-size: 0.8125rem;
+}
 .metric-chart {
   display: grid;
   gap: 0.75rem;
   margin-block: 0.75rem;
 }
-.metric-definition {
-  border-bottom: 1px solid var(--echo-border);
-  padding-bottom: 1rem;
-}
-.metric-condition {
-  display: grid;
-  grid-template-columns: 2fr 1fr 1fr;
-  align-items: end;
-  gap: 0.6rem;
-  margin-top: 0.5rem;
-}
-.metric-condition button {
-  grid-column: 1 / -1;
-  justify-self: end;
-}
-.metric-actions,
 .metric-rule {
   display: flex;
   flex-wrap: wrap;
@@ -5257,10 +5288,17 @@ form
   font-variant-numeric: tabular-nums;
 }
 @media (max-width: 40rem) {
+  .metric-fields,
   .metric-condition {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr)) 2rem;
+  }
+  .metric-fields label:nth-child(2) {
+    grid-column: auto;
   }
   .metric-condition label:first-child {
-    grid-column: 1 / -1;
+    grid-column: span 2;
+  }
+  .metric-condition .metric-remove {
+    grid-area: 1 / 3;
   }
 }
