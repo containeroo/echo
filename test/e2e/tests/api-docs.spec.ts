@@ -15,17 +15,19 @@ test("API reference requires sign-in and loads the local specification", async (
   await expect(
     page.getByRole("link", { name: "API documentation", exact: true }),
   ).toBeVisible();
-  const guide = page.locator("details").filter({
-    has: page.getByText("Using your API token", { exact: true }),
-  });
-  const example = guide.locator("pre");
-  await expect(example).toBeHidden();
-  await guide.locator("summary").click();
+  const guide = page.getByRole("dialog", { name: "API integration examples" });
+  await expect(guide).toBeHidden();
+  await page.getByRole("button", { name: "Integration examples" }).click();
+  await expect(guide).toBeVisible();
+  await expect(guide.getByRole("tab")).toHaveCount(5);
+  const example = guide.getByRole("tabpanel").locator("pre");
   await expect(example).toContainText(`${stack.origin}/api/v1/groups`);
   await expect(example).toBeVisible();
   await expect(
     guide.getByRole("link", { name: "Download OpenAPI specification" }),
   ).toBeVisible();
+  await guide.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(guide).toBeHidden();
   const externalRequests: string[] = [];
   page.on("request", (request) => {
     if (

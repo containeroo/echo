@@ -5,7 +5,7 @@ test("system snapshot is manually refreshed and adapts to the viewport", async (
   dashboard: _dashboard,
 }) => {
   await page.goto("/admin/system");
-  await expect(page.getByText("No snapshot collected yet.")).toBeVisible();
+  await expect(page.getByText("No snapshot yet.", { exact: true })).toBeVisible();
   await expect(page.locator(".system-metrics")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Refresh", exact: true }).click();
