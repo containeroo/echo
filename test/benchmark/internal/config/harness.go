@@ -129,9 +129,12 @@ func (s Harness) validateDeployment() error {
 
 // validateWorkload checks phase durations, location and ingestion bounds.
 func (s Harness) validateWorkload() error {
-	if s.Burst && (s.PingLimit <= 0 || s.Warmup != 0 || s.Outage != 0 || s.History != 0 || s.ExpiredHistory != 0) {
-		return errors.New("burst requires an empty ring fixture without warmup or outages")
+	if s.Burst {
+		if err := validateBurst(s.Warmup, s.Outage, s.PingLimit, s.History, s.ExpiredHistory); err != nil {
+			return err
+		}
 	}
+
 	if s.Duration <= 0 {
 		return errors.New("invalid BENCH_DURATION: must be positive")
 	}

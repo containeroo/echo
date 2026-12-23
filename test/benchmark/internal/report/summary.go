@@ -38,15 +38,7 @@ func (r Report) PrintSummary(output *Writer) {
 		}
 	}
 	output.Printf("  %-26s %d\n", "Committed pings", r.Committed)
-	if h := r.PingHistory; h != nil && r.Workload.PingHistoryLimit > 0 {
-		output.Printf("  %-26s %d / %d\n", "Retained / pruned in run", h.After.Retained, h.After.Pruned-h.Before.Pruned)
-		if h.After.Overwritten > 0 {
-			output.Printf("  %-26s %d\n", "Overwritten in run", h.After.Overwritten-h.Before.Overwritten)
-		}
-		if h.After.Excess != nil {
-			output.Printf("  %-26s %d\n", "Pings above signal limits", *h.After.Excess)
-		}
-	}
+	r.printHistorySummary(output)
 	output.Printf("  %-26s %d\n", "Failed requests", r.Failed)
 	output.Printf("  %-26s %.0f / %.0f / %.0f ms\n", "Latency p50/p95/p99", r.LatencyMillis["p50"], r.LatencyMillis["p95"], r.LatencyMillis["p99"])
 	for _, role := range []string{"echo", "postgres"} {
@@ -58,4 +50,17 @@ func (r Report) PrintSummary(output *Writer) {
 		output.Printf("  %-26s %d in %.3fs\n", "Overdue signals", r.Outage.Signals, r.Outage.CompletionSeconds)
 	}
 	r.printStatementWAL(output, 5)
+}
+
+// printHistorySummary reports retained and removed pings during the measured window.
+func (r Report) printHistorySummary(output *Writer) {
+	if h := r.PingHistory; h != nil && r.Workload.PingHistoryLimit > 0 {
+		output.Printf("  %-26s %d / %d\n", "Retained / pruned in run", h.After.Retained, h.After.Pruned-h.Before.Pruned)
+		if h.After.Overwritten > 0 {
+			output.Printf("  %-26s %d\n", "Overwritten in run", h.After.Overwritten-h.Before.Overwritten)
+		}
+		if h.After.Excess != nil {
+			output.Printf("  %-26s %d\n", "Pings above signal limits", *h.After.Excess)
+		}
+	}
 }

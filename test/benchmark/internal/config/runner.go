@@ -154,11 +154,8 @@ func (c Config) Validate() error {
 		return errors.New("database connections cannot be negative")
 	}
 
-	if c.Workload.Burst && (c.Database.Container == "" || c.Database.PingHistoryLimit <= 0 || c.Workload.Warmup != 0 || c.Outage.Signals != 0 || c.Database.HistoryPerSignal != 0 || c.Database.ExpiredHistoryPerSignal != 0) {
-		return errors.New("burst requires an empty PostgreSQL ring fixture without warmup or outages")
-	}
-	if c.Workload.Duration <= 0 || c.Workload.Warmup < 0 {
-		return errors.New("duration must be positive and warmup must be nonnegative")
+	if err := c.validatePhases(); err != nil {
+		return err
 	}
 
 	if c.Ingestion.Size != 0 {
@@ -168,6 +165,32 @@ func (c Config) Validate() error {
 	}
 
 	return c.validateOptions()
+}
+
+// validatePhases checks the fixture and timing before starting the load client.
+func (c Config) validatePhases() error {
+	if c.Workload.Burst {
+		if c.Database.Container == "" {
+			return errors.New("burst verification requires a PostgreSQL container")
+		}
+		if err := validateBurst(c.Workload.Warmup, c.Outage.Signals, c.Database.PingHistoryLimit, c.Database.HistoryPerSignal, c.Database.ExpiredHistoryPerSignal); err != nil {
+			return err
+		}
+	}
+
+	if c.Workload.Duration <= 0 || c.Workload.Warmup < 0 {
+		return errors.New("duration must be positive and warmup must be nonnegative")
+	}
+
+	return nil
+}
+
+// validateBurst keeps each signal's first measured ping at sequence one.
+func validateBurst(warmup time.Duration, outages, limit, recent, expired int) error {
+	if limit <= 0 || warmup != 0 || outages != 0 || recent != 0 || expired != 0 {
+		return errors.New("burst requires an empty ring fixture without warmup or outages")
+	}
+	return nil
 }
 
 // validateReplicas rejects duplicate endpoints and incomplete diagnostic configuration.

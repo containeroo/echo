@@ -127,13 +127,7 @@ FOR EACH ROW EXECUTE FUNCTION suppress_test_ping();
 		require.ErrorContains(t, err, "ring wrote 0 of 2 pending slots")
 	}
 	for _, id := range []string{a.ID, b.ID} {
-		state, err := s.Signal(ctx, id)
-		require.NoError(t, err)
-		assert.Equal(t, signal.Waiting, state.Status)
-		assert.Nil(t, state.LastPing)
-		var events int
-		require.NoError(t, s.db.QueryRow(ctx, `SELECT count(*) FROM signal_events WHERE signal_id = $1`, id).Scan(&events))
-		assert.Zero(t, events)
+		assertRolledBackPing(t, s, ctx, id)
 	}
 }
 

@@ -36,7 +36,7 @@ func Read(path string) (Report, error) {
 
 // verified checks the JSON schema and success accounting before comparison.
 func (r Report) verified() bool {
-	if r.Workload.Burst != (r.Burst != nil) || (r.Workload.Burst && r.Committed != int64(r.Workload.Signals)) {
+	if !r.burstMatchesWorkload() {
 		return false
 	}
 	if r.SchemaVersion != SchemaVersion || r.Successful <= 0 || r.Failed != 0 || r.Committed != r.Successful {
@@ -55,6 +55,14 @@ func (r Report) verified() bool {
 		return false
 	}
 	return math.Abs(r.PingsPerSecond-float64(r.Successful)/r.ElapsedSeconds) <= 0.001
+}
+
+// burstMatchesWorkload requires timings and one commit per scheduled signal for bursts.
+func (r Report) burstMatchesWorkload() bool {
+	if !r.Workload.Burst {
+		return r.Burst == nil
+	}
+	return r.Burst != nil && r.Committed == int64(r.Workload.Signals)
 }
 
 // pingHistoryMatchesCommitted verifies durable history and optional age-pruning accounting.

@@ -23,18 +23,25 @@ func newRingSignal(t *testing.T, limit int) (*Store, context.Context, string) {
 	return s, ctx, m.ID
 }
 
+// writeTiedPings writes a batch with one timestamp and a distinct event ID per ping.
+func writeTiedPings(t *testing.T, s *Store, ctx context.Context, signalID string, at time.Time, count int) {
+	t.Helper()
+
+	var id pgtype.UUID
+	require.NoError(t, id.Scan(signalID))
+
+	writes := newPingWrites(1)
+	require.NoError(t, writes.add(id, signal.Schedule{ExpectedEvery: time.Hour}, at, count))
+	require.NoError(t, writeRing(ctx, s.db, batchPingSQL, count, writes.ids, writes.timestamps, writes.cronDue, writes.counts))
+}
+
 func TestRingWrites(t *testing.T) {
 	t.Parallel()
 	const limit = 4*pingChunkSize + 3
 	s, ctx, signalID := newRingSignal(t, limit)
 
-	var id pgtype.UUID
-	require.NoError(t, id.Scan(signalID))
-
 	now := time.Now().UTC().Truncate(time.Microsecond)
-	writes := newPingWrites(1)
-	require.NoError(t, writes.add(id, signal.Schedule{ExpectedEvery: time.Hour}, now, limit+1))
-	require.NoError(t, writeRing(ctx, s.db, batchPingSQL, limit+1, writes.ids, writes.timestamps, writes.cronDue, writes.counts))
+	writeTiedPings(t, s, ctx, signalID, now, limit+1)
 
 	later := now.Add(time.Second)
 	require.NoError(t, writeRing(ctx, s.db, singlePingSQL, 1, signalID, later, nil))

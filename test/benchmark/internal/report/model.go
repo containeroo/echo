@@ -20,7 +20,7 @@ type Workload struct {
 	Signals int `json:"signals"`
 	// OutageSignals counts additional non-pinging signals made overdue.
 	OutageSignals int `json:"outage_signals,omitempty"`
-	// Concurrency is the number of closed-loop workers.
+	// Concurrency limits simultaneous HTTP requests.
 	Concurrency int `json:"concurrency"`
 	// Duration is the configured admission window.
 	Duration time.Duration `json:"duration_ns"`

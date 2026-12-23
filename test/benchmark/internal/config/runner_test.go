@@ -4,6 +4,8 @@ import (
 	"reflect"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/require"
 )
 
 func TestValidate(t *testing.T) {
@@ -291,5 +293,33 @@ func TestSchedulerBatchMetadata(t *testing.T) {
 		if err := (Config{Outage: Outage{SchedulerBatchSize: -1}}).validateOutage(); err == nil {
 			t.Fatal("expected invalid scheduler batch size")
 		}
+	})
+}
+
+func TestBurstPhases(t *testing.T) {
+	t.Parallel()
+	valid := Config{
+		Workload: Workload{Burst: true, Duration: time.Second},
+		Database: Database{Container: "postgres", PingHistoryLimit: 500},
+	}
+	require.NoError(t, valid.validatePhases())
+
+	t.Run("requires database verification", func(t *testing.T) {
+		t.Parallel()
+		c := valid
+		c.Database.Container = ""
+		require.ErrorContains(t, c.validatePhases(), "PostgreSQL container")
+	})
+	t.Run("warmup would advance the sequence", func(t *testing.T) {
+		t.Parallel()
+		c := valid
+		c.Workload.Warmup = time.Second
+		require.ErrorContains(t, c.validatePhases(), "without warmup")
+	})
+	t.Run("preloaded history would invalidate coverage", func(t *testing.T) {
+		t.Parallel()
+		c := valid
+		c.Database.HistoryPerSignal = 1
+		require.ErrorContains(t, c.validatePhases(), "empty ring")
 	})
 }

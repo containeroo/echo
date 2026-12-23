@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"os"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/containeroo/echo/internal/group"
@@ -54,12 +55,10 @@ FROM signal_runs WHERE signal_id = $1
 		assert.Equal(t, 17, runs)
 		assert.Equal(t, 3, anomalies)
 		assert.Equal(t, 1, failures)
-		var pings int
-		require.NoError(t, db.QueryRow(ctx, `
-SELECT count(*) FROM signal_events e JOIN signals s ON s.id = e.signal_id
-WHERE s.ping_alias = 'cluster-health' AND e.kind = 'ping'
-`).Scan(&pings))
-		assert.Equal(t, 289, pings)
+
+		const expectedPings = int(24*time.Hour/(5*time.Minute)) + 1 // Include both ends of the day.
+		assertClusterHealthPings(t, db, expectedPings)
+
 		var degraded int
 		require.NoError(t, db.QueryRow(ctx, `
 SELECT count(*) FROM signal_events WHERE signal_id = $1 AND kind = 'runtime_degraded'
@@ -69,6 +68,8 @@ SELECT count(*) FROM signal_events WHERE signal_id = $1 AND kind = 'runtime_degr
 		created, err = Seed(ctx, s, demoOptions())
 		require.NoError(t, err)
 		assert.False(t, created)
+		assertClusterHealthPings(t, db, expectedPings)
+
 		var totalRuns, groups, signals, receivers int
 		require.NoError(t, db.QueryRow(ctx, `
 SELECT (SELECT count(*) FROM signal_runs WHERE signal_id = $1),
@@ -104,6 +105,21 @@ SELECT (SELECT count(*) FROM signal_runs WHERE signal_id = $1),
 		assert.Equal(t, 1, groups)
 		assert.Zero(t, signals)
 	})
+}
+
+// assertClusterHealthPings counts individual pings in the same view as the activity page.
+func assertClusterHealthPings(t *testing.T, db *pgxpool.Pool, want int) {
+	t.Helper()
+
+	var pings int
+	err := db.QueryRow(t.Context(), `
+SELECT count(*)
+FROM signal_activity a
+JOIN signals s ON s.id = a.signal_id
+WHERE s.ping_alias = 'cluster-health' AND a.kind = 'ping'
+`).Scan(&pings)
+	require.NoError(t, err)
+	assert.Equal(t, want, pings)
 }
 
 // demoOptions selects the original direct demo data and harmless destination.

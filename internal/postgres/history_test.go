@@ -105,29 +105,13 @@ func TestOperationalHistory(t *testing.T) {
 	t.Run("paginates timestamp ties without repeating events", func(t *testing.T) {
 		t.Parallel()
 
-		s := testStore(t)
-		ctx := scoped(t, "admin", createGroup(t, s, "Paging"))
-		m := createSignal(
-			t,
-			s,
-			ctx,
-			signal.Record{Title: "Backup", ExpectedEvery: time.Hour},
-		)
-		_, err := s.db.Exec(
-			ctx,
-			`
-INSERT INTO signal_events (signal_id, kind, occurred_at)
-SELECT $1, 'ping', now()
-FROM generate_series(1, $2::integer)
-`,
-			m.ID,
-			signal.HistoryPageSize+1,
-		)
-		require.NoError(t, err)
+		const count = signal.HistoryPageSize + 1
+		s, ctx, signalID := newRingSignal(t, count)
+		writeTiedPings(t, s, ctx, signalID, time.Now().UTC(), count)
 
 		q := signal.HistoryQuery{
 			Kind:     "ping",
-			SignalID: m.ID,
+			SignalID: signalID,
 			Search:   "backup",
 		}
 		page, err := s.History(ctx, q)

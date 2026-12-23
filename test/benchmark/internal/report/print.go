@@ -32,15 +32,7 @@ func (r Report) PrintDiagnostics(output *Writer) {
 	printAverage(output, r.Counters, "Acquires encountering empty pool (%)", metrics.PoolContention)
 	printAverage(output, r.Counters, metrics.SchedulerCycle.Label, metrics.SchedulerCycle)
 	printAverage(output, r.Counters, metrics.SchedulerDeadline.Label, metrics.SchedulerDeadline)
-	if r.PingHistory != nil {
-		output.Printf(
-			"Retained ping events: %d -> %d | pruned during measurement: %d\n",
-			r.PingHistory.Before.Retained, r.PingHistory.After.Retained,
-			r.PingHistory.After.Pruned-r.PingHistory.Before.Pruned)
-		if r.PingHistory.After.Overwritten > 0 {
-			output.Printf("Overwritten pings: %d\n", r.PingHistory.After.Overwritten-r.PingHistory.Before.Overwritten)
-		}
-	}
+	r.printHistoryDiagnostics(output)
 	if r.Storage != nil {
 		output.Printf(
 			"Database growth: %d bytes (%.1f B/ping)\n",
@@ -113,5 +105,18 @@ func (p PostgresDiagnostics) print(output *Writer) {
 			table.After.IndexBytes-table.Before.IndexBytes,
 		)
 		printAverage(output, table.Counters, "    "+metrics.HOTUpdates.Label, metrics.HOTUpdates)
+	}
+}
+
+// printHistoryDiagnostics reports retained and removed pings during the measured window.
+func (r Report) printHistoryDiagnostics(output *Writer) {
+	if r.PingHistory != nil {
+		output.Printf(
+			"Retained ping events: %d -> %d | pruned during measurement: %d\n",
+			r.PingHistory.Before.Retained, r.PingHistory.After.Retained,
+			r.PingHistory.After.Pruned-r.PingHistory.Before.Pruned)
+		if r.PingHistory.After.Overwritten > 0 {
+			output.Printf("Overwritten pings: %d\n", r.PingHistory.After.Overwritten-r.PingHistory.Before.Overwritten)
+		}
 	}
 }
