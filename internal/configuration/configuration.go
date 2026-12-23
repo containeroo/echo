@@ -132,6 +132,8 @@ type Signal struct {
 
 // SignalSpec contains configuration, not monitoring state.
 type SignalSpec struct {
+	// Metrics defines accepted observations and alert thresholds.
+	Metrics []signal.Metric `yaml:"metrics" json:",omitempty"`
 	// Title is the signal display label.
 	Title string `yaml:"title"`
 	// Description documents the workload.
@@ -202,6 +204,7 @@ func (s Signal) Record() (signal.Record, error) {
 		StartImmediately: s.Spec.StartImmediately,
 		Secure:           s.Spec.PingToken != nil,
 		PingTokenHash:    s.TokenDigest,
+		Metrics:          s.Spec.Metrics,
 		SuccessSummaries: s.Spec.Execution.SuccessSummaries,
 		FailureMessages:  s.Spec.Execution.FailureMessages,
 	}

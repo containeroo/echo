@@ -71,6 +71,7 @@
   <nav class="signal-detail-tabs" aria-label="Signal details" data-signal-detail>
     <a href="?tab=overview" {{if eq $tab "overview"}}aria-current="page"{{end}}>Overview</a>
     <a href="?tab=executions" {{if eq $tab "executions"}}aria-current="page"{{end}}>Executions</a>
+    {{if .HistorySignal.Metrics}}<a href="?tab=metrics" {{if eq $tab "metrics"}}aria-current="page"{{end}}>Metrics</a>{{end}}
     <a href="?tab=activity" {{if eq $tab "activity"}}aria-current="page"{{end}}>Activity</a>
     {{if and .CanManage .SharingEnabled}}<a href="?tab=sharing" {{if eq $tab "sharing"}}aria-current="page"{{end}}>Sharing</a>{{end}}
     {{if eq $tab "executions"}}<span class="signal-detail-live muted" data-execution-refresh role="status">Live · 10s</span>{{end}}
@@ -266,6 +267,8 @@
   {{end}}
   {{else if eq $tab "executions"}}
     {{template "execution-history" .}}
+  {{else if eq $tab "metrics"}}
+    {{template "signal-metrics" .}}
   {{else if eq $tab "sharing"}}
     {{template "signal-sharing" .}}
   {{else if eq $tab "activity"}}
@@ -458,4 +461,48 @@
       </form>
     </dialog>
   {{end}}{{end}}
+{{end}}
+
+{{define "signal-metrics"}}
+  {{range .MetricCharts}}
+    {{$chart := .}}
+    <section class="panel overview-card metric-chart">
+      <h2>{{.Name}}</h2>
+      {{with .Latest}}
+        <strong>{{.Value}} {{$chart.Unit}}</strong>
+        <small>Last reported {{.At.UTC.Format "2006-01-02 15:04:05 UTC"}} · {{len $chart.Samples}} observations</small>
+        {{if gt (len $chart.Samples) 1}}
+          <svg viewBox="0 0 600 120" preserveAspectRatio="none" role="img" aria-label="{{$chart.Name}} history">
+            {{range $chart.Conditions}}
+              <line x1="10" x2="590" y1="{{$chart.Y .Value}}" y2="{{$chart.Y .Value}}" stroke="var(--echo-danger)" stroke-dasharray="5 4" />
+            {{end}}
+            <polyline points="{{$chart.Line}}" fill="none" stroke="var(--echo-accent)" stroke-width="2" vector-effect="non-scaling-stroke" />
+          </svg>
+          <small>Scale {{$chart.Minimum}} – {{$chart.Maximum}} {{$chart.Unit}} · From {{(index $chart.Samples 0).At.UTC.Format "2006-01-02 15:04:05 UTC"}}</small>
+        {{end}}
+      {{else}}
+        <p class="muted">No retained observations.</p>
+      {{end}}
+      {{range $i, $condition := .Conditions}}
+        {{$n := $chart.Streak $i}}
+        <div class="metric-rule">
+          <span>Expected {{if eq .Operator "gt"}}&gt;{{else if eq .Operator "gte"}}≥{{else if eq .Operator "lt"}}&lt;{{else if eq .Operator "lte"}}≤{{else if eq .Operator "ne"}}≠{{else}}={{end}} {{.Value}} {{$chart.Unit}}</span>
+          <span {{if ge $n .Required}}class="metric-alert"{{end}}>{{if ge $n .Required}}Alert active · {{end}}{{$n}} / {{.Required}} consecutive violations</span>
+        </div>
+      {{end}}
+      {{if .Samples}}
+        <details>
+          <summary>Reported values</summary>
+          <div class="table-scroll metric-samples">
+            <table>
+              <thead><tr><th>Reported at (UTC)</th><th>Value {{.Unit}}</th></tr></thead>
+              <tbody>{{range .Samples}}<tr><td>{{.At.UTC.Format "2006-01-02 15:04:05.000"}}</td><td>{{.Value}}</td></tr>{{end}}</tbody>
+            </table>
+          </div>
+        </details>
+      {{end}}
+    </section>
+  {{else}}
+    <p class="muted">Add a metric in the signal editor to start recording values.</p>
+  {{end}}
 {{end}}

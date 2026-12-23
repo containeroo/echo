@@ -127,6 +127,29 @@ Valid diagnostic bodies are discarded when storage is disabled. Retained diagnos
 
 The optional notification-template variable `.FailureMessage` is separate from `.Reason`. Existing receiver templates are unchanged. Include it explicitly where appropriate, and use `json` when constructing JSON payloads. See [Notification templates](notification-templates.md). Never submit credentials, personally sensitive data or full process logs. Messages are escaped in the browser, but may be forwarded to receivers if their templates include the field. Use secured signals for untrusted networks. The REST setting is `failure_messages` (boolean, default false); full replacement requests must include it to keep it enabled.
 
+## Custom metrics
+
+Open **Edit signal → Metrics** and add a metric such as `files_failed`. For a chart without alerts, leave the conditions empty. To allow one bad result, set **Healthy when** to **Equal to**, **Value** to **0** and **Alert after** to **2**.
+
+Send a JSON POST to the ping URL. Add the usual bearer token for a secured signal.
+
+```sh
+curl -fsS -H 'Content-Type: application/json' \
+  --data '{"metrics":{"files_failed":3}}' "$PING_URL"
+```
+
+The **Metrics** tab shows the latest value, chart, thresholds and consecutive violations. With the settings above, the second consecutive nonzero report triggers `metric_failed`. Further violations stay silent. The next zero triggers `metric_recovered`. Missing keys leave their streaks unchanged. A ping without metrics still updates the schedule.
+
+A condition describes a passing value. Choose greater than (`gt`), at least (`gte`), less than (`lt`), at most (`lte`), equal (`eq`) or different (`ne`). Each condition has an independent streak. The default is one violation and the maximum is 1,000. While a signal remains paused, Echo stores samples without advancing streaks. Editing a metric's conditions clears its streaks.
+
+Echo evaluates each sample in the transaction that records the report. A condition failure still returns HTTP 200 and leaves the job outcome unchanged. A failed job can report measurements too. Use the ping URL, `/fail` or a numeric exit code. Include `?rid=...` for correlated completions. Replaying a retained completion ID does not add samples. An optional `message` field follows the existing success summary or failure message setting.
+
+A nonempty POST with `Content-Type: application/json` must contain a nonempty `metrics` object. Use plain text for existing diagnostics. Start, heartbeat and progress reports do not accept metrics. Unknown names, nulls, nonnumeric values and invalid JSON reject the whole report with HTTP 400. JSON bodies over 16 KiB return HTTP 413.
+
+Configure up to 10 metrics per signal and five conditions per metric. Names and optional unit labels use up to 64 ASCII letters, digits and underscores and cannot start with a digit. Names are case-sensitive. Echo stores double-precision values as reported. Units are labels only.
+
+Each metric retains the last 1,000 observations within the configured history retention period. The maintenance worker removes expired samples. Removing or renaming a metric deletes its history. Signal ping retention and metric retention have independent count limits.
+
 ## Execution monitoring
 
 Use [echoctl](../echoctl/reporting.md) to wrap a command and report its execution lifecycle automatically, or send the following reports directly.
@@ -139,7 +162,7 @@ Enable **Store execution summaries** in the Execution monitoring section to reta
 curl -fsS -X POST --data-binary "Backed up 428 files; checksums verified" "$PING_URL/0?rid=$RID"
 ```
 
-The same 2048-byte limit, text validation and bearer authentication as for failure reports apply. Valid text is discarded if storage is disabled; ordinary ping bodies and GET bodies remain ignored. The summary does not affect execution health. Duplicate correlated reports cannot overwrite the first completion. Summaries appear in Executions and in Activity under the All or Ping filters, or with the restored event if the completion restores the signal. They are searchable, follow existing history retention, and are available as `.ExecutionSummary` in restored-notification templates. No additional notification is emitted for routine successes. Avoid sending credentials or sensitive logs. The REST setting is `success_summaries`; include it in full replacement requests to keep it enabled.
+The same 2048-byte limit, text validation and bearer authentication as for failure reports apply. Valid text is discarded if storage is disabled; Echo ignores ordinary plain-text ping bodies and GET bodies. The summary does not affect execution health. Duplicate correlated reports cannot overwrite the first completion. Summaries appear in Executions and in Activity under the All or Ping filters, or with the restored event if the completion restores the signal. They are searchable, follow existing history retention, and are available as `.ExecutionSummary` in restored-notification templates. No additional notification is emitted for routine successes. Avoid sending credentials or sensitive logs. The REST setting is `success_summaries`; include it in full replacement requests to keep it enabled.
 
 Start pings are optional. Existing success-only jobs do not need to change. Each start opens an execution and each completion closes it. Runtime is measured on the server, between receipt of the start and receipt of the completion.
 

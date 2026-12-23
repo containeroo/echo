@@ -98,11 +98,13 @@ func (d layoutData) GroupPath(id string) string {
 	if d.GroupID == id && d.GroupSlug != "" {
 		return "/groups/" + d.GroupSlug
 	}
+
 	for _, g := range d.Groups {
 		if g.ID == id {
 			return "/groups/" + g.Slug
 		}
 	}
+
 	return ""
 }
 
@@ -184,6 +186,8 @@ type historyData struct {
 	DetailTab string
 	// Availability contains observed monitoring coverage for the signal overview.
 	Availability signal.Availability
+	// MetricCharts is populated only on the signal metrics tab.
+	MetricCharts []metricChart
 	// Executions contains the selected rolling window of run history and runtime statistics.
 	Executions executionHistoryView
 }
@@ -269,6 +273,7 @@ func (d *signalFormData) prepareMoveGroups() {
 	if d.SignalEdit == nil || d.Inspect || !d.CanManage {
 		return
 	}
+
 	d.MoveGroups = moveDestinations(d.Groups, d.GroupID)
 }
 
@@ -281,12 +286,15 @@ func (p *Pages) prepareSignalEditor(r *http.Request, view pageView) {
 	case *historyData:
 		editor = data.SignalEditor
 	}
+
 	if editor == nil {
 		return
 	}
+
 	editor.layoutData = *view.layout()
 	if editor.scope.GroupID != "" && editor.scope.GroupID != editor.GroupID {
 		p.navigation(r.WithContext(group.WithScope(r.Context(), editor.scope)), &editor.layoutData)
 	}
+
 	editor.prepareMoveGroups()
 }

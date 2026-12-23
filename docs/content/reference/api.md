@@ -57,6 +57,16 @@ curl -fsS https://echo.example.com/api/v1/groups/550e8400-e29b-41d4-a716-4466554
 
 See the [API reference](api-reference.md) for the complete list of routes and supported HTTP methods.
 
+## Signal metrics
+
+Use `metrics` on signal create and replacement requests. Include every definition you want to keep. Omitting a previously configured metric deletes its history. The following array defines a condition that allows zero failed files.
+
+```json copy=false
+[{"name":"files_failed","conditions":[{"operator":"eq","value":0}]}]
+```
+
+Send [observations](../guides/signal.md#custom-metrics) to the signal's ping URL with its ping credential.
+
 ## Mute an assigned receiver
 
 A signal's `receiver_ids` contains all assignments, while `disabled_receiver_ids` contains only muted assignments. Both fields can be supplied when creating or fully replacing a signal. Omission of `disabled_receiver_ids` on replacement enables every assigned receiver. To change one assignment without replacing the signal, use the idempotent endpoint:

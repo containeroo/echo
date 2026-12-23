@@ -8,6 +8,9 @@ type character interface {
 	~byte | ~rune
 }
 
+// IsPrint accepts space through tilde, excluding ASCII control characters.
+func IsPrint[C character](c C) bool { return c >= ' ' && c <= '~' }
+
 // IsDigit reports whether c is an ASCII decimal digit.
 func IsDigit[C character](c C) bool { return c >= '0' && c <= '9' }
 

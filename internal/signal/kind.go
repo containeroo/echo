@@ -25,6 +25,10 @@ const (
 	EventPing EventKind = "ping"
 	// EventMissing records a transition to missing.
 	EventMissing EventKind = "missing"
+	// EventMetricFailed marks a confirmed metric violation.
+	EventMetricFailed EventKind = "metric_failed"
+	// EventMetricRecovered marks the first passing sample after a confirmed violation.
+	EventMetricRecovered EventKind = "metric_recovered"
 	// EventRuntimeWarning records a slow execution without changing signal health.
 	EventRuntimeWarning EventKind = "runtime_warning"
 	// EventRuntimeDegraded records a consecutive completed-runtime anomaly warning.
@@ -45,7 +49,14 @@ const (
 
 // Notifies reports whether the event can trigger or simulate a notification.
 func (k EventKind) Notifies() bool {
-	return k == EventMissing || k == EventRestored || k == EventRuntimeWarning || k == EventRuntimeDegraded || k == EventRuntimeRecovered
+	switch k {
+	case EventMissing, EventRestored,
+		EventRuntimeWarning, EventRuntimeDegraded, EventRuntimeRecovered,
+		EventMetricFailed, EventMetricRecovered:
+		return true
+	}
+
+	return false
 }
 
 // ReportKind identifies an accepted incoming signal report.

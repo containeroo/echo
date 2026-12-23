@@ -228,12 +228,12 @@ INSERT INTO signals (
     group_id, title, expected_every_ns, grace_period_ns, cron, timezone,
     ping_token_hash, ping_alias, description, labels, slug, max_runtime_ns,
     failure_messages, runtime_warning_ns, heartbeat_timeout_ns, progress_timeout_ns,
-    success_summaries, degradation_percent, degradation_minimum_ns, degradation_consecutive
+    success_summaries, degradation_percent, degradation_minimum_ns, degradation_consecutive, metrics
 )
 VALUES (
     $1, $2, $3, $4, $5, $6, CASE WHEN $7 THEN $8::bytea END,
     nullif($9, ''), $10, coalesce($11::jsonb, '{}'::jsonb), $12, $13,
-    $14, $15, $16, $17, $18, $19, $20, $21
+    $14, $15, $16, $17, $18, $19, $20, $21, coalesce(nullif($22::jsonb, 'null'::jsonb), '[]'::jsonb)
 )
 RETURNING id, ping_token_hash IS NOT NULL
 `,
@@ -241,7 +241,7 @@ RETURNING id, ping_token_hash IS NOT NULL
 		m.Cron, m.Timezone, m.Secure, m.PingTokenHash, alias, m.Description, m.Labels,
 		slug, m.MaxRuntime.Nanoseconds(), m.FailureMessages, m.RuntimeWarning.Nanoseconds(),
 		m.HeartbeatTimeout.Nanoseconds(), m.ProgressTimeout.Nanoseconds(), m.SuccessSummaries,
-		m.Degradation.Percent, m.Degradation.Minimum.Nanoseconds(), m.Degradation.Consecutive,
+		m.Degradation.Percent, m.Degradation.Minimum.Nanoseconds(), m.Degradation.Consecutive, m.Metrics,
 	).Scan(&id, &secured)
 	return id, secured, err
 }
@@ -269,7 +269,8 @@ SET title = $3,
     success_summaries = $18,
     degradation_percent = $19,
     degradation_minimum_ns = $20,
-    degradation_consecutive = $21
+    degradation_consecutive = $21,
+    metrics = coalesce(nullif($22::jsonb, 'null'::jsonb), '[]'::jsonb)
 WHERE id = $1 AND group_id = $2
 RETURNING id, ping_token_hash IS NOT NULL
 `,
@@ -277,7 +278,7 @@ RETURNING id, ping_token_hash IS NOT NULL
 		m.Cron, m.Timezone, m.Secure, m.PingTokenHash, m.PingAlias, m.Description, m.Labels,
 		m.MaxRuntime.Nanoseconds(), m.FailureMessages, m.RuntimeWarning.Nanoseconds(),
 		m.HeartbeatTimeout.Nanoseconds(), m.ProgressTimeout.Nanoseconds(), m.SuccessSummaries,
-		m.Degradation.Percent, m.Degradation.Minimum.Nanoseconds(), m.Degradation.Consecutive,
+		m.Degradation.Percent, m.Degradation.Minimum.Nanoseconds(), m.Degradation.Consecutive, m.Metrics,
 	).Scan(&id, &secured)
 	return id, secured, err
 }
@@ -389,6 +390,7 @@ SELECT
     m.runtime_warning_ns,
     m.heartbeat_timeout_ns,
     m.progress_timeout_ns,
+    m.metrics,
     m.degradation_percent,
     m.degradation_minimum_ns,
     m.degradation_consecutive,
@@ -473,6 +475,7 @@ func scanSignal(row pgx.CollectableRow, now time.Time) (signal.Record, error) {
 		(*int64)(&m.RuntimeWarning),
 		(*int64)(&m.HeartbeatTimeout),
 		(*int64)(&m.ProgressTimeout),
+		&m.Metrics,
 		&m.Degradation.Percent,
 		(*int64)(&m.Degradation.Minimum),
 		&m.Degradation.Consecutive,
@@ -701,7 +704,10 @@ JOIN signals m ON m.id = e.signal_id
 JOIN groups g ON g.id = m.group_id
 ` + where + `
 AND ($3::boolean OR m.id = $4::text::uuid)
-AND e.kind IN ('ping', 'missing', 'restored', 'runtime_warning', 'runtime_degraded', 'runtime_recovered', 'runtime_baseline_reset')
+AND e.kind IN (
+    'ping', 'missing', 'restored', 'runtime_warning', 'runtime_degraded',
+    'runtime_recovered', 'runtime_baseline_reset', 'metric_failed', 'metric_recovered'
+)
 ORDER BY e.id DESC
 LIMIT $5
 `

@@ -158,6 +158,11 @@ func signalFromForm(id string, form url.Values) (signal.Record, string, error) {
 		return signal.Record{}, "", err
 	}
 
+	metrics, err := metricsFromForm(form)
+	if err != nil {
+		return signal.Record{}, "", err
+	}
+
 	return signal.Record{
 		ID:                id,
 		PingAlias:         alias,
@@ -168,6 +173,7 @@ func signalFromForm(id string, form url.Values) (signal.Record, string, error) {
 		Schedule:          schedule,
 		MaxRuntime:        limits.MaxRuntime,
 		RuntimeWarning:    limits.RuntimeWarning,
+		Metrics:           metrics,
 		Degradation:       degradation,
 		HeartbeatTimeout:  limits.HeartbeatTimeout,
 		ProgressTimeout:   limits.ProgressTimeout,
@@ -287,20 +293,24 @@ type pingReporter interface {
 	signal.ExecutionReporter
 }
 
-// Ping records ordinary successes through the queue and forwards correlated reports to execution tracking.
+// Ping queues ordinary successes and records correlated or metric reports individually.
 func Ping(repo pingReporter) http.HandlerFunc {
 	return pingHandler(func(r *http.Request, id, token string) error {
-		if r.URL.RawQuery == "" {
-			return repo.Ping(r.Context(), id, token)
-		}
-
-		report, err := runReportFromRequest(r, "")
+		runID, err := runIDFromQuery(r.URL.RawQuery)
 		if err != nil {
 			return err
 		}
-		if report.ID == "" {
+
+		metrics := isMetricReport(r)
+		if runID == "" && !metrics {
 			return repo.Ping(r.Context(), id, token)
 		}
+
+		report, err := readRunReport(r, "", runID, metrics)
+		if err != nil {
+			return err
+		}
+
 		return repo.ReportExecution(r.Context(), id, token, report)
 	})
 }

@@ -156,7 +156,10 @@ func applyRunReport(ctx context.Context, tx pgx.Tx, state *reportState, report p
 	if report.Action == protocol.RunStart {
 		return startRun(ctx, tx, state, report, now)
 	}
-	return completeRun(ctx, tx, state, run, report, now)
+	if err := completeRun(ctx, tx, state, run, report, now); err != nil {
+		return err
+	}
+	return recordMetrics(ctx, tx, state, report.Metrics, now)
 }
 
 // duplicateRunReport recognizes retained terminal IDs and repeated starts.

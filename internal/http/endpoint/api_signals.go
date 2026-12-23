@@ -30,6 +30,8 @@ type signalInput struct {
 	MaxRuntime string `json:"max_runtime"`
 	// RuntimeWarning is the optional runtime warning threshold.
 	RuntimeWarning string `json:"runtime_warning,omitempty"`
+	// Metrics defines the allowed report keys and their conditions.
+	Metrics []signal.Metric `json:"metrics,omitempty"`
 	// DegradationPercent enables detection when positive.
 	DegradationPercent int `json:"degradation_percent,omitempty"`
 	// DegradationMinimum is the absolute runtime increase as a Go duration.
@@ -67,10 +69,12 @@ func (i signalInput) record(id string) (signal.Record, error) {
 	if err != nil {
 		return signal.Record{}, err
 	}
+
 	degradation, err := degradationPolicy(i.DegradationPercent, i.DegradationMinimum, i.DegradationConsecutive)
 	if err != nil {
 		return signal.Record{}, err
 	}
+
 	digest, err := i.pingDigest()
 	if err != nil {
 		return signal.Record{}, err
@@ -85,6 +89,7 @@ func (i signalInput) record(id string) (signal.Record, error) {
 		Schedule:          schedule,
 		MaxRuntime:        limits.MaxRuntime,
 		RuntimeWarning:    limits.RuntimeWarning,
+		Metrics:           i.Metrics,
 		Degradation:       degradation,
 		HeartbeatTimeout:  limits.HeartbeatTimeout,
 		ProgressTimeout:   limits.ProgressTimeout,
@@ -180,6 +185,8 @@ type signalResponse struct {
 	MaxRuntime string `json:"max_runtime"`
 	// RuntimeWarning is the optional runtime warning threshold.
 	RuntimeWarning string `json:"runtime_warning,omitempty"`
+	// Metrics defines the allowed report keys and their conditions.
+	Metrics []signal.Metric `json:"metrics,omitempty"`
 	// DegradationPercent enables detection when positive.
 	DegradationPercent int `json:"degradation_percent,omitempty"`
 	// DegradationMinimum is the absolute runtime increase as a Go duration.
@@ -242,6 +249,7 @@ func signalView(r signal.Record) signalResponse {
 		GracePeriod:            r.GracePeriod.String(),
 		MaxRuntime:             r.MaxRuntime.String(),
 		RuntimeWarning:         optionalDuration(r.RuntimeWarning),
+		Metrics:                r.Metrics,
 		DegradationPercent:     r.Degradation.Percent,
 		DegradationMinimum:     optionalDuration(r.Degradation.Minimum),
 		DegradationConsecutive: r.Degradation.Consecutive,

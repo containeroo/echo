@@ -59,8 +59,8 @@ FROM snapshot
 CROSS JOIN signal_receivers sr
 JOIN receivers r ON r.id = sr.receiver_id
 WHERE sr.signal_id = $2 AND sr.enabled
-  AND (($3 IN ('missing', 'runtime_warning', 'runtime_degraded') AND NOT r.skip_missing)
-    OR ($3 IN ('restored', 'runtime_recovered') AND NOT r.skip_restored))
+  AND (($3 IN ('missing', 'runtime_warning', 'runtime_degraded', 'metric_failed') AND NOT r.skip_missing)
+    OR ($3 IN ('restored', 'runtime_recovered', 'metric_recovered') AND NOT r.skip_restored))
 `, eventID, event.SignalID, event.Kind)
 	return err
 }

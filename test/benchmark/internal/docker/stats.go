@@ -13,6 +13,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/containeroo/echo/pkg/ascii"
+
 	benchreport "github.com/containeroo/echo/test/benchmark/internal/report"
 	shared "github.com/containeroo/echo/test/internal/docker"
 )
@@ -179,7 +181,7 @@ func parseMemoryBytes(value string) (int64, error) {
 	usage, _, _ := strings.Cut(value, "/")
 	usage = strings.TrimSpace(usage)
 
-	split := strings.IndexFunc(usage, func(r rune) bool { return (r < '0' || r > '9') && r != '.' })
+	split := strings.IndexFunc(usage, func(r rune) bool { return !ascii.IsDigit(r) && r != '.' })
 	if split <= 0 {
 		return 0, fmt.Errorf("invalid Docker memory sample: %q", value)
 	}

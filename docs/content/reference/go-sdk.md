@@ -27,6 +27,14 @@ Use `Ping` for ordinary check-ins, `Start` and `Complete` for correlated executi
 
 The server remains authoritative for authentication, persistence and monitoring decisions. The protocol parser accepts legacy uncorrelated reports and uppercase UUIDs; the client requires canonical lowercase IDs for correlated commands. The public protocol and client packages are versioned with the Echo module. See [Signals](../guides/signal.md) for reporting semantics.
 
+## Report measurements
+
+After defining `files_failed` on the signal, replace the completion call above with the following report. Use an empty action for an ordinary ping, a numeric exit code for a completion or `protocol.PathFail` for a failure without an exit code.
+
+```go
+return api.ReportMetrics(ctx, "0", id, protocol.Metrics{"files_failed": 0}, "Backup complete")
+```
+
 ## Retry policy
 
 The default policy allows three additional attempts (four attempts total), each bounded by five seconds, within a 15-second overall deadline. The caller's context may shorten either deadline. Exponential backoff starts with a one-second ceiling and grows to at most ten seconds, with random jitter. `Retry-After` accepts both delay-seconds and HTTP dates; its requested delay is a minimum, with jitter added. A delay that does not fit the remaining deadline is not attempted.

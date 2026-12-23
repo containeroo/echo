@@ -105,6 +105,7 @@ func SignalDetail(repo historyQueries, p *Pages) http.HandlerFunc {
 			p.failure(r, w, err, "Unable to load signal.")
 			return
 		}
+
 		if r.URL.Query().Get("summary") == "activity" {
 			activitySummary(w, r, repo, record.ID)
 			return
@@ -129,6 +130,7 @@ func renderHistory(w http.ResponseWriter, r *http.Request, repo historyQueries, 
 		Period:       r.URL.Query().Get("period"),
 		SignalEditor: editor,
 	}
+
 	if id == "" {
 		data.Signals, err = repo.Signals(r.Context())
 		if err != nil {
@@ -195,9 +197,12 @@ func loadSignalOverview(
 	data.Page, data.Title = "signal-detail", data.HistorySignal.Title
 	data.SharingEnabled = p.sharing != nil
 	data.DetailTab = signalDetailTab(r.URL.Query())
+
 	values := r.URL.Query()
 	values.Set("tab", data.DetailTab)
+
 	data.EditorQuery = signalEditorQuery(values)
+
 	switch data.DetailTab {
 	case "sharing":
 		return p.loadSharing(w, r, data, repo)
@@ -211,6 +216,8 @@ func loadSignalOverview(
 			return false
 		}
 		return true
+	case "metrics":
+		return loadMetricCharts(p, w, r, repo, data, id)
 	case "executions":
 		return loadExecutionHistory(p, w, r, repo, data, id)
 	default:
@@ -228,13 +235,22 @@ func signalDetailTab(values url.Values) string {
 }
 
 // loadExecutionHistory reads the selected execution statistics window.
-func loadExecutionHistory(p *Pages, w http.ResponseWriter, r *http.Request, repo signal.ExecutionQueries, data *historyData, id string) bool {
+func loadExecutionHistory(
+	p *Pages,
+	w http.ResponseWriter,
+	r *http.Request,
+	repo signal.ExecutionQueries,
+	data *historyData,
+	id string,
+) bool {
 	window := r.URL.Query().Get("runs")
+
 	period, err := signal.ExecutionWindow(window)
 	if err != nil {
 		p.Problem(r, w, http.StatusBadRequest, "Invalid execution statistics window.")
 		return false
 	}
+
 	history, err := repo.ExecutionHistory(r.Context(), id, window)
 	if err != nil {
 		p.failure(r, w, err, "Unable to load execution history.")

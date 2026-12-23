@@ -2,6 +2,7 @@ package client
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strconv"
@@ -62,6 +63,36 @@ func (c *Client) Fail(ctx context.Context, id, message string) error {
 	return c.report(ctx, protocol.PathFail, id, message)
 }
 
+// ReportMetrics sends a success, explicit failure or exit code with observations and an optional diagnostic.
+func (c *Client) ReportMetrics(ctx context.Context, action, id string, metrics protocol.Metrics, message string) error {
+	report, err := protocol.ParseRunReport(action, id)
+	if err != nil {
+		return err
+	}
+
+	if len(metrics) == 0 {
+		return protocol.ErrInvalidMetrics
+	}
+
+	if err := metrics.Validate(report.Action); err != nil {
+		return err
+	}
+
+	if err := protocol.ValidateMessage(message); err != nil {
+		return err
+	}
+
+	body, err := json.Marshal(struct {
+		Metrics protocol.Metrics `json:"metrics"`
+		Message string           `json:"message,omitempty"`
+	}{metrics, message})
+	if err != nil {
+		return err
+	}
+
+	return c.submit(ctx, action, id, string(body), "application/json")
+}
+
 // report submits a bounded reporting operation and never includes credentials or response bodies in errors.
 func (c *Client) report(ctx context.Context, action, id, message string) error {
 	if id != "" && !protocol.ValidRunID(id) {
@@ -72,6 +103,11 @@ func (c *Client) report(ctx context.Context, action, id, message string) error {
 		return err
 	}
 
+	return c.submit(ctx, action, id, message, "text/plain; charset=utf-8")
+}
+
+// submit builds the report URL and restricts retries to idempotent operations.
+func (c *Client) submit(ctx context.Context, action, id, message, mediaType string) error {
 	// Each request owns a copy so concurrent reports cannot alter the base URL.
 	u := *c.url
 	if action != "" {
@@ -89,5 +125,5 @@ func (c *Client) report(ctx context.Context, action, id, message string) error {
 		action != protocol.PathHeartbeat &&
 		action != protocol.PathProgress
 
-	return c.send(ctx, u.String(), message, replaySafe)
+	return c.send(ctx, u.String(), message, mediaType, replaySafe)
 }

@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/containeroo/echo/pkg/ascii"
 )
 
 const (
@@ -60,7 +62,7 @@ func (o clientOptions) validateRetry() error {
 }
 
 // send attempts a report within one shared deadline, replaying ambiguous failures only when safe.
-func (c *Client) send(ctx context.Context, endpoint, message string, replaySafe bool) error {
+func (c *Client) send(ctx context.Context, endpoint, message, mediaType string, replaySafe bool) error {
 	ctx, cancel := context.WithTimeout(ctx, c.options.reportTimeout)
 	defer cancel()
 
@@ -70,7 +72,7 @@ func (c *Client) send(ctx context.Context, endpoint, message string, replaySafe 
 			return err
 		}
 
-		err := c.post(ctx, endpoint, message)
+		err := c.post(ctx, endpoint, message, mediaType)
 		if err == nil {
 			return nil
 		}
@@ -162,14 +164,5 @@ func parseRetryAfter(value string, now time.Time) (time.Duration, bool) {
 
 // decimalDelay identifies the unsigned decimal syntax of an HTTP delay-seconds value.
 func decimalDelay(value string) bool {
-	if value == "" {
-		return false
-	}
-
-	for _, r := range value {
-		if r < '0' || r > '9' {
-			return false
-		}
-	}
-	return true
+	return value != "" && ascii.All(value, ascii.IsDigit[byte], "")
 }

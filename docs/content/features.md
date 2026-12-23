@@ -40,6 +40,7 @@ See [Execution monitoring](guides/signal.md#execution-monitoring) and [Optional 
 | Runtime degradation         | Opt-in rolling-median detection of slower successful executions, consecutive-anomaly alerts, recovery and chart baselines. |
 | Maximum runtime             | Mark an execution timed out and its signal Missing when its hard deadline expires.                                         |
 | Heartbeat monitoring        | Detect stalled executions when liveness reports stop.                                                                      |
+| [Custom metrics](guides/signal.md#custom-metrics) | Chart numeric results and alert on consecutive threshold violations. |
 | Progress monitoring         | Detect lack of progress even when heartbeat reports continue.                                                              |
 | Progress messages           | Retain the latest nonempty optional progress message on a run.                                                             |
 | Failure diagnostics         | Opt in to storing bounded plain-text messages from failed POST reports.                                                    |
@@ -47,7 +48,7 @@ See [Execution monitoring](guides/signal.md#execution-monitoring) and [Optional 
 | Execution history           | Inspect running and terminal executions, outcomes, timings and diagnostics.                                                |
 | Execution statistics        | Inspect success rates, runtime charts, averages, median, p95, minimum and maximum over selected windows.                   |
 
-Diagnostic text is limited to 2048 UTF-8 bytes per supported report. Ordinary ping bodies are ignored, and Echo does not automatically collect stdout or stderr. Heartbeat and progress monitoring require explicit run IDs; neither advances the signal schedule. Duplicate protection is limited to retained execution records, not arbitrary unkeyed pings.
+Diagnostic text is limited to 2048 UTF-8 bytes per supported report. Echo ignores plain-text bodies on ordinary pings, and Echo does not automatically collect stdout or stderr. Heartbeat and progress monitoring require explicit run IDs; neither advances the signal schedule. Duplicate protection is limited to retained execution records, not arbitrary unkeyed pings.
 
 ## Notifications and integrations
 

@@ -119,3 +119,22 @@ func TestConcurrentReports(t *testing.T) {
 	assert.Equal(t, "/echo/ping/backup", api.url.Path)
 	assert.Empty(t, api.url.RawQuery)
 }
+
+func TestReportMetrics(t *testing.T) {
+	t.Parallel()
+	id := protocol.NewRunID()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, "application/json", r.Header.Get("Content-Type"))
+		assert.Equal(t, id, r.URL.Query().Get("rid"))
+		assert.Equal(t, "/ping/backup/0", r.URL.Path)
+		body, err := io.ReadAll(r.Body)
+		assert.NoError(t, err)
+		assert.JSONEq(t, `{"metrics":{"files":12},"message":"done"}`, string(body))
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer server.Close()
+	api, err := New(server.URL+"/ping/backup", "")
+	require.NoError(t, err)
+	require.NoError(t, api.ReportMetrics(t.Context(), "0", id, protocol.Metrics{"files": 12}, "done"))
+	require.ErrorIs(t, api.ReportMetrics(t.Context(), "start", id, protocol.Metrics{"files": 12}, ""), protocol.ErrInvalidMetrics)
+}

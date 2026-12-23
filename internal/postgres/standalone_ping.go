@@ -22,7 +22,10 @@ func tryStandaloneSuccess(ctx context.Context, tx pgx.Tx, state *reportState, re
 		return false, err
 	}
 
-	return true, batchStandaloneSuccess(ctx, tx, state, report, now)
+	if err := batchStandaloneSuccess(ctx, tx, state, report, now); err != nil {
+		return true, err
+	}
+	return true, recordMetrics(ctx, tx, state, report.Metrics, now)
 }
 
 // standaloneSuccessEligible excludes reports that may change health or resume monitoring.

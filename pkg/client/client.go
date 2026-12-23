@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/containeroo/echo/pkg/ascii"
 	"github.com/containeroo/echo/pkg/protocol"
 )
 
@@ -88,11 +89,10 @@ func (o clientOptions) validate() error {
 		return errors.New("user agent must not be blank")
 	}
 
-	for _, r := range o.userAgent {
-		if r < 0x20 || r > 0x7e {
-			return errors.New("user agent must contain printable ASCII characters")
-		}
+	if !ascii.All(o.userAgent, ascii.IsPrint[byte], "") {
+		return errors.New("user agent must contain printable ASCII characters")
 	}
+
 	return o.validateRetry()
 }
 

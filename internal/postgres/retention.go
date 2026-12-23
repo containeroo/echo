@@ -171,6 +171,7 @@ WHERE singleton
 	steps := []retentionStep{
 		s.historyStep(ctx, conn, now.Add(-s.maintenancePolicy.NotificationRetention), pruneDeliveriesSQL, countPrunedDeliveriesSQL, maintenance.Deliveries),
 		s.eventHistoryStep(ctx, conn, cutoff),
+		expireMetricStep(ctx, conn, cutoff),
 		s.expireRingStep(ctx, conn, cutoff),
 		s.historyStep(ctx, conn, cutoff, pruneRunsSQL, "", maintenance.Runs),
 		s.historyStep(ctx, conn, cutoff, prunePausesSQL, "", maintenance.Pauses),

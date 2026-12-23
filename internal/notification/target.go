@@ -544,6 +544,12 @@ func sampleEventAt(kind signal.EventKind, test bool, at time.Time) signal.Event 
 		NextExpected: &nextExpected,
 	}
 
+	if kind == signal.EventMetricFailed {
+		event.Reason = "files_failed = 2, expected eq 0"
+	}
+	if kind == signal.EventMetricRecovered {
+		event.Reason = "files_failed = 0, expected eq 0"
+	}
 	if kind == signal.EventRuntimeWarning {
 		event.Reason = "Runtime warning threshold exceeded"
 	}

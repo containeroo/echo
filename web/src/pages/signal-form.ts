@@ -1,3 +1,4 @@
+import { initMetricEditor } from "./metric-editor";
 import { pairEditor } from "../components/pair-editor";
 import { required, optional } from "../lib/dom";
 import { copySecret } from "../components/clipboard";
@@ -9,6 +10,7 @@ const MAX_LABELS_PER_SIGNAL = 32;
 export function initSignalForm(): void {
   const form = optional(document, ".signal-editor-form", HTMLFormElement);
   if (!form || form.querySelector(".inspection-fields")) return;
+  initMetricEditor(form);
   const receivers = optional(form, ".receiver-choices", HTMLFieldSetElement);
   const count = optional(form, "[data-receiver-count]", HTMLOutputElement);
   if (receivers && count) {

@@ -12,26 +12,52 @@ import (
 	"github.com/containeroo/echo/pkg/protocol"
 )
 
-// runReportFromRequest validates correlation and reads bounded text for failure, progress and explicit success POST reports.
-func runReportFromRequest(r *http.Request, action string) (protocol.RunReport, error) {
-	var query url.Values
-	var err error
-	if r.URL.RawQuery != "" {
-		query, err = url.ParseQuery(r.URL.RawQuery)
+// runIDFromQuery rejects malformed queries and ambiguous correlation IDs.
+func runIDFromQuery(raw string) (string, error) {
+	if raw == "" {
+		return "", nil
 	}
+
+	query, err := url.ParseQuery(raw)
 	if err != nil {
-		return protocol.RunReport{}, protocol.ErrInvalidRun
+		return "", protocol.ErrInvalidRun
 	}
-	values := query[protocol.RunIDQuery]
-	if len(values) > 1 || (len(values) == 1 && values[0] == "") {
-		return protocol.RunReport{}, protocol.ErrInvalidRun
+
+	ids, ok := query[protocol.RunIDQuery]
+	if !ok {
+		return "", nil
 	}
-	report, err := protocol.ParseRunReport(action, query.Get(protocol.RunIDQuery))
+
+	if len(ids) != 1 || ids[0] == "" {
+		return "", protocol.ErrInvalidRun
+	}
+
+	return ids[0], nil
+}
+
+// runReportFromRequest parses an execution action and its optional diagnostic or metrics.
+func runReportFromRequest(r *http.Request, action string) (protocol.RunReport, error) {
+	runID, err := runIDFromQuery(r.URL.RawQuery)
 	if err != nil {
 		return protocol.RunReport{}, err
 	}
+
+	return readRunReport(r, action, runID, isMetricReport(r))
+}
+
+// readRunReport validates the path and correlation ID before consuming the request body.
+func readRunReport(r *http.Request, action, runID string, metrics bool) (protocol.RunReport, error) {
+	report, err := protocol.ParseRunReport(action, runID)
+	if err != nil {
+		return protocol.RunReport{}, err
+	}
+
 	if r.Method != http.MethodPost {
 		return report, nil
+	}
+
+	if metrics {
+		return readMetricReport(r, report)
 	}
 
 	switch {
@@ -43,6 +69,7 @@ func runReportFromRequest(r *http.Request, action string) (protocol.RunReport, e
 		// Only explicit success reports carry a summary. Ordinary pings ignore their body.
 		report.ExecutionSummary, err = readReportText(r)
 	}
+
 	return report, err
 }
 
@@ -51,20 +78,25 @@ func readReportText(r *http.Request) (string, error) {
 	if r.ContentLength > protocol.MaxMessageBytes {
 		return "", protocol.ErrMessageTooLarge
 	}
+
 	if r.Body == nil || r.Body == http.NoBody {
 		return "", nil
 	}
+
 	body, err := io.ReadAll(io.LimitReader(r.Body, protocol.MaxMessageBytes+1))
 	if err != nil {
 		return "", protocol.ErrInvalidMessage
 	}
+
 	message := string(body)
 	if err := protocol.ValidateMessage(message); err != nil {
 		return "", err
 	}
+
 	// Normalize line endings so a diagnostic displays consistently in HTML and notification bodies.
 	message = strings.ReplaceAll(message, "\r\n", "\n")
 	message = strings.ReplaceAll(message, "\r", "\n")
+
 	return strings.TrimSpace(message), nil
 }
 
@@ -82,6 +114,8 @@ func writePingError(w http.ResponseWriter, err error) {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 	case errors.Is(err, signal.ErrUnknown):
 		http.Error(w, "Not found", http.StatusNotFound)
+	case errors.Is(err, protocol.ErrInvalidMetrics):
+		http.Error(w, "Invalid report metrics", http.StatusBadRequest)
 	case errors.Is(err, protocol.ErrInvalidRun):
 		http.Error(w, "Invalid run ID or exit code", http.StatusBadRequest)
 	case errors.Is(err, protocol.ErrMessageTooLarge):

@@ -55,6 +55,8 @@ type RunReport struct {
 	FailureMessage string
 	// ExecutionSummary contains optional bounded text for a successful completion.
 	ExecutionSummary string
+	// Metrics contains optional observations on success or failure.
+	Metrics Metrics
 	// ProgressMessage is optional bounded text supplied with an explicit progress report.
 	ProgressMessage string
 }
@@ -133,10 +135,19 @@ func (r RunReport) Validate() error {
 		return ErrInvalidRun
 	}
 
+	if err := r.Metrics.Validate(r.Action); err != nil {
+		return err
+	}
+
 	if err := r.validateExitCode(); err != nil {
 		return err
 	}
 
+	return r.validateMessages()
+}
+
+// validateMessages rejects diagnostics attached to the wrong report action.
+func (r RunReport) validateMessages() error {
 	if r.FailureMessage != "" && r.Action != RunFailure {
 		return ErrInvalidMessage
 	}

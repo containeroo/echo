@@ -5215,3 +5215,52 @@ form
   margin-top: 0.6rem;
   color: var(--echo-accent);
 }
+
+.metric-definition,
+.metric-chart {
+  display: grid;
+  gap: 0.75rem;
+  margin-block: 0.75rem;
+}
+.metric-definition {
+  border-bottom: 1px solid var(--echo-border);
+  padding-bottom: 1rem;
+}
+.metric-condition {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  align-items: end;
+  gap: 0.6rem;
+  margin-top: 0.5rem;
+}
+.metric-condition button {
+  grid-column: 1 / -1;
+  justify-self: end;
+}
+.metric-actions,
+.metric-rule {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.metric-chart svg {
+  width: 100%;
+  height: clamp(8rem, 16vw, 13rem);
+}
+.metric-alert {
+  color: var(--echo-danger);
+}
+.metric-samples {
+  max-height: 18rem;
+  overflow: auto;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 40rem) {
+  .metric-condition {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .metric-condition label:first-child {
+    grid-column: 1 / -1;
+  }
+}

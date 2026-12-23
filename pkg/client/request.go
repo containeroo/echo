@@ -9,8 +9,8 @@ import (
 	"time"
 )
 
-// post sends a bounded plain-text request without exposing credentials or response bodies.
-func (c *Client) post(ctx context.Context, endpoint, message string) error {
+// post sends a bounded report without exposing credentials or response bodies.
+func (c *Client) post(ctx context.Context, endpoint, message, mediaType string) error {
 	ctx, cancel := context.WithTimeout(ctx, c.options.requestTimeout)
 	defer cancel()
 
@@ -19,7 +19,7 @@ func (c *Client) post(ctx context.Context, endpoint, message string) error {
 		return errors.New("construct echo report")
 	}
 
-	req.Header.Set("Content-Type", "text/plain; charset=utf-8")
+	req.Header.Set("Content-Type", mediaType)
 	req.Header.Set("User-Agent", c.options.userAgent)
 
 	if c.token != "" {

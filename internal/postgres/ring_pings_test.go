@@ -124,8 +124,15 @@ func TestRingMigration(t *testing.T) {
 		source[path] = &fstest.MapFile{Data: data}
 	}
 	s := testStoreWithMigrations(t, source)
-	ctx := scoped(t, "admin", createGroup(t, s, "Upgrade"))
-	m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour})
+	ctx := t.Context()
+	groupID := createGroup(t, s, "Upgrade")
+	// Seed schema 013 without relying on columns introduced by later migrations.
+	var id string
+	require.NoError(t, s.db.QueryRow(ctx, `
+INSERT INTO signals (group_id, title, slug, expected_every_ns)
+VALUES ($1, 'Backup', 'backup', $2)
+RETURNING id
+`, groupID, int64(time.Hour)).Scan(&id))
 	var ids []int64
 	require.NoError(t, s.db.QueryRow(ctx, `
 WITH old AS (
@@ -133,17 +140,17 @@ WITH old AS (
     SELECT $1, 'ping', now(), CASE WHEN n=18 THEN 'completed' ELSE '' END
     FROM generate_series(1,18) n RETURNING id
 )
-SELECT array_agg(id ORDER BY id) FROM old`, m.ID).Scan(&ids))
+SELECT array_agg(id ORDER BY id) FROM old`, id).Scan(&ids))
 	require.NoError(t, s.Migrate(ctx, slog.Default()))
 
 	var migrated []int64
 	var summary string
 	require.NoError(t, s.db.QueryRow(ctx, `
 SELECT array_agg(id ORDER BY id), max(execution_summary)
-FROM signal_activity WHERE signal_id=$1 AND kind='ping'`, m.ID).Scan(&migrated, &summary))
+FROM signal_activity WHERE signal_id=$1 AND kind='ping'`, id).Scan(&migrated, &summary))
 	require.Equal(t, ids, migrated)
 	require.Equal(t, "completed", summary)
 	var chunks int
-	require.NoError(t, s.db.QueryRow(ctx, "SELECT count(*) FROM signal_pings WHERE signal_id=$1", m.ID).Scan(&chunks))
+	require.NoError(t, s.db.QueryRow(ctx, "SELECT count(*) FROM signal_pings WHERE signal_id=$1", id).Scan(&chunks))
 	require.Equal(t, 2, chunks)
 }

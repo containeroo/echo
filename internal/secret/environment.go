@@ -3,6 +3,8 @@ package secret
 import (
 	"slices"
 	"strings"
+
+	"github.com/containeroo/echo/pkg/ascii"
 )
 
 // environmentNameStart contains the permitted first characters of an environment name.
@@ -95,13 +97,9 @@ func (p EnvironmentPolicy) validName(name string) bool {
 		return false
 	}
 
-	for i := range len(name) {
-		if strings.IndexByte(p.Characters, name[i]) < 0 {
-			return false
-		}
-	}
-
-	return true
+	return ascii.All(name, func(c byte) bool {
+		return strings.IndexByte(p.Characters, c) >= 0
+	}, "")
 }
 
 // hasEnvironmentPrefix reports whether a normalized name belongs to a listed namespace.

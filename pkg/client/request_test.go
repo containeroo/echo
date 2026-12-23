@@ -35,7 +35,7 @@ func TestPost(t *testing.T) {
 		api, err := New(server.URL+"/ping/backup", strings.Repeat("a", 32), WithRequestTimeout(time.Second))
 		require.NoError(t, err)
 
-		require.ErrorContains(t, api.post(t.Context(), api.url.String(), ""), "HTTP 307")
+		require.ErrorContains(t, api.post(t.Context(), api.url.String(), "", "text/plain; charset=utf-8"), "HTTP 307")
 		assert.False(t, redirected.Load())
 	})
 
@@ -49,7 +49,7 @@ func TestPost(t *testing.T) {
 		api, err := New(server.URL+"/ping/backup", "", WithRequestTimeout(time.Second))
 		require.NoError(t, err)
 
-		err = api.post(t.Context(), api.url.String(), "")
+		err = api.post(t.Context(), api.url.String(), "", "text/plain; charset=utf-8")
 		require.ErrorContains(t, err, "HTTP 503")
 		assert.NotContains(t, err.Error(), "private database error")
 	})
@@ -62,7 +62,7 @@ func TestPost(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
 
-		require.ErrorIs(t, api.post(ctx, api.url.String(), ""), context.Canceled)
+		require.ErrorIs(t, api.post(ctx, api.url.String(), "", "text/plain; charset=utf-8"), context.Canceled)
 	})
 }
 
@@ -102,7 +102,7 @@ func TestPostUserAgent(t *testing.T) {
 		defer server.Close()
 		api, err := New(server.URL+"/ping/job", "")
 		require.NoError(t, err)
-		require.NoError(t, api.post(t.Context(), api.url.String(), ""))
+		require.NoError(t, api.post(t.Context(), api.url.String(), "", "text/plain; charset=utf-8"))
 	})
 
 	t.Run("uses the supplied build identity", func(t *testing.T) {
@@ -114,7 +114,7 @@ func TestPostUserAgent(t *testing.T) {
 		defer server.Close()
 		api, err := New(server.URL+"/ping/job", "", WithUserAgent("echoctl/1.2.3"))
 		require.NoError(t, err)
-		require.NoError(t, api.post(t.Context(), api.url.String(), ""))
+		require.NoError(t, api.post(t.Context(), api.url.String(), "", "text/plain; charset=utf-8"))
 	})
 }
 

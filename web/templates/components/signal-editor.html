@@ -302,6 +302,7 @@
           <small>Notify once per degradation episode and again on recovery. Signal health is unchanged.</small>
         </div>
       </details>
+      {{template "metric-editor" .}}
       <div
         class="
           form-section
@@ -574,4 +575,53 @@
       {{template "move-signal-dialog" .}}
     {{end}}
   {{end}}
+{{end}}
+
+{{define "metric-editor"}}
+  <details class="advanced-settings" data-metric-editor>
+    <summary>Metrics</summary>
+    <div class="advanced-content">
+      <p class="muted">Define up to 10 numeric values reported by this job. Add a condition to specify what counts as healthy. Omitting a value leaves its status unchanged.</p>
+      <div data-metric-rows>
+        {{with .SignalEdit}}{{range .Metrics}}{{template "metric-row" .}}{{end}}{{end}}
+      </div>
+      <template data-metric-template>{{template "metric-row"}}</template>
+      <template data-condition-template>{{template "metric-condition"}}</template>
+      <button type="button" class="secondary-action" data-add-metric data-limit="10">Add metric</button>
+      <small>Renaming or removing a metric deletes its history when you save. Changing conditions resets their alert state.</small>
+    </div>
+  </details>
+{{end}}
+
+{{define "metric-row"}}
+  <div class="metric-definition" data-metric>
+    <div class="form-grid">
+      <label>Metric name<input name="metric_name" required maxlength="64" pattern="[A-Za-z_][A-Za-z0-9_]*" placeholder="files_failed" value="{{with .}}{{.Name}}{{end}}" /></label>
+      <label>Unit (optional)<input name="metric_unit" maxlength="64" pattern="[A-Za-z_][A-Za-z0-9_]*" placeholder="files" value="{{with .}}{{.Unit}}{{end}}" /></label>
+    </div>
+    <input type="hidden" name="metric_count" value="{{with .}}{{len .Conditions}}{{else}}0{{end}}" />
+    <div data-conditions>{{with .}}{{range .Conditions}}{{template "metric-condition" .}}{{end}}{{end}}</div>
+    <div class="metric-actions">
+      <button type="button" class="secondary-action" data-add-condition data-limit="5">Add condition</button>
+      <button type="button" class="secondary-action" data-remove>Remove metric</button>
+    </div>
+  </div>
+{{end}}
+
+{{define "metric-condition"}}
+  <div class="metric-condition" data-condition>
+    <label>Healthy when
+      <select name="metric_operator">
+        <option value="gt" {{if and . (eq .Operator "gt")}}selected{{end}}>Greater than</option>
+        <option value="gte" {{if and . (eq .Operator "gte")}}selected{{end}}>At least</option>
+        <option value="lt" {{if and . (eq .Operator "lt")}}selected{{end}}>Less than</option>
+        <option value="lte" {{if and . (eq .Operator "lte")}}selected{{end}}>At most</option>
+        <option value="eq" {{if and . (eq .Operator "eq")}}selected{{end}}>Equal to</option>
+        <option value="ne" {{if and . (eq .Operator "ne")}}selected{{end}}>Different from</option>
+      </select>
+    </label>
+    <label>Value<input type="number" step="any" name="metric_value" required value="{{with .}}{{.Value}}{{end}}" /></label>
+    <label>Alert after<input type="number" name="metric_streak" required min="1" max="1000" value="{{with .}}{{.Required}}{{else}}1{{end}}" /></label>
+    <button type="button" class="secondary-action" data-remove>Remove condition</button>
+  </div>
 {{end}}

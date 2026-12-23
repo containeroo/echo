@@ -288,6 +288,20 @@ ping-token:
 
 The token must resolve during provisioning to a valid 32–256-character URL-safe credential. Echo stores its existing SHA-256 digest, not the raw token. Coordinate rotation with the monitored workload and increment the signal revision if it has one. Omitting the binding makes the signal unsecured; explicitly retain credentials when adopting a secured signal.
 
+### Signal metrics
+
+Add `metrics` under the signal's `spec`, alongside `schedule` and `execution`. This example alerts if two consecutive reports have no processed files. See [Custom metrics](../guides/signal.md#custom-metrics) for reporting and retention.
+
+```yaml copy=false
+metrics:
+  - name: files_processed
+    unit: files
+    conditions:
+      - operator: gt
+        value: 0
+        consecutive: 2
+```
+
 ## Applying and reloading
 
 Reconciliation runs in one PostgreSQL transaction in dependency order: groups, secrets, receivers, signals. Invalid resources, conflicting revisions and missing required dependencies reject the complete snapshot. Startup fails on invalid configuration; failed reloads retain the last committed state. Unchanged resources are not rewritten. Updates preserve UUIDs, browser slugs, history, pause state, active executions, last successful ping and existing muted assignments. Schedule changes recalculate scheduling as usual. New receiver assignments start enabled.

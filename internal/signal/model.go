@@ -50,6 +50,8 @@ type Record struct {
 	HeartbeatTimeout time.Duration
 	// ProgressTimeout limits the time without an explicit execution progress report.
 	ProgressTimeout time.Duration
+	// Metrics lists the measurements accepted on completed reports.
+	Metrics []Metric
 	// Degradation configures optional completed-runtime anomaly detection.
 	Degradation DegradationPolicy
 	// RuntimeDegraded reports the persisted performance warning independently of health.
@@ -260,6 +262,10 @@ func (e Event) Label() string {
 		return "Ping received"
 	case EventMissing:
 		return "Missing"
+	case EventMetricFailed:
+		return "Metric condition failed"
+	case EventMetricRecovered:
+		return "Metric condition recovered"
 	case EventRuntimeWarning:
 		return "Slow execution"
 	case EventRuntimeDegraded:

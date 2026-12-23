@@ -165,6 +165,8 @@ type ExecutionHistory struct {
 
 // ExecutionQueries reads authorized execution history and statistics.
 type ExecutionQueries interface {
+	// MetricHistory returns measurements within the authorized group.
+	MetricHistory(context.Context, string) ([]MetricSeries, error)
 	// ExecutionHistory reads the selected statistics window.
 	ExecutionHistory(context.Context, string, string) (ExecutionHistory, error)
 }

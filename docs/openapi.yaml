@@ -1265,6 +1265,37 @@ components:
         - slug
         - name
         - role
+    SignalMetric:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name:
+          type: string
+          pattern: "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+        unit:
+          type: string
+          description: Optional label for the unconverted value.
+          maxLength: 64
+        conditions:
+          type: array
+          maxItems: 5
+          items:
+            type: object
+            additionalProperties: false
+            required: [operator, value]
+            properties:
+              operator:
+                type: string
+                enum: [gt, gte, lt, lte, eq, ne]
+              value:
+                type: number
+                format: double
+              consecutive:
+                type: integer
+                minimum: 0
+                maximum: 1000
+                description: Consecutive violations before alerting. Zero or omitted means one.
     SignalInput:
       type: object
       properties:
@@ -1303,6 +1334,12 @@ components:
         runtime_warning:
           type: string
           description: Optional Go duration before a non-failing runtime warning; omitted or 0s disables it. Must be below max_runtime when both are enabled.
+        metrics:
+          type: array
+          maxItems: 10
+          description: Unique metric names accepted in JSON completion reports. Removing a metric deletes its samples.
+          items:
+            $ref: "#/components/schemas/SignalMetric"
         degradation_percent:
           type: integer
           minimum: 0
@@ -1393,6 +1430,12 @@ components:
         runtime_warning:
           type: string
           description: Optional Go duration before a non-failing runtime warning; omitted or 0s disables it. Must be below max_runtime when both are enabled.
+        metrics:
+          type: array
+          maxItems: 10
+          description: Unique metric names accepted in JSON completion reports. Removing a metric deletes its samples.
+          items:
+            $ref: "#/components/schemas/SignalMetric"
         degradation_percent:
           type: integer
           minimum: 0
@@ -1489,6 +1532,8 @@ components:
             - missing
             - restored
             - runtime_warning
+            - metric_failed
+            - metric_recovered
             - runtime_degraded
             - runtime_recovered
             - runtime_baseline_reset

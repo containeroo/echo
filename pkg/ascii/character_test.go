@@ -49,6 +49,7 @@ func checkCharacterClasses[C character](t *testing.T, c C) {
 			t.Errorf("%s(%U) = %t; want %t", name, rune(c), got, want)
 		}
 	}
+	check("IsPrint", IsPrint(c), " !\"#$%&'()*+,-./"+digits+":;<=>?@"+upper+"[\\]^_`"+lower+"{|}~")
 	check("IsDigit", IsDigit(c), digits)
 	check("IsLower", IsLower(c), lower)
 	check("IsUpper", IsUpper(c), upper)
