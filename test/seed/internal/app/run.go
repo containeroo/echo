@@ -16,6 +16,11 @@ import (
 	"github.com/containeroo/tinyflags"
 )
 
+const (
+	// seedTimeout defines the seed timeout.
+	seedTimeout = 5 * time.Minute
+)
+
 // Run parses the local seed configuration before opening the database.
 func Run(ctx context.Context, args []string, stderr io.Writer) error {
 	config, err := cli.Parse(args)
@@ -41,7 +46,7 @@ func seed(ctx context.Context, config cli.Flags) error {
 	ctx, stop := ossignal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
+	ctx, cancel := context.WithTimeout(ctx, seedTimeout)
 	defer cancel()
 
 	options := config.Options

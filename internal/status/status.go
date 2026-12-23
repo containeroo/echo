@@ -9,6 +9,11 @@ import (
 	"unicode/utf8"
 )
 
+const (
+	// maxStatusLabelLength defines the max status label length.
+	maxStatusLabelLength = 48
+)
+
 // Visibility controls whether a signal has a link and appears in its group.
 type Visibility string
 
@@ -56,7 +61,7 @@ func (s Settings) LabelError() string {
 	if !utf8.ValidString(s.Label) || strings.IndexFunc(s.Label, unicode.IsControl) >= 0 {
 		return "Use a single line of text without control characters."
 	}
-	if utf8.RuneCountInString(s.Label) > 48 {
+	if utf8.RuneCountInString(s.Label) > maxStatusLabelLength {
 		return "Use 48 characters or fewer for the public label."
 	}
 

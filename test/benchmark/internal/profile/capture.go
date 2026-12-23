@@ -14,6 +14,11 @@ import (
 	"github.com/containeroo/echo/test/internal/profile/protocol"
 )
 
+const (
+	// profileTimeoutGrace defines the profile timeout grace.
+	profileTimeoutGrace = 15 * time.Second
+)
+
 // Result transfers the capture metadata or error to the benchmark coordinator.
 type Result struct {
 	// Profile describes the saved artifact when capture succeeded.
@@ -57,7 +62,7 @@ func capture(ctx context.Context, settings config.Profiling, output string) (*re
 	request.Header.Set("Authorization", "Bearer "+settings.Token)
 	client := &http.Client{
 		Transport: &http.Transport{DisableKeepAlives: true},
-		Timeout:   settings.Duration + 15*time.Second,
+		Timeout:   settings.Duration + profileTimeoutGrace,
 		CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
 			return http.ErrUseLastResponse
 		},

@@ -11,9 +11,14 @@ import (
 	"time"
 )
 
+const (
+	// postgresStartupTimeout defines the postgres startup timeout.
+	postgresStartupTimeout = 60 * time.Second
+)
+
 // WaitPostgres waits for TCP readiness, not the temporary Unix-socket initialization server.
 func WaitPostgres(ctx context.Context, container, user, database string) error {
-	ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, postgresStartupTimeout)
 	defer cancel()
 
 	args := []string{

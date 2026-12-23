@@ -11,6 +11,11 @@ import (
 )
 
 const (
+	// defaultTokenDays defines the default token days.
+	defaultTokenDays = 7
+)
+
+const (
 	// tokenExpiryMonthDays sets the short token expiration in calendar days.
 	tokenExpiryMonthDays = 30
 	// tokenExpiryQuarterDays sets the default token expiration in calendar days.
@@ -180,7 +185,7 @@ func tokenExpiration(choice string, now time.Time) (*time.Time, error) {
 	case "1":
 		days = 1
 	case "7":
-		days = 7
+		days = defaultTokenDays
 	case "30":
 		days = tokenExpiryMonthDays
 	case "90":

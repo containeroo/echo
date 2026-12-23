@@ -11,6 +11,11 @@ import (
 	"github.com/containeroo/echo/test/internal/stack"
 )
 
+const (
+	// lifecycleTimeout defines the lifecycle timeout.
+	lifecycleTimeout = 90 * time.Second
+)
+
 // Up starts a stack with persisted cleanup state and emits only JSON on stdout.
 func Up(ctx context.Context, path, image, ports, mode string, registration bool) error {
 	state, err := start(ctx, path, image, ports, mode, registration)
@@ -49,7 +54,7 @@ func start(ctx context.Context, path, image, ports, mode string, registration bo
 
 // cleanupFailedStart collects bounded diagnostics and then removes the partial stack.
 func cleanupFailedStart(state stack.State, path string) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), lifecycleTimeout)
 	defer cancel()
 
 	_ = state.Compose(ctx, os.Stderr, "logs", "--no-color", "--tail=100")

@@ -8,6 +8,11 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
+const (
+	// storageScanTimeout defines the storage scan timeout.
+	storageScanTimeout = 2 * time.Second
+)
+
 // sampleStorage records at most one sample per hour on the maintenance leader.
 // Diagnostics are best effort and must not change the outcome of a committed pass.
 func sampleStorage(ctx context.Context, conn *pgx.Conn) {
@@ -65,7 +70,7 @@ ORDER BY pg_total_relation_size(t.relation) DESC, t.label
 		return result, err
 	}
 
-	scanCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	scanCtx, cancel := context.WithTimeout(ctx, storageScanTimeout)
 	defer cancel()
 	result.Scanned = true
 	result.ScanFailed = s.db.QueryRow(scanCtx, "SELECT min(occurred_at) FROM signal_activity").Scan(&result.Oldest) != nil

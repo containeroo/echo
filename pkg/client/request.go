@@ -9,6 +9,11 @@ import (
 	"time"
 )
 
+const (
+	// maxDiscardBodyBytes defines the max discard body bytes.
+	maxDiscardBodyBytes = 4096
+)
+
 // post sends a bounded report without exposing credentials or response bodies.
 func (c *Client) post(ctx context.Context, endpoint, message, mediaType string) error {
 	ctx, cancel := context.WithTimeout(ctx, c.options.requestTimeout)
@@ -46,6 +51,6 @@ func (c *Client) post(ctx context.Context, endpoint, message, mediaType string) 
 
 	// A successful response acknowledges the report. Drain only a small body so
 	// the transport can reuse its connection without trusting arbitrary response sizes.
-	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, maxDiscardBodyBytes))
 	return nil
 }

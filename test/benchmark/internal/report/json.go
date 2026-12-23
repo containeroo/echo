@@ -10,6 +10,11 @@ import (
 	"path/filepath"
 )
 
+const (
+	// throughputTolerance defines the throughput tolerance.
+	throughputTolerance = 0.001
+)
+
 // Read loads and validates the supported verified benchmark report format.
 func Read(path string) (Report, error) {
 	file, err := os.Open(path)
@@ -54,7 +59,7 @@ func (r Report) verified() bool {
 	if r.Workload.OutageSignals == 0 && r.Outage != nil {
 		return false
 	}
-	return math.Abs(r.PingsPerSecond-float64(r.Successful)/r.ElapsedSeconds) <= 0.001
+	return math.Abs(r.PingsPerSecond-float64(r.Successful)/r.ElapsedSeconds) <= throughputTolerance
 }
 
 // burstMatchesWorkload requires timings and one commit per scheduled signal for bursts.

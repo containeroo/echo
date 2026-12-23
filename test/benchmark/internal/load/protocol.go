@@ -6,6 +6,8 @@ import (
 	"errors"
 	"io"
 	"time"
+
+	"github.com/containeroo/echo/test/benchmark/internal/config"
 )
 
 // sessionRequest initializes the remote load worker once.
@@ -79,7 +81,7 @@ func ServeSession(ctx context.Context, input io.Reader, output io.Writer) error 
 
 // validate rejects incomplete initialization before allocating workers.
 func (r sessionRequest) validate() error {
-	if r.Concurrency < 1 || r.Concurrency > 4096 || len(r.URLs) == 0 {
+	if r.Concurrency < 1 || r.Concurrency > config.MaxConcurrency || len(r.URLs) == 0 {
 		return errors.New("invalid load session configuration")
 	}
 	for _, urls := range r.URLs {

@@ -17,6 +17,11 @@ import (
 	"github.com/containeroo/echo/internal/signal"
 )
 
+const (
+	// maxHeaderValueCount defines the max header value count.
+	maxHeaderValueCount = 100
+)
+
 // NewHTTPConfig constructs only the HTTP services required by the selected roles.
 func NewHTTPConfig(
 	ctx context.Context,
@@ -73,7 +78,7 @@ func RunHTTP(ctx context.Context, cfg cli.Flags, config server.Config, logger *s
 			Address: address,
 			Handler: handler,
 			Logger:  logger.With("server", name),
-			Options: []grace.Option{grace.WithMaxHeaderValueCount(100)},
+			Options: []grace.Option{grace.WithMaxHeaderValueCount(maxHeaderValueCount)},
 		})
 	}
 

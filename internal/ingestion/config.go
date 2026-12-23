@@ -6,6 +6,17 @@ import (
 	"time"
 )
 
+const (
+	// DefaultBatchSize defines the default batch size.
+	DefaultBatchSize = 64
+	// DefaultBatchDelay defines the default batch delay.
+	DefaultBatchDelay = 2 * time.Millisecond
+	// DefaultWorkers defines the default workers.
+	DefaultWorkers = 2
+	// DefaultQueueSize defines the default queue size.
+	DefaultQueueSize = 4096
+)
+
 // Configuration bounds are shared by validation and the command-line flags.
 const (
 	MaxBatchSize  = 128
@@ -30,10 +41,10 @@ type Config struct {
 // DefaultConfig returns balanced batching settings enabled by default.
 func DefaultConfig() Config {
 	return Config{
-		Size:      64,
-		Delay:     2 * time.Millisecond,
-		Workers:   2,
-		QueueSize: 4096,
+		Size:      DefaultBatchSize,
+		Delay:     DefaultBatchDelay,
+		Workers:   DefaultWorkers,
+		QueueSize: DefaultQueueSize,
 	}
 }
 

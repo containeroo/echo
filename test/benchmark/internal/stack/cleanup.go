@@ -13,9 +13,14 @@ import (
 	"github.com/containeroo/echo/test/internal/docker"
 )
 
+const (
+	// cleanupTimeout defines the cleanup timeout.
+	cleanupTimeout = 2 * time.Minute
+)
+
 // Cleanup removes only generated resources and preserves the measurement error.
 func (h *Stack) Cleanup(cause error) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), cleanupTimeout)
 	defer cancel()
 
 	exists := docker.Run(ctx, nil, nil, io.Discard, io.Discard, "container", "inspect", h.Postgres) == nil

@@ -7,6 +7,11 @@ import (
 	"unicode/utf8"
 )
 
+const (
+	// maxEmailLength defines the max email length.
+	maxEmailLength = 320
+)
+
 // MaxDisplayNameLength bounds display names in Unicode code points.
 const MaxDisplayNameLength = 100
 
@@ -58,7 +63,7 @@ func (s *Service) SyncExternalProfile(ctx context.Context, actor User, email, na
 	if !ValidDisplayName(name) {
 		name = ""
 	}
-	if !utf8.ValidString(email) || len(email) > 320 || strings.IndexFunc(email, unicode.IsControl) >= 0 {
+	if !utf8.ValidString(email) || len(email) > maxEmailLength || strings.IndexFunc(email, unicode.IsControl) >= 0 {
 		email = ""
 	}
 	if email == "" && name == "" {

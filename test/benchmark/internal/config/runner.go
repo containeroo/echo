@@ -15,7 +15,7 @@ const (
 	// DefaultConcurrency is the default number of concurrent HTTP requests.
 	DefaultConcurrency = 64
 	// MaxConcurrency bounds simultaneous HTTP requests.
-	MaxConcurrency = 4096
+	MaxConcurrency = 65_536
 	// DefaultDuration is the default measured admission window.
 	DefaultDuration = 30 * time.Second
 	// DefaultWarmup is the default unmeasured warmup window.

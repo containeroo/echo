@@ -13,6 +13,11 @@ import (
 	"github.com/containeroo/echo/test/benchmark/internal/report"
 )
 
+const (
+	// burstPollInterval defines the burst poll interval.
+	burstPollInterval = 100 * time.Millisecond
+)
+
 // A matching total alone cannot distinguish one duplicate from one omitted signal.
 const burstCoverageSQL = `
 SELECT count(*) FILTER (WHERE ping_sequence = 1),
@@ -78,7 +83,7 @@ func measureBurst(ctx context.Context, session load.Session, cfg config.Config) 
 		select {
 		case <-ctx.Done():
 			return result, fmt.Errorf("ingestion readiness after burst: %w", ctx.Err())
-		case <-time.After(100 * time.Millisecond):
+		case <-time.After(burstPollInterval):
 		}
 	}
 	result.Burst.ReadyAfterDrain = time.Since(start)

@@ -3,6 +3,7 @@ package harness
 import (
 	"time"
 
+	"github.com/containeroo/echo/internal/ingestion"
 	"github.com/containeroo/echo/test/benchmark/internal/config"
 	"github.com/containeroo/echo/test/internal/profile/protocol"
 
@@ -30,13 +31,13 @@ func registerWorkloadFlags(tf *tinyflags.FlagSet, s *config.Harness) {
 	tf.IntVar(&s.Signals, "signals", 10000, "Healthy signal count").
 		Section("Workload").
 		Validate(tinyflags.Between(1, 1000000))
-	tf.IntVar(&s.Concurrency, "concurrency", 64, "Concurrent HTTP clients").
+	tf.IntVar(&s.Concurrency, "concurrency", config.DefaultConcurrency, "Concurrent HTTP clients").
 		Section("Workload").
-		Validate(tinyflags.Between(1, 4096))
+		Validate(tinyflags.Between(1, config.MaxConcurrency))
 	tf.BoolVar(&s.Burst, "burst", false, "Schedule one ping per signal across the measurement window").Section("Workload")
-	tf.DurationVar(&s.Duration, "duration", 30*time.Second, "Measurement duration").
+	tf.DurationVar(&s.Duration, "duration", config.DefaultDuration, "Measurement duration").
 		Section("Workload")
-	tf.DurationVar(&s.Warmup, "warmup", 5*time.Second, "Warmup duration").
+	tf.DurationVar(&s.Warmup, "warmup", config.DefaultWarmup, "Warmup duration").
 		Section("Workload")
 	tinyflags.EnumVar(tf, &s.Location, "client-location", config.ClientHost, "Load generator location",
 		config.ClientHost,
@@ -112,17 +113,17 @@ func registerHistoryFlags(tf *tinyflags.FlagSet, s *config.Harness) {
 
 // registerIngestionFlags binds ingestion configuration.
 func registerIngestionFlags(tf *tinyflags.FlagSet, s *config.Harness) {
-	tf.IntVar(&s.BatchSize, "ingestion-batch-size", 64, "Ingestion batch size").
+	tf.IntVar(&s.BatchSize, "ingestion-batch-size", ingestion.DefaultBatchSize, "Ingestion batch size").
 		Section("Ingestion").
-		Validate(tinyflags.Between(0, 128))
-	tf.DurationVar(&s.BatchDelay, "ingestion-batch-delay", 2*time.Millisecond, "Ingestion batch delay").
+		Validate(tinyflags.Between(0, ingestion.MaxBatchSize))
+	tf.DurationVar(&s.BatchDelay, "ingestion-batch-delay", ingestion.DefaultBatchDelay, "Ingestion batch delay").
 		Section("Ingestion")
-	tf.IntVar(&s.Workers, "ingestion-workers", 2, "Ingestion batch workers").
+	tf.IntVar(&s.Workers, "ingestion-workers", ingestion.DefaultWorkers, "Ingestion batch workers").
 		Section("Ingestion").
-		Validate(tinyflags.Between(1, 32))
-	tf.IntVar(&s.QueueSize, "ingestion-queue-size", 4096, "Ingestion queue capacity").
+		Validate(tinyflags.Between(1, ingestion.MaxWorkers))
+	tf.IntVar(&s.QueueSize, "ingestion-queue-size", ingestion.DefaultQueueSize, "Ingestion queue capacity").
 		Section("Ingestion").
-		Validate(tinyflags.Between(1, 65536))
+		Validate(tinyflags.Between(1, ingestion.MaxQueueSize))
 }
 
 // registerDiagnosticsFlags binds diagnostics configuration.

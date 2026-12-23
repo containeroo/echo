@@ -12,6 +12,11 @@ import (
 	"github.com/containeroo/echo/test/internal/stack"
 )
 
+const (
+	// demoTimeout defines the demo timeout.
+	demoTimeout = 90 * time.Second
+)
+
 // DemoUp builds, seeds and retains an independent Compose environment.
 func DemoUp(ctx context.Context, path string, options fixture.Options, receiverURL string) (err error) {
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
@@ -51,7 +56,7 @@ func DemoUp(ctx context.Context, path string, options fixture.Options, receiverU
 
 // cleanupDemo removes only the resources allocated by this particular invocation.
 func cleanupDemo(path, image string) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), demoTimeout)
 	defer cancel()
 
 	state, err := stack.Load(path)

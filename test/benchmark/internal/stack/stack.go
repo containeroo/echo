@@ -13,6 +13,11 @@ import (
 	"github.com/containeroo/echo/test/internal/docker"
 )
 
+const (
+	// startupTimeout defines the startup timeout.
+	startupTimeout = 60 * time.Second
+)
+
 // Start provisions PostgreSQL before starting role-specific Echo replicas.
 func (h *Stack) Start(ctx context.Context) error {
 	if err := h.startPostgres(ctx); err != nil {
@@ -136,7 +141,7 @@ func (h *Stack) startReplica(ctx context.Context, replica int, token, key string
 
 // waitURL retries a bounded HTTP probe, retaining the existing curl-based mock boundary.
 func waitURL(ctx context.Context, url string, accept func(string) bool) error {
-	ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, startupTimeout)
 	defer cancel()
 
 	return docker.Wait(ctx, time.Second, func(ctx context.Context) bool {
@@ -147,7 +152,7 @@ func waitURL(ctx context.Context, url string, accept func(string) bool) error {
 
 // WaitLeader requires an elected scheduler before admitting measured work.
 func (h *Stack) WaitLeader(ctx context.Context) error {
-	ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, startupTimeout)
 	defer cancel()
 
 	return docker.Wait(ctx, time.Second, func(ctx context.Context) bool {

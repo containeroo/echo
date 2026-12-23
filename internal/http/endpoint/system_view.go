@@ -13,6 +13,15 @@ import (
 	"github.com/containeroo/echo/internal/system"
 )
 
+const (
+	// maxDisplayUnixTimestamp defines the max display unix timestamp.
+	maxDisplayUnixTimestamp = 253402300800
+	// bytesPerBinaryUnit defines the bytes per binary unit.
+	bytesPerBinaryUnit = 1024
+	// minDisplaySeconds defines the min display seconds.
+	minDisplaySeconds = 0.00001
+)
+
 // systemSnapshotView contains the operational data presented by the System page.
 type systemSnapshotView struct {
 	// At records the collection time.
@@ -142,7 +151,7 @@ func formatSystemValue(name string, value float64) string {
 
 	switch name {
 	case "process_start_time_seconds":
-		if value < 0 || value >= 253402300800 { // Bound the timestamp to a four-digit year.
+		if value < 0 || value >= maxDisplayUnixTimestamp { // Bound the timestamp to a four-digit year.
 			return "—"
 		}
 		return formatTime(time.Unix(int64(value), 0))
@@ -168,8 +177,8 @@ func formatSystemValue(name string, value float64) string {
 func formatSystemBytes(value float64) string {
 	units := [...]string{"B", "KiB", "MiB", "GiB", "TiB", "PiB", "EiB"}
 	unit := 0
-	for math.Abs(value) >= 1024 && unit < len(units)-1 {
-		value /= 1024
+	for math.Abs(value) >= bytesPerBinaryUnit && unit < len(units)-1 {
+		value /= bytesPerBinaryUnit
 		unit++
 	}
 
@@ -189,7 +198,7 @@ func formatSystemCPUTime(value float64) string {
 		return "0 s"
 	}
 	if value < 1 {
-		if value < 0.00001 {
+		if value < minDisplaySeconds {
 			return "<0.01 ms"
 		}
 		return strconv.FormatFloat(value*1000, 'f', 2, 64) + " ms"

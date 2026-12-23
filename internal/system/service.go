@@ -15,6 +15,13 @@ import (
 )
 
 const (
+	// maxMetricsHeaderBytes defines the max metrics header bytes.
+	maxMetricsHeaderBytes = 32 << 10
+	// databaseProbeTimeout defines the database probe timeout.
+	databaseProbeTimeout = 3 * time.Second
+)
+
+const (
 	// refreshInterval limits collection frequency per server.
 	refreshInterval = 10 * time.Second
 	// collectionTimeout bounds an entire refresh.
@@ -83,7 +90,7 @@ func New(targets []string, local prometheus.Gatherer, database func(context.Cont
 		database: database,
 		client: &http.Client{
 			Timeout:       requestTimeout,
-			Transport:     &http.Transport{DisableKeepAlives: true, MaxResponseHeaderBytes: 32 << 10},
+			Transport:     &http.Transport{DisableKeepAlives: true, MaxResponseHeaderBytes: maxMetricsHeaderBytes},
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},
 	}, nil
@@ -134,7 +141,7 @@ func (s *Service) collect(ctx context.Context) Snapshot {
 		if s.database == nil {
 			return
 		}
-		dbctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+		dbctx, cancel := context.WithTimeout(ctx, databaseProbeTimeout)
 		defer cancel()
 
 		value, err := s.database(dbctx)

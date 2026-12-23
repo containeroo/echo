@@ -13,6 +13,11 @@ import (
 	"github.com/containeroo/echo/pkg/ascii"
 )
 
+const (
+	// maxIconIDLength defines the max icon i d length.
+	maxIconIDLength = 64
+)
+
 // Custom identifies a receiver-owned uploaded image rather than a catalog entry.
 const Custom = "custom"
 
@@ -107,7 +112,7 @@ func (c *Catalog) loadEntry(source fs.FS, entry fs.DirEntry, trusted bool) error
 // validID allows only bounded lower-case filename stems.
 func validID(id string) bool {
 	return id != "" &&
-		len(id) <= 64 &&
+		len(id) <= maxIconIDLength &&
 		ascii.All(id, ascii.IsLowerAlphanumeric[byte], "-") &&
 		!strings.HasPrefix(id, "-") &&
 		!strings.HasSuffix(id, "-")

@@ -24,6 +24,11 @@ import (
 )
 
 const (
+	// maxHistoryLimit defines the max history limit.
+	maxHistoryLimit = 1_000_000
+)
+
+const (
 	// defaultListenPort is the default application listener port.
 	defaultListenPort = 8080
 	// defaultManagementPort is the default operational listener port.
@@ -380,14 +385,14 @@ func (f *Flags) validateRetryPolicy() error {
 func registerQuotaFlags(tf *tinyflags.FlagSet, quotas *group.Quotas) {
 	tf.IntVar(&quotas.Signals, "max-signals-per-group", 0, "Maximum signals per group (0 disables)").
 		Section(sectionConfiguration).
-		Validate(tinyflags.Between(0, 1_000_000)).
+		Validate(tinyflags.Between(0, maxHistoryLimit)).
 		Placeholder("N")
 	tf.IntVar(&quotas.Receivers, "max-receivers-per-group", 0, "Maximum receivers per group (0 disables)").
 		Section(sectionConfiguration).
-		Validate(tinyflags.Between(0, 1_000_000)).
+		Validate(tinyflags.Between(0, maxHistoryLimit)).
 		Placeholder("N")
 	tf.IntVar(&quotas.Secrets, "max-secrets-per-group", 0, "Maximum secrets per group (0 disables)").
 		Section(sectionConfiguration).
-		Validate(tinyflags.Between(0, 1_000_000)).
+		Validate(tinyflags.Between(0, maxHistoryLimit)).
 		Placeholder("N")
 }

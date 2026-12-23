@@ -9,6 +9,11 @@ import (
 	"github.com/containeroo/echo/pkg/ascii"
 )
 
+const (
+	// diagnosticCodeLength defines the diagnostic code length.
+	diagnosticCodeLength = 5
+)
+
 // ErrorKind classifies operational failures without returning error messages that may contain credentials.
 func ErrorKind(err error) string {
 	switch {
@@ -37,7 +42,7 @@ func ErrorKind(err error) string {
 
 // validSQLState accepts only the five-character database error code, never driver error text.
 func validSQLState(code string) bool {
-	if len(code) != 5 {
+	if len(code) != diagnosticCodeLength {
 		return false
 	}
 	return ascii.All(code, ascii.IsUpperAlphanumeric[byte], "")

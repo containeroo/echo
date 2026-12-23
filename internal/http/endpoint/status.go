@@ -15,6 +15,11 @@ import (
 	"github.com/containeroo/echo/web/static/assets"
 )
 
+const (
+	// statusRequestTimeout defines the status request timeout.
+	statusRequestTimeout = 3 * time.Second
+)
+
 // statusCachePolicy limits the time a revoked publication may remain in compliant caches.
 const statusCachePolicy = "public, max-age=15, must-revalidate"
 
@@ -54,7 +59,7 @@ func statusResponse(render func(context.Context, http.ResponseWriter, string, st
 			return
 		}
 
-		ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+		ctx, cancel := context.WithTimeout(r.Context(), statusRequestTimeout)
 		defer cancel()
 
 		err = render(ctx, w, key, r.PathValue("badge"))

@@ -7,6 +7,15 @@ import (
 	"time"
 )
 
+const (
+	// sparseBatchDivisor defines the sparse batch divisor.
+	sparseBatchDivisor = 8
+	// windowAdjustmentFactor defines the window adjustment factor.
+	windowAdjustmentFactor = 2
+	// denseBatchDivisor defines the dense batch divisor.
+	denseBatchDivisor = 2
+)
+
 var (
 	// errInvalidQueueConfiguration indicates that enabled ingestion configuration and processor are required.
 	errInvalidQueueConfiguration = errors.New("enabled ingestion configuration and processor are required")
@@ -262,14 +271,14 @@ func (q *Queue) adjustWindow(size int) {
 		// A full batch restores the entire configured window for the next batch.
 		q.window = q.config.Delay
 
-	case size <= q.config.Size/8:
+	case size <= q.config.Size/sparseBatchDivisor:
 		// At most one-eighth full, halve the window. Keep at least the
 		// larger of MinBatchDelay and one-eighth of the configured delay.
-		q.window = max(MinBatchDelay, q.config.Delay/8, q.window/2)
+		q.window = max(MinBatchDelay, q.config.Delay/sparseBatchDivisor, q.window/windowAdjustmentFactor)
 
-	case size >= q.config.Size/2:
+	case size >= q.config.Size/denseBatchDivisor:
 		// At half capacity (rounded down) or above, double the window up to the configured delay.
-		q.window = min(q.config.Delay, q.window*2)
+		q.window = min(q.config.Delay, q.window*windowAdjustmentFactor)
 	}
 }
 
