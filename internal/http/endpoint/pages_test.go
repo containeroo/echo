@@ -298,9 +298,10 @@ func TestSignalDetailOverview(t *testing.T) {
 	data.DetailTab = "activity"
 	data.HistoryQuery.Window = &signal.ActivityWindow{From: from, Until: now}
 	require.NoError(t, p.templates["signal-detail"].ExecuteTemplate(&body, "base", data))
-	assert.Contains(t, body.String(), `name="tab" value="activity"`)
-	assert.Contains(t, body.String(), `name="start" value="2026-12-06T12:38:54Z"`)
-	assert.Contains(t, body.String(), `name="end" value="2026-12-06T13:38:54Z"`)
+	activityRoot := parseRenderedHTML(t, body.String())
+	requireElement(t, activityRoot, "input", map[string]string{"type": "hidden", "name": "tab", "value": "activity"})
+	requireElement(t, activityRoot, "input", map[string]string{"type": "hidden", "name": "start", "value": "2026-12-06T12:38:54Z"})
+	requireElement(t, activityRoot, "input", map[string]string{"type": "hidden", "name": "end", "value": "2026-12-06T13:38:54Z"})
 	data.HistoryQuery.Window = nil
 	assert.Contains(t, body.String(), `data-history-filters`)
 	assert.NotContains(t, body.String(), `aria-label="Execution history"`)

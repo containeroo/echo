@@ -29,7 +29,7 @@ func TestSystemPage(t *testing.T) {
 
 		root := parseRenderedHTML(t, body.String())
 		requireElement(t, root, "form", map[string]string{"method": "post", "action": "/echo/admin/system"})
-		assert.Contains(t, body.String(), "No snapshot collected yet.")
+		assert.Contains(t, body.String(), "No snapshot yet.")
 		assert.NotContains(t, body.String(), "Shared database")
 	})
 
