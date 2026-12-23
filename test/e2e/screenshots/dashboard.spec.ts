@@ -296,7 +296,9 @@ test("documentation screenshots", async ({ page, stack, browser }) => {
   await capture(page, "maintenance");
 
   await page.goto("/admin/system");
-  await expect(page.getByText("No snapshot yet.", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("No snapshot yet.", { exact: true }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Refresh", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Instances (1)" }),

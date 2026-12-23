@@ -104,22 +104,26 @@ func baselineReplacesThrough(name, sql string, version int64) (int64, error) {
 	if !strings.HasSuffix(name, "_baseline.sql") || version == 1 {
 		return 0, nil
 	}
+
 	var replaces int64
-	for _, line := range strings.Split(sql, "\n") {
-		if strings.HasPrefix(line, baselineMarker) {
-			value, err := strconv.ParseInt(strings.TrimPrefix(line, baselineMarker), 10, 64)
+	for line := range strings.SplitSeq(sql, "\n") {
+		if after, ok := strings.CutPrefix(line, baselineMarker); ok {
+			value, err := strconv.ParseInt(after, 10, 64)
 			if err != nil || value != version-1 || replaces != 0 {
 				return 0, fmt.Errorf("invalid baseline marker in %q", name)
 			}
 			replaces = value
 		}
+
 		if strings.TrimSpace(line) != "" && !strings.HasPrefix(line, "--") {
 			break
 		}
 	}
+
 	if replaces == 0 {
 		return 0, fmt.Errorf("missing baseline marker in %q", name)
 	}
+
 	return replaces, nil
 }
 
@@ -217,22 +221,28 @@ CREATE TABLE IF NOT EXISTS echo_schema_migrations (
 func (s *Store) applyMigrations(ctx context.Context, tx pgx.Tx, migrations []migration) ([]string, error) {
 	var applied []string
 	var latest int64
+
 	if err := tx.QueryRow(ctx, `SELECT coalesce(max(version), 0) FROM echo_schema_migrations`).Scan(&latest); err != nil {
 		return nil, fmt.Errorf("read migration version: %w", err)
 	}
+
 	if latest > migrations[len(migrations)-1].version {
 		return nil, fmt.Errorf("database version %d is newer than this binary", latest)
 	}
+
 	baseline := migrations[0]
 	if latest > 0 && latest < baseline.version {
 		if latest != baseline.replacesThrough {
 			return nil, fmt.Errorf("database version %d must upgrade to version %d before adopting baseline %d", latest, baseline.replacesThrough, baseline.version)
 		}
+
 		if _, err := tx.Exec(ctx, `INSERT INTO echo_schema_migrations (version, name) VALUES ($1, $2)`, baseline.version, baseline.name); err != nil {
 			return nil, fmt.Errorf("adopt baseline: %w", err)
 		}
+
 		applied = append(applied, baseline.name)
 	}
+
 	for _, migration := range migrations {
 		changed, err := applyMigration(ctx, tx, migration, latest)
 		if err != nil {
