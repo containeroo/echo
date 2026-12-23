@@ -1,16 +1,14 @@
 {{define "copy-url"}}
-<button
-  type="button"
-  class="detail-url-copy"
-  data-copy="{{.URL}}"
-  data-copy-label="Copy"
-  data-copy-title="{{.Label}}"
-  aria-label="{{.Label}}"
->
-  <code>{{.URL}}</code>
-  <span class="detail-copy-action">
-    {{template "ui-copy"}}
-    <span class="copy-feedback" aria-live="polite">Copy</span>
-  </span>
-</button>
+  <button type="button"
+          class="detail-url-copy"
+          data-copy="{{.URL}}"
+          data-copy-label="Copy"
+          data-copy-title="{{.Label}}"
+          aria-label="{{.Label}}">
+    <code>{{.URL}}</code>
+    <span class="detail-copy-action">
+      {{template "ui-copy"}}
+      <span class="copy-feedback" aria-live="polite">Copy</span>
+    </span>
+  </button>
 {{end}}

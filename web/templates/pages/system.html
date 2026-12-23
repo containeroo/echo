@@ -1,60 +1,52 @@
 {{define "content"}}
-<h1>{{.Title}}</h1>
-<section class="panel system-card">
-  <header class="panel-heading system-heading">
-    <div class="system-heading-title">
-      <span class="system-icon">{{template "ui-layers"}}</span>
-      <div>
-        <h2>Operational snapshot</h2>
-        <p class="muted">
-          Refresh to collect instance and database metrics. Each server caches
-          results for 10 seconds.
-        </p>
+  <h1>{{.Title}}</h1>
+  <section class="panel system-card">
+    <header class="panel-heading system-heading">
+      <div class="system-heading-title">
+        <span class="system-icon">{{template "ui-layers"}}</span>
+        <div>
+          <h2>Operational snapshot</h2>
+          <p class="muted">
+            Refresh to collect instance and database metrics. Each server caches
+            results for 10 seconds.
+          </p>
+        </div>
       </div>
-    </div>
-    <form method="post" action="{{.Prefix}}/admin/system">
-      <button type="submit" class="primary-action">
-        {{template "ui-refresh"}} Refresh
-      </button>
-    </form>
-  </header>
-  <div class="system-body">
-    {{with .Snapshot}} {{if .At.IsZero}}
-    <div class="empty system-empty">
-      <span class="empty-icon">{{template "ui-activity"}}</span>
-      <strong>No snapshot yet.</strong>
-      <p>Refresh to collect metrics.</p>
-    </div>
-    {{else}}
-    <div class="system-collected">
-      {{template "ui-calendar"}}
-      <span>Collected: <strong>{{fmtTime .At}}</strong></span>
-    </div>
-    {{with .Warning}}
-    <p class="system-warning" role="status">{{template "ui-bell"}} {{.}}</p>
-    {{end}}
-    <section class="system-section" aria-labelledby="system-instances-heading">
-      <h2 id="system-instances-heading">
-        {{template "ui-server"}} Instances ({{len .Instances}})
-      </h2>
-      <div class="system-instances">
-        {{range .Instances}} {{template "system-instance" .}} {{else}}
-        <p class="muted">No instances discovered.</p>
+      <form method="post" action="{{.Prefix}}/admin/system">
+        <button type="submit" class="primary-action">{{template "ui-refresh"}} Refresh</button>
+      </form>
+    </header>
+    <div class="system-body">
+      {{with .Snapshot}} {{if .At.IsZero}}
+        <div class="empty system-empty">
+          <span class="empty-icon">{{template "ui-activity"}}</span>
+          <strong>No snapshot yet.</strong>
+          <p>Refresh to collect metrics.</p>
+        </div>
+      {{else}}
+        <div class="system-collected">
+          {{template "ui-calendar"}}
+          <span>Collected: <strong>{{fmtTime .At}}</strong></span>
+        </div>
+        {{with .Warning}}
+          <p class="system-warning" role="status">{{template "ui-bell"}} {{.}}</p>
         {{end}}
-      </div>
-    </section>
-    <section class="system-section" aria-labelledby="system-database-heading">
-      <h2 id="system-database-heading">
-        {{template "ui-database"}} Shared database
-      </h2>
-      {{with .Database}} {{template "system-database" .}} {{else}}
-      <p class="system-warning" role="status">
-        {{template "ui-bell"}} Database statistics unavailable.
-      </p>
+        <section class="system-section" aria-labelledby="system-instances-heading">
+          <h2 id="system-instances-heading">{{template "ui-server"}} Instances ({{len .Instances}})</h2>
+          <div class="system-instances">
+      {{range .Instances}} {{template "system-instance" .}} {{else}}
+        <p class="muted">No instances discovered.</p>
       {{end}}
-    </section>
-    {{end}} {{end}}
-  </div>
+    </div>
+  </section>
+  <section class="system-section" aria-labelledby="system-database-heading">
+    <h2 id="system-database-heading">{{template "ui-database"}} Shared database</h2>
+{{with .Database}} {{template "system-database" .}} {{else}}
+  <p class="system-warning" role="status">{{template "ui-bell"}} Database statistics unavailable.</p>
+{{end}}
+</section>
+{{end}} {{end}}
+</div>
 </section>
 {{end}} {{define "system-instance"}} {{if .Error}}
 <div class="system-instance system-instance-unavailable">
@@ -64,9 +56,7 @@
       <strong>{{if .Hostname}}{{.Hostname}}{{else}}{{.Address}}{{end}}</strong>
       {{if .Hostname}}<span class="muted">{{.Address}}</span>{{end}}
     </span>
-    <span class="system-instance-error"
-      >{{template "ui-x-circle"}} {{.Error}}</span
-    >
+    <span class="system-instance-error">{{template "ui-x-circle"}} {{.Error}}</span>
   </div>
 </div>
 {{else}}
@@ -80,32 +70,30 @@
     </span>
     <span class="system-instance-meta">
       {{if .Roles}}
-      <span class="system-roles">
-        {{range .Roles}}
-        <span class="system-role">{{.}}</span>
-        {{end}}
-      </span>
-      {{end}} {{with .Version}}<span
-        class="system-version"
-        title="Build version"
-        >{{.}}</span
-      >{{end}}
+        <span class="system-roles">
+          {{range .Roles}}
+            <span class="system-role">{{.}}</span>
+          {{end}}
+        </span>
+      {{end}} {{with .Version}}<span class="system-version" title="Build version">{{.}}</span>{{end}}
     </span>
   </summary>
   <div class="system-instance-body">
     <h3>Instance metrics</h3>
     <p class="muted">Metrics from this instance.</p>
     {{if .Samples}}
-    <dl class="system-samples">
-      {{range .Samples}}
-      <div>
-        <dt title="{{.Name}}">{{.Label}}</dt>
-        <dd>{{.Value}}</dd>
-      </div>
-      {{end}}
-    </dl>
+      <dl class="system-samples">
+        {{range .Samples}}
+          <div>
+            <dt title="{{.Name}}">{{.Label}}</dt>
+            <dd>
+              {{.Value}}
+            </dd>
+          </div>
+        {{end}}
+      </dl>
     {{else}}
-    <p class="muted">No instance metrics available.</p>
+      <p class="muted">No instance metrics available.</p>
     {{end}}
   </div>
 </details>
@@ -113,32 +101,40 @@
 <dl class="system-metrics">
   <div class="system-metric">
     <dt><span class="system-icon">{{template "ui-activity"}}</span> Signals</dt>
-    <dd>{{.Signals}}</dd>
+    <dd>
+      {{.Signals}}
+    </dd>
   </div>
   <div class="system-metric{{if gt .Alerting 0}} system-metric-warning{{end}}">
     <dt><span class="system-icon">{{template "ui-bell"}}</span> Alerting</dt>
-    <dd>{{.Alerting}}</dd>
+    <dd>
+      {{.Alerting}}
+    </dd>
   </div>
   <div class="system-metric">
     <dt>
       <span class="system-icon">{{template "ui-send"}}</span> Pending deliveries
     </dt>
-    <dd>{{.Pending}}</dd>
+    <dd>
+      {{.Pending}}
+    </dd>
   </div>
   <div class="system-metric">
     <dt>
       <span class="system-icon">{{template "ui-refresh"}}</span> In-flight
       deliveries
     </dt>
-    <dd>{{.Inflight}}</dd>
+    <dd>
+      {{.Inflight}}
+    </dd>
   </div>
-  <div
-    class="system-metric{{if gt .ExpiredLeases 0}} system-metric-danger{{end}}"
-  >
+  <div class="system-metric{{if gt .ExpiredLeases 0}} system-metric-danger{{end}}">
     <dt>
       <span class="system-icon">{{template "ui-clock"}}</span> Expired leases
     </dt>
-    <dd>{{.ExpiredLeases}}</dd>
+    <dd>
+      {{.ExpiredLeases}}
+    </dd>
   </div>
   <div class="system-metric">
     <dt>
@@ -146,33 +142,37 @@
     </dt>
     <dd title="{{.SchedulerLagSeconds}} seconds">
       {{if .SchedulerLagSeconds}}{{printf "%.2f"
-      .SchedulerLagSeconds}}{{else}}0{{end}} <span class="system-unit">s</span>
-    </dd>
-  </div>
-  <div class="system-metric">
-    <dt>
-      <span class="system-icon">{{template "ui-hourglass"}}</span> Queue age
-    </dt>
-    <dd title="{{.QueueAgeSeconds}} seconds">
-      {{if .QueueAgeSeconds}}{{printf "%.2f" .QueueAgeSeconds}}{{else}}0{{end}}
-      <span class="system-unit">s</span>
-    </dd>
-  </div>
-  <div class="system-metric system-metric-success">
-    <dt>
-      <span class="system-icon">{{template "ui-check-circle"}}</span> Delivered
-    </dt>
-    <dd>{{.Delivered}}</dd>
-  </div>
-  <div class="system-metric{{if gt .Exhausted 0}} system-metric-danger{{end}}">
-    <dt>
-      <span class="system-icon">{{template "ui-x-circle"}}</span> Exhausted
-    </dt>
-    <dd>{{.Exhausted}}</dd>
-  </div>
-</dl>
-<p class="muted system-metrics-note">
-  Delivered and exhausted count retained notification records, not lifetime
-  totals.
-</p>
-{{end}}
+        .SchedulerLagSeconds}}{{else}}0{{end}} <span class="system-unit">s</span>
+        </dd>
+        </div>
+        <div class="system-metric">
+        <dt>
+        <span class="system-icon">{{template "ui-hourglass"}}</span> Queue age
+        </dt>
+        <dd title="{{.QueueAgeSeconds}} seconds">
+        {{if .QueueAgeSeconds}}{{printf "%.2f" .QueueAgeSeconds}}{{else}}0{{end}}
+        <span class="system-unit">s</span>
+        </dd>
+        </div>
+        <div class="system-metric system-metric-success">
+        <dt>
+        <span class="system-icon">{{template "ui-check-circle"}}</span> Delivered
+        </dt>
+        <dd>
+        {{.Delivered}}
+        </dd>
+        </div>
+        <div class="system-metric{{if gt .Exhausted 0}} system-metric-danger{{end}}">
+        <dt>
+        <span class="system-icon">{{template "ui-x-circle"}}</span> Exhausted
+        </dt>
+        <dd>
+        {{.Exhausted}}
+        </dd>
+        </div>
+        </dl>
+        <p class="muted system-metrics-note">
+        Delivered and exhausted count retained notification records, not lifetime
+        totals.
+        </p>
+        {{end}}

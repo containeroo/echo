@@ -1,45 +1,33 @@
 {{define "content"}}
   {{$tab := or .DetailTab "overview"}}
   {{with .HistorySignal}}
-    <div
-      class="
-        page-heading
-        signal-detail-heading
-      "
-    >
+    <div class="page-heading signal-detail-heading">
       <div>
-        <p class="eyebrow"><a href="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals">{{.GroupName}} / Signals</a>
+        <p class="eyebrow">
+          <a href="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals">{{.GroupName}} / Signals</a>
         </p>
         <div class="signal-detail-title" data-signal-live="title">
           <h1>{{.Title}}</h1>
-          <span
-            class="
-              status
-              status-{{.Status}}
-            "
-          ><i
-              class="
-                dot
-                {{.Status}}
-              "
-            ></i>{{.Status.Label}}</span>
+          <span class="status status-{{.Status}}"><i class="dot {{.Status}}"></i>{{.Status.Label}}</span>
           {{if .Late}}<span class="execution-late">Late · within grace</span>{{end}}
-          {{if .RuntimeDegraded}}<small class="execution-warning">Degraded runtime</small>{{end}}{{if .SlowCount}}<small class="execution-warning">{{.SlowCount}} slow</small>{{end}}{{if .RunningCount}}<span class="execution-running">{{.RunningCount}} running{{if .RunningSince}} · <time data-run-elapsed datetime="{{.RunningSince.UTC.Format "2006-01-02T15:04:05Z07:00"}}">{{.ElapsedRuntime .ObservedAt}}</time>{{end}}</span>{{end}}
+          {{if .RuntimeDegraded}}<small class="execution-warning">Degraded runtime</small>{{end}}{{if .SlowCount}}<small class="execution-warning">{{.SlowCount}} slow</small>{{end}}{{if .RunningCount}}<span class="execution-running">{{.RunningCount}} running{{if .RunningSince}} · <time data-run-elapsed
+                                                                                                                                                                                                                                                                                               datetime="{{.RunningSince.UTC.Format "2006-01-02T15:04:05Z07:00"}}">{{.ElapsedRuntime .ObservedAt}}</time>{{end}}</span>{{end}}
         </div>
         <div data-signal-live="reason">
           {{if eq .Status "paused"}}
             <p class="muted">Monitoring paused {{if .PauseUntil}}until {{fmtTime .PauseUntil}}{{else if eq .PauseMode "ping"}}until the next accepted ping{{else}}until manually resumed{{end}}. Reports are retained; alerts are suspended.</p>
-          {{else if .FailureReason}}<p class="execution-reason">{{.FailureReason}}</p>{{end}}
+          {{else if .FailureReason}}
+            <p class="execution-reason">{{.FailureReason}}</p>
+          {{end}}
         </div>
-        {{if .Managed}}<p class="muted">{{template "ui-lock"}} Managed by configuration</p>{{end}}
+        {{if .Managed}}
+          <p class="muted">{{template "ui-lock"}} Managed by configuration</p>
+        {{end}}
         {{if .Description}}
           <p class="muted">{{.Description}}</p>
         {{end}}
         {{if .Labels}}
-          <div
-            class="signal-labels"
-            aria-label="Signal labels"
-          >
+          <div class="signal-labels" aria-label="Signal labels">
             {{range $key, $value := .Labels}}
               <span class="signal-label">{{$key}}={{$value}}</span>
             {{end}}
@@ -49,11 +37,14 @@
       {{if .CanEdit}}
         <div class="signal-heading-actions" data-signal-live="controls">
           {{if eq .Status "paused"}}
-            <form method="post" action="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/{{.PathIdentifier}}/resume">
+            <form method="post"
+                  action="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/{{.PathIdentifier}}/resume">
               <button type="submit" class="secondary-action">Resume monitoring</button>
             </form>
           {{else}}
-            <form class="signal-pause-form" method="post" action="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/{{.PathIdentifier}}/pause">
+            <form class="signal-pause-form"
+                  method="post"
+                  action="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/{{.PathIdentifier}}/pause">
               <select name="pause" aria-label="Pause duration">
                 <option value="1h">For 1 hour</option>
                 <option value="24h">For 24 hours</option>
@@ -63,319 +54,362 @@
               <button type="submit" class="secondary-action">Pause</button>
             </form>
           {{end}}
-          {{if not .Managed}}<a class="secondary-action" data-signal-editor-link href="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/{{.PathIdentifier}}/edit{{$.EditorQuery}}">{{template "ui-edit"}} Edit signal</a>{{end}}
+          {{if not .Managed}}<a class="secondary-action"
+                                data-signal-editor-link
+                                href="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/{{.PathIdentifier}}/edit{{$.EditorQuery}}">{{template "ui-edit"}} Edit signal</a>{{end}}
         </div>
       {{end}}
     </div>
   {{end}}
-  <nav class="signal-detail-tabs" aria-label="Signal details" data-signal-detail>
-    <a href="?tab=overview" {{if eq $tab "overview"}}aria-current="page"{{end}}>Overview</a>
-    <a href="?tab=executions" {{if eq $tab "executions"}}aria-current="page"{{end}}>Executions</a>
-    {{if .HistorySignal.Metrics}}<a href="?tab=metrics" {{if eq $tab "metrics"}}aria-current="page"{{end}}>Metrics</a>{{end}}
-    <a href="?tab=activity" {{if eq $tab "activity"}}aria-current="page"{{end}}>Activity</a>
-    {{if and .CanManage .SharingEnabled}}<a href="?tab=sharing" {{if eq $tab "sharing"}}aria-current="page"{{end}}>Sharing</a>{{end}}
-    {{if eq $tab "executions"}}<span class="signal-detail-live muted" data-execution-refresh role="status">Live · 10s</span>{{end}}
+  <nav class="signal-detail-tabs"
+       aria-label="Signal details"
+       data-signal-detail>
+    <a href="?tab=overview"
+       {{if eq $tab "overview"}}aria-current="page"{{end}}>Overview</a>
+    <a href="?tab=executions"
+       {{if eq $tab "executions"}}aria-current="page"{{end}}>Executions</a>
+    {{if .HistorySignal.Metrics}}<a href="?tab=metrics"
+                                    {{if eq $tab "metrics"}}aria-current="page"{{end}}>Metrics</a>{{end}}
+    <a href="?tab=activity"
+       {{if eq $tab "activity"}}aria-current="page"{{end}}>Activity</a>
+    {{if and .CanManage .SharingEnabled}}<a href="?tab=sharing"
+                                            {{if eq $tab "sharing"}}aria-current="page"{{end}}>Sharing</a>{{end}}
+    {{if eq $tab "executions"}}<span class="signal-detail-live muted"
+                                     data-execution-refresh
+                                     role="status">Live · 10s</span>{{end}}
   </nav>
   {{if eq $tab "overview"}}
-  {{with .HistorySignal}}
-    <div class="signal-overview" data-signal-live="health">
-      <section
-        class="
-          panel
-          overview-card
-        "
-      >
-        <h2>Last ping</h2>
-        {{with .LastPing}}{{template "overview-time" .}}{{else}}
-          <strong>Never</strong>
-        {{end}}
-      </section>
-      <section
-        class="
-          panel
-          overview-card
-        "
-      >
-        <h2>Next expected ping</h2>
-        {{if eq .Status "paused"}}<strong>Paused</strong>{{else}}{{with .NextExpected}}
-          {{template "overview-time" .}}
-          {{$deadline := .Add $.HistorySignal.GracePeriod}}
-          {{if and (eq $.HistorySignal.Status "missing") (not ($.Availability.Until.Before $deadline))}}
-            <small
-              class="overview-overdue"
-              title="{{fmtTime $deadline}}"
-            >Overdue · grace expired {{$deadline.UTC.Format "15:04:05"}} UTC ({{$deadline.UTC.Format "Jan 2"}})</small>
-          {{else if eq $.HistorySignal.Status "missing"}}
-            <small class="overview-overdue">Signal missing</small>
-          {{end}}
-        {{else}}
-          <strong>—</strong>
-        {{end}}{{end}}
-        {{if .Cron}}
-          <small class="muted"><span class="cron-expression">{{.Cron}}</span> · {{or .Timezone "UTC"}}</small>
-        {{end}}
-      </section>
-      <section
-        class="
-          panel
-          overview-card
-        "
-      >
-        <h2>Availability</h2>
-        {{if $.Availability.Measured}}
-          <strong>{{printf "%.2f" $.Availability.Percent}}%</strong>
-        {{else}}
-          <strong>—</strong>
-        {{end}}
-      </section>
-    </div>
-    <section class="panel overview-card signal-configuration" aria-label="Signal configuration">
-      <a class="row-link" data-signal-editor-link href="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/{{.PathIdentifier}}/view{{$.EditorQuery}}">View configuration</a>
-      <div class="signal-section-heading signal-configuration-ping">
-        <h2>Ping URL</h2>
-        <div class="ping-header-actions">
-          <small class="ping-auth">{{if .Secure}}{{template "ui-lock"}} Bearer token required{{else}}Public · no token required{{end}}</small>
-          <button type="button" class="ping-examples" data-open-dialog="ping-integrations" aria-haspopup="dialog" aria-label="Integration examples">{{template "ui-terminal"}}</button>
-        </div>
-      </div>
-      {{template "copy-url" (copyURL "Copy ping URL" (print $.PingBase .PingPath))}}
-      <dialog id="ping-integrations" class="compact-dialog ping-integrations-dialog" aria-labelledby="ping-integrations-heading">
-        <div class="ping-integrations-heading">
-          <div class="ping-integrations-title">
-            <h2 id="ping-integrations-heading">Ping integration examples</h2>
-            <p class="muted">Send a success ping after your job completes.</p>
-          </div>
-          <button type="button" data-close-dialog aria-label="Close integration examples" class="secondary-action">{{template "ui-close"}}</button>
-        </div>
-        {{if .Secure}}<p class="muted">Supply the signal token through the <code>ECHO_PING_TOKEN</code> environment variable.</p>{{end}}
-        {{$examples := pingSnippets (print $.PingBase .PingPath) .Secure}}
-        <div class="signal-detail-tabs ping-integration-tabs" role="tablist" aria-label="Integration type">
-          {{range $index, $example := $examples}}
-            <button type="button" role="tab" id="ping-integration-tab-{{$index}}" aria-controls="ping-integration-panel-{{$index}}" aria-selected="{{if eq $index 0}}true{{else}}false{{end}}" tabindex="{{if eq $index 0}}0{{else}}-1{{end}}">{{if eq $index 3}}systemd{{else if eq $index 4}}Kubernetes{{else}}{{$example.Label}}{{end}}</button>
-          {{end}}
-        </div>
-        {{range $index, $example := $examples}}
-          <div role="tabpanel" id="ping-integration-panel-{{$index}}" aria-labelledby="ping-integration-tab-{{$index}}" {{if ne $index 0}}hidden{{end}}>
-            <div class="ping-integration-code">
-              <div class="ping-integration-toolbar">
-                <strong>{{if eq $index 3}}ExecStartPost{{else if eq $index 4}}Container command{{else}}{{$example.Label}}{{end}}</strong>
-                <button type="button" class="secondary-action" data-copy="{{$example.URL}}" data-copy-label="Copy" data-copy-title="Copy {{$example.Label}} example" aria-label="Copy {{$example.Label}} example">{{template "ui-copy"}} <span class="copy-feedback" aria-live="polite">Copy</span></button>
-              </div>
-              <pre><code>{{$example.URL}}</code></pre>
-            </div>
-            {{if eq $index 3}}<p class="muted">Requires curl and /bin/sh. Use ExecStartPost with Type=oneshot.</p>{{end}}
-            {{if eq $index 4}}<p class="muted">Requires curl and /bin/sh. Adapt the container command to report success after your job completes.</p>{{end}}
-          </div>
-        {{end}}
-        <div class="dialog-actions"><button type="button" class="secondary-action" data-close-dialog>Close</button></div>
-      </dialog>
-      {{if .PingAlias}}
-        <details class="permanent-ping">
-          <summary>Permanent ping URL</summary>
-          {{template "copy-url" (copyURL "Copy permanent ping URL" (print $.PingBase "/ping/" .ID))}}
-        </details>
-      {{end}}
+    {{with .HistorySignal}}
+      <div class="signal-overview" data-signal-live="health">
+        <section class="panel overview-card">
+          <h2>Last ping</h2>
+    {{with .LastPing}}{{template "overview-time" .}}{{else}}
+      <strong>Never</strong>
+    {{end}}
     </section>
+    <section class="panel overview-card">
+      <h2>Next expected ping</h2>
+  {{if eq .Status "paused"}}<strong>Paused</strong>{{else}}{{with .NextExpected}}
+    {{template "overview-time" .}}
+    {{$deadline := .Add $.HistorySignal.GracePeriod}}
+    {{if and (eq $.HistorySignal.Status "missing") (not ($.Availability.Until.Before $deadline))}}
+      <small class="overview-overdue"
+             title="{{fmtTime $deadline}}">Overdue · grace expired {{$deadline.UTC.Format "15:04:05"}} UTC ({{$deadline.UTC.Format "Jan 2"}})</small>
+    {{else if eq $.HistorySignal.Status "missing"}}
+      <small class="overview-overdue">Signal missing</small>
+    {{end}}
+  {{else}}
+    <strong>—</strong>
+  {{end}}{{end}}
+  {{if .Cron}}
+    <small class="muted"><span class="cron-expression">{{.Cron}}</span> · {{or .Timezone "UTC"}}</small>
   {{end}}
-  {{if .Availability.Days}}
-    <section
-      class="
-        panel
-        overview-card
-        availability-chart
-      "
-      data-signal-live="availability"
-    >
-      <div class="signal-section-heading">
-        <h2>Availability · Last 30 days</h2>
-        {{if .Availability.Measured}}
-          <strong>{{printf "%.2f" .Availability.Percent}}%</strong>
+  </section>
+  <section class="panel overview-card">
+    <h2>Availability</h2>
+    {{if $.Availability.Measured}}
+      <strong>{{printf "%.2f" $.Availability.Percent}}%</strong>
+    {{else}}
+      <strong>—</strong>
+    {{end}}
+  </section>
+  </div>
+  <section class="panel overview-card signal-configuration"
+           aria-label="Signal configuration">
+    <a class="row-link"
+       data-signal-editor-link
+       href="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/{{.PathIdentifier}}/view{{$.EditorQuery}}">View configuration</a>
+    <div class="signal-section-heading signal-configuration-ping">
+      <h2>Ping URL</h2>
+      <div class="ping-header-actions">
+        <small class="ping-auth">{{if .Secure}}{{template "ui-lock"}} Bearer token required{{else}}Public · no token required{{end}}</small>
+        <button type="button"
+                class="ping-examples"
+                data-open-dialog="ping-integrations"
+                aria-haspopup="dialog"
+                aria-label="Integration examples">{{template "ui-terminal"}}</button>
+      </div>
+    </div>
+    {{template "copy-url" (copyURL "Copy ping URL" (print $.PingBase .PingPath))}}
+    <dialog id="ping-integrations"
+            class="compact-dialog ping-integrations-dialog"
+            aria-labelledby="ping-integrations-heading">
+      <div class="ping-integrations-heading">
+        <div class="ping-integrations-title">
+          <h2 id="ping-integrations-heading">Ping integration examples</h2>
+          <p class="muted">Send a success ping after your job completes.</p>
+        </div>
+        <button type="button"
+                data-close-dialog
+                aria-label="Close integration examples"
+                class="secondary-action">{{template "ui-close"}}</button>
+      </div>
+      {{if .Secure}}
+        <p class="muted">Supply the signal token through the <code>ECHO_PING_TOKEN</code> environment variable.</p>
+      {{end}}
+      {{$examples := pingSnippets (print $.PingBase .PingPath) .Secure}}
+      <div class="signal-detail-tabs ping-integration-tabs"
+           role="tablist"
+           aria-label="Integration type">
+        {{range $index, $example := $examples}}
+          <button type="button"
+                  role="tab"
+                  id="ping-integration-tab-{{$index}}"
+                  aria-controls="ping-integration-panel-{{$index}}"
+                  aria-selected="{{if eq $index 0}}true{{else}}false{{end}}"
+                  tabindex="{{if eq $index 0}}0{{else}}-1{{end}}">{{if eq $index 3}}systemd{{else if eq $index 4}}Kubernetes{{else}}{{$example.Label}}{{end}}</button>
         {{end}}
       </div>
-      <div
-        class="availability-bars"
-        role="list"
-        aria-label="Availability over rolling 24-hour intervals"
-      >
-        {{range $index, $day := .Availability.Days}}
-          <div role="listitem">
-            <a class="availability-day {{.Class}}" data-availability-day
-              href="?tab=activity&amp;kind=all&amp;start={{.Window.StartText}}&amp;end={{.Window.EndText}}"
-              aria-label="View activity for {{.Description}}" aria-describedby="availability-{{$index}}"></a>
-            <div class="availability-tip" id="availability-{{$index}}" role="tooltip" hidden>
-              <div class="availability-period">{{.From.UTC.Format "Jan 2, 15:04"}} – {{.Until.UTC.Format "Jan 2, 15:04"}} UTC</div>
-              {{if .Percent}}
-                <div class="availability-score {{.Class}}">Availability <strong>{{availabilityPercent .Percent}}</strong></div>
-                <div>Downtime <strong>{{availabilityDuration .DownSeconds}}</strong></div>
-                {{if .LongestSeconds}}<div>Longest outage <strong>{{availabilityDuration .LongestSeconds}}</strong></div>{{end}}
-                <div>Measured coverage <strong>{{availabilityDuration .CoverageSeconds}}</strong></div>
-              {{else}}
-                <div class="availability-score">No monitoring coverage</div>
-              {{end}}
-              {{if .PausedSeconds}}<div>Paused <strong>{{availabilityDuration .PausedSeconds}}</strong></div>{{end}}
-              <div class="availability-counts">Pings received <strong data-count="pings">…</strong></div>
-              <div>Failed reports <strong data-count="failures">…</strong></div>
-              <div>Missed deadlines <strong data-count="deadlines">…</strong></div>
-              <small>View activity →</small>
+      {{range $index, $example := $examples}}
+        <div role="tabpanel"
+             id="ping-integration-panel-{{$index}}"
+             aria-labelledby="ping-integration-tab-{{$index}}"
+             {{if ne $index 0}}hidden{{end}}>
+          <div class="ping-integration-code">
+            <div class="ping-integration-toolbar">
+              <strong>{{if eq $index 3}}ExecStartPost{{else if eq $index 4}}Container command{{else}}{{$example.Label}}{{end}}</strong>
+              <button type="button"
+                      class="secondary-action"
+                      data-copy="{{$example.URL}}"
+                      data-copy-label="Copy"
+                      data-copy-title="Copy {{$example.Label}} example"
+                      aria-label="Copy {{$example.Label}} example">{{template "ui-copy"}} <span class="copy-feedback" aria-live="polite">Copy</span></button>
             </div>
+            <pre><code>{{$example.URL}}</code></pre>
           </div>
-        {{end}}
+          {{if eq $index 3}}
+            <p class="muted">Requires curl and /bin/sh. Use ExecStartPost with Type=oneshot.</p>
+          {{end}}
+          {{if eq $index 4}}
+            <p class="muted">Requires curl and /bin/sh. Adapt the container command to report success after your job completes.</p>
+          {{end}}
+        </div>
+      {{end}}
+      <div class="dialog-actions">
+        <button type="button" class="secondary-action" data-close-dialog>Close</button>
       </div>
-      <div
-        class="
-          availability-legend
-          muted
-        "
-      >
-        <span>30 days ago</span>
-        <span>Today</span>
-      </div>
+    </dialog>
+    {{if .PingAlias}}
+      <details class="permanent-ping">
+        <summary>Permanent ping URL</summary>
+        {{template "copy-url" (copyURL "Copy permanent ping URL" (print $.PingBase "/ping/" .ID))}}
+      </details>
+    {{end}}
+  </section>
+{{end}}
+{{if .Availability.Days}}
+  <section class="panel overview-card availability-chart"
+           data-signal-live="availability">
+    <div class="signal-section-heading">
+      <h2>Availability · Last 30 days</h2>
       {{if .Availability.Measured}}
+        <strong>{{printf "%.2f" .Availability.Percent}}%</strong>
+      {{end}}
+    </div>
+    <div class="availability-bars"
+         role="list"
+         aria-label="Availability over rolling 24-hour intervals">
+      {{range $index, $day := .Availability.Days}}
+        <div role="listitem">
+          <a class="availability-day {{.Class}}"
+             data-availability-day
+             href="?tab=activity&amp;kind=all&amp;start={{.Window.StartText}}&amp;end={{.Window.EndText}}"
+             aria-label="View activity for {{.Description}}"
+             aria-describedby="availability-{{$index}}"></a>
+          <div class="availability-tip"
+               id="availability-{{$index}}"
+               role="tooltip"
+               hidden>
+            <div class="availability-period">{{.From.UTC.Format "Jan 2, 15:04"}} – {{.Until.UTC.Format "Jan 2, 15:04"}} UTC</div>
+            {{if .Percent}}
+              <div class="availability-score {{.Class}}">Availability <strong>{{availabilityPercent .Percent}}</strong></div>
+              <div>Downtime <strong>{{availabilityDuration .DownSeconds}}</strong></div>
+              {{if .LongestSeconds}}
+                <div>Longest outage <strong>{{availabilityDuration .LongestSeconds}}</strong></div>
+              {{end}}
+              <div>Measured coverage <strong>{{availabilityDuration .CoverageSeconds}}</strong></div>
+            {{else}}
+              <div class="availability-score">No monitoring coverage</div>
+            {{end}}
+            {{if .PausedSeconds}}
+              <div>Paused <strong>{{availabilityDuration .PausedSeconds}}</strong></div>
+            {{end}}
+            <div class="availability-counts">Pings received <strong data-count="pings">…</strong></div>
+            <div>Failed reports <strong data-count="failures">…</strong></div>
+            <div>Missed deadlines <strong data-count="deadlines">…</strong></div>
+            <small>View activity →</small>
+          </div>
+        </div>
+      {{end}}
+    </div>
+    <div class="availability-legend muted">
+      <span>30 days ago</span>
+      <span>Today</span>
+    </div>
+    {{if .Availability.Measured}}
       <div class="availability-footer">
-        <div
-          class="
-            availability-key
-            muted
-          "
-        >
-          <span><i
-              class="
-                availability-day
-                active
-              "
-            ></i>Available</span>
-          <span><i
-              class="
-                availability-day
-                missing
-              "
-            ></i>Downtime</span>
-          <span><i
-              class="
-                availability-day
-                unknown
-              "
-            ></i>No coverage</span>
+        <div class="availability-key muted">
+          <span><i class="availability-day active"></i>Available</span>
+          <span><i class="availability-day missing"></i>Downtime</span>
+          <span><i class="availability-day unknown"></i>No coverage</span>
         </div>
         {{if .Availability.Measured}}
           <small>{{.Availability.Incidents}} missing transition{{if ne .Availability.Incidents 1}}s{{end}}</small>
         {{end}}
       </div>
       <small>{{if .Availability.Measured}}Measured since {{fmtTime .Availability.From}} · {{end}}Each bar covers up to 24 hours.</small>
-      {{else}}<small>No measured coverage yet.</small>{{end}}
-    </section>
-  {{end}}
-  {{else if eq $tab "executions"}}
-    {{template "execution-history" .}}
-  {{else if eq $tab "metrics"}}
-    {{template "signal-metrics" .}}
-  {{else if eq $tab "sharing"}}
-    {{template "signal-sharing" .}}
-  {{else if eq $tab "activity"}}
-    {{template "operational-history" .}}
-  {{end}}
-  {{with .SignalEditor}}{{template "signal-editor" .}}{{end}}
+{{else}}<small>No measured coverage yet.</small>{{end}}
+  </section>
 {{end}}
-
+{{else if eq $tab "executions"}}
+{{template "execution-history" .}}
+{{else if eq $tab "metrics"}}
+{{template "signal-metrics" .}}
+{{else if eq $tab "sharing"}}
+{{template "signal-sharing" .}}
+{{else if eq $tab "activity"}}
+{{template "operational-history" .}}
+{{end}}
+{{with .SignalEditor}}{{template "signal-editor" .}}{{end}}
+{{end}}
 {{define "overview-time"}}
-  <time
-    class="overview-time"
-    datetime="{{.UTC.Format "2006-01-02T15:04:05Z07:00"}}"
-    title="{{fmtTime .}}"
-  >
+  <time class="overview-time"
+        datetime="{{.UTC.Format "2006-01-02T15:04:05Z07:00"}}"
+        title="{{fmtTime .}}">
     <strong>{{.UTC.Format "15:04:05"}}</strong>
     <small>{{.UTC.Format "Jan 2, 2006"}} · UTC</small>
   </time>
 {{end}}
-
 {{define "execution-history"}}
-  <section class="panel overview-card execution-history" aria-label="Execution history">
+  <section class="panel overview-card execution-history"
+           aria-label="Execution history">
     <div class="signal-section-heading">
       <h2>Execution history</h2>
       <nav class="execution-ranges" aria-label="Execution statistics range">
-        <a href="?tab=executions&amp;runs=24h" class="secondary-action{{if eq .Executions.Range "24h"}} execution-range-selected{{end}}" {{if eq .Executions.Range "24h"}}aria-current="true"{{end}}>24h</a>
-        <a href="?tab=executions&amp;runs=7d" class="secondary-action{{if eq .Executions.Range "7d"}} execution-range-selected{{end}}" {{if eq .Executions.Range "7d"}}aria-current="true"{{end}}>7d</a>
-        <a href="?tab=executions&amp;runs=30d" class="secondary-action{{if eq .Executions.Range "30d"}} execution-range-selected{{end}}" {{if eq .Executions.Range "30d"}}aria-current="true"{{end}}>30d</a>
+        <a href="?tab=executions&amp;runs=24h"
+           class="secondary-action{{if eq .Executions.Range "24h"}} execution-range-selected{{end}}"
+           {{if eq .Executions.Range "24h"}}aria-current="true"{{end}}>24h</a>
+        <a href="?tab=executions&amp;runs=7d"
+           class="secondary-action{{if eq .Executions.Range "7d"}} execution-range-selected{{end}}"
+           {{if eq .Executions.Range "7d"}}aria-current="true"{{end}}>7d</a>
+        <a href="?tab=executions&amp;runs=30d"
+           class="secondary-action{{if eq .Executions.Range "30d"}} execution-range-selected{{end}}"
+           {{if eq .Executions.Range "30d"}}aria-current="true"{{end}}>30d</a>
       </nav>
     </div>
     <div class="execution-content" data-signal-live="executions">
-    {{if not .Executions.ChartPoints}}{{with .HistorySignal}}{{if and .CanEdit .Degradation.Enabled}}
-      <div class="duration-chart-actions">{{template "reset-runtime-baseline-button" $}}</div>
-    {{end}}{{end}}{{end}}
-    {{if .Executions.Runs}}
-    {{with .Executions.Statistics}}
-      <div class="execution-statistics">
-        <div><small>Executions</small><strong>{{.Total}}</strong></div>
-        <div><small>Success rate</small><strong>{{if .Total}}{{printf "%.1f" .SuccessRate}}%{{else}}—{{end}}</strong></div>
-        <div><small>Average runtime</small><strong>{{if .Measured}}{{compactDuration .Average}}{{else}}—{{end}}</strong></div>
-      </div>
-      {{if .Measured}}
-      <details class="execution-details" data-execution-details>
-        <summary>Detailed statistics</summary>
-        <div class="execution-statistics execution-statistics-detailed">
-          <div><small>Median</small><strong>{{compactDuration .Median}}</strong></div>
-          <div><small>95th percentile</small><strong>{{compactDuration .P95}}</strong></div>
-          <div><small>Minimum</small><strong>{{compactDuration .Minimum}}</strong></div>
-          <div><small>Maximum</small><strong>{{compactDuration .Maximum}}</strong></div>
-        </div>
-        <small>{{.Measured}} measured completions. Stalls, timeouts and completions without a start are excluded from runtime statistics.</small>
-      </details>
-      {{end}}
-    {{end}}
-    {{if .Executions.ChartPoints}}
-      {{template "duration-chart" .}}
-    {{end}}
-      <div class="table-scroll">
-        <table class="execution-table">
-          <thead><tr><th>Started</th><th>Finished</th><th>Runtime</th><th>Exit code</th><th>Result</th><th>Run ID</th></tr></thead>
-          <tbody>
-            {{range .Executions.Runs}}
-              <tr data-execution-finished="{{if .FinishedAt}}{{fmtTime .FinishedAt}}{{end}}" data-execution-exit-code="{{if .ExitCode}}{{.ExitCode}}{{end}}">
-                <td>{{if .StartedAt}}{{fmtTime .StartedAt}}{{else}}—{{end}}</td>
-                <td>{{if .FinishedAt}}{{fmtTime .FinishedAt}}{{else}}—{{end}}</td>
-                <td>{{if and (eq .Outcome "running") .StartedAt}}<time data-run-elapsed datetime="{{.StartedAt.UTC.Format "2006-01-02T15:04:05Z07:00"}}">{{.Duration $.Executions.Now}}</time> <small class="muted">elapsed</small>{{else}}{{.Duration $.Executions.Now}}{{end}}{{if and .Deadline (ne $.HistorySignal.Status "paused")}}<small class="execution-runtime muted" title="{{fmtTime .Deadline}}">Deadline: {{fmtTime .Deadline}}</small>{{end}}</td>
-                <td>{{if .ExitCode}}{{.ExitCode}}{{else}}—{{end}}</td>
-                <td>
-                  <span class="execution-{{.Outcome}}">{{.Outcome.Label}}</span>
-                  {{if .RuntimeAnomaly}}<small class="execution-warning">Runtime anomaly</small>{{end}}
-                  {{with .RuntimeBaseline}}<small class="execution-runtime muted">Baseline: {{compactDuration .}}</small>{{end}}
-                  {{if .WarnedAt}}<small class="execution-warning" title="{{fmtTime .WarnedAt}}">Runtime warning</small>{{end}}
-                  {{if .TimeoutReason}}<small class="execution-runtime muted">{{.TimeoutReason}}</small>{{end}}
-                  {{if .LastHeartbeatAt}}<small class="execution-runtime muted">Heartbeat: {{fmtTime .LastHeartbeatAt}}</small>{{end}}
-                  {{if .LastProgressAt}}<small class="execution-runtime muted">Progress: {{fmtTime .LastProgressAt}}</small>{{end}}
-                  {{if and (eq .Outcome "running") (ne $.HistorySignal.Status "paused")}}
-                    {{if .HeartbeatDeadline}}<small class="execution-runtime muted">Heartbeat due: {{fmtTime .HeartbeatDeadline}}</small>{{end}}
-                    {{if .ProgressDeadline}}<small class="execution-runtime muted">Progress due: {{fmtTime .ProgressDeadline}}</small>{{end}}
-                  {{end}}
-                  {{if .ProgressMessage}}<button type="button" class="execution-diagnostic-link" aria-haspopup="dialog" data-execution-diagnostic="{{.ProgressMessage}}">Latest progress</button>{{end}}
-                  {{if .ExecutionSummary}}<button type="button" class="execution-diagnostic-link" aria-haspopup="dialog" data-execution-diagnostic="{{.ExecutionSummary}}">Execution summary</button>{{end}}
-                  {{if .FailureMessage}}<button type="button" class="execution-diagnostic-link" aria-haspopup="dialog" data-execution-diagnostic="{{.FailureMessage}}">Failure message</button>{{end}}
-                </td>
-                <td>{{if .RunID}}<button class="icon-action" type="button" data-copy="{{.RunID}}" data-copy-label="{{printf "%.8s" .RunID}}…" data-copy-title="Copy run ID" aria-label="Copy run ID" title="{{.RunID}}">{{template "ui-copy"}} <span class="copy-feedback">{{printf "%.8s" .RunID}}…</span></button>{{else}}—{{end}}</td>
-              </tr>
-            {{end}}
-          </tbody>
-        </table>
-      </div>
-      <p class="muted">Showing up to 100 executions, running first. Statistics cover retained execution completions in the selected window. Ordinary pings appear in Activity.</p>
-    {{else}}
-      <div class="execution-empty">
-        {{template "ui-activity"}}
-        <h3>No executions recorded</h3>
-        <p class="muted">Ordinary pings appear in Activity. Send a start ping followed by a completion ping to measure execution runtime.</p>
-        {{with .HistorySignal}}
-        <button type="button" class="secondary-action" data-copy="{{$.PingBase}}{{.PingPath}}/start" data-copy-label="Copy start URL" data-copy-title="Copy start URL" aria-label="Copy start URL">{{template "ui-copy"}} <span class="copy-feedback" aria-live="polite">Copy start URL</span></button>
+      {{if not .Executions.ChartPoints}}{{with .HistorySignal}}{{if and .CanEdit .Degradation.Enabled}}
+        <div class="duration-chart-actions">{{template "reset-runtime-baseline-button" $}}</div>
+      {{end}}{{end}}{{end}}
+      {{if .Executions.Runs}}
+        {{with .Executions.Statistics}}
+          <div class="execution-statistics">
+            <div><small>Executions</small><strong>{{.Total}}</strong></div>
+            <div><small>Success rate</small><strong>{{if .Total}}{{printf "%.1f" .SuccessRate}}%{{else}}—{{end}}</strong></div>
+            <div><small>Average runtime</small><strong>{{if .Measured}}{{compactDuration .Average}}{{else}}—{{end}}</strong></div>
+          </div>
+          {{if .Measured}}
+            <details class="execution-details" data-execution-details>
+              <summary>Detailed statistics</summary>
+              <div class="execution-statistics execution-statistics-detailed">
+                <div><small>Median</small><strong>{{compactDuration .Median}}</strong></div>
+                <div><small>95th percentile</small><strong>{{compactDuration .P95}}</strong></div>
+                <div><small>Minimum</small><strong>{{compactDuration .Minimum}}</strong></div>
+                <div><small>Maximum</small><strong>{{compactDuration .Maximum}}</strong></div>
+              </div>
+              <small>{{.Measured}} measured completions. Stalls, timeouts and completions without a start are excluded from runtime statistics.</small>
+            </details>
+          {{end}}
         {{end}}
-      </div>
-    {{end}}
-    {{template "reset-runtime-baseline-dialog" .}}
+        {{if .Executions.ChartPoints}}
+          {{template "duration-chart" .}}
+        {{end}}
+        <div class="table-scroll">
+          <table class="execution-table">
+            <thead>
+              <tr>
+                <th>Started</th>
+                <th>Finished</th>
+                <th>Runtime</th>
+                <th>Exit code</th>
+                <th>Result</th>
+                <th>Run ID</th>
+              </tr>
+            </thead>
+            <tbody>
+              {{range .Executions.Runs}}
+                <tr data-execution-finished="{{if .FinishedAt}}{{fmtTime .FinishedAt}}{{end}}"
+                    data-execution-exit-code="{{if .ExitCode}}{{.ExitCode}}{{end}}">
+                  <td>{{if .StartedAt}}{{fmtTime .StartedAt}}{{else}}—{{end}}</td>
+                  <td>{{if .FinishedAt}}{{fmtTime .FinishedAt}}{{else}}—{{end}}</td>
+                  <td>{{if and (eq .Outcome "running") .StartedAt}}<time data-run-elapsed
+                                                                         datetime="{{.StartedAt.UTC.Format "2006-01-02T15:04:05Z07:00"}}">{{.Duration $.Executions.Now}}</time> <small class="muted">elapsed</small>{{else}}{{.Duration $.Executions.Now}}{{end}}{{if and .Deadline (ne $.HistorySignal.Status "paused")}}<small class="execution-runtime muted" title="{{fmtTime .Deadline}}">Deadline: {{fmtTime .Deadline}}</small>{{end}}</td>
+                  <td>{{if .ExitCode}}{{.ExitCode}}{{else}}—{{end}}</td>
+                  <td>
+                    <span class="execution-{{.Outcome}}">{{.Outcome.Label}}</span>
+                    {{if .RuntimeAnomaly}}<small class="execution-warning">Runtime anomaly</small>{{end}}
+                    {{with .RuntimeBaseline}}<small class="execution-runtime muted">Baseline: {{compactDuration .}}</small>{{end}}
+                    {{if .WarnedAt}}<small class="execution-warning"
+                                           title="{{fmtTime .WarnedAt}}">Runtime warning</small>{{end}}
+                    {{if .TimeoutReason}}<small class="execution-runtime muted">{{.TimeoutReason}}</small>{{end}}
+                    {{if .LastHeartbeatAt}}<small class="execution-runtime muted">Heartbeat: {{fmtTime .LastHeartbeatAt}}</small>{{end}}
+                    {{if .LastProgressAt}}<small class="execution-runtime muted">Progress: {{fmtTime .LastProgressAt}}</small>{{end}}
+                    {{if and (eq .Outcome "running") (ne $.HistorySignal.Status "paused")}}
+                      {{if .HeartbeatDeadline}}<small class="execution-runtime muted">Heartbeat due: {{fmtTime .HeartbeatDeadline}}</small>{{end}}
+                      {{if .ProgressDeadline}}<small class="execution-runtime muted">Progress due: {{fmtTime .ProgressDeadline}}</small>{{end}}
+                    {{end}}
+                    {{if .ProgressMessage}}<button type="button"
+                                                   class="execution-diagnostic-link"
+                                                   aria-haspopup="dialog"
+                                                   data-execution-diagnostic="{{.ProgressMessage}}">Latest progress</button>{{end}}
+                    {{if .ExecutionSummary}}<button type="button"
+                                                    class="execution-diagnostic-link"
+                                                    aria-haspopup="dialog"
+                                                    data-execution-diagnostic="{{.ExecutionSummary}}">Execution summary</button>{{end}}
+                    {{if .FailureMessage}}<button type="button"
+                                                  class="execution-diagnostic-link"
+                                                  aria-haspopup="dialog"
+                                                  data-execution-diagnostic="{{.FailureMessage}}">Failure message</button>{{end}}
+                  </td>
+                  <td>
+                    {{if .RunID}}<button class="icon-action"
+                                         type="button"
+                                         data-copy="{{.RunID}}"
+                                         data-copy-label="{{printf "%.8s" .RunID}}…"
+                                         data-copy-title="Copy run ID"
+                                         aria-label="Copy run ID"
+                                         title="{{.RunID}}">{{template "ui-copy"}} <span class="copy-feedback">{{printf "%.8s" .RunID}}…</span></button>{{else}}—{{end}}
+                  </td>
+                </tr>
+              {{end}}
+            </tbody>
+          </table>
+        </div>
+        <p class="muted">Showing up to 100 executions, running first. Statistics cover retained execution completions in the selected window. Ordinary pings appear in Activity.</p>
+      {{else}}
+        <div class="execution-empty">
+          {{template "ui-activity"}}
+          <h3>No executions recorded</h3>
+          <p class="muted">Ordinary pings appear in Activity. Send a start ping followed by a completion ping to measure execution runtime.</p>
+          {{with .HistorySignal}}
+            <button type="button"
+                    class="secondary-action"
+                    data-copy="{{$.PingBase}}{{.PingPath}}/start"
+                    data-copy-label="Copy start URL"
+                    data-copy-title="Copy start URL"
+                    aria-label="Copy start URL">{{template "ui-copy"}} <span class="copy-feedback" aria-live="polite">Copy start URL</span></button>
+          {{end}}
+        </div>
+      {{end}}
+      {{template "reset-runtime-baseline-dialog" .}}
     </div>
     {{template "execution-diagnostic-dialog" .}}
   </section>
 {{end}}
-
 {{define "duration-chart"}}
-  <section class="execution-chart" aria-label="Execution duration" data-duration-chart>
+  <section class="execution-chart"
+           aria-label="Execution duration"
+           data-duration-chart>
     <div class="signal-section-heading">
       <h3>Execution duration</h3>
       <div class="duration-chart-actions">
@@ -387,48 +421,84 @@
       </div>
     </div>
     {{with .Executions}}
-    <div class="duration-summary">
-      <span>{{len .ChartPoints}} of {{.Statistics.Measured}} measured</span>
-      <span>Period median <strong>{{compactDuration .Statistics.Median}}</strong></span>
-      <span>P95 <strong>{{compactDuration .Statistics.P95}}</strong></span>
-    </div>
-    <div class="duration-plot">
-      <div class="duration-scale muted"><span>{{compactDuration .ChartMaximum}}</span><span>0s</span></div>
-      <div data-duration-plot>
-        <svg viewBox="0 0 600 120" preserveAspectRatio="none" role="img" aria-label="Runtime chart showing the latest measured completions">
-          <path class="execution-axis" d="M10 10H590 M10 60H590 M10 110H590" fill="none" />
-          {{if .HasBaseline}}<path class="duration-baseline-line" data-duration-baseline d="{{.BaselineChartPath}}" fill="none" />{{end}}
-          {{if .ChartMaximum}}
-            <line class="duration-p95" x1="10" x2="590" y1="{{.DurationY .Statistics.P95}}" y2="{{.DurationY .Statistics.P95}}" />
-            <line class="duration-median" x1="10" x2="590" y1="{{.DurationY .Statistics.Median}}" y2="{{.DurationY .Statistics.Median}}" />
-          {{end}}
-          <polyline class="execution-line" points="{{.RuntimeChartLine}}" fill="none" stroke-width="2" />
-          {{range .ChartPoints}}
-            <g class="execution-point execution-{{.Outcome}}{{if .RuntimeAnomaly}} execution-anomaly{{end}}" data-duration-point data-x="{{.X}}" data-y="{{.Y}}" transform="translate({{.X}} {{.Y}})" {{if .RuntimeBaseline}}data-baseline-y="{{.BaselineY}}"{{end}}>
+      <div class="duration-summary">
+        <span>{{len .ChartPoints}} of {{.Statistics.Measured}} measured</span>
+        <span>Period median <strong>{{compactDuration .Statistics.Median}}</strong></span>
+        <span>P95 <strong>{{compactDuration .Statistics.P95}}</strong></span>
+      </div>
+      <div class="duration-plot">
+        <div class="duration-scale muted"><span>{{compactDuration .ChartMaximum}}</span><span>0s</span></div>
+        <div data-duration-plot>
+          <svg viewBox="0 0 600 120"
+               preserveAspectRatio="none"
+               role="img"
+               aria-label="Runtime chart showing the latest measured completions">
+            <path class="execution-axis" d="M10 10H590 M10 60H590 M10 110H590" fill="none" />
+            {{if .HasBaseline}}
+              <path class="duration-baseline-line" data-duration-baseline d="{{.BaselineChartPath}}" fill="none" />
+            {{end}}
+            {{if .ChartMaximum}}
+              <line class="duration-p95" x1="10" x2="590" y1="{{.DurationY .Statistics.P95}}" y2="{{.DurationY .Statistics.P95}}" />
+              <line class="duration-median" x1="10" x2="590" y1="{{.DurationY .Statistics.Median}}" y2="{{.DurationY .Statistics.Median}}" />
+            {{end}}
+            <polyline class="execution-line" points="{{.RuntimeChartLine}}" fill="none" stroke-width="2" />
+            {{range .ChartPoints}}
+              <g class="execution-point execution-{{.Outcome}}{{if .RuntimeAnomaly}} execution-anomaly{{end}}" data-duration-point data-x="{{.X}}" data-y="{{.Y}}" transform="translate({{.X}} {{.Y}})" {{if .RuntimeBaseline}}data-baseline-y="{{.BaselineY}}"{{end}}>
               <title>{{fmtTime .At}} · {{compactDuration .Duration}} · {{.Outcome.Label}}{{with .RuntimeBaseline}} · Baseline {{compactDuration .}}{{end}}{{if .RuntimeAnomaly}} · Runtime anomaly{{end}}</title>
               <g class="execution-marker">
-                <circle class="execution-selection" r="7" />
-                {{if .RuntimeAnomaly}}{{template "duration-marker" "anomaly"}}{{else if eq .Outcome "success"}}{{template "duration-marker" "success"}}{{else}}{{template "duration-marker" "failed"}}{{end}}
+              <circle class="execution-selection" r="7" />
+              {{if .RuntimeAnomaly}}{{template "duration-marker" "anomaly"}}{{else if eq .Outcome "success"}}{{template "duration-marker" "success"}}{{else}}{{template "duration-marker" "failed"}}{{end}}
               </g>
-            </g>
-          {{end}}
-        </svg>
-        <div class="execution-chart-labels muted"><span>{{.Range}} ago</span><span>Now</span></div>
+              </g>
+            {{end}}
+          </svg>
+          <div class="execution-chart-labels muted"><span>{{.Range}} ago</span><span>Now</span></div>
+        </div>
       </div>
-    </div>
-    <div class="duration-legend" role="group" aria-label="Chart legend">
-      <span title="Median duration of all measured completions in the selected period."><svg viewBox="0 0 28 16" aria-hidden="true" focusable="false"><line class="duration-median" x1="1" y1="8" x2="27" y2="8" /></svg>Period median</span>
-      <span title="95th percentile of measured completion durations in the selected period."><svg viewBox="0 0 28 16" aria-hidden="true" focusable="false"><line class="duration-p95" x1="1" y1="8" x2="27" y2="8" /></svg>P95</span>
-      {{if .HasBaseline}}<span title="Historical comparison baseline used for runtime degradation detection."><svg viewBox="0 0 28 16" aria-hidden="true" focusable="false"><path class="duration-baseline-line" d="M1 8H27" /></svg>Runtime baseline</span>{{end}}
-      <span title="Successful execution without a recorded runtime anomaly."><svg class="duration-legend-marker" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><g transform="translate(8 8)">{{template "duration-marker" "success"}}</g></svg>Success</span>
-      <span title="Measured execution that failed."><svg class="duration-legend-marker" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><g transform="translate(8 8)">{{template "duration-marker" "failed"}}</g></svg>Failed</span>
-      <span title="Successful execution that exceeded its runtime deviation thresholds."><svg class="duration-legend-marker" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><g transform="translate(8 8)">{{template "duration-marker" "anomaly"}}</g></svg>Runtime anomaly</span>
-    </div>
-    <div class="duration-reading" data-duration-reading hidden></div>
+      <div class="duration-legend" role="group" aria-label="Chart legend">
+        <span title="Median duration of all measured completions in the selected period.">
+          <svg viewBox="0 0 28 16" aria-hidden="true" focusable="false">
+            <line class="duration-median" x1="1" y1="8" x2="27" y2="8" />
+          </svg>Period median</span>
+          <span title="95th percentile of measured completion durations in the selected period.">
+            <svg viewBox="0 0 28 16" aria-hidden="true" focusable="false">
+              <line class="duration-p95" x1="1" y1="8" x2="27" y2="8" />
+            </svg>P95</span>
+            {{if .HasBaseline}}<span title="Historical comparison baseline used for runtime degradation detection."><svg viewBox="0 0 28 16" aria-hidden="true" focusable="false">
+              <path class="duration-baseline-line" d="M1 8H27" />
+            </svg>Runtime baseline</span>{{end}}
+          <span title="Successful execution without a recorded runtime anomaly.">
+            <svg class="duration-legend-marker"
+                 viewBox="0 0 16 16"
+                 aria-hidden="true"
+                 focusable="false">
+              <g transform="translate(8 8)">
+              {{template "duration-marker" "success"}}
+              </g>
+            </svg>Success</span>
+            <span title="Measured execution that failed.">
+              <svg class="duration-legend-marker"
+                   viewBox="0 0 16 16"
+                   aria-hidden="true"
+                   focusable="false">
+                <g transform="translate(8 8)">
+                {{template "duration-marker" "failed"}}
+                </g>
+              </svg>Failed</span>
+              <span title="Successful execution that exceeded its runtime deviation thresholds.">
+                <svg class="duration-legend-marker"
+                     viewBox="0 0 16 16"
+                     aria-hidden="true"
+                     focusable="false">
+                  <g transform="translate(8 8)">
+                  {{template "duration-marker" "anomaly"}}
+                  </g>
+                </svg>Runtime anomaly</span>
+              </div>
+              <div class="duration-reading" data-duration-reading hidden></div>
     {{end}}
   </section>
 {{end}}
-
 {{define "duration-marker"}}
   {{if eq . "success"}}
     <circle class="duration-marker-success" r="4" />
@@ -438,20 +508,23 @@
     <path class="duration-marker-failed" d="M-3.5 -3.5L3.5 3.5M3.5 -3.5L-3.5 3.5" />
   {{end}}
 {{end}}
-
 {{define "reset-runtime-baseline-button"}}
   {{with .HistorySignal}}{{if and .CanEdit .Degradation.Enabled}}
-    <button type="button" class="secondary-action" data-open-dialog="reset-runtime-baseline">Reset baseline</button>
+    <button type="button"
+            class="secondary-action"
+            data-open-dialog="reset-runtime-baseline">Reset baseline</button>
   {{end}}{{end}}
 {{end}}
-
 {{define "reset-runtime-baseline-dialog"}}
   {{with .HistorySignal}}{{if and .CanEdit .Degradation.Enabled}}
-    <dialog class="compact-dialog" id="reset-runtime-baseline" aria-labelledby="reset-runtime-baseline-heading">
+    <dialog class="compact-dialog"
+            id="reset-runtime-baseline"
+            aria-labelledby="reset-runtime-baseline-heading">
       <h2 id="reset-runtime-baseline-heading">Reset runtime baseline?</h2>
       <p class="muted">Clear the current degradation warning and learn from new successful executions. Existing execution history is preserved.</p>
       <p class="muted">Detection resumes after at least 10 new measured successes. Executions already running do not contribute to the new baseline.</p>
-      <form method="post" action="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/{{.PathIdentifier}}/reset-runtime-baseline">
+      <form method="post"
+            action="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/{{.PathIdentifier}}/reset-runtime-baseline">
         <input type="hidden" name="confirm" value="yes" />
         <input type="hidden" name="runs" value="{{$.Executions.Range}}" />
         <div class="dialog-actions">
@@ -462,7 +535,6 @@
     </dialog>
   {{end}}{{end}}
 {{end}}
-
 {{define "signal-metrics"}}
   {{range .MetricCharts}}
     {{$chart := .}}
@@ -472,7 +544,10 @@
         <strong>{{.Value}} {{$chart.Unit}}</strong>
         <small>Last reported {{.At.UTC.Format "2006-01-02 15:04:05 UTC"}} · {{len $chart.Samples}} observations</small>
         {{if gt (len $chart.Samples) 1}}
-          <svg viewBox="0 0 600 120" preserveAspectRatio="none" role="img" aria-label="{{$chart.Name}} history">
+          <svg viewBox="0 0 600 120"
+               preserveAspectRatio="none"
+               role="img"
+               aria-label="{{$chart.Name}} history">
             {{range $chart.Conditions}}
               <line x1="10" x2="590" y1="{{$chart.Y .Value}}" y2="{{$chart.Y .Value}}" stroke="var(--echo-danger)" stroke-dasharray="5 4" />
             {{end}}
@@ -495,8 +570,20 @@
           <summary>Reported values</summary>
           <div class="table-scroll metric-samples">
             <table>
-              <thead><tr><th>Reported at (UTC)</th><th>Value {{.Unit}}</th></tr></thead>
-              <tbody>{{range .Samples}}<tr><td>{{.At.UTC.Format "2006-01-02 15:04:05.000"}}</td><td>{{.Value}}</td></tr>{{end}}</tbody>
+              <thead>
+                <tr>
+                  <th>Reported at (UTC)</th>
+                  <th>Value {{.Unit}}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {{range .Samples}}
+                  <tr>
+                    <td>{{.At.UTC.Format "2006-01-02 15:04:05.000"}}</td>
+                    <td>{{.Value}}</td>
+                  </tr>
+                {{end}}
+              </tbody>
             </table>
           </div>
         </details>

@@ -1,51 +1,56 @@
 {{define "signal-editor"}}
-  <dialog id="signal-editor" class="editor-dialog editor-dialog-standard" aria-labelledby="signal-editor-heading" data-editor-navigates-on-close data-dialog-return="{{.Prefix}}{{.ReturnPath}}" data-open-on-load open>
+  <dialog id="signal-editor"
+          class="editor-dialog editor-dialog-standard"
+          aria-labelledby="signal-editor-heading"
+          data-editor-navigates-on-close
+          data-dialog-return="{{.Prefix}}{{.ReturnPath}}"
+          data-open-on-load
+          open>
     <header class="dialog-heading">
       <div>
         <h2 id="signal-editor-heading">{{if .Inspect}}Signal configuration{{else if .SignalEdit}}Edit signal{{else}}New signal{{end}}</h2>
-        {{if .Inspect}}<p class="editor-inspection-status">{{.SignalEdit.Title}} · {{if .SignalEdit.Managed}}Managed by configuration{{else}}Read only{{end}}</p>{{else if .SignalEdit}}<p class="muted">The permanent ping URL stays unchanged.</p>{{end}}
+        {{if .Inspect}}
+          <p class="editor-inspection-status">{{.SignalEdit.Title}} · {{if .SignalEdit.Managed}}Managed by configuration{{else}}Read only{{end}}</p>
+        {{else if .SignalEdit}}
+          <p class="muted">The permanent ping URL stays unchanged.</p>
+        {{end}}
       </div>
-      <button type="button" data-close-dialog aria-label="Close signal editor" title="Close signal editor">{{template "ui-close"}}</button>
+      <button type="button"
+              data-close-dialog
+              aria-label="Close signal editor"
+              title="Close signal editor">{{template "ui-close"}}</button>
     </header>
-    <form
-      class="signal-editor-form" {{if not .Inspect}}data-editor-family="signal" data-unsaved-form
-      data-signal-schedule="{{.Prefix}}{{.ScopePath}}/signals/preview"{{end}}
-      action="{{.Prefix}}{{.ScopePath}}/signals{{.ReturnQuery}}"
-      method="post"
-    >
-      {{if .Inspect}}<fieldset disabled class="inspection-fields">{{end}}
+    <form class="signal-editor-form"
+          {{if not .Inspect}}data-editor-family="signal"
+          data-unsaved-form
+          data-signal-schedule="{{.Prefix}}{{.ScopePath}}/signals/preview"{{end}}
+          action="{{.Prefix}}{{.ScopePath}}/signals{{.ReturnQuery}}"
+          method="post">
+      {{if .Inspect}}
+        <fieldset disabled class="inspection-fields">
+      {{end}}
       <div class="form-section">
         <label>
           Name
-          <input
-            required
-            name="title"
-            maxlength="256"
-            placeholder="Nightly backup"
-            value="{{with .SignalEdit}}{{.Title}}{{end}}"
-          />
+          <input required
+                 name="title"
+                 maxlength="256"
+                 placeholder="Nightly backup"
+                 value="{{with .SignalEdit}}{{.Title}}{{end}}" />
         </label>
         <label>
           <span>Description <span class="field-optional">Optional</span></span>
-          <textarea
-            class="plain-textarea"
-            name="description"
-            rows="3"
-            maxlength="2048"
-            placeholder="What does this signal monitor?"
-          >{{with .SignalEdit}}{{.Description}}{{end}}</textarea>
+          <textarea class="plain-textarea"
+                    name="description"
+                    rows="3"
+                    maxlength="2048"
+                    placeholder="What does this signal monitor?">{{with .SignalEdit}}{{.Description}}{{end}}</textarea>
         </label>
-        <fieldset
-          class="pair-settings"
-          data-label-editor
-        >
+        <fieldset class="pair-settings" data-label-editor>
           <legend>Labels</legend>
           <p class="muted">Labels are available in notification templates.</p>
           <div class="pair-table">
-            <div
-              class="pair-columns"
-              aria-hidden="true"
-            >
+            <div class="pair-columns" aria-hidden="true">
               <span>Key</span>
               <span>Value</span>
               <span></span>
@@ -56,32 +61,23 @@
                   <div class="pair-row">
                     <label>
                       <span class="pair-field-label">Label key</span>
-                      <input
-                        name="label_key"
-                        value="{{$key}}"
-                        maxlength="64"
-                        spellcheck="false"
-                        placeholder="environment"
-                      />
+                      <input name="label_key"
+                             value="{{$key}}"
+                             maxlength="64"
+                             spellcheck="false"
+                             placeholder="environment" />
                     </label>
                     <label>
                       <span class="pair-field-label">Label value</span>
-                      <input
-                        name="label_value"
-                        value="{{$value}}"
-                        maxlength="256"
-                        placeholder="production"
-                      />
+                      <input name="label_value"
+                             value="{{$value}}"
+                             maxlength="256"
+                             placeholder="production" />
                     </label>
-                    <button
-                      type="button"
-                      class="
-                        secondary-action
-                        pair-remove
-                      "
-                      data-remove-label
-                      aria-label="Remove label"
-                    >{{template "ui-close"}}</button>
+                    <button type="button"
+                            class="secondary-action pair-remove"
+                            data-remove-label
+                            aria-label="Remove label">{{template "ui-close"}}</button>
                   </div>
                 {{end}}
               {{end}}
@@ -91,44 +87,25 @@
             <div class="pair-row">
               <label>
                 <span class="pair-field-label">Label key</span>
-                <input
-                  name="label_key"
-                  maxlength="64"
-                  spellcheck="false"
-                  placeholder="environment"
-                />
+                <input name="label_key"
+                       maxlength="64"
+                       spellcheck="false"
+                       placeholder="environment" />
               </label>
               <label>
                 <span class="pair-field-label">Label value</span>
-                <input
-                  name="label_value"
-                  maxlength="256"
-                  placeholder="production"
-                />
+                <input name="label_value" maxlength="256" placeholder="production" />
               </label>
-              <button
-                type="button"
-                class="
-                  secondary-action
-                  pair-remove
-                "
-                data-remove-label
-                aria-label="Remove label"
-              >{{template "ui-close"}}</button>
+              <button type="button"
+                      class="secondary-action pair-remove"
+                      data-remove-label
+                      aria-label="Remove label">{{template "ui-close"}}</button>
             </div>
           </template>
-          <button
-            class="text-action"
-            type="button"
-            data-add-label
-          >{{template "ui-plus"}} Add label</button>
+          <button class="text-action" type="button" data-add-label>{{template "ui-plus"}} Add label</button>
         </fieldset>
         {{if .SignalEdit}}
-          <input
-            type="hidden"
-            name="id"
-            value="{{.SignalEdit.ID}}"
-          />
+          <input type="hidden" name="id" value="{{.SignalEdit.ID}}" />
         {{end}}
       </div>
       <div class="form-section">
@@ -136,99 +113,101 @@
         <fieldset class="schedule-switch">
           <legend class="sr-only">Schedule type</legend>
           <label class="check">
-            <input
-              type="radio"
-              name="schedule"
-              value="interval"
-              {{if not (and .SignalEdit .SignalEdit.Cron)}}checked{{end}}
-            />
+            <input type="radio"
+                   name="schedule"
+                   value="interval"
+                   {{if not (and .SignalEdit .SignalEdit.Cron)}}checked{{end}} />
             Interval
           </label>
           <label class="check">
-            <input
-              type="radio"
-              name="schedule"
-              value="cron"
-              {{if and .SignalEdit .SignalEdit.Cron}}checked{{end}}
-            />
+            <input type="radio"
+                   name="schedule"
+                   value="cron"
+                   {{if and .SignalEdit .SignalEdit.Cron}}checked{{end}} />
             Cron
           </label>
         </fieldset>
         <div class="schedule-fields">
-          <fieldset
-            data-interval
-            {{if and .SignalEdit .SignalEdit.Cron}}disabled
-            hidden{{end}}
-          >
+          <fieldset data-interval
+                    {{if and .SignalEdit .SignalEdit.Cron}}disabled
+                    hidden{{end}}>
             <legend class="sr-only">Interval settings</legend>
             <label>
               Expected every
-              <input
-                required
-                name="every"
-                placeholder="5m"
-                value="{{if .SignalEdit}}{{if .SignalEdit.ExpectedEvery}}{{.SignalEdit.ExpectedEvery}}{{end}}{{else}}1h{{end}}"
-              />
+              <input required name="every" placeholder="5m" value="{{if .SignalEdit}}{{if .SignalEdit.ExpectedEvery}}{{.SignalEdit.ExpectedEvery}}{{end}}{{else}}1h{{end}}" />
             </label>
           </fieldset>
-          <fieldset
-            data-cron
-            {{if not (and .SignalEdit .SignalEdit.Cron)}}disabled
-            hidden{{end}}
-          >
+          <fieldset data-cron
+                    {{if not (and .SignalEdit .SignalEdit.Cron)}}disabled
+                    hidden{{end}}>
             <legend class="sr-only">Cron settings</legend>
             <label>
               Cron expression
-              <input
-                required
-                name="cron"
-                aria-describedby="cron-error"
-                placeholder="0 8 * * 1"
-                value="{{with .SignalEdit}}{{.Cron}}{{end}}"
-              />
-              <small class="schedule-error" id="cron-error" data-schedule-error="cron" hidden></small>
+              <input required
+                     name="cron"
+                     aria-describedby="cron-error"
+                     placeholder="0 8 * * 1"
+                     value="{{with .SignalEdit}}{{.Cron}}{{end}}" />
+              <small class="schedule-error"
+                     id="cron-error"
+                     data-schedule-error="cron"
+                     hidden></small>
             </label>
             <label>
               Timezone
-              <input
-                required
-                name="timezone"
-                aria-describedby="timezone-error"
-                value="{{if and .SignalEdit .SignalEdit.Timezone}}{{.SignalEdit.Timezone}}{{else}}UTC{{end}}"
-              />
-              <small class="schedule-error" id="timezone-error" data-schedule-error="timezone" hidden></small>
+              <input required
+                     name="timezone"
+                     aria-describedby="timezone-error"
+                     value="{{if and .SignalEdit .SignalEdit.Timezone}}{{.SignalEdit.Timezone}}{{else}}UTC{{end}}" />
+              <small class="schedule-error"
+                     id="timezone-error"
+                     data-schedule-error="timezone"
+                     hidden></small>
             </label>
           </fieldset>
           <label>
             Grace period
-            <input
-              name="grace-period"
-              aria-describedby="grace-help grace-error"
-              placeholder="1m0s"
-              value="{{with .SignalEdit}}{{.GracePeriod}}{{end}}"
-            />
+            <input name="grace-period"
+                   aria-describedby="grace-help grace-error"
+                   placeholder="1m0s"
+                   value="{{with .SignalEdit}}{{.GracePeriod}}{{end}}" />
             <small id="grace-help">Extra time after a scheduled ping before Echo marks the signal
-              Missing. Leave empty for no grace period.</small>
-            <small class="schedule-error" id="grace-error" data-schedule-error="grace-period" hidden></small>
+            Missing. Leave empty for no grace period.</small>
+            <small class="schedule-error"
+                   id="grace-error"
+                   data-schedule-error="grace-period"
+                   hidden></small>
           </label>
-          <div
-            class="cron-preview"
-            data-cron-preview
-            {{if or .Inspect (not (and .SignalEdit .SignalEdit.Cron))}}hidden{{end}}
-          >
+          <div class="cron-preview"
+               data-cron-preview
+               {{if or .Inspect (not (and .SignalEdit .SignalEdit.Cron))}}hidden{{end}}>
             <div class="cron-preview-heading">
               <h3>
-                <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <svg class="ui-icon"
+                     viewBox="0 0 24 24"
+                     fill="none"
+                     stroke="currentColor"
+                     stroke-width="1.8"
+                     stroke-linecap="round"
+                     stroke-linejoin="round"
+                     aria-hidden="true">
                   <rect x="3" y="5" width="18" height="16" rx="2" />
                   <path d="M16 3v4M8 3v4M3 10h18m-9 4v3l2 1" />
                 </svg>
                 Upcoming runs
               </h3>
-              <button type="button" class="cron-preview-refresh" data-preview aria-label="Refresh upcoming runs" title="Refresh upcoming runs">{{template "ui-refresh"}}</button>
+              <button type="button"
+                      class="cron-preview-refresh"
+                      data-preview
+                      aria-label="Refresh upcoming runs"
+                      title="Refresh upcoming runs">{{template "ui-refresh"}}</button>
             </div>
             <p class="cron-preview-summary" data-preview-summary hidden></p>
-            <p class="cron-preview-status" data-preview-status role="status">Enter a cron expression to preview upcoming runs.</p>
-            <ol class="cron-preview-runs" data-preview-runs hidden></ol>
+            <p class="cron-preview-status"
+               data-preview-status
+               role="status">Enter a cron expression to preview upcoming runs.</p>
+            <ol class="cron-preview-runs" data-preview-runs hidden>
+            </ol>
             <template data-preview-run-template>
               <li class="cron-preview-run">
                 <div class="cron-preview-date">
@@ -274,7 +253,10 @@
             <small>Mark missing without explicit progress. Heartbeats do not reset this timeout.</small>
           </label>
           <label class="check">
-            <input type="checkbox" role="switch" name="success_summaries" {{if and .SignalEdit .SignalEdit.SuccessSummaries}}checked{{end}} />
+            <input type="checkbox"
+                   role="switch"
+                   name="success_summaries"
+                   {{if and .SignalEdit .SignalEdit.SuccessSummaries}}checked{{end}} />
             Store execution summaries
           </label>
           <small>Accept optional plain text (up to 2 KiB) with successful /0 POST reports. Do not send credentials or full logs.</small>
@@ -303,102 +285,62 @@
         </div>
       </details>
       {{template "metric-editor" .}}
-      <div
-        class="
-          form-section
-          receiver-selection
-        "
-      >
+      <div class="form-section receiver-selection">
         <h2>Receivers</h2>
-        {{if .Receivers}}<p class="muted receiver-mute-help">Mute an assigned receiver to pause its notifications without removing it.</p>{{end}}
+        {{if .Receivers}}
+          <p class="muted receiver-mute-help">Mute an assigned receiver to pause its notifications without removing it.</p>
+        {{end}}
         {{if .Receivers}}
           {{template "receiver-choices" .}}
-          <output
-            class="receiver-selection-count"
-            data-receiver-count
-            aria-live="polite"
-            hidden
-          ></output>
+          <output class="receiver-selection-count"
+                  data-receiver-count
+                  aria-live="polite"
+                  hidden></output>
         {{else}}
           <p class="muted">Create a receiver to enable notifications.</p>
         {{end}}
       </div>
       <div class="form-section">
         <h2>Ping endpoint</h2>
-        <div
-          class="ping-address"
-          data-ping-address
-        >
+        <div class="ping-address" data-ping-address>
           {{with .SignalEdit}}
             <label for="permanent-ping">Permanent ping URL</label>
             <div class="input-action">
-              <input
-                id="permanent-ping"
-                readonly
-                value="{{$.PingBase}}/ping/{{.ID}}"
-              />
-              <button
-                type="button"
-                class="secondary-action"
-                data-copy="{{$.PingBase}}/ping/{{.ID}}"
-                data-copy-label="Copy"
-                aria-label="Copy permanent ping URL"
-              >
+              <input id="permanent-ping" readonly value="{{$.PingBase}}/ping/{{.ID}}" />
+              <button type="button"
+                      class="secondary-action"
+                      data-copy="{{$.PingBase}}/ping/{{.ID}}"
+                      data-copy-label="Copy"
+                      aria-label="Copy permanent ping URL">
                 {{template "ui-copy"}}
                 <span>Copy</span>
               </button>
             </div>
             <small>Append /fail to either ping URL to mark the signal Missing
-              immediately. Uses the same ping authentication.</small>
+            immediately. Uses the same ping authentication.</small>
           {{else}}
             <p class="muted">A permanent ping URL is generated when you save.</p>
           {{end}}
-          <label
-            class="
-              check
-              ping-mode
-            "
-          >
-            <input
-              type="checkbox"
-              role="switch"
-              name="custom_ping"
-              {{if or (not .SignalEdit) .SignalEdit.PingAlias}}checked{{end}}
-            />
+          <label class="check ping-mode">
+            <input type="checkbox"
+                   role="switch"
+                   name="custom_ping"
+                   {{if or (not .SignalEdit) .SignalEdit.PingAlias}}checked{{end}} />
             Use ping alias
           </label>
-          <div
-            class="alias-fields"
-            data-ping-alias
-            {{if and .SignalEdit (not .SignalEdit.PingAlias)}}hidden{{end}}
-          >
+          <div class="alias-fields"
+               data-ping-alias
+               {{if and .SignalEdit (not .SignalEdit.PingAlias)}}hidden{{end}}>
             <label for="ping-alias">Ping alias</label>
             {{if not .SignalEdit}}<input type="hidden" name="ping_alias_auto" value="fallback" />{{end}}
-            <div
-              class="
-                input-action
-                alias-input
-              "
-            >
-              <input
-                id="ping-alias"
-                name="ping_alias"
-                maxlength="32"
-                pattern="[a-z0-9]([a-z0-9\-]*[a-z0-9])?"
-                placeholder="nightly-backup"
-                spellcheck="false"
-                autocomplete="off"
-                value="{{with .SignalEdit}}{{.PingAlias}}{{end}}"
-                {{if .SignalEdit}}{{if .SignalEdit.PingAlias}}required{{else}}disabled{{end}}{{end}}
-              />
+            <div class="input-action alias-input">
+              <input id="ping-alias" name="ping_alias" maxlength="32" pattern="[a-z0-9]([a-z0-9\-]*[a-z0-9])?" placeholder="nightly-backup" spellcheck="false" autocomplete="off" value="{{with .SignalEdit}}{{.PingAlias}}{{end}}" {{if .SignalEdit}}{{if .SignalEdit.PingAlias}}required{{else}}disabled{{end}}{{end}} />
             </div>
             {{if and .SignalEdit .SignalEdit.PingAlias}}
-              <button
-                type="button"
-                class="text-action"
-                data-copy="{{.PingBase}}{{.SignalEdit.PingPath}}"
-                data-copy-label="Copy saved custom URL"
-              >
+              <button type="button"
+                      class="text-action"
+                      data-copy="{{.PingBase}}{{.SignalEdit.PingPath}}"
+                      data-copy-label="Copy saved custom URL">
                 {{template "ui-copy"}}
                 <span>Copy saved custom URL</span>
               </button>
@@ -407,221 +349,224 @@
             <small>The alias is the part after /ping/. Use up to 32 lowercase letters, digits and
               hyphens; it must be globally unique. The permanent URL remains valid. Changing or removing this
               name disables the old custom URL. Use ping authentication with
-              predictable names.</small>
+            predictable names.</small>
           </div>
           <label class="check">
-            <input type="checkbox" role="switch" name="failure_messages" {{if and .SignalEdit .SignalEdit.FailureMessages}}checked{{end}} />
+            <input type="checkbox"
+                   role="switch"
+                   name="failure_messages"
+                   {{if and .SignalEdit .SignalEdit.FailureMessages}}checked{{end}} />
             Store failure messages
           </label>
           <small>Accept an optional plain-text diagnostic (up to 2 KiB) with failed POST reports. Do not send passwords, tokens or full logs.</small>
         </div>
       </div>
-      <details
-        class="advanced-settings"
-        {{if and .SignalEdit .SignalEdit.Secure}}open{{end}}
-      >
+      <details class="advanced-settings"
+               {{if and .SignalEdit .SignalEdit.Secure}}open{{end}}>
         <summary>Ping authentication</summary>
         <div class="advanced-content">
           <fieldset data-signal-security>
             <legend class="sr-only">Ping authentication</legend>
             <label class="check">
-              <input
-                type="checkbox"
-                role="switch"
-                name="secure"
-                {{if and .SignalEdit .SignalEdit.Secure}}checked{{end}}
-              />
+              <input type="checkbox"
+                     role="switch"
+                     name="secure"
+                     {{if and .SignalEdit .SignalEdit.Secure}}checked{{end}} />
               Require authentication
             </label>
             <p class="muted">Require an individual bearer token for this signal's ping URL.</p>
             <div data-token-options>
               <label>
                 Token
-                <select
-                  name="token_action"
-                  data-secret-action
-                >
+                <select name="token_action" data-secret-action>
                   {{if and .SignalEdit .SignalEdit.Secure}}
                     <option value="keep">Keep existing token</option>
                   {{end}}
                   <option value="generate">
                     Generate {{if and .SignalEdit
-              .SignalEdit.Secure}}replacement{{else}}random{{end}} token
-                  </option>
-                  <option value="custom">Use custom token</option>
-                </select>
-              </label>
-              <label data-custom-secret>
-                Custom token
-                <input
-                  name="ping_token"
-                  type="password"
-                  autocomplete="new-password"
-                  minlength="32"
-                  maxlength="256"
-                  spellcheck="false"
-                />
-              </label>
-              <p class="muted">
-                New tokens are shown once after saving. Rotating or disabling
-                authentication invalidates the previous token.
-              </p>
-            </div>
-          </fieldset>
-        </div>
-      </details>
-      {{if not .SignalEdit}}
-        <p class="muted">A new signal waits for its first ping unless you start it now.</p>
-      {{end}}
-      {{if .Inspect}}</fieldset>
-      <div class="editor-actions form-footer"><span class="footer-spacer"></span><button type="button" class="secondary-action" data-close-dialog>Close</button></div>
-      {{else}}
-      <div
-        class="
-          editor-actions
-          form-footer
-        "
-      >
-        {{if .SignalEdit}}
-          <button
-            type="button"
-            class="
-              secondary-action
-              danger-action
-              footer-leading
-            "
-            data-open-dialog="delete-signal"
-            aria-haspopup="dialog"
-          >
-            {{template "ui-trash"}} Delete
-          </button>
-          {{if .CanManage}}
-            {{if .MoveGroups}}
-              <button
-                type="button"
-                class="secondary-action"
-                data-open-dialog="move-signal"
-                aria-haspopup="dialog"
-              >{{template "ui-move"}} Move</button>
-            {{else}}
-              <span
-                class="unavailable-action"
-                tabindex="0"
-                title="No other eligible groups available."
-                aria-label="Move unavailable: no other eligible groups available."
-              >
-                <button
-                  type="button"
-                  class="secondary-action"
-                  disabled
-                >{{template "ui-move"}} Move</button>
-              </span>
-            {{end}}
-          {{end}}
-        {{end}}
-        <span class="footer-spacer"></span>
-        <button type="button" class="secondary-action" data-close-dialog>Cancel</button>
-        {{if or (not .SignalEdit) (eq .SignalEdit.Status "waiting")}}
-          <button
-            type="submit"
-            class="secondary-action"
-            name="start"
-            value="now"
-          >
-            Save and start now
-          </button>
-        {{end}}
-        <button
-          class="primary-action"
-          type="submit"
-        >
-          {{if .SignalEdit}}Save changes{{else}}Save signal{{end}}
-        </button>
-      </div>
-    {{end}}</form>
-  </dialog>
-  <noscript><p class="muted"><a href="{{.Prefix}}{{.ReturnPath}}">Return to signals</a></p></noscript>
-  {{if and .SignalEdit (not .Inspect)}}
-    <dialog
-      class="compact-dialog"
-      id="delete-signal"
-      aria-labelledby="delete-signal-heading"
-    >
-      <h2 id="delete-signal-heading">Delete signal</h2>
-      <p>Are you sure you want to delete <strong>{{.SignalEdit.Title}}</strong>?</p>
-      <p class="muted">
-        This permanently removes the signal, its ping URLs, history and queued notifications.
-        This cannot be undone.
-      </p>
-      <form
-        method="post"
-        action="{{.Prefix}}{{.ScopePath}}/signals/delete"
-        data-replaces-editor="signal"
-      >
-        <input
-          type="hidden"
-          name="id"
-          value="{{.SignalEdit.ID}}"
-        />
-        <input
-          type="hidden"
-          name="confirm"
-          value="yes"
-        />
-        {{template "confirmation-actions" "Delete signal"}}
-      </form>
-    </dialog>
-    {{if and .CanManage .MoveGroups}}
-      {{template "move-signal-dialog" .}}
-    {{end}}
-  {{end}}
-{{end}}
-
-{{define "metric-editor"}}
-  <details class="advanced-settings" data-metric-editor>
-    <summary>Metrics</summary>
-    <div class="advanced-content">
-      <p class="muted">Track up to 10 values per job. Add conditions to alert on consecutive violations.</p>
-      <div data-metric-rows>
-        {{with .SignalEdit}}{{range .Metrics}}{{template "metric-row" .}}{{end}}{{end}}
-      </div>
-      <template data-metric-template>{{template "metric-row"}}</template>
-      <template data-condition-template>{{template "metric-condition"}}</template>
-      <button type="button" class="secondary-action" data-add-metric data-limit="10">{{template "icon-plus"}} Add metric</button>
-      {{with .SignalEdit}}{{if .Metrics}}
-        <small>Renaming or removing a metric deletes its history when you save. Editing conditions resets their alerts.</small>
-      {{end}}{{end}}
-    </div>
-  </details>
-{{end}}
-
-{{define "metric-row"}}
-  <div class="metric-definition" data-metric>
-    <div class="metric-fields">
-      <label>Metric name<input name="metric_name" required maxlength="64" pattern="[A-Za-z_][A-Za-z0-9_]*" placeholder="files_failed" value="{{with .}}{{.Name}}{{end}}" /></label>
-      <label><span>Unit <span class="field-optional">Optional</span></span><input name="metric_unit" maxlength="64" pattern="[A-Za-z_][A-Za-z0-9_]*" placeholder="files" value="{{with .}}{{.Unit}}{{end}}" /></label>
-      <button type="button" class="metric-remove" data-remove aria-label="Remove metric" title="Remove metric">{{template "ui-trash"}}</button>
-    </div>
-    <input type="hidden" name="metric_count" value="{{with .}}{{len .Conditions}}{{else}}0{{end}}" />
-    <div data-conditions>{{with .}}{{range .Conditions}}{{template "metric-condition" .}}{{end}}{{end}}</div>
-    <button type="button" class="text-action" data-add-condition data-limit="5">{{template "icon-plus"}} Add condition</button>
-  </div>
-{{end}}
-
-{{define "metric-condition"}}
-  <div class="metric-condition" data-condition>
-    <label>Healthy when
-      <select name="metric_operator">
-        <option value="gt" {{if and . (eq .Operator "gt")}}selected{{end}}>Greater than</option>
-        <option value="gte" {{if and . (eq .Operator "gte")}}selected{{end}}>At least</option>
-        <option value="lt" {{if and . (eq .Operator "lt")}}selected{{end}}>Less than</option>
-        <option value="lte" {{if and . (eq .Operator "lte")}}selected{{end}}>At most</option>
-        <option value="eq" {{if and . (eq .Operator "eq")}}selected{{end}}>Equal to</option>
-        <option value="ne" {{if and . (eq .Operator "ne")}}selected{{end}}>Different from</option>
-      </select>
-    </label>
-    <label>Value<input type="number" step="any" placeholder="0" name="metric_value" required value="{{with .}}{{.Value}}{{end}}" /></label>
-    <label><span title="Consecutive violations before an alert">Alert after</span><input type="number" name="metric_streak" required min="1" max="1000" value="{{with .}}{{.Required}}{{else}}1{{end}}" /></label>
-    <button type="button" class="metric-remove" data-remove aria-label="Remove condition" title="Remove condition">{{template "ui-close"}}</button>
-  </div>
-{{end}}
+                      .SignalEdit.Secure}}replacement{{else}}random{{end}} token
+                      </option>
+                      <option value="custom">Use custom token</option>
+                      </select>
+                      </label>
+                      <label data-custom-secret>
+                        Custom token
+                        <input name="ping_token"
+                               type="password"
+                               autocomplete="new-password"
+                               minlength="32"
+                               maxlength="256"
+                               spellcheck="false" />
+                      </label>
+                      <p class="muted">
+                        New tokens are shown once after saving. Rotating or disabling
+                        authentication invalidates the previous token.
+                      </p>
+                      </div>
+                      </fieldset>
+                      </div>
+                      </details>
+                      {{if not .SignalEdit}}
+                        <p class="muted">A new signal waits for its first ping unless you start it now.</p>
+                      {{end}}
+                      {{if .Inspect}}
+                        </fieldset>
+                        <div class="editor-actions form-footer">
+                          <span class="footer-spacer"></span>
+                          <button type="button" class="secondary-action" data-close-dialog>Close</button>
+                        </div>
+                      {{else}}
+                        <div class="editor-actions form-footer">
+                          {{if .SignalEdit}}
+                            <button type="button"
+                                    class="secondary-action danger-action footer-leading"
+                                    data-open-dialog="delete-signal"
+                                    aria-haspopup="dialog">{{template "ui-trash"}} Delete</button>
+                            {{if .CanManage}}
+                              {{if .MoveGroups}}
+                                <button type="button"
+                                        class="secondary-action"
+                                        data-open-dialog="move-signal"
+                                        aria-haspopup="dialog">{{template "ui-move"}} Move</button>
+                              {{else}}
+                                <span class="unavailable-action"
+                                      tabindex="0"
+                                      title="No other eligible groups available."
+                                      aria-label="Move unavailable: no other eligible groups available.">
+                                  <button type="button"
+                                          class="secondary-action"
+                                          disabled>{{template "ui-move"}} Move</button>
+                                </span>
+                              {{end}}
+                            {{end}}
+                          {{end}}
+                          <span class="footer-spacer"></span>
+                          <button type="button" class="secondary-action" data-close-dialog>Cancel</button>
+                          {{if or (not .SignalEdit) (eq .SignalEdit.Status "waiting")}}
+                            <button type="submit" class="secondary-action" name="start" value="now">
+                              Save and start now
+                            </button>
+                          {{end}}
+                          <button class="primary-action" type="submit">
+                            {{if .SignalEdit}}Save changes{{else}}Save signal{{end}}
+                          </button>
+                        </div>
+                      {{end}}
+                      </form>
+                      </dialog>
+                      <noscript>
+                        <p class="muted"><a href="{{.Prefix}}{{.ReturnPath}}">Return to signals</a></p>
+                      </noscript>
+                      {{if and .SignalEdit (not .Inspect)}}
+                        <dialog class="compact-dialog"
+                                id="delete-signal"
+                                aria-labelledby="delete-signal-heading">
+                          <h2 id="delete-signal-heading">Delete signal</h2>
+                          <p>Are you sure you want to delete <strong>{{.SignalEdit.Title}}</strong>?</p>
+                          <p class="muted">
+                            This permanently removes the signal, its ping URLs, history and queued notifications.
+                            This cannot be undone.
+                          </p>
+                          <form method="post"
+                                action="{{.Prefix}}{{.ScopePath}}/signals/delete"
+                                data-replaces-editor="signal">
+                            <input type="hidden" name="id" value="{{.SignalEdit.ID}}" />
+                            <input type="hidden" name="confirm" value="yes" />
+                            {{template "confirmation-actions" "Delete signal"}}
+                          </form>
+                        </dialog>
+                        {{if and .CanManage .MoveGroups}}
+                          {{template "move-signal-dialog" .}}
+                        {{end}}
+                      {{end}}
+                    {{end}}
+                    {{define "metric-editor"}}
+                      <details class="advanced-settings" data-metric-editor>
+                        <summary>Metrics</summary>
+                        <div class="advanced-content">
+                          <p class="muted">Track up to 10 values per job. Add conditions to alert on consecutive violations.</p>
+                          <div data-metric-rows>
+                            {{with .SignalEdit}}{{range .Metrics}}{{template "metric-row" .}}{{end}}{{end}}
+                          </div>
+                          <template data-metric-template>{{template "metric-row"}}</template>
+                          <template data-condition-template>{{template "metric-condition"}}</template>
+                          <button type="button"
+                                  class="secondary-action"
+                                  data-add-metric
+                                  data-limit="10">{{template "icon-plus"}} Add metric</button>
+                          {{with .SignalEdit}}{{if .Metrics}}
+                            <small>Renaming or removing a metric deletes its history when you save. Editing conditions resets their alerts.</small>
+                          {{end}}{{end}}
+                        </div>
+                      </details>
+                    {{end}}
+                    {{define "metric-row"}}
+                      <div class="metric-definition" data-metric>
+                        <div class="metric-fields">
+                          <label>
+                            Metric name<input name="metric_name"
+                                              required
+                                              maxlength="64"
+                                              pattern="[A-Za-z_][A-Za-z0-9_]*"
+                                              placeholder="files_failed"
+                                              value="{{with .}}{{.Name}}{{end}}" />
+                          </label>
+                          <label>
+                            <span>Unit <span class="field-optional">Optional</span></span><input name="metric_unit"
+                                                                                                 maxlength="64"
+                                                                                                 pattern="[A-Za-z_][A-Za-z0-9_]*"
+                                                                                                 placeholder="files"
+                                                                                                 value="{{with .}}{{.Unit}}{{end}}" />
+                          </label>
+                          <button type="button"
+                                  class="metric-remove"
+                                  data-remove
+                                  aria-label="Remove metric"
+                                  title="Remove metric">{{template "ui-trash"}}</button>
+                        </div>
+                        <input type="hidden"
+                               name="metric_count"
+                               value="{{with .}}{{len .Conditions}}{{else}}0{{end}}" />
+                        <div data-conditions>{{with .}}{{range .Conditions}}{{template "metric-condition" .}}{{end}}{{end}}</div>
+                        <button type="button"
+                                class="text-action"
+                                data-add-condition
+                                data-limit="5">{{template "icon-plus"}} Add condition</button>
+                      </div>
+                    {{end}}
+                    {{define "metric-condition"}}
+                      <div class="metric-condition" data-condition>
+                        <label>
+                          Healthy when
+                          <select name="metric_operator">
+                            <option value="gt" {{if and . (eq .Operator "gt")}}selected{{end}}>Greater than</option>
+                            <option value="gte" {{if and . (eq .Operator "gte")}}selected{{end}}>At least</option>
+                            <option value="lt" {{if and . (eq .Operator "lt")}}selected{{end}}>Less than</option>
+                            <option value="lte" {{if and . (eq .Operator "lte")}}selected{{end}}>At most</option>
+                            <option value="eq" {{if and . (eq .Operator "eq")}}selected{{end}}>Equal to</option>
+                            <option value="ne" {{if and . (eq .Operator "ne")}}selected{{end}}>Different from</option>
+                          </select>
+                        </label>
+                        <label>
+                          Value<input type="number"
+                                      step="any"
+                                      placeholder="0"
+                                      name="metric_value"
+                                      required
+                                      value="{{with .}}{{.Value}}{{end}}" />
+                        </label>
+                        <label>
+                          <span title="Consecutive violations before an alert">Alert after</span><input type="number"
+                                                                                                        name="metric_streak"
+                                                                                                        required
+                                                                                                        min="1"
+                                                                                                        max="1000"
+                                                                                                        value="{{with .}}{{.Required}}{{else}}1{{end}}" />
+                        </label>
+                        <button type="button"
+                                class="metric-remove"
+                                data-remove
+                                aria-label="Remove condition"
+                                title="Remove condition">{{template "ui-close"}}</button>
+                      </div>
+                    {{end}}

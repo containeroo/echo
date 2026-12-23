@@ -1,32 +1,22 @@
 {{define "execution-diagnostic-dialog"}}
-<dialog
-  class="compact-dialog execution-diagnostic-dialog"
-  id="execution-diagnostic"
-  aria-labelledby="execution-diagnostic-heading"
->
-  <h2 id="execution-diagnostic-heading" data-diagnostic-heading>
-    Execution message
-  </h2>
-  <p
-    class="muted execution-diagnostic-context"
-    data-diagnostic-context
-    hidden
-  ></p>
-  <pre class="execution-diagnostic-message" data-diagnostic-message></pre>
-  <div class="dialog-actions">
-    <button
-      type="button"
-      class="secondary-action"
-      data-copy=""
-      data-copy-label="Copy message"
-      data-copy-title="Copy execution message"
-    >
-      {{template "ui-copy"}}
-      <span class="copy-feedback" aria-live="polite">Copy message</span>
-    </button>
-    <button type="button" class="secondary-action" data-close-dialog autofocus>
-      Close
-    </button>
-  </div>
-</dialog>
+  <dialog class="compact-dialog execution-diagnostic-dialog"
+          id="execution-diagnostic"
+          aria-labelledby="execution-diagnostic-heading">
+    <h2 id="execution-diagnostic-heading" data-diagnostic-heading>Execution message</h2>
+    <p class="muted execution-diagnostic-context"
+       data-diagnostic-context
+       hidden></p>
+    <pre class="execution-diagnostic-message" data-diagnostic-message></pre>
+    <div class="dialog-actions">
+      <button type="button"
+              class="secondary-action"
+              data-copy=""
+              data-copy-label="Copy message"
+              data-copy-title="Copy execution message">
+        {{template "ui-copy"}}
+        <span class="copy-feedback" aria-live="polite">Copy message</span>
+      </button>
+      <button type="button" class="secondary-action" data-close-dialog autofocus>Close</button>
+    </div>
+  </dialog>
 {{end}}

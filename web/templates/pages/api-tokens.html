@@ -3,26 +3,25 @@
     <div>
       <h1>API tokens</h1>
       <p class="muted">{{if eq .TokenKind "user"}}Personal tokens inherit your current permissions.{{else if eq .TokenKind "group"}}Group tokens are limited to this group.{{else}}Instance tokens can access all groups and global resources.{{end}}</p>
-      <p><a
-          class="row-link"
-          href="{{.Prefix}}/api/docs"
-        >{{template "icon-file"}} API documentation</a>
+      <p>
+        <a class="row-link" href="{{.Prefix}}/api/docs">{{template "icon-file"}} API documentation</a>
       </p>
     </div>
     <div class="ping-header-actions">
-      <button type="button" class="ping-examples" data-open-dialog="api-token-integrations" aria-haspopup="dialog" aria-label="Integration examples">{{template "ui-terminal"}}</button>
+      <button type="button"
+              class="ping-examples"
+              data-open-dialog="api-token-integrations"
+              aria-haspopup="dialog"
+              aria-label="Integration examples">{{template "ui-terminal"}}</button>
       {{if not .NewAPIToken}}
-        <button class="primary-action" type="button" data-open-dialog="new-api-token">{{template "ui-plus"}} New token</button>
+        <button class="primary-action"
+                type="button"
+                data-open-dialog="new-api-token">{{template "ui-plus"}} New token</button>
       {{end}}
     </div>
   </div>
   {{if .NewAPIToken}}
-    <section
-      class="
-        panel
-        editor
-      "
-    >
+    <section class="panel editor">
       <h2>Token created · {{.TokenName}}</h2>
       <p>
         Copy the token now. Echo stores only its hash, and the value cannot be
@@ -30,30 +29,20 @@
       </p>
       <label>
         API token
-        <input
-          readonly
-          value="{{.NewAPIToken}}"
-          autocomplete="off"
-          spellcheck="false"
-        />
+        <input readonly
+               value="{{.NewAPIToken}}"
+               autocomplete="off"
+               spellcheck="false" />
       </label>
       <div class="dialog-actions">
-        <button
-          class="secondary-action"
-          type="button"
-          data-copy="{{.NewAPIToken}}"
-          data-copy-title="Copy API token"
-        >
+        <button class="secondary-action"
+                type="button"
+                data-copy="{{.NewAPIToken}}"
+                data-copy-title="Copy API token">
           {{template "ui-copy"}}
-          <span
-            class="copy-feedback"
-            aria-live="polite"
-          >Copy</span>
+          <span class="copy-feedback" aria-live="polite">Copy</span>
         </button>
-        <a
-          class="primary-action"
-          href="{{.Prefix}}{{.TokenPath}}"
-        >Done</a>
+        <a class="primary-action" href="{{.Prefix}}{{.TokenPath}}">Done</a>
       </div>
     </section>
   {{else}}
@@ -76,238 +65,199 @@
             </thead>
             <tbody>
               {{range .APITokens}}
-                <tr
-                  data-table-search-value="{{.Name}} {{.Description}} {{.CreatedBy}} {{.Username}} {{.GroupName}} {{.Kind}} {{if .ReadOnly}}Read only{{else}}Read write{{end}} {{if .Expired}}Expired{{end}}"
-                >
-                  <td>
-                    <strong>{{.Name}}</strong>
-                    {{if .Description}}
-                      <div class="muted">{{.Description}}</div>
-                    {{end}}
-                    <div class="muted">
-                      Created by {{if .CreatedBy}}{{.CreatedBy}}{{else}}deleted
-                      user{{end}}
-                    </div>
-                    {{if eq .Kind "user"}}
-                      <div class="muted">
-                        {{if .AllGroups}}All accessible groups{{else}}{{len .GroupIDs}}
-                        selected groups{{end}}
-                      </div>
-                    {{end}}
-                  </td>
-                  {{if eq $.TokenKind "all"}}
-                    <td>
-                      {{if eq .Kind "user"}}User · {{.Username}}{{else if eq .Kind
-"group"}}Group · {{.GroupName}}{{else}}Instance{{end}}
-                    </td>
+              <tr data-table-search-value="{{.Name}} {{.Description}} {{.CreatedBy}} {{.Username}} {{.GroupName}} {{.Kind}} {{if .ReadOnly}}Read only{{else}}Read write{{end}} {{if .Expired}}Expired{{end}}">
+                <td>
+                  <strong>{{.Name}}</strong>
+                  {{if .Description}}
+                    <div class="muted">{{.Description}}</div>
                   {{end}}
-                  <td>{{if .ReadOnly}}Read only{{else}}Read / Write{{end}}</td>
-                  <td>{{if .LastUsedAt}}{{fmtTime .LastUsedAt}}{{else}}Never{{end}}</td>
-                  <td>
-                    {{if .ExpiresAt}}{{fmtTime .ExpiresAt}}{{if .Expired}}
-                        <span class="muted">(Expired)</span>
-                      {{end}}
-                    {{else}}Never{{end}}
-                  </td>
-                  <td>
-                    <button
-                      class="
-                        row-link
-                        danger-link
-                      "
-                      type="button"
-                      data-open-dialog="revoke-{{.ID}}"
-                    >{{template "ui-trash"}} Revoke</button>
-                  </td>
-                </tr>
-              {{else}}
-                <tr>
-                  <td
-                    colspan="{{if eq .TokenKind "all"}}6{{else}}5{{end}}"
-                    class="empty"
-                  >No API tokens yet.</td>
-                </tr>
-              {{end}}
-              <tr
-                data-table-no-results
-                hidden
-              >
-                <td
-                  colspan="{{if eq .TokenKind "all"}}6{{else}}5{{end}}"
-                  class="empty"
-                >No matching API tokens.</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        {{template "pagination" "api-tokens"}}
-      </div>
-    </section>
-    <dialog
-      id="new-api-token"
-      class="compact-dialog"
-      aria-labelledby="new-api-token-heading"
-    >
-      <h2 id="new-api-token-heading">New {{if eq .TokenKind "all"}}instance {{end}}API token</h2>
-      <form
-        method="post"
-        action="{{.Prefix}}{{.TokenPath}}" data-unsaved-form
-      >
-        <input
-          type="hidden"
-          name="operation"
-          value="create"
-        />
-        <label>
-          Name
-          <input
-            name="name"
-            required
-            maxlength="128"
-            placeholder="Terraform"
-          />
-        </label>
-        <label>
-          Description
-          <input
-            name="description"
-            maxlength="512"
-            placeholder="Optional"
-          />
-        </label>
-        <label>
-          Permission
-          <select name="permission">
-            <option value="read">Read only</option>
-            <option value="write">Read / Write</option>
-          </select>
-        </label>
-        {{if eq .TokenKind "user"}}
-          <label>Scope
-            <select
-              name="scope"
-              data-token-scope
-            >
-              <option value="selected">Selected groups</option>
-              <option value="all">All accessible groups</option>
-            </select>
-          </label>
-          <fieldset data-token-groups>
-            <legend>Selected groups</legend>
-            {{range .Groups}}
-              <label class="check-line">
-                <input
-                  type="checkbox"
-                  name="group"
-                  value="{{.ID}}"
-                />
-                {{.Name}}</label>
-            {{else}}
-              <p class="muted">No groups assigned.</p>
-            {{end}}
-          </fieldset>
-          <p class="muted">
-            All accessible groups ignores the selected group list and follows future
-            memberships.
-          </p>
-        {{end}}
-        <label>
-          Expiration
-          <select name="expiry">
-            <option value="1">1 day</option>
-            <option value="7">7 days</option>
-            <option value="30">30 days</option>
-            <option
-              value="90"
-              selected
-            >90 days</option>
-            <option value="365">1 year</option>
-            <option value="never">Never</option>
-          </select>
-        </label>
-        {{if eq .TokenKind "group"}}
-          <p class="muted">This token remains valid if its creator leaves the group.</p>
-        {{else if eq .TokenKind "all"}}
-          <p class="muted">Instance tokens can access all groups and global resources.</p>
-        {{end}}
-        <div class="dialog-actions">
-          {{template "cancel-dialog" .}}
-          <button
-            class="primary-action"
-            type="submit"
-          >{{template "ui-plus"}} Create token</button>
-        </div>
-      </form>
-    </dialog>
-    {{range .APITokens}}
-      <dialog
-        id="revoke-{{.ID}}"
-        class="compact-dialog"
-        aria-label="Revoke API token"
-      >
-        <h2>Revoke {{.Name}}?</h2>
-        <p>Requests using this token will no longer authenticate.</p>
-        <form
-          method="post"
-          action="{{$.Prefix}}{{$.TokenPath}}"
-        >
-          <input
-            type="hidden"
-            name="operation"
-            value="revoke"
-          />
-          <input
-            type="hidden"
-            name="id"
-            value="{{.ID}}"
-          />
-          <input
-            type="hidden"
-            name="confirm"
-            value="yes"
-          />
-          <div class="dialog-actions">
-            {{template "cancel-dialog" $}}
-            <button
-              class="danger-action"
-              type="submit"
-            >{{template "ui-trash"}} Revoke token</button>
+                  <div class="muted">
+              Created by {{if .CreatedBy}}{{.CreatedBy}}{{else}}deleted
+                user{{end}}
+            </div>
+            {{if eq .Kind "user"}}
+              <div class="muted">
+            {{if .AllGroups}}All accessible groups{{else}}{{len .GroupIDs}}
+              selected groups{{end}}
           </div>
-        </form>
-      </dialog>
-    {{end}}
   {{end}}
-  <dialog id="api-token-integrations" class="compact-dialog ping-integrations-dialog" aria-labelledby="api-token-integrations-heading">
-    <div class="ping-integrations-heading">
-      <div class="ping-integrations-title">
-        <h2 id="api-token-integrations-heading">API integration examples</h2>
-        <p class="muted">Authenticate API requests with your token.</p>
-      </div>
-      <button type="button" data-close-dialog aria-label="Close integration examples" class="secondary-action">{{template "ui-close"}}</button>
-    </div>
-    <p class="muted">Set <code>ECHO_API_TOKEN</code> in your environment, then send it as a bearer credential. Your token permissions and scope apply to every request.</p>
-    {{$examples := apiSnippets .APIBase}}
-    <div class="signal-detail-tabs ping-integration-tabs" role="tablist" aria-label="Integration type">
-      {{range $index, $example := $examples}}
-        <button type="button" role="tab" id="api-integration-tab-{{$index}}" aria-controls="api-integration-panel-{{$index}}" aria-selected="{{if eq $index 0}}true{{else}}false{{end}}" tabindex="{{if eq $index 0}}0{{else}}-1{{end}}">{{if eq $index 3}}systemd{{else if eq $index 4}}Kubernetes{{else}}{{$example.Label}}{{end}}</button>
-      {{end}}
-    </div>
-    {{range $index, $example := $examples}}
-      <div role="tabpanel" id="api-integration-panel-{{$index}}" aria-labelledby="api-integration-tab-{{$index}}" {{if ne $index 0}}hidden{{end}}>
-        <div class="ping-integration-code">
-          <div class="ping-integration-toolbar">
-            <strong>{{if eq $index 3}}ExecStartPost{{else if eq $index 4}}Container command{{else}}{{$example.Label}}{{end}}</strong>
-            <button type="button" class="secondary-action" data-copy="{{$example.URL}}" data-copy-label="Copy" data-copy-title="Copy {{$example.Label}} example" aria-label="Copy {{$example.Label}} example">{{template "ui-copy"}} <span class="copy-feedback" aria-live="polite">Copy</span></button>
-          </div>
-          <pre><code>{{$example.URL}}</code></pre>
-        </div>
-        {{if eq $index 3}}<p class="muted">Requires curl and /bin/sh. Set ECHO_API_TOKEN in the service environment.</p>{{end}}
-        {{if eq $index 4}}<p class="muted">Requires curl and /bin/sh. Supply ECHO_API_TOKEN through a Kubernetes Secret.</p>{{end}}
-      </div>
+  </td>
+  {{if eq $.TokenKind "all"}}
+    <td>
+  {{if eq .Kind "user"}}User · {{.Username}}{{else if eq .Kind
+"group"}}Group · {{.GroupName}}{{else}}Instance{{end}}
+  </td>
+{{end}}
+<td>{{if .ReadOnly}}Read only{{else}}Read / Write{{end}}</td>
+<td>{{if .LastUsedAt}}{{fmtTime .LastUsedAt}}{{else}}Never{{end}}</td>
+<td>
+  {{if .ExpiresAt}}{{fmtTime .ExpiresAt}}{{if .Expired}}
+    <span class="muted">(Expired)</span>
+  {{end}}
+{{else}}Never{{end}}
+</td>
+<td>
+  <button class="row-link danger-link"
+          type="button"
+          data-open-dialog="revoke-{{.ID}}">{{template "ui-trash"}} Revoke</button>
+</td>
+</tr>
+{{else}}
+<tr>
+  <td colspan="{{if eq .TokenKind "all"}}6{{else}}5{{end}}" class="empty">No API tokens yet.</td>
+</tr>
+{{end}}
+<tr data-table-no-results hidden>
+  <td colspan="{{if eq .TokenKind "all"}}6{{else}}5{{end}}" class="empty">No matching API tokens.</td>
+</tr>
+</tbody>
+</table>
+</div>
+{{template "pagination" "api-tokens"}}
+</div>
+</section>
+<dialog id="new-api-token"
+        class="compact-dialog"
+        aria-labelledby="new-api-token-heading">
+  <h2 id="new-api-token-heading">New {{if eq .TokenKind "all"}}instance {{end}}API token</h2>
+  <form method="post" action="{{.Prefix}}{{.TokenPath}}" data-unsaved-form>
+    <input type="hidden" name="operation" value="create" />
+    <label>
+      Name
+      <input name="name" required maxlength="128" placeholder="Terraform" />
+    </label>
+    <label>
+      Description
+      <input name="description" maxlength="512" placeholder="Optional" />
+    </label>
+    <label>
+      Permission
+      <select name="permission">
+        <option value="read">Read only</option>
+        <option value="write">Read / Write</option>
+      </select>
+    </label>
+    {{if eq .TokenKind "user"}}
+      <label>
+        Scope
+        <select name="scope" data-token-scope>
+          <option value="selected">Selected groups</option>
+          <option value="all">All accessible groups</option>
+        </select>
+      </label>
+      <fieldset data-token-groups>
+        <legend>Selected groups</legend>
+        {{range .Groups}}
+          <label class="check-line">
+            <input type="checkbox" name="group" value="{{.ID}}" />
+            {{.Name}}
+          </label>
+        {{else}}
+          <p class="muted">No groups assigned.</p>
+        {{end}}
+      </fieldset>
+      <p class="muted">
+        All accessible groups ignores the selected group list and follows future
+        memberships.
+      </p>
+    {{end}}
+    <label>
+      Expiration
+      <select name="expiry">
+        <option value="1">1 day</option>
+        <option value="7">7 days</option>
+        <option value="30">30 days</option>
+        <option value="90" selected>90 days</option>
+        <option value="365">1 year</option>
+        <option value="never">Never</option>
+      </select>
+    </label>
+    {{if eq .TokenKind "group"}}
+      <p class="muted">This token remains valid if its creator leaves the group.</p>
+    {{else if eq .TokenKind "all"}}
+      <p class="muted">Instance tokens can access all groups and global resources.</p>
     {{end}}
     <div class="dialog-actions">
-      <a class="row-link" href="{{.Prefix}}/api/openapi.yaml" download="echo-openapi.yaml">{{template "ui-download"}} Download OpenAPI specification</a>
-      <button type="button" class="secondary-action" data-close-dialog>Close</button>
+      {{template "cancel-dialog" .}}
+      <button class="primary-action" type="submit">{{template "ui-plus"}} Create token</button>
     </div>
+  </form>
+</dialog>
+{{range .APITokens}}
+  <dialog id="revoke-{{.ID}}"
+          class="compact-dialog"
+          aria-label="Revoke API token">
+    <h2>Revoke {{.Name}}?</h2>
+    <p>Requests using this token will no longer authenticate.</p>
+    <form method="post" action="{{$.Prefix}}{{$.TokenPath}}">
+      <input type="hidden" name="operation" value="revoke" />
+      <input type="hidden" name="id" value="{{.ID}}" />
+      <input type="hidden" name="confirm" value="yes" />
+      <div class="dialog-actions">
+        {{template "cancel-dialog" $}}
+        <button class="danger-action" type="submit">{{template "ui-trash"}} Revoke token</button>
+      </div>
+    </form>
   </dialog>
+{{end}}
+{{end}}
+<dialog id="api-token-integrations"
+        class="compact-dialog ping-integrations-dialog"
+        aria-labelledby="api-token-integrations-heading">
+  <div class="ping-integrations-heading">
+    <div class="ping-integrations-title">
+      <h2 id="api-token-integrations-heading">API integration examples</h2>
+      <p class="muted">Authenticate API requests with your token.</p>
+    </div>
+    <button type="button"
+            data-close-dialog
+            aria-label="Close integration examples"
+            class="secondary-action">{{template "ui-close"}}</button>
+  </div>
+  <p class="muted">Set <code>ECHO_API_TOKEN</code> in your environment, then send it as a bearer credential. Your token permissions and scope apply to every request.</p>
+  {{$examples := apiSnippets .APIBase}}
+  <div class="signal-detail-tabs ping-integration-tabs"
+       role="tablist"
+       aria-label="Integration type">
+    {{range $index, $example := $examples}}
+      <button type="button"
+              role="tab"
+              id="api-integration-tab-{{$index}}"
+              aria-controls="api-integration-panel-{{$index}}"
+              aria-selected="{{if eq $index 0}}true{{else}}false{{end}}"
+              tabindex="{{if eq $index 0}}0{{else}}-1{{end}}">{{if eq $index 3}}systemd{{else if eq $index 4}}Kubernetes{{else}}{{$example.Label}}{{end}}</button>
+    {{end}}
+  </div>
+  {{range $index, $example := $examples}}
+    <div role="tabpanel"
+         id="api-integration-panel-{{$index}}"
+         aria-labelledby="api-integration-tab-{{$index}}"
+         {{if ne $index 0}}hidden{{end}}>
+      <div class="ping-integration-code">
+        <div class="ping-integration-toolbar">
+          <strong>{{if eq $index 3}}ExecStartPost{{else if eq $index 4}}Container command{{else}}{{$example.Label}}{{end}}</strong>
+          <button type="button"
+                  class="secondary-action"
+                  data-copy="{{$example.URL}}"
+                  data-copy-label="Copy"
+                  data-copy-title="Copy {{$example.Label}} example"
+                  aria-label="Copy {{$example.Label}} example">{{template "ui-copy"}} <span class="copy-feedback" aria-live="polite">Copy</span></button>
+        </div>
+        <pre><code>{{$example.URL}}</code></pre>
+      </div>
+      {{if eq $index 3}}
+        <p class="muted">Requires curl and /bin/sh. Set ECHO_API_TOKEN in the service environment.</p>
+      {{end}}
+      {{if eq $index 4}}
+        <p class="muted">Requires curl and /bin/sh. Supply ECHO_API_TOKEN through a Kubernetes Secret.</p>
+      {{end}}
+    </div>
+  {{end}}
+  <div class="dialog-actions">
+    <a class="row-link"
+       href="{{.Prefix}}/api/openapi.yaml"
+       download="echo-openapi.yaml">{{template "ui-download"}} Download OpenAPI specification</a>
+    <button type="button" class="secondary-action" data-close-dialog>Close</button>
+  </div>
+</dialog>
 {{end}}
