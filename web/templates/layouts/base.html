@@ -6,7 +6,11 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <link rel="icon" href="{{.Prefix}}/static/assets/echo.svg" />
     <title>{{.Title}} · Echo</title>
-    <link id="theme-stylesheet" rel="stylesheet" href="{{.Prefix}}/theme.css?name={{.Theme.Title}}" />
+    <link
+      id="theme-stylesheet"
+      rel="stylesheet"
+      href="{{.Prefix}}/theme.css?name={{.Theme.Title}}"
+    />
     <link rel="stylesheet" href="{{.Prefix}}/static/css/echo.css" />
     <script defer src="{{.Prefix}}/static/js/app.js"></script>
     {{block "head" .}}{{end}}
