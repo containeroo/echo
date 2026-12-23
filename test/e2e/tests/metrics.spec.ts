@@ -4,7 +4,9 @@ test("metric violations recover independently of ping health", async ({
   page,
   dashboard: _dashboard,
 }) => {
-  await page.getByRole("link", { name: "Database backup", exact: true }).click();
+  await page
+    .getByRole("link", { name: "Database backup", exact: true })
+    .click();
   await page.getByRole("link", { name: "Edit signal" }).click();
   const editor = page.locator("[data-metric-editor]");
   await editor.locator("summary").click();

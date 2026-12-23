@@ -7,14 +7,23 @@ export function initMetricEditor(form: HTMLFormElement): void {
 
   const rows = required(editor, "[data-metric-rows]", HTMLElement);
   const add = required(editor, "[data-add-metric]", HTMLButtonElement);
-  const metric = required(editor, "[data-metric-template]", HTMLTemplateElement);
-  const condition = required(editor, "[data-condition-template]", HTMLTemplateElement);
+  const metric = required(
+    editor,
+    "[data-metric-template]",
+    HTMLTemplateElement,
+  );
+  const condition = required(
+    editor,
+    "[data-condition-template]",
+    HTMLTemplateElement,
+  );
 
   function update(): void {
     add.disabled = rows.childElementCount >= Number(add.dataset.limit);
     for (const row of rows.children) {
       const count = row.querySelectorAll("[data-condition]").length;
-      required(row, "[name=metric_count]", HTMLInputElement).value = String(count);
+      required(row, "[name=metric_count]", HTMLInputElement).value =
+        String(count);
       const button = required(row, "[data-add-condition]", HTMLButtonElement);
       button.disabled = count >= Number(button.dataset.limit);
     }
