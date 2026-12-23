@@ -1,13 +1,14 @@
 // Switch integration examples with mouse or keyboard without fetching new content.
 export function initIntegrationTabs(): void {
-  for (const dialog of document.querySelectorAll<HTMLDialogElement>(".ping-integrations-dialog")) {
+  for (const dialog of document.querySelectorAll<HTMLDialogElement>(
+    ".ping-integrations-dialog",
+  )) {
     initDialogTabs(dialog);
   }
 }
 
 // Bind tab selection within one integration dialog.
 function initDialogTabs(dialog: HTMLDialogElement): void {
-
   const tabs = [...dialog.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
   const panels = [...dialog.querySelectorAll<HTMLElement>('[role="tabpanel"]')];
 

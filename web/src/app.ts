@@ -1,3 +1,4 @@
+import { initThemePreview } from "./pages/preferences";
 import { initIntegrationTabs } from "./components/integration-tabs";
 import { initUnsavedChanges } from "./components/unsaved";
 import { initPasswordVisibility } from "./components/password";
@@ -36,4 +37,5 @@ initHistory();
 initRunElapsed();
 initSignalDetail();
 
+initThemePreview();
 initUnsavedChanges();
