@@ -69,3 +69,21 @@ func kubernetesSnippet(command string) string {
 func shellQuote(value string) string {
 	return "'" + strings.ReplaceAll(value, "'", "'\"'\"'") + "'"
 }
+
+// apiSnippets builds authenticated read-only API examples without embedding credentials.
+func apiSnippets(base string) []copyURL {
+	url := strings.TrimRight(base, "/") + "/api/v1/groups"
+	curl := `curl -fsS --max-time 15 -H "Authorization: Bearer $ECHO_API_TOKEN" -- ` + shellQuote(url)
+	cli := "ECHOCTL__API_URL=" + shellQuote(base) + ` ECHOCTL__API_TOKEN="${ECHO_API_TOKEN:?}" echoctl export`
+	python := "import os\nimport urllib.request\n\n" +
+		"request = urllib.request.Request(" + strconv.Quote(url) + `, headers={"Authorization": "Bearer " + os.environ["ECHO_API_TOKEN"]})` + "\n" +
+		"with urllib.request.urlopen(request, timeout=15) as response:\n    print(response.read().decode())"
+
+	return []copyURL{
+		newCopyURL("curl", curl),
+		newCopyURL("echoctl", cli),
+		newCopyURL("Python", python),
+		newCopyURL("systemd · ExecStartPost", systemdSnippet(curl)),
+		newCopyURL("Kubernetes · container command", kubernetesSnippet(curl)),
+	}
+}

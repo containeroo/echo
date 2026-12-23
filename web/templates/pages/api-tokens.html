@@ -9,15 +9,12 @@
         >{{template "icon-file"}} API documentation</a>
       </p>
     </div>
-    {{if not .NewAPIToken}}
-      <button
-        class="primary-action"
-        type="button"
-        data-open-dialog="new-api-token"
-      >
-        {{template "ui-plus"}} New token
-      </button>
-    {{end}}
+    <div class="ping-header-actions">
+      <button type="button" class="ping-examples" data-open-dialog="api-token-integrations" aria-haspopup="dialog" aria-label="Integration examples">{{template "ui-terminal"}}</button>
+      {{if not .NewAPIToken}}
+        <button class="primary-action" type="button" data-open-dialog="new-api-token">{{template "ui-plus"}} New token</button>
+      {{end}}
+    </div>
   </div>
   {{if .NewAPIToken}}
     <section
@@ -280,22 +277,37 @@
       </dialog>
     {{end}}
   {{end}}
-  <details
-    class="
-      panel
-      api-token-guide
-    "
-  >
-    <summary>Using your API token</summary>
-    <div class="advanced-content">
-      <p class="muted">Set ECHO_API_TOKEN in your environment, then send it as a bearer credential. Your token permissions and scope apply to every request.</p>
-      <pre><code>curl --fail-with-body '{{.APIBase}}/api/v1/groups' \
-  -H "Authorization: Bearer $ECHO_API_TOKEN"</code></pre>
-      <a
-        class="row-link"
-        href="{{.Prefix}}/api/openapi.yaml"
-        download="echo-openapi.yaml"
-      >{{template "ui-download"}} Download OpenAPI specification</a>
+  <dialog id="api-token-integrations" class="compact-dialog ping-integrations-dialog" aria-labelledby="api-token-integrations-heading">
+    <div class="ping-integrations-heading">
+      <div class="ping-integrations-title">
+        <h2 id="api-token-integrations-heading">API integration examples</h2>
+        <p class="muted">Authenticate API requests with your token.</p>
+      </div>
+      <button type="button" data-close-dialog aria-label="Close integration examples" class="secondary-action">{{template "ui-close"}}</button>
     </div>
-  </details>
+    <p class="muted">Set <code>ECHO_API_TOKEN</code> in your environment, then send it as a bearer credential. Your token permissions and scope apply to every request.</p>
+    {{$examples := apiSnippets .APIBase}}
+    <div class="signal-detail-tabs ping-integration-tabs" role="tablist" aria-label="Integration type">
+      {{range $index, $example := $examples}}
+        <button type="button" role="tab" id="api-integration-tab-{{$index}}" aria-controls="api-integration-panel-{{$index}}" aria-selected="{{if eq $index 0}}true{{else}}false{{end}}" tabindex="{{if eq $index 0}}0{{else}}-1{{end}}">{{if eq $index 3}}systemd{{else if eq $index 4}}Kubernetes{{else}}{{$example.Label}}{{end}}</button>
+      {{end}}
+    </div>
+    {{range $index, $example := $examples}}
+      <div role="tabpanel" id="api-integration-panel-{{$index}}" aria-labelledby="api-integration-tab-{{$index}}" {{if ne $index 0}}hidden{{end}}>
+        <div class="ping-integration-code">
+          <div class="ping-integration-toolbar">
+            <strong>{{if eq $index 3}}ExecStartPost{{else if eq $index 4}}Container command{{else}}{{$example.Label}}{{end}}</strong>
+            <button type="button" class="secondary-action" data-copy="{{$example.URL}}" data-copy-label="Copy" data-copy-title="Copy {{$example.Label}} example" aria-label="Copy {{$example.Label}} example">{{template "ui-copy"}} <span class="copy-feedback" aria-live="polite">Copy</span></button>
+          </div>
+          <pre><code>{{$example.URL}}</code></pre>
+        </div>
+        {{if eq $index 3}}<p class="muted">Requires curl and /bin/sh. Set ECHO_API_TOKEN in the service environment.</p>{{end}}
+        {{if eq $index 4}}<p class="muted">Requires curl and /bin/sh. Supply ECHO_API_TOKEN through a Kubernetes Secret.</p>{{end}}
+      </div>
+    {{end}}
+    <div class="dialog-actions">
+      <a class="row-link" href="{{.Prefix}}/api/openapi.yaml" download="echo-openapi.yaml">{{template "ui-download"}} Download OpenAPI specification</a>
+      <button type="button" class="secondary-action" data-close-dialog>Close</button>
+    </div>
+  </dialog>
 {{end}}

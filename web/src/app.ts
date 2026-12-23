@@ -1,3 +1,4 @@
+import { initIntegrationTabs } from "./components/integration-tabs";
 import { initUnsavedChanges } from "./components/unsaved";
 import { initPasswordVisibility } from "./components/password";
 import { initManagementTables } from "./components/table-filter";
@@ -17,6 +18,7 @@ import { initHistory, initRunElapsed } from "./pages/history";
 import { initAPITokens } from "./pages/api-tokens";
 
 initUI();
+initIntegrationTabs();
 initPasswordVisibility();
 initReceivers();
 initForms();

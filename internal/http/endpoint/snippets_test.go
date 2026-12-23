@@ -286,3 +286,16 @@ func TestShellQuote(t *testing.T) {
 		require.Equal(t, `'a\b'`, shellQuote(`a\b`))
 	})
 }
+
+func TestAPISnippets(t *testing.T) {
+	t.Parallel()
+
+	examples := apiSnippets("https://echo.example.org/hb")
+	require.Len(t, examples, 5)
+	require.Contains(t, examples[0].URL, "https://echo.example.org/hb/api/v1/groups")
+	require.Contains(t, examples[0].URL, "$ECHO_API_TOKEN")
+	require.Contains(t, examples[1].URL, "echoctl export")
+	require.Contains(t, examples[2].URL, `os.environ["ECHO_API_TOKEN"]`)
+	require.Contains(t, examples[3].URL, "ExecStartPost=")
+	require.Contains(t, examples[4].URL, "command:")
+}
