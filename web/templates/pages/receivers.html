@@ -1,16 +1,16 @@
 {{define "content"}}
-  <div class="page-heading">
-    <div>
-      <h1>{{if .Global}}Global receivers{{else}}Receivers{{end}}</h1>
-      {{if and .Global .CanWrite}}
-        <a class="row-link" href="{{.Prefix}}{{.ScopePath}}/secrets">{{template "ui-key-round"}} Manage secrets</a>
-      {{end}}
-    </div>
+  <div class="page-heading management-page-heading">
+    <h1>{{if .Global}}Global receivers{{else}}Receivers{{end}}</h1>
     {{if .CanWrite}}
-      <button class="primary-action"
-              type="button"
-              data-open-receiver="{{.Prefix}}{{.ScopePath}}/receivers/new"
-              aria-haspopup="dialog">{{template "ui-plus"}} New receiver</button>
+      <div class="page-heading-actions">
+        {{if .Global}}
+          <a class="secondary-action" href="{{.Prefix}}{{.ScopePath}}/secrets">{{template "ui-key-round"}} Manage secrets</a>
+        {{end}}
+        <button class="primary-action"
+                type="button"
+                data-open-receiver="{{.Prefix}}{{.ScopePath}}/receivers/new"
+                aria-haspopup="dialog">{{template "ui-plus"}} New receiver</button>
+      </div>
     {{end}}
   </div>
   <section class="panel" aria-label="Notification receivers">

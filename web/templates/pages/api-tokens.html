@@ -1,13 +1,8 @@
 {{define "content"}}
-  <div class="page-heading">
-    <div>
-      <h1>API tokens</h1>
-      <p class="muted">{{if eq .TokenKind "user"}}Personal tokens inherit your current permissions.{{else if eq .TokenKind "group"}}Group tokens are limited to this group.{{else}}Instance tokens can access all groups and global resources.{{end}}</p>
-      <p>
-        <a class="row-link" href="{{.Prefix}}/api/docs">{{template "icon-file"}} API documentation</a>
-      </p>
-    </div>
-    <div class="ping-header-actions">
+  <div class="page-heading management-page-heading">
+    <h1>API tokens</h1>
+    <div class="page-heading-actions">
+      <a class="secondary-action" href="{{.Prefix}}/api/docs">{{template "icon-file"}} API documentation</a>
       <button type="button"
               class="ping-examples"
               data-open-dialog="api-token-integrations"
@@ -47,6 +42,9 @@
     </section>
   {{else}}
     <section class="panel">
+      <header class="panel-heading">
+        <p class="muted">{{if eq .TokenKind "user"}}Personal tokens inherit your current permissions.{{else if eq .TokenKind "group"}}Group tokens are limited to this group.{{else}}Instance tokens can access all groups and global resources.{{end}}</p>
+      </header>
       <div data-management-table="api-tokens">
         {{template "table-search" "API tokens"}}
         <div class="table-scroll">

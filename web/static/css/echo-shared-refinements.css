@@ -35,6 +35,17 @@ h2 {
 .page-heading {
   margin-bottom: 1.4rem;
 }
+.management-page-heading {
+  min-height: 2.35rem;
+}
+.page-heading-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-0-5);
+  margin-inline-start: auto;
+}
 .eyebrow {
   font-size: var(--font-size-0-75rem);
   letter-spacing: 0.015em;
