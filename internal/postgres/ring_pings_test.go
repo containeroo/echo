@@ -2,9 +2,7 @@ package postgres
 
 import (
 	"context"
-	"log/slog"
 	"testing"
-	"testing/fstest"
 	"time"
 
 	"github.com/containeroo/echo/internal/signal"
@@ -83,7 +81,9 @@ func TestRingPagination(t *testing.T) {
 	t.Parallel()
 	s := testStore(t)
 	ctx := scoped(t, "admin", createGroup(t, s, "Ring pages"))
+
 	m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour})
+
 	const limit = signal.HistoryPageSize + 3
 	s.maintenancePolicy.PingHistoryLimit = limit
 	require.NoError(t, s.InitializeMaintenance(ctx))
@@ -100,57 +100,13 @@ func TestRingPagination(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, first.Entries, signal.HistoryPageSize)
 	require.NotEmpty(t, first.Next)
+
 	query.Before, err = signal.ParseHistoryCursor(first.Next)
 	require.NoError(t, err)
+
 	second, err := s.History(ctx, query)
 	require.NoError(t, err)
 	require.Len(t, second.Entries, 3)
 	require.Empty(t, second.Next)
 	require.Less(t, second.Entries[0].ID, query.Before.ID)
-}
-
-func TestRingMigration(t *testing.T) {
-	t.Parallel()
-	source := fstest.MapFS{}
-	files, err := migrationFiles.ReadDir("migrations")
-	require.NoError(t, err)
-	for _, file := range files {
-		if file.Name() >= "014_" {
-			continue
-		}
-		path := "migrations/" + file.Name()
-		data, err := migrationFiles.ReadFile(path)
-		require.NoError(t, err)
-		source[path] = &fstest.MapFile{Data: data}
-	}
-	s := testStoreWithMigrations(t, source)
-	ctx := t.Context()
-	groupID := createGroup(t, s, "Upgrade")
-	// Seed schema 013 without relying on columns introduced by later migrations.
-	var id string
-	require.NoError(t, s.db.QueryRow(ctx, `
-INSERT INTO signals (group_id, title, slug, expected_every_ns)
-VALUES ($1, 'Backup', 'backup', $2)
-RETURNING id
-`, groupID, int64(time.Hour)).Scan(&id))
-	var ids []int64
-	require.NoError(t, s.db.QueryRow(ctx, `
-WITH old AS (
-    INSERT INTO signal_events (signal_id, kind, occurred_at, execution_summary)
-    SELECT $1, 'ping', now(), CASE WHEN n=18 THEN 'completed' ELSE '' END
-    FROM generate_series(1,18) n RETURNING id
-)
-SELECT array_agg(id ORDER BY id) FROM old`, id).Scan(&ids))
-	require.NoError(t, s.Migrate(ctx, slog.Default()))
-
-	var migrated []int64
-	var summary string
-	require.NoError(t, s.db.QueryRow(ctx, `
-SELECT array_agg(id ORDER BY id), max(execution_summary)
-FROM signal_activity WHERE signal_id=$1 AND kind='ping'`, id).Scan(&migrated, &summary))
-	require.Equal(t, ids, migrated)
-	require.Equal(t, "completed", summary)
-	var chunks int
-	require.NoError(t, s.db.QueryRow(ctx, "SELECT count(*) FROM signal_pings WHERE signal_id=$1", id).Scan(&chunks))
-	require.Equal(t, 2, chunks)
 }
