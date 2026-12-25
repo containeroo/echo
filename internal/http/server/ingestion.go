@@ -13,9 +13,19 @@ func newIngestion(config Config) http.Handler {
 
 	limit := newRequestLimiter(config.PingRateLimit, config.PingConcurrency)
 
-	mux.Handle("/ping/{id}", limit.wrap(endpoint.Ping(config.Signals)))
-	mux.Handle("/ping/{id}/fail", limit.wrap(endpoint.Fail(config.Signals)))
-	mux.Handle("/ping/{id}/{action}", limit.wrap(endpoint.ExecutionPing(config.Signals)))
+	ping := limit.wrap(endpoint.Ping(config.Signals, config.Logger))
+	execution := limit.wrap(endpoint.ExecutionPing(config.Signals, config.Logger))
+	report := limit.wrap(endpoint.MetricReport(config.Signals, config.Logger))
+
+	mux.Handle("GET /ping/{id}", ping)
+	mux.Handle("POST /ping/{id}", ping)
+
+	mux.Handle("GET /ping/{id}/{action}", execution)
+	mux.Handle("POST /ping/{id}/{action}", execution)
+
+	mux.Handle("POST /ping/{id}/report", report)
+	mux.Handle("POST /ping/{id}/report/{action}", report)
+
 	mux.HandleFunc("/ping/", http.NotFound)
 	mux.HandleFunc("/ping", http.NotFound)
 

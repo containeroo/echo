@@ -12,6 +12,9 @@ import (
 	"github.com/containeroo/echo/pkg/protocol"
 )
 
+// failureMessageRetryAfter specifies the minimum retry delay in seconds.
+const failureMessageRetryAfter = "1"
+
 // runIDFromQuery rejects malformed queries and ambiguous correlation IDs.
 func runIDFromQuery(raw string) (string, error) {
 	if raw == "" {
@@ -35,37 +38,40 @@ func runIDFromQuery(raw string) (string, error) {
 	return ids[0], nil
 }
 
-// runReportFromRequest parses an execution action and its optional diagnostic or metrics.
-func runReportFromRequest(r *http.Request, action string) (protocol.RunReport, error) {
+// parseRunRequest converts the external path and correlation ID into a typed report.
+func parseRunRequest(r *http.Request, path string) (protocol.RunReport, error) {
 	runID, err := runIDFromQuery(r.URL.RawQuery)
 	if err != nil {
 		return protocol.RunReport{}, err
 	}
 
-	return readRunReport(r, action, runID, isMetricReport(r))
+	return protocol.ParseRunReport(path, runID)
 }
 
-// readRunReport validates the path and correlation ID before consuming the request body.
-func readRunReport(r *http.Request, action, runID string, metrics bool) (protocol.RunReport, error) {
-	report, err := protocol.ParseRunReport(action, runID)
+// runReportFromRequest parses an execution action and its optional diagnostic.
+func runReportFromRequest(r *http.Request, path string) (protocol.RunReport, error) {
+	report, err := parseRunRequest(r, path)
 	if err != nil {
 		return protocol.RunReport{}, err
 	}
 
+	return readRunReport(r, report)
+}
+
+// readRunReport reads optional plain-text execution diagnostics.
+func readRunReport(r *http.Request, report protocol.RunReport) (protocol.RunReport, error) {
 	if r.Method != http.MethodPost {
 		return report, nil
 	}
 
-	if metrics {
-		return readMetricReport(r, report)
-	}
+	var err error
 
 	switch {
 	case report.Action == protocol.RunFailure:
 		report.FailureMessage, err = readReportText(r)
 	case report.Action == protocol.RunProgress:
 		report.ProgressMessage, err = readReportText(r)
-	case action == "0":
+	case report.Action == protocol.RunSuccess && report.ExitCode != nil:
 		// Only explicit success reports carry a summary. Ordinary pings ignore their body.
 		report.ExecutionSummary, err = readReportText(r)
 	}
@@ -104,10 +110,10 @@ func readReportText(r *http.Request) (string, error) {
 func writePingError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, signal.ErrRateLimited):
-		w.Header().Set("Retry-After", "1")
+		w.Header().Set("Retry-After", failureMessageRetryAfter)
 		http.Error(w, "Report rate limit exceeded", http.StatusTooManyRequests)
 	case errors.Is(err, ingestion.ErrUnavailable):
-		w.Header().Set("Retry-After", "1")
+		w.Header().Set("Retry-After", failureMessageRetryAfter)
 		http.Error(w, "Ping unavailable", http.StatusServiceUnavailable)
 	case errors.Is(err, signal.ErrUnauthorized):
 		w.Header().Set("WWW-Authenticate", `Bearer realm="Echo"`)

@@ -22,7 +22,7 @@ test("metric violations recover independently of ping health", async ({
     .getAttribute("data-copy");
   if (!ping) throw new Error("Missing signal ping URL");
   const report = async (value: number) => {
-    const response = await page.request.post(ping, {
+    const response = await page.request.post(`${ping}/report`, {
       data: { metrics: { files_failed: value } },
     });
     expect(response.status()).toBe(200);

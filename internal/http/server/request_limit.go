@@ -6,6 +6,9 @@ import (
 	"time"
 )
 
+// ingestionRetryAfter specifies the minimum retry delay in seconds.
+const ingestionRetryAfter = "1"
+
 // requestLimiter bounds admissions across routes sharing a listener.
 type requestLimiter struct {
 	// mu guards the token bucket.
@@ -70,14 +73,14 @@ func (l *requestLimiter) wrap(next http.Handler) http.Handler {
 			case l.active <- struct{}{}:
 				defer func() { <-l.active }()
 			default:
-				w.Header().Set("Retry-After", "1")
+				w.Header().Set("Retry-After", ingestionRetryAfter)
 				http.Error(w, "Request capacity temporarily exhausted", http.StatusServiceUnavailable)
 				return
 			}
 		}
 
 		if l.rate != 0 && !l.admitRate(time.Now()) {
-			w.Header().Set("Retry-After", "1")
+			w.Header().Set("Retry-After", ingestionRetryAfter)
 			http.Error(w, "Request rate limit exceeded", http.StatusTooManyRequests)
 			return
 		}

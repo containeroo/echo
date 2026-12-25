@@ -3,6 +3,7 @@ package endpoint
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"slices"
@@ -10,9 +11,14 @@ import (
 	"time"
 
 	"github.com/containeroo/echo/internal/group"
+	"github.com/containeroo/echo/internal/ingestion"
 	"github.com/containeroo/echo/internal/security"
 	"github.com/containeroo/echo/internal/signal"
+	"github.com/containeroo/echo/pkg/protocol"
 )
+
+// maxSignalFormBodySize accommodates URL-encoded descriptions and 32 Unicode labels.
+const maxSignalFormBodySize = 256 * 1024
 
 // Dashboard renders configured signals and their current states.
 func Dashboard(repo signal.SignalQueries, p *Pages) http.HandlerFunc {
@@ -29,11 +35,13 @@ func renderSignalDashboard(w http.ResponseWriter, r *http.Request, repo signal.S
 		User:         currentUser(r).Name,
 		SignalEditor: editor,
 	}
+
 	var err error
 	if data.Signals, err = repo.Signals(r.Context()); err != nil {
 		p.failure(r, w, err, "Unable to load signals.")
 		return
 	}
+
 	p.render(r, w, http.StatusOK, &data)
 }
 
@@ -57,6 +65,7 @@ func finishSaveError(p *Pages, w http.ResponseWriter, r *http.Request, err error
 	default:
 		p.failure(r, w, err, "Unable to save changes.")
 	}
+
 	return false
 }
 
@@ -69,9 +78,6 @@ func writeInvalidSaveError(p *Pages, w http.ResponseWriter, r *http.Request, err
 
 	p.formProblem(r, w, http.StatusBadRequest, err.Error(), nil)
 }
-
-// maxSignalFormBodySize accommodates URL-encoded descriptions and 32 Unicode labels.
-const maxSignalFormBodySize = 256 * 1024
 
 // signalSaveRepository persists signals and resolves the saved browser destination.
 type signalSaveRepository interface {
@@ -294,74 +300,105 @@ type pingReporter interface {
 }
 
 // Ping queues ordinary successes and records correlated or metric reports individually.
-func Ping(repo pingReporter) http.HandlerFunc {
+func Ping(repo pingReporter, logger *slog.Logger) http.HandlerFunc {
 	return pingHandler(func(r *http.Request, id, token string) error {
 		runID, err := runIDFromQuery(r.URL.RawQuery)
 		if err != nil {
 			return err
 		}
 
-		metrics := isMetricReport(r)
-		if runID == "" && !metrics {
+		if runID == "" {
 			return repo.Ping(r.Context(), id, token)
 		}
 
-		report, err := readRunReport(r, "", runID, metrics)
+		report, err := protocol.ParseRunReport("", runID)
 		if err != nil {
 			return err
 		}
 
 		return repo.ReportExecution(r.Context(), id, token, report)
-	})
+	}, logger)
 }
 
-// Fail records explicit failure reports, with or without an execution ID or diagnostic body.
-func Fail(repo signal.ExecutionReporter) http.HandlerFunc {
-	return executionPing(repo, "fail")
-}
-
-// ExecutionPing accepts execution actions through the public reporting protocol.
-func ExecutionPing(repo signal.ExecutionReporter) http.HandlerFunc {
+// ExecutionPing records an execution action selected by the request path.
+func ExecutionPing(repo signal.ExecutionReporter, logger *slog.Logger) http.HandlerFunc {
 	return pingHandler(func(r *http.Request, id, token string) error {
-		return reportExecution(r, repo, r.PathValue("action"), id, token)
-	})
+		report, err := runReportFromRequest(r, r.PathValue("action"))
+		if err != nil {
+			return err
+		}
+
+		return repo.ReportExecution(r.Context(), id, token, report)
+	}, logger)
 }
 
-// executionPing constructs a handler for a fixed execution action.
-func executionPing(repo signal.ExecutionReporter, action string) http.HandlerFunc {
+// MetricReport accepts structured terminal reports on the dedicated reporting path.
+func MetricReport(repo signal.ExecutionReporter, logger *slog.Logger) http.HandlerFunc {
 	return pingHandler(func(r *http.Request, id, token string) error {
-		return reportExecution(r, repo, action, id, token)
-	})
+		report, err := parseRunRequest(r, r.PathValue("action"))
+		if err != nil {
+			return err
+		}
+
+		report, err = readMetricReport(r, report)
+		if err != nil {
+			return err
+		}
+
+		return repo.ReportExecution(r.Context(), id, token, report)
+	}, logger)
 }
 
-// reportExecution validates the action and report before invoking the authenticated repository.
-func reportExecution(r *http.Request, repo signal.ExecutionReporter, action, id, token string) error {
-	report, err := runReportFromRequest(r, action)
-	if err != nil {
-		return err
+// logPingError records fixed diagnostics without logging identifiers, tokens or request bodies.
+func logPingError(logger *slog.Logger, r *http.Request, err error) {
+	reason := "ping_unavailable"
+	level := slog.LevelWarn
+
+	switch {
+	case errors.Is(err, protocol.ErrInvalidMetrics):
+		reason = "invalid_report_metrics"
+	case errors.Is(err, protocol.ErrInvalidRun):
+		reason = "invalid_run"
+	case errors.Is(err, protocol.ErrInvalidMessage):
+		reason = "invalid_report_message"
+	case errors.Is(err, protocol.ErrMessageTooLarge):
+		reason = "report_message_too_large"
+	case errors.Is(err, signal.ErrRateLimited):
+		reason = "report_rate_limited"
+	case errors.Is(err, signal.ErrUnauthorized):
+		reason = "unauthorized"
+		level = slog.LevelDebug
+	case errors.Is(err, signal.ErrUnknown):
+		reason = "unknown_signal"
+		level = slog.LevelDebug
+	case errors.Is(err, ingestion.ErrUnavailable):
+		reason = "ingestion_unavailable"
+	default:
+		level = slog.LevelError
 	}
 
-	return repo.ReportExecution(r.Context(), id, token, report)
+	logger.Log(r.Context(), level, "ping rejected",
+		"component", "ingestion",
+		"event", "ping_rejected",
+		"reason", reason,
+		"method", r.Method,
+		"content_type", r.Header.Get("Content-Type"),
+	)
 }
 
 // pingHandler handles the common public signal reporting protocol.
-func pingHandler(report func(*http.Request, string, string) error) http.HandlerFunc {
+func pingHandler(report func(*http.Request, string, string) error, logger *slog.Logger) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		headers := w.Header()
 		// The application security policy normally sets no-store already.
 		// Keep the same guarantee when the endpoint is used independently.
-		if values := headers.Values("Cache-Control"); len(values) != 1 || values[0] != "no-store" {
+		if !hasNoStoreCacheControl(headers) {
 			headers.Set("Cache-Control", "no-store")
 		}
 		headers.Set("Content-Type", "text/plain; charset=utf-8")
 
-		if r.Method != http.MethodGet && r.Method != http.MethodPost {
-			w.Header().Set("Allow", "GET, POST")
-			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
-			return
-		}
-
 		if err := report(r, r.PathValue("id"), security.Bearer(r.Header.Values("Authorization"))); err != nil {
+			logPingError(logger, r, err)
 			writePingError(w, err)
 			return
 		}
@@ -369,4 +406,10 @@ func pingHandler(report func(*http.Request, string, string) error) http.HandlerF
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte("OK\n"))
 	}
+}
+
+// hasNoStoreCacheControl reports whether Cache-Control contains exactly one no-store value.
+func hasNoStoreCacheControl(headers http.Header) bool {
+	values := headers.Values("Cache-Control")
+	return len(values) == 1 && values[0] == "no-store"
 }

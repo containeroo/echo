@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
-	"strings"
 
 	"github.com/containeroo/echo/pkg/protocol"
 )
@@ -13,19 +12,12 @@ import (
 // maxMetricBody allows ten observations and an escaped diagnostic.
 const maxMetricBody = 16 * 1024
 
-// isMetricReport leaves bodyless and ordinary text requests on the existing paths.
-func isMetricReport(r *http.Request) bool {
-	if r.Method != http.MethodPost || r.ContentLength == 0 {
-		return false
-	}
-
-	media, _, _ := strings.Cut(r.Header.Get("Content-Type"), ";")
-
-	return strings.EqualFold(strings.TrimSpace(media), "application/json")
-}
-
 // readMetricReport rejects null samples rather than interpreting them as zero.
 func readMetricReport(r *http.Request, report protocol.RunReport) (protocol.RunReport, error) {
+	if r.Body == nil || r.Body == http.NoBody {
+		return report, protocol.ErrInvalidMetrics
+	}
+
 	if r.ContentLength > maxMetricBody {
 		return report, protocol.ErrMessageTooLarge
 	}

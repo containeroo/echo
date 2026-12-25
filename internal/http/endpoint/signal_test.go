@@ -523,7 +523,7 @@ func checkPing(
 		req.Header.Set("Authorization", header)
 	}
 	w := httptest.NewRecorder()
-	Ping(repo)(w, req)
+	Ping(repo, slog.Default())(w, req)
 
 	require.Equal(t, status, w.Code)
 	if status == 401 {

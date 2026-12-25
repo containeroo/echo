@@ -1,6 +1,8 @@
 package endpoint
 
 import (
+	"bytes"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -15,18 +17,37 @@ func TestMetricReport(t *testing.T) {
 	t.Parallel()
 
 	post := func(body string) *http.Request {
-		r := httptest.NewRequest(http.MethodPost, "/ping/backup", strings.NewReader(body))
+		r := httptest.NewRequest(http.MethodPost, "/ping/backup/report", strings.NewReader(body))
 		r.Header.Set("Content-Type", "application/json; charset=utf-8")
 		return r
 	}
 
+	t.Run("ordinary Watchdog JSON bypasses report parsing", func(t *testing.T) {
+		t.Parallel()
+		repo := &recordingReporter{}
+		response := httptest.NewRecorder()
+		Ping(repo, slog.Default())(response, post(`{"status":"firing","alerts":[]}`))
+		require.Equal(t, http.StatusOK, response.Code)
+		assert.Equal(t, 1, repo.ordinary)
+		assert.Empty(t, repo.reports)
+	})
+	t.Run("invalid report logs safe reason", func(t *testing.T) {
+		t.Parallel()
+		var output bytes.Buffer
+		logger := slog.New(slog.NewJSONHandler(&output, nil))
+		response := httptest.NewRecorder()
+		MetricReport(&recordingReporter{}, logger)(response, post(`{"secret":"private-value"}`))
+		require.Equal(t, http.StatusBadRequest, response.Code)
+		assert.Contains(t, output.String(), "invalid_report_metrics")
+		assert.NotContains(t, output.String(), "private-value")
+	})
 	t.Run("JSON reports bypass ordinary batching", func(t *testing.T) {
 		t.Parallel()
 
 		repo := &recordingReporter{}
 
 		response := httptest.NewRecorder()
-		Ping(repo)(response, post(`{"metrics":{"files":0,"size":1.5}}`))
+		MetricReport(repo, slog.Default())(response, post(`{"metrics":{"files":0,"size":1.5}}`))
 		require.Equal(t, 200, response.Code)
 		require.Len(t, repo.reports, 1)
 		assert.Equal(t, protocol.Metrics{"files": 0, "size": 1.5}, repo.reports[0].Metrics)
@@ -42,7 +63,7 @@ func TestMetricReport(t *testing.T) {
 		id := protocol.NewRunID()
 		request.URL.RawQuery = "source=cron&rid=" + id
 
-		Ping(repo)(response, request)
+		MetricReport(repo, slog.Default())(response, request)
 
 		require.Equal(t, http.StatusOK, response.Code)
 		assert.Zero(t, repo.ordinary)
@@ -54,7 +75,7 @@ func TestMetricReport(t *testing.T) {
 	t.Run("numeric completion preserves diagnostic and exit code", func(t *testing.T) {
 		t.Parallel()
 
-		r, err := runReportFromRequest(post(`{"metrics":{"errors":3},"message":"disk full"}`), "7")
+		r, err := readMetricRequestForTest(post(`{"metrics":{"errors":3},"message":"disk full"}`), "7")
 		require.NoError(t, err)
 
 		assert.Equal(t, 7, *r.ExitCode)
@@ -64,19 +85,28 @@ func TestMetricReport(t *testing.T) {
 	t.Run("rejects missing or malformed values", func(t *testing.T) {
 		t.Parallel()
 
-		_, err := runReportFromRequest(post(`{"metrics":{"errors":null}}`), "")
+		_, err := readMetricRequestForTest(post(`{"metrics":{"errors":null}}`), "")
 		require.ErrorIs(t, err, protocol.ErrInvalidMetrics)
 
-		_, err = runReportFromRequest(post(`{"metrics":{}}`), "")
+		_, err = readMetricRequestForTest(post(`{"metrics":{}}`), "")
 		require.ErrorIs(t, err, protocol.ErrInvalidMetrics)
 
-		_, err = runReportFromRequest(post(`{"metrics":{"errors":2}}{}`), "")
+		_, err = readMetricRequestForTest(post(`{"metrics":{"errors":2}}{}`), "")
 		require.ErrorIs(t, err, protocol.ErrInvalidMetrics)
 
-		_, err = runReportFromRequest(post(`{"metrics":{"errors":2}}`), "start")
+		_, err = readMetricRequestForTest(post(`{"metrics":{"errors":2}}`), "start")
 		require.ErrorIs(t, err, protocol.ErrInvalidMetrics)
 
-		_, err = runReportFromRequest(post(strings.Repeat("x", maxMetricBody+1)), "")
+		_, err = readMetricRequestForTest(post(strings.Repeat("x", maxMetricBody+1)), "")
 		require.ErrorIs(t, err, protocol.ErrMessageTooLarge)
 	})
+}
+
+// readMetricRequestForTest exercises the same parsing stages as the metric endpoint.
+func readMetricRequestForTest(r *http.Request, path string) (protocol.RunReport, error) {
+	report, err := parseRunRequest(r, path)
+	if err != nil {
+		return report, err
+	}
+	return readMetricReport(r, report)
 }

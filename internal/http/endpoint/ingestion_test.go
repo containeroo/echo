@@ -2,6 +2,7 @@ package endpoint
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -56,7 +57,7 @@ func TestPingQueryRouting(t *testing.T) {
 		t.Helper()
 		repo := &recordingReporter{}
 		response := httptest.NewRecorder()
-		Ping(repo)(response, httptest.NewRequest(http.MethodPost, "/ping/backup?"+query, nil))
+		Ping(repo, slog.Default())(response, httptest.NewRequest(http.MethodPost, "/ping/backup?"+query, nil))
 		assert.Equal(t, status, response.Code)
 		return repo
 	}

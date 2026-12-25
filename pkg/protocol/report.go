@@ -12,6 +12,8 @@ import (
 var ErrInvalidRun = errors.New("invalid run ID or exit code")
 
 const (
+	// PathReport selects structured metric reporting.
+	PathReport = "report"
 	// PathStart opens an execution.
 	PathStart = "start"
 	// PathHeartbeat reports liveness.

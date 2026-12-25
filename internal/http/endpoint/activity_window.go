@@ -39,6 +39,7 @@ func historyWindow(values url.Values, now time.Time) (*signal.ActivityWindow, er
 	if key == "" {
 		return activityWindow(values)
 	}
+
 	if values.Has("start") || values.Has("end") {
 		return nil, signal.ErrInvalid
 	}
@@ -47,16 +48,23 @@ func historyWindow(values url.Values, now time.Time) (*signal.ActivityWindow, er
 		if period.Key != key {
 			continue
 		}
+
 		end := now.UTC().Truncate(time.Microsecond)
 		if period.Duration > 0 {
 			return &signal.ActivityWindow{From: end.Add(-period.Duration), Until: end}, nil
 		}
+
 		start := end.Truncate(24 * time.Hour)
 		if key == "yesterday" {
 			start = start.Add(-24 * time.Hour)
 		}
-		return &signal.ActivityWindow{From: start, Until: start.Add(24 * time.Hour)}, nil
+
+		return &signal.ActivityWindow{
+			From:  start,
+			Until: start.Add(24 * time.Hour),
+		}, nil
 	}
+
 	return nil, signal.ErrInvalid
 }
 
@@ -67,14 +75,17 @@ func (d historyData) RangeLabel() string {
 			return period.Label
 		}
 	}
+
 	w := d.HistoryQuery.Window
 	if w == nil {
 		return "All time"
 	}
+
 	layout := "Jan 2, 15:04"
 	if w.From.UTC().Year() != w.Until.UTC().Year() || w.From.UTC().Year() != time.Now().UTC().Year() {
 		layout = "Jan 2, 2006 15:04"
 	}
+
 	return w.From.UTC().Format(layout) + " – " + w.Until.UTC().Format(layout)
 }
 
@@ -98,12 +109,14 @@ func activityWindow(values url.Values) (*signal.ActivityWindow, error) {
 	if !window.Valid() {
 		return nil, signal.ErrInvalid
 	}
+
 	return &window, nil
 }
 
 // activitySummary loads counts only when a visitor inspects a bar.
 func activitySummary(w http.ResponseWriter, r *http.Request, repo signal.HistoryRepository, id string) {
 	w.Header().Set("Cache-Control", "private, no-store")
+
 	window, err := activityWindow(r.URL.Query())
 	if err != nil || window == nil || !window.ValidBucket() {
 		http.Error(w, "Invalid activity range", http.StatusBadRequest)
@@ -115,6 +128,7 @@ func activitySummary(w http.ResponseWriter, r *http.Request, repo signal.History
 		http.Error(w, "Activity unavailable", http.StatusInternalServerError)
 		return
 	}
+
 	apiJSON(w, http.StatusOK, counts)
 }
 
@@ -123,5 +137,6 @@ func availabilityDuration(seconds float64) string {
 	if seconds > 0 && seconds < 1 {
 		return "<1s"
 	}
+
 	return compactDuration(time.Duration(seconds * float64(time.Second)).Round(time.Second))
 }

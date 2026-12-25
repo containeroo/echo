@@ -90,7 +90,11 @@ func (c *Client) ReportMetrics(ctx context.Context, action, id string, metrics p
 		return err
 	}
 
-	return c.submit(ctx, action, id, string(body), "application/json")
+	path := protocol.PathReport
+	if action != "" {
+		path += "/" + action
+	}
+	return c.submit(ctx, path, id, string(body), "application/json")
 }
 
 // report submits a bounded reporting operation and never includes credentials or response bodies in errors.

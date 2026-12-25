@@ -1,6 +1,7 @@
 package endpoint
 
 import (
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -11,7 +12,7 @@ import (
 func TestPingResponseHeaders(t *testing.T) {
 	t.Parallel()
 
-	handler := pingHandler(func(*http.Request, string, string) error { return nil })
+	handler := pingHandler(func(*http.Request, string, string) error { return nil }, slog.Default())
 
 	t.Run("standalone handler disables caching", func(t *testing.T) {
 		t.Parallel()
