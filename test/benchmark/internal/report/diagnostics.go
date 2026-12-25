@@ -52,7 +52,9 @@ type BackendActivity struct {
 
 // StatementCost records measured deltas for one normalized top-level SQL statement.
 type StatementCost struct {
-	// Query is the normalized SQL text, truncated by the collector.
+	// QueryID identifies the normalized PostgreSQL statement.
+	QueryID string `json:"query_id,omitempty"`
+	// Query is the normalized SQL text.
 	Query string `json:"query"`
 	// Calls counts executions during the observation window.
 	Calls int64 `json:"calls"`
@@ -88,15 +90,20 @@ func (c CPUUsage) MeanPercent() float64 {
 // print reports the most expensive SQL and backend observations for an extended run.
 func (d ExtendedDiagnostics) print(output *Writer) {
 	output.Printf("\nExtended diagnostics (interval %s, %d activity samples):\n", d.Interval, d.ActivitySamples)
+
 	output.Printf(
 		"PostgreSQL integrated CPU: %.1f%% (%.3fs CPU over %.3fs; %d throttled periods, %.3fs throttled)\n",
 		d.CPU.MeanPercent(), float64(d.CPU.UsageMicros)/1e6, d.CPU.ElapsedSeconds,
 		d.CPU.ThrottledPeriods, float64(d.CPU.ThrottledMicros)/1e6)
+
 	output.Println("Backend observations (not wait durations):")
+
 	for _, activity := range d.Activity {
 		output.Printf("  %d %s / %s / %s / %s\n", activity.Count, activity.BackendType, activity.State, activity.WaitType, activity.WaitEvent)
 	}
+
 	output.Println("Top SQL statements by cumulative execution time (not CPU):")
+
 	for _, statement := range d.Statements {
 		output.Printf(
 			"  %.3f ms total, %d calls, %.3f ms/call, %.0f WAL bytes: %q\n",

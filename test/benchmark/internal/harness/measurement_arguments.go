@@ -64,6 +64,7 @@ func (args *measurementArguments) configureWorkload(s config.Harness) {
 	if s.Burst {
 		*args = append(*args, "--burst=true")
 	}
+
 	args.duration("--duration", s.Duration)
 	args.duration("--warmup", s.Warmup)
 
@@ -95,9 +96,11 @@ func (args *measurementArguments) configureHistory(s config.Harness) {
 	args.integer("--history-per-signal", s.History)
 	args.integer("--ping-history-limit", s.PingLimit)
 	args.integer("--expired-history-per-signal", s.ExpiredHistory)
+
 	if s.ScatterHistory {
 		*args = append(*args, "--scatter-history=true")
 	}
+
 	args.set("--event-age-index", string(s.EventIndex))
 }
 
@@ -136,5 +139,9 @@ func (args *measurementArguments) configureDiagnostics(s config.Harness, profile
 func (args *measurementArguments) configureOutput(s config.Harness, revision string) {
 	args.set("--revision", revision)
 	args.set("--output", filepath.Join(s.Results, s.Output))
-	*args = append(*args, "--summary="+strconv.FormatBool(s.Summary))
+	args.set("--report", string(config.EffectiveReport(s.Report, s.Summary)))
+
+	if s.SQLWidth > 0 {
+		args.set("--sql-width", strconv.Itoa(s.SQLWidth))
+	}
 }

@@ -24,7 +24,6 @@ func (h harness) measure(ctx context.Context) error {
 
 // printMeasurementSettings identifies the deployment and optional runtime capture.
 func (h harness) printMeasurementSettings() {
-	fmt.Printf("Deployment: %s | Echo processes: %d | database pool: %d\n", h.settings.Layout, h.settings.Replicas, h.settings.Connections)
 	fmt.Printf("Echo: %s | Management: %s\n", strings.Join(h.stack.Bases, ","), strings.Join(h.stack.Metrics, ","))
 	fmt.Printf("Load generator location: %s\n", h.settings.Location)
 

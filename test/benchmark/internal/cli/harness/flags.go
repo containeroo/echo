@@ -15,7 +15,14 @@ func registerSettings(tf *tinyflags.FlagSet, s *config.Harness, lookup func(stri
 	tf.EnvPrefix("BENCH")
 	tf.SetGetEnvFn(lookup)
 	tf.NoPositional()
-	tf.SectionOrder("Workload", "Deployment", "History", "Ingestion", "Diagnostics", "Output")
+	tf.SectionOrder(
+		"Workload",
+		"Deployment",
+		"History",
+		"Ingestion",
+		"Diagnostics",
+		"Output",
+	)
 
 	registerWorkloadFlags(tf, s)
 	registerDeploymentFlags(tf, s)
@@ -23,6 +30,7 @@ func registerSettings(tf *tinyflags.FlagSet, s *config.Harness, lookup func(stri
 	registerIngestionFlags(tf, s)
 	registerDiagnosticsFlags(tf, s)
 	registerOutputFlags(tf, s)
+
 	tf.Validate(s.Validate)
 }
 
@@ -34,7 +42,8 @@ func registerWorkloadFlags(tf *tinyflags.FlagSet, s *config.Harness) {
 	tf.IntVar(&s.Concurrency, "concurrency", config.DefaultConcurrency, "Concurrent HTTP clients").
 		Section("Workload").
 		Validate(tinyflags.Between(1, config.MaxConcurrency))
-	tf.BoolVar(&s.Burst, "burst", false, "Schedule one ping per signal across the measurement window").Section("Workload")
+	tf.BoolVar(&s.Burst, "burst", false, "Schedule one ping per signal across the measurement window").
+		Section("Workload")
 	tf.DurationVar(&s.Duration, "duration", config.DefaultDuration, "Measurement duration").
 		Section("Workload")
 	tf.DurationVar(&s.Warmup, "warmup", config.DefaultWarmup, "Warmup duration").
@@ -73,6 +82,16 @@ func registerDeploymentFlags(tf *tinyflags.FlagSet, s *config.Harness) {
 	tf.StringVar(&s.CPUs, "cpus", "", "CPU limit per Echo process").
 		Section("Deployment")
 	tf.StringVar(&s.Memory, "memory", "", "Memory limit per Echo process").
+		Section("Deployment")
+	tf.StringVar(&s.PostgresCPUs, "postgres-cpus", "", "CPU limit for PostgreSQL").
+		Section("Deployment")
+	tf.StringVar(&s.PostgresMemory, "postgres-memory", "", "Memory limit for PostgreSQL").
+		Section("Deployment")
+	tf.StringVar(&s.SharedBuffers, "postgres-shared-buffers", "", "PostgreSQL shared buffers").
+		Section("Deployment")
+	tf.StringVar(&s.WALBuffers, "postgres-wal-buffers", "", "PostgreSQL WAL buffers").
+		Section("Deployment")
+	tf.StringVar(&s.MaxConnections, "postgres-max-connections", "", "PostgreSQL maximum connections").
 		Section("Deployment")
 	tinyflags.EnumVar(tf, &s.WALCompression, "wal-compression", config.WALCompressionDefault, "PostgreSQL WAL compression",
 		config.WALCompressionDefault,
@@ -160,6 +179,15 @@ func registerOutputFlags(tf *tinyflags.FlagSet, s *config.Harness) {
 		Section("Output")
 	tf.StringVar(&s.Round, "round", "", "Suite progress label").
 		Section("Output")
+	tinyflags.EnumVar(tf, &s.Report, "report", config.ReportAuto, "Console report mode",
+		config.ReportAuto,
+		config.ReportCompact,
+		config.ReportDetailed,
+		config.ReportDebug,
+	).Section("Output")
+	tf.IntVar(&s.SQLWidth, "sql-width", config.DefaultSQLWidth, "Maximum SQL snippet characters").
+		Section("Output").
+		Validate(tinyflags.Between(1, config.MaxSQLWidth))
 	tf.BoolVar(&s.Summary, "summary", false, "Print compact results").
 		Section("Output")
 }

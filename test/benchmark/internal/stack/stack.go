@@ -47,6 +47,8 @@ func (h *Stack) Start(ctx context.Context) error {
 func (h *Stack) startPostgres(ctx context.Context) error {
 	args := newDockerArguments(h.Postgres, h.Name)
 	args.option("--network-alias", "postgres")
+	args.option("--cpus", h.settings.PostgresCPUs)
+	args.option("--memory", h.settings.PostgresMemory)
 	if h.settings.Diagnostics {
 		args = append(args, "--cgroupns=private")
 	}

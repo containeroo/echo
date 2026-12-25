@@ -11,6 +11,9 @@ func (h *Stack) postgresArguments() []string {
 	args.set("wal_compression", string(h.settings.WALCompression))
 	args.set("max_wal_size", h.settings.MaxWAL)
 	args.set("checkpoint_timeout", h.settings.Checkpoint)
+	args.set("shared_buffers", h.settings.SharedBuffers)
+	args.set("wal_buffers", h.settings.WALBuffers)
+	args.set("max_connections", h.settings.MaxConnections)
 
 	var libraries []string
 	if h.settings.Diagnostics {

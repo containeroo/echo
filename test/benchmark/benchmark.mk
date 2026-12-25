@@ -15,6 +15,8 @@ export BENCH_REPLICAS BENCH_LAYOUT BENCH_CPUS \
 	BENCH_WAL_COMPRESSION BENCH_MAX_WAL_SIZE BENCH_CHECKPOINT_TIMEOUT \
 	BENCH_KEEP_DATABASE
 
+export BENCH_POSTGRES_CPUS BENCH_POSTGRES_MEMORY BENCH_POSTGRES_SHARED_BUFFERS BENCH_POSTGRES_WAL_BUFFERS BENCH_POSTGRES_MAX_CONNECTIONS
+
 # History fixtures
 export BENCH_SCATTER_HISTORY
 export BENCH_HISTORY_PER_SIGNAL BENCH_EXPIRED_HISTORY_PER_SIGNAL BENCH_EVENT_AGE_INDEX \
@@ -31,7 +33,7 @@ export BENCH_ANALYZE_AFTER_WARMUP BENCH_EXPLAIN BENCH_EXPLAIN_SAMPLE_RATE \
 
 # Reports and suite progress
 export BENCH_REPEATS BENCH_REPORTS
-export BENCH_RESULTS_DIR BENCH_OUTPUT BENCH_ROUND BENCH_SUMMARY
+export BENCH_RESULTS_DIR BENCH_OUTPUT BENCH_ROUND BENCH_SUMMARY BENCH_REPORT BENCH_SQL_WIDTH
 
 BASELINE ?= baseline.json
 CANDIDATE ?= optimized.json
@@ -43,7 +45,6 @@ benchmark-ping: ## Measure committed HTTP ping throughput against an isolated Ec
 benchmark-scheduler: ## Measure overdue processing while healthy signals receive pings.
 	@BENCH_OUTAGE_SIGNALS="$${BENCH_OUTAGE_SIGNALS:-10000}" $(BENCH_RUNNER) run
 
-benchmark-combined benchmark-distributed benchmark-throughput benchmark-ingestion benchmark-performance benchmark-burst: BENCH_SUMMARY := $(or $(BENCH_SUMMARY),true)
 
 # Use identical process and workload budgets for the one-minute role presets.
 benchmark-combined benchmark-distributed: BENCH_REPLICAS := $(or $(BENCH_REPLICAS),4)

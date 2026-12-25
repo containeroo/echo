@@ -8,10 +8,11 @@ import (
 )
 
 // PrintDiagnostics summarizes available metrics and retains output errors in the supplied writer.
-func (r Report) PrintDiagnostics(output *Writer) {
+func (r Report) PrintDiagnostics(output *Writer, widths ...int) {
 	if r.SchedulerBatchSize > 0 {
 		output.Printf("Scheduler batch size: %d\n", r.SchedulerBatchSize)
 	}
+
 	if r.Outage != nil {
 		output.Printf("Outage: %d signals committed missing | admission %.3fs | "+
 			"processing observed %.3fs after admission | completion observed %.3fs after admission started | max sampled outstanding lag %.3fs\n",
@@ -22,16 +23,19 @@ func (r Report) PrintDiagnostics(output *Writer) {
 			r.Outage.PeakLagSeconds,
 		)
 	}
+
 	output.Println("\nMeasured-window diagnostics (scrape and drain boundaries included):")
 	for _, key := range metrics.DiagnosticCounters {
 		if value, ok := r.Counters[key]; ok {
 			output.Printf("  %s: %.6g\n", key, value)
 		}
 	}
+
 	printAverage(output, r.Counters, metrics.PoolAcquisition.Label, metrics.PoolAcquisition)
 	printAverage(output, r.Counters, "Acquires encountering empty pool (%)", metrics.PoolContention)
 	printAverage(output, r.Counters, metrics.SchedulerCycle.Label, metrics.SchedulerCycle)
 	printAverage(output, r.Counters, metrics.SchedulerDeadline.Label, metrics.SchedulerDeadline)
+
 	r.printHistoryDiagnostics(output)
 	if r.Storage != nil {
 		output.Printf(
@@ -45,28 +49,14 @@ func (r Report) PrintDiagnostics(output *Writer) {
 			float64(r.Storage.WALBytes)/float64(r.Successful),
 		)
 	}
+
 	if r.Postgres != nil {
 		r.Postgres.print(output)
 	}
+
 	if r.Extended != nil {
 		r.Extended.print(output)
-		r.PrintStatementWAL(output)
-	}
-	for _, role := range []string{"echo", "postgres"} {
-		if sample, ok := r.Resources[role]; ok {
-			output.Printf(
-				"%s: mean sampled CPU %.1f%%, peak sampled CPU %.1f%%, peak sampled memory %.1f MiB (%d samples)\n",
-				role,
-				sample.MeanCPUPercent,
-				sample.PeakCPUPercent,
-				float64(sample.PeakMemoryBytes)/(1024*1024),
-				sample.Samples,
-			)
-			continue
-		}
-		if r.Storage != nil {
-			output.Printf("%s: no completed resource samples\n", role)
-		}
+		r.PrintStatementWAL(output, widths...)
 	}
 }
 
@@ -83,12 +73,15 @@ func (p PostgresDiagnostics) print(output *Writer) {
 	for _, key := range slices.Sorted(maps.Keys(p.Settings)) {
 		output.Printf("  %s: %s\n", key, p.Settings[key])
 	}
+
 	output.Println("PostgreSQL statistics deltas (asynchronously published):")
 	for _, key := range slices.Sorted(maps.Keys(p.Counters)) {
 		output.Printf("  %s: %.3f\n", key, p.Counters[key])
 	}
+
 	printAverage(output, p.Counters, metrics.WALFullPageImages.Label, metrics.WALFullPageImages)
 	printWALTimings(output, p.Counters)
+
 	output.Println("PostgreSQL table activity (row estimates and allocation at boundaries):")
 	for _, name := range slices.Sorted(maps.Keys(p.Tables)) {
 		table := p.Tables[name]
@@ -104,6 +97,7 @@ func (p PostgresDiagnostics) print(output *Writer) {
 			table.After.TableBytes-table.Before.TableBytes,
 			table.After.IndexBytes-table.Before.IndexBytes,
 		)
+
 		printAverage(output, table.Counters, "    "+metrics.HOTUpdates.Label, metrics.HOTUpdates)
 	}
 }
@@ -115,6 +109,7 @@ func (r Report) printHistoryDiagnostics(output *Writer) {
 			"Retained ping events: %d -> %d | pruned during measurement: %d\n",
 			r.PingHistory.Before.Retained, r.PingHistory.After.Retained,
 			r.PingHistory.After.Pruned-r.PingHistory.Before.Pruned)
+
 		if r.PingHistory.After.Overwritten > 0 {
 			output.Printf("Overwritten pings: %d\n", r.PingHistory.After.Overwritten-r.PingHistory.Before.Overwritten)
 		}

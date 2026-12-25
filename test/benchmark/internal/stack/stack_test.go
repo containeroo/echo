@@ -79,6 +79,12 @@ func TestPostgresArguments(t *testing.T) {
 		assert.Empty(t, stack.postgresArguments())
 	})
 
+	t.Run("database tuning overrides", func(t *testing.T) {
+		t.Parallel()
+		stack := New(config.Harness{SharedBuffers: "512MB", WALBuffers: "16MB", MaxConnections: "150"}, t.TempDir())
+		assert.Equal(t, []string{"-c", "shared_buffers=512MB", "-c", "wal_buffers=16MB", "-c", "max_connections=150"}, stack.postgresArguments())
+	})
+
 	t.Run("explicit off is preserved", func(t *testing.T) {
 		t.Parallel()
 

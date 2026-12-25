@@ -44,21 +44,27 @@ func (r Report) verified() bool {
 	if !r.burstMatchesWorkload() {
 		return false
 	}
+
 	if r.SchemaVersion != SchemaVersion || r.Successful <= 0 || r.Failed != 0 || r.Committed != r.Successful {
 		return false
 	}
+
 	if !r.replicasMatchCommitted() || !r.timelineMatchesSuccessful() || !r.pingHistoryMatchesCommitted() {
 		return false
 	}
+
 	if r.ElapsedSeconds <= 0 || r.PingsPerSecond <= 0 {
 		return false
 	}
+
 	if r.Workload.OutageSignals > 0 && !r.verifiedOutage() {
 		return false
 	}
+
 	if r.Workload.OutageSignals == 0 && r.Outage != nil {
 		return false
 	}
+
 	return math.Abs(r.PingsPerSecond-float64(r.Successful)/r.ElapsedSeconds) <= throughputTolerance
 }
 
@@ -67,6 +73,7 @@ func (r Report) burstMatchesWorkload() bool {
 	if !r.Workload.Burst {
 		return r.Burst == nil
 	}
+
 	return r.Burst != nil && r.Committed == int64(r.Workload.Signals)
 }
 
@@ -75,10 +82,13 @@ func (r Report) pingHistoryMatchesCommitted() bool {
 	if !r.ExpiredHistoryMatchesPruned() {
 		return false
 	}
+
 	if r.PingHistory == nil {
 		return true
 	}
+
 	before, after := r.PingHistory.Before, r.PingHistory.After
+
 	switch r.Workload.HistoryModel {
 	case "ring-1", "ring-8", "ring-16", "ring-32", "ring-64":
 		if !validRingBoundary(before, r.Workload) || !validRingBoundary(after, r.Workload) {
@@ -89,11 +99,16 @@ func (r Report) pingHistoryMatchesCommitted() bool {
 			return false
 		}
 	}
+
 	if before.Overwritten < 0 || after.Overwritten < before.Overwritten {
 		return false
 	}
-	return before.Retained >= 0 && before.Pruned >= 0 && after.Retained >= 0 &&
-		after.Pruned >= before.Pruned && after.Total()-before.Total() == r.Committed
+
+	return before.Retained >= 0 &&
+		before.Pruned >= 0 &&
+		after.Retained >= 0 &&
+		after.Pruned >= before.Pruned &&
+		after.Total()-before.Total() == r.Committed
 }
 
 // ExpiredHistoryMatchesPruned verifies exact age-retention accounting without requiring a complete drain.
@@ -101,16 +116,22 @@ func (r Report) ExpiredHistoryMatchesPruned() bool {
 	if r.Workload.ExpiredHistoryPerSignal == 0 {
 		return true
 	}
+
 	if r.PingHistory == nil || r.Workload.PingHistoryLimit != 0 {
 		return false
 	}
+
 	before, after := r.PingHistory.Before, r.PingHistory.After
 	if before.Expired == nil || after.Expired == nil {
 		return false
 	}
+
 	expected := int64(r.Workload.Signals) * int64(r.Workload.ExpiredHistoryPerSignal)
-	return expected > 0 && *before.Expired == expected && before.Pruned == 0 &&
-		*after.Expired >= 0 && *after.Expired <= *before.Expired &&
+	return expected > 0 &&
+		*before.Expired == expected &&
+		before.Pruned == 0 &&
+		*after.Expired >= 0 &&
+		*after.Expired <= *before.Expired &&
 		*before.Expired-*after.Expired == after.Pruned-before.Pruned
 }
 
@@ -119,16 +140,20 @@ func (r Report) timelineMatchesSuccessful() bool {
 	if r.SuccessfulPerSecond == nil {
 		return r.MeasurementStartedAt == nil
 	}
+
 	if r.MeasurementStartedAt == nil || r.MeasurementStartedAt.IsZero() {
 		return false
 	}
+
 	remaining := r.Successful
+
 	for _, count := range r.SuccessfulPerSecond {
 		if count < 0 || count > remaining {
 			return false
 		}
 		remaining -= count
 	}
+
 	return remaining == 0
 }
 
@@ -137,6 +162,7 @@ func (r Report) replicasMatchCommitted() bool {
 	if r.ReplicaAcknowledgements == nil {
 		return true
 	} // Older reports only recorded the total.
+
 	remaining := r.Committed
 	for _, count := range r.ReplicaAcknowledgements {
 		if count <= 0 || count > remaining {
@@ -144,6 +170,7 @@ func (r Report) replicasMatchCommitted() bool {
 		}
 		remaining -= count
 	}
+
 	return remaining == 0
 }
 
@@ -154,6 +181,7 @@ func Write(path string, report Report) error {
 		return err
 	}
 	defer os.Remove(file.Name()) // nolint:errcheck
+
 	encoder := json.NewEncoder(file)
 	encoder.SetIndent("", "  ")
 
@@ -171,6 +199,9 @@ func Write(path string, report Report) error {
 
 // validRingBoundary requires inline replacement without count sweeps or excess rows.
 func validRingBoundary(counts PingHistoryCounts, workload Workload) bool {
-	return workload.PingHistoryLimit > 0 && counts.Pruned == 0 && counts.Excess != nil && *counts.Excess == 0 &&
+	return workload.PingHistoryLimit > 0 &&
+		counts.Pruned == 0 &&
+		counts.Excess != nil &&
+		*counts.Excess == 0 &&
 		counts.Retained <= int64(workload.Signals)*int64(workload.PingHistoryLimit)
 }

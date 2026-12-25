@@ -9,5 +9,4 @@ func (h harness) reportCleanup(err error) {
 		return
 	}
 
-	h.progress("Completed: " + h.settings.Output)
 }

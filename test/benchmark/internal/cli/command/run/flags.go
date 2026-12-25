@@ -109,6 +109,13 @@ func registerDeploymentFlags(tf *tinyflags.FlagSet, config *benchconfig.Config) 
 
 // registerOutputFlags records the source revision and verified report destination.
 func registerOutputFlags(tf *tinyflags.FlagSet, config *benchconfig.Config) {
+	tinyflags.EnumVar(tf, &config.Report, "report", benchconfig.ReportAuto, "Console report mode",
+		benchconfig.ReportAuto,
+		benchconfig.ReportCompact,
+		benchconfig.ReportDetailed,
+		benchconfig.ReportDebug,
+	).Section("Output")
+	tf.IntVar(&config.SQLWidth, "sql-width", benchconfig.DefaultSQLWidth, "Maximum SQL snippet characters").Section("Output").Validate(tinyflags.Between(1, benchconfig.MaxSQLWidth))
 	tf.BoolVar(&config.Summary, "summary", false, "Print a compact result instead of detailed diagnostics (JSON unchanged)").
 		Section(sectionOutput)
 	tf.StringVar(&config.Revision, "revision", "", "Echo source revision (metadata)").

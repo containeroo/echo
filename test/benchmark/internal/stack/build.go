@@ -40,12 +40,12 @@ func (h *Stack) Build(ctx context.Context) error {
 		h.ProfileToken = token
 	}
 
-	if err := buildImage(ctx, h.image, dockerfile); err != nil {
+	if err := buildImage(ctx, h.image, dockerfile, config.EffectiveReport(h.settings.Report, h.settings.Summary) != config.ReportDebug); err != nil {
 		return err
 	}
 
 	if h.settings.Location == config.ClientDocker {
-		if err := buildImage(ctx, h.ClientImage, "test/benchmark/Dockerfile"); err != nil {
+		if err := buildImage(ctx, h.ClientImage, "test/benchmark/Dockerfile", config.EffectiveReport(h.settings.Report, h.settings.Summary) != config.ReportDebug); err != nil {
 			return err
 		}
 	}
@@ -54,14 +54,18 @@ func (h *Stack) Build(ctx context.Context) error {
 }
 
 // buildImage uses the repository root as the build context for each fixture image.
-func buildImage(ctx context.Context, image, dockerfile string) error {
+func buildImage(ctx context.Context, image, dockerfile string, summary bool) error {
 	args := []string{"build"}
 	if dockerfile != "" {
 		args = append(args, "--file", dockerfile)
 	}
 
-	args = append(args, "--tag", image, ".")
-	return docker.Stream(ctx, args...)
+	args = append(args, "--tag", image)
+	if summary {
+		args = append(args, "--quiet", ".")
+		return docker.Run(ctx, nil, nil, io.Discard, os.Stderr, args...)
+	}
+	return docker.Stream(ctx, append(args, ".")...)
 }
 
 // credential obtains disposable credentials without logging their contents.

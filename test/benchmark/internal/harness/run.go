@@ -56,6 +56,13 @@ func Run(ctx context.Context, s config.Harness) (err error) {
 		h.reportCleanup(err)
 	}()
 
+	return h.execute(ctx)
+}
+
+// execute runs the isolated benchmark phases after resource ownership is established.
+func (h *harness) execute(ctx context.Context) error {
+	h.printConfiguration()
+
 	if err := h.buildVerified(ctx); err != nil {
 		return err
 	}
@@ -68,11 +75,7 @@ func Run(ctx context.Context, s config.Harness) (err error) {
 
 	h.progress("Preparing benchmark fixture")
 
-	if err := fixture.Seed(ctx, h.settings, h.stack.Postgres, h.workDir); err != nil {
-		return err
-	}
-
-	if err := h.stack.WaitLeader(ctx); err != nil {
+	if err := h.prepareFixture(ctx); err != nil {
 		return err
 	}
 
@@ -81,9 +84,19 @@ func Run(ctx context.Context, s config.Harness) (err error) {
 	return h.measure(ctx)
 }
 
-// progress prints suite status only when the caller requested round labels.
+// prepareFixture seeds the database and waits for the scheduler leader.
+func (h *harness) prepareFixture(ctx context.Context) error {
+	if err := fixture.Seed(ctx, h.settings, h.stack.Postgres, h.workDir); err != nil {
+		return err
+	}
+	return h.stack.WaitLeader(ctx)
+}
+
+// progress prints phase status with an optional suite round label.
 func (h harness) progress(message string) {
 	if h.settings.Round != "" {
 		fmt.Printf("[Round %s] %s\n", h.settings.Round, message)
+		return
 	}
+	fmt.Println(message)
 }

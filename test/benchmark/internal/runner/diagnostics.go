@@ -59,7 +59,7 @@ func measureWithDiagnostics(
 		return measurement{}, err
 	}
 
-	if !config.Summary || measured.Failed() > 0 || measured.Successful == 0 {
+	if config.DebugOutput() || measured.Failed() > 0 || measured.Successful == 0 {
 		measured.Print(output)
 	}
 

@@ -49,7 +49,13 @@ func (h seeder) sqlFile(ctx context.Context, name string, output io.Writer, args
 
 // query executes a fixture query without connecting the caller's stdin.
 func (h seeder) query(ctx context.Context, query string) error {
-	return docker.SQL(ctx, h.postgres, "postgres", "postgres", nil, os.Stdout, "-c", query)
+	output := io.Writer(io.Discard)
+
+	if config.EffectiveReport(h.settings.Report, h.settings.Summary) == config.ReportDebug {
+		output = os.Stdout
+	}
+
+	return docker.SQL(ctx, h.postgres, "postgres", "postgres", nil, output, "-c", query)
 }
 
 // seed prepares indexed history in the requested order and verifies the UUID population.
