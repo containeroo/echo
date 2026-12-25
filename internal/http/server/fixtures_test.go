@@ -7,7 +7,7 @@ import (
 
 	appkitauth "github.com/containeroo/appkit/auth"
 	"github.com/containeroo/echo/internal/group"
-	"github.com/containeroo/echo/internal/http/endpoint"
+	frontendendpoint "github.com/containeroo/echo/internal/http/endpoint/frontend"
 	"github.com/containeroo/echo/internal/icon"
 	"github.com/containeroo/echo/internal/secret"
 	"github.com/containeroo/echo/templates"
@@ -25,14 +25,14 @@ func testIconCatalog(t *testing.T) *icon.Catalog {
 }
 
 // testPagesConfig assembles page dependencies with the requested routing prefix.
-func testPagesConfig(t *testing.T, prefix string, logger *slog.Logger, publicURL string) endpoint.PagesConfig {
+func testPagesConfig(t *testing.T, prefix string, logger *slog.Logger, publicURL string) frontendendpoint.PagesConfig {
 	t.Helper()
 
 	palettes, err := themes.Load(themes.Files, "")
 	require.NoError(t, err)
 	presets, err := templates.Load(nil)
 	require.NoError(t, err)
-	return endpoint.PagesConfig{
+	return frontendendpoint.PagesConfig{
 		Assets:    web.Assets,
 		Prefix:    prefix,
 		PublicURL: publicURL,

@@ -4,7 +4,7 @@ import (
 	"net/http"
 
 	"github.com/containeroo/echo/internal/http/auth"
-	"github.com/containeroo/echo/internal/http/endpoint"
+	apiendpoint "github.com/containeroo/echo/internal/http/endpoint/api"
 	"github.com/containeroo/echo/internal/http/middleware"
 )
 
@@ -20,7 +20,7 @@ func apiAuthentication(config Config) func(http.Handler) http.Handler {
 
 // registerAPIRoutes registers versioned JSON resource routes with explicit permission boundaries.
 func registerAPIRoutes(mux routeRegistrar, config Config) {
-	api := endpoint.API{
+	api := apiendpoint.API{
 		Groups:   config.Groups,
 		Signals:  config.Signals,
 		Secrets:  config.Secrets,
@@ -54,7 +54,7 @@ func registerAPIRoutes(mux routeRegistrar, config Config) {
 }
 
 // registerReceiverAPI shares resource handlers between group and instance scopes.
-func registerReceiverAPI(mux routeRegistrar, base string, read, write func(http.Handler) http.Handler, api endpoint.API) {
+func registerReceiverAPI(mux routeRegistrar, base string, read, write func(http.Handler) http.Handler, api apiendpoint.API) {
 	mux.Handle("GET "+base+"/receivers", read(http.HandlerFunc(api.ListReceivers)))
 	mux.Handle("GET "+base+"/receivers/{id}", read(http.HandlerFunc(api.GetReceiver)))
 	mux.Handle("POST "+base+"/receivers", write(http.HandlerFunc(api.SaveReceiver)))
@@ -63,7 +63,7 @@ func registerReceiverAPI(mux routeRegistrar, base string, read, write func(http.
 }
 
 // registerSecretAPI shares write-only credential endpoints between authorized scopes.
-func registerSecretAPI(mux routeRegistrar, base string, read, write func(http.Handler) http.Handler, api endpoint.API) {
+func registerSecretAPI(mux routeRegistrar, base string, read, write func(http.Handler) http.Handler, api apiendpoint.API) {
 	mux.Handle("GET "+base+"/secrets", read(http.HandlerFunc(api.ListSecrets)))
 	mux.Handle("GET "+base+"/secrets/{name}", read(http.HandlerFunc(api.GetSecret)))
 	mux.Handle("POST "+base+"/secrets", write(http.HandlerFunc(api.CreateSecret)))

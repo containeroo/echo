@@ -1,0 +1,100 @@
+package api
+
+import (
+	"errors"
+	"log/slog"
+	"net/http"
+
+	appkitauth "github.com/containeroo/appkit/auth"
+	"github.com/containeroo/echo/internal/accounts"
+	"github.com/containeroo/echo/internal/apitoken"
+	"github.com/containeroo/echo/internal/group"
+	"github.com/containeroo/echo/internal/http/response"
+	"github.com/containeroo/echo/internal/secret"
+	"github.com/containeroo/echo/internal/security"
+	"github.com/containeroo/echo/internal/signal"
+)
+
+// apiOperations exposes only the signal and receiver capabilities allowed by REST.
+type apiOperations interface {
+	signal.SignalQueries
+	signal.ReceiverQueries
+	signal.SignalMutations
+	signal.ReceiverMutations
+}
+
+// apiSecrets exposes metadata and mutations but cannot reveal credential values.
+type apiSecrets interface {
+	secret.MetadataReader
+	secret.Mutations
+}
+
+// API groups the services available to REST handlers.
+type API struct {
+	// Groups stores groups and their memberships.
+	Groups group.Repository
+	// Signals validates and persists signals and receivers.
+	Signals apiOperations
+	// Secrets lists metadata and updates credentials without revealing their values.
+	Secrets apiSecrets
+	// Accounts looks up users in the instance directory.
+	Accounts *accounts.Service
+	// Logger records safe mutation outcomes.
+	Logger *slog.Logger
+}
+
+// idResponse returns an immutable resource identifier.
+type idResponse struct {
+	// ID identifies the saved resource.
+	ID string `json:"id"`
+}
+
+// apiError maps domain failures without exposing receiver settings, credentials or database errors.
+func (a API) apiError(w http.ResponseWriter, r *http.Request, err error) bool {
+	if err == nil {
+		return false
+	}
+	switch {
+	case errors.Is(err, group.ErrQuota):
+		response.Problem(w, http.StatusConflict, "The group has reached its resource quota.", nil)
+	case errors.Is(err, group.ErrManaged):
+		response.Problem(w, http.StatusForbidden, "Resource is managed by configuration.", nil)
+	case errors.Is(err, group.ErrForbidden), errors.Is(err, appkitauth.ErrForbidden):
+		response.Problem(w, http.StatusForbidden, "Access denied.", nil)
+	case errors.Is(err, signal.ErrUnknown), errors.Is(err, group.ErrNotFound), errors.Is(err, secret.ErrUnavailable), errors.Is(err, apitoken.ErrNotFound):
+		response.Problem(w, http.StatusNotFound, "Resource not found.", nil)
+	case errors.Is(err, secret.ErrExists), errors.Is(err, secret.ErrInUse):
+		response.Problem(w, http.StatusConflict, "Secret already exists or is in use.", nil)
+	case errors.Is(err, signal.ErrInvalid), errors.Is(err, group.ErrInvalid), errors.Is(err, secret.ErrInvalid):
+		response.Problem(w, http.StatusBadRequest, "Invalid resource configuration.", nil)
+	default:
+		a.Logger.ErrorContext(r.Context(), "API resource operation failed",
+			"event", "api_resource_failed",
+			"route", r.Pattern,
+			"method", r.Method,
+			"error_kind", security.ErrorKind(err),
+		)
+		response.Problem(w, http.StatusInternalServerError, "Resource operation unavailable.", nil)
+	}
+	return true
+}
+
+// audit records a successful mutation with public resource and principal identifiers only.
+func (a API) audit(r *http.Request, id string) {
+	p := apitoken.FromContext(r.Context())
+
+	kind := string(p.Kind)
+	if kind == "" {
+		kind = "browser"
+	}
+
+	a.Logger.InfoContext(r.Context(), "API resource changed",
+		"event", "api_resource_changed",
+		"actor_type", kind,
+		"token_id", p.TokenID,
+		"username", p.Username,
+		"group_id", group.FromContext(r.Context()).GroupID,
+		"method", r.Method,
+		"resource_id", id,
+	)
+}

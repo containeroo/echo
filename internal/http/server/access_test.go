@@ -14,7 +14,7 @@ import (
 	"github.com/containeroo/echo/internal/accounts"
 	"github.com/containeroo/echo/internal/group"
 	"github.com/containeroo/echo/internal/http/auth"
-	"github.com/containeroo/echo/internal/http/endpoint"
+	frontendendpoint "github.com/containeroo/echo/internal/http/endpoint/frontend"
 	"github.com/containeroo/echo/internal/secret"
 	"github.com/containeroo/echo/internal/security"
 	"github.com/stretchr/testify/assert"
@@ -72,7 +72,7 @@ func accessConfig(t *testing.T, role group.Role, admin bool) Config {
 		SessionLifetime: time.Hour,
 	}, accessAccounts{})
 	require.NoError(t, err)
-	pages, err := endpoint.NewPages(testPagesConfig(t, "", logger, "http://example.org"))
+	pages, err := frontendendpoint.NewPages(testPagesConfig(t, "", logger, "http://example.org"))
 	require.NoError(t, err)
 	return Config{
 		Identity: identity,

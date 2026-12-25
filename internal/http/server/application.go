@@ -3,11 +3,10 @@ package server
 import (
 	"net/http"
 
+	frontendendpoint "github.com/containeroo/echo/internal/http/endpoint/frontend"
+	"github.com/containeroo/echo/internal/http/middleware"
 	httpkitmiddleware "github.com/containeroo/httpkit/middleware"
 	"github.com/containeroo/httpkit/response"
-
-	"github.com/containeroo/echo/internal/http/endpoint"
-	"github.com/containeroo/echo/internal/http/middleware"
 )
 
 // routeRegistrar registers routes independently of their authentication policy.
@@ -37,10 +36,12 @@ func newApplication(config Config) http.Handler {
 	mux.Handle("GET /static/icons/{name}", http.HandlerFunc(config.Pages.CatalogIcon))
 	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServer(http.FS(config.Static))))
 	registerBrowserRoutes(mux, config)
+
 	if config.Tokens != nil {
 		registerAPIRoutes(mux, config)
-		mux.Handle("GET /api/openapi.yaml", apiAuthentication(config)(endpoint.OpenAPI(config.Pages)))
+		mux.Handle("GET /api/openapi.yaml", apiAuthentication(config)(frontendendpoint.OpenAPI(config.Pages)))
 	}
+
 	return instrumentHTTP(mux, config, middleware.SecurityHeaders())
 }
 

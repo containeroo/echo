@@ -9,7 +9,7 @@ import (
 
 	"github.com/containeroo/echo/internal/cli"
 	"github.com/containeroo/echo/internal/http/auth"
-	"github.com/containeroo/echo/internal/http/endpoint"
+	frontendendpoint "github.com/containeroo/echo/internal/http/endpoint/frontend"
 	"github.com/containeroo/echo/internal/http/server"
 	"github.com/containeroo/echo/internal/secret"
 	"github.com/containeroo/echo/internal/signal"
@@ -33,7 +33,7 @@ func newBrowserHTTPConfig(
 		return server.Config{}, fmt.Errorf("load themes: %w", err)
 	}
 
-	pages, err := endpoint.NewPages(endpoint.PagesConfig{
+	pages, err := frontendendpoint.NewPages(frontendendpoint.PagesConfig{
 		Assets:             assets,
 		Prefix:             cfg.Server.RoutePrefix,
 		PublicURL:          cfg.Server.PublicURL,

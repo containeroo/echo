@@ -13,7 +13,7 @@ import (
 	"github.com/containeroo/echo/internal/apitoken"
 	"github.com/containeroo/echo/internal/group"
 	"github.com/containeroo/echo/internal/http/auth"
-	"github.com/containeroo/echo/internal/http/endpoint"
+	frontendendpoint "github.com/containeroo/echo/internal/http/endpoint/frontend"
 	"github.com/containeroo/echo/internal/http/server"
 	"github.com/containeroo/echo/internal/notification"
 	"github.com/containeroo/echo/internal/role"
@@ -30,7 +30,7 @@ func groupAPIHandler(s *Store) http.Handler {
 		Logger:    slog.Default(),
 		PublicURL: "http://echo.example.com",
 		Identity:  &auth.Service{},
-		Pages:     &endpoint.Pages{},
+		Pages:     &frontendendpoint.Pages{},
 		Static:    fstest.MapFS{},
 		Groups:    s,
 		Signals:   signal.New(s, notification.Validate, nil, s.icons),

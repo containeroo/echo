@@ -3,7 +3,7 @@ package server
 import (
 	"net/http"
 
-	"github.com/containeroo/echo/internal/http/endpoint"
+	ingestionendpoint "github.com/containeroo/echo/internal/http/endpoint/ingestion"
 	"github.com/containeroo/echo/internal/http/middleware"
 	httpmiddleware "github.com/containeroo/httpkit/middleware"
 )
@@ -14,9 +14,9 @@ func newIngestion(config Config) http.Handler {
 
 	limit := newRequestLimiter(config.PingRateLimit, config.PingConcurrency)
 
-	ping := limit.wrap(endpoint.Ping(config.Signals, config.Logger))
-	execution := limit.wrap(endpoint.ExecutionPing(config.Signals, config.Logger))
-	report := limit.wrap(endpoint.MetricReport(config.Signals, config.Logger))
+	ping := limit.wrap(ingestionendpoint.Ping(config.Signals, config.Logger))
+	execution := limit.wrap(ingestionendpoint.ExecutionPing(config.Signals, config.Logger))
+	report := limit.wrap(ingestionendpoint.MetricReport(config.Signals, config.Logger))
 
 	mux.Handle("/ping/{id}", httpmiddleware.Methods(ping, http.MethodGet, http.MethodPost))
 	mux.Handle("/ping/{id}/{action}", httpmiddleware.Methods(execution, http.MethodGet, http.MethodPost))

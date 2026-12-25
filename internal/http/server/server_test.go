@@ -9,15 +9,14 @@ import (
 	"time"
 
 	appkitauth "github.com/containeroo/appkit/auth"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
-
 	"github.com/containeroo/echo/internal/http/auth"
-	"github.com/containeroo/echo/internal/http/endpoint"
+	frontendendpoint "github.com/containeroo/echo/internal/http/endpoint/frontend"
 	"github.com/containeroo/echo/internal/role"
 	"github.com/containeroo/echo/internal/signal"
 	"github.com/containeroo/echo/pkg/protocol"
 	"github.com/containeroo/echo/web"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // freshAccounts provides a repository that still requires initial administrator setup.
@@ -326,7 +325,7 @@ func routeFixtureWithLogging(t *testing.T, logger *slog.Logger, accessLog bool) 
 	)
 	require.NoError(t, err)
 
-	pages, err := endpoint.NewPages(testPagesConfig(t, "/hb", logger, ""))
+	pages, err := frontendendpoint.NewPages(testPagesConfig(t, "/hb", logger, ""))
 	require.NoError(t, err)
 
 	repo := &recorder{}

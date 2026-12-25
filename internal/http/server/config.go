@@ -9,7 +9,7 @@ import (
 	"github.com/containeroo/echo/internal/apitoken"
 	"github.com/containeroo/echo/internal/group"
 	"github.com/containeroo/echo/internal/http/auth"
-	"github.com/containeroo/echo/internal/http/endpoint"
+	frontendendpoint "github.com/containeroo/echo/internal/http/endpoint/frontend"
 	"github.com/containeroo/echo/internal/maintenance"
 	"github.com/containeroo/echo/internal/role"
 	"github.com/containeroo/echo/internal/secret"
@@ -41,7 +41,7 @@ type Config struct {
 	// Static contains the embedded CSS files.
 	Static fs.FS
 	// Pages renders escaped HTML responses.
-	Pages *endpoint.Pages
+	Pages *frontendendpoint.Pages
 	// Logger records server errors and optional HTTP access logs.
 	Logger *slog.Logger
 	// AccessLog enables shared HTTPkit request logging.
@@ -71,7 +71,7 @@ type Config struct {
 	// Signals provides administrative and ingestion operations.
 	Signals signal.Operations
 	// ReceiverIcons reads authorized receiver-owned image bytes.
-	ReceiverIcons endpoint.ReceiverIconReader
+	ReceiverIcons frontendendpoint.ReceiverIconReader
 	// TestReceiver sends one test notification using a saved receiver.
 	TestReceiver func(context.Context, string, signal.EventKind) error
 	// Maintenance provides access to database housekeeping operations.

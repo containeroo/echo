@@ -11,18 +11,17 @@ import (
 	"time"
 
 	appkitauth "github.com/containeroo/appkit/auth"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
-
 	"github.com/containeroo/echo/internal/apitoken"
 	"github.com/containeroo/echo/internal/http/auth"
-	"github.com/containeroo/echo/internal/http/endpoint"
+	frontendendpoint "github.com/containeroo/echo/internal/http/endpoint/frontend"
 	"github.com/containeroo/echo/internal/metrics"
 	"github.com/containeroo/echo/internal/role"
 	"github.com/containeroo/echo/internal/security"
 	"github.com/containeroo/echo/internal/signal"
 	"github.com/containeroo/echo/pkg/protocol"
 	"github.com/containeroo/echo/web"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestAccessLog(t *testing.T) {
@@ -149,7 +148,7 @@ func documentationRoutes(t *testing.T) (http.Handler, string) {
 	)
 	require.NoError(t, err)
 
-	pages, err := endpoint.NewPages(testPagesConfig(t, "/hb", logger, "https://example.org"))
+	pages, err := frontendendpoint.NewPages(testPagesConfig(t, "/hb", logger, "https://example.org"))
 	require.NoError(t, err)
 
 	token, _, err := apitoken.Generate()
@@ -198,7 +197,7 @@ func TestApplicationMetrics(t *testing.T) {
 		)
 		require.NoError(t, err)
 
-		pages, err := endpoint.NewPages(testPagesConfig(t, "/hb", logger, ""))
+		pages, err := frontendendpoint.NewPages(testPagesConfig(t, "/hb", logger, ""))
 		require.NoError(t, err)
 
 		token, _, err := apitoken.Generate()

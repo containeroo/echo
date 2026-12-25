@@ -1,0 +1,67 @@
+package ingestion
+
+import (
+	"bytes"
+	"encoding/json"
+	"io"
+	"net/http"
+
+	"github.com/containeroo/echo/pkg/protocol"
+)
+
+// maxMetricBody allows ten observations and an escaped diagnostic.
+const maxMetricBody = 16 * 1024
+
+// readMetricReport rejects null samples rather than interpreting them as zero.
+func readMetricReport(r *http.Request, report protocol.RunReport) (protocol.RunReport, error) {
+	if r.Body == nil || r.Body == http.NoBody {
+		return report, protocol.ErrInvalidMetrics
+	}
+
+	if r.ContentLength > maxMetricBody {
+		return report, protocol.ErrMessageTooLarge
+	}
+
+	body, err := io.ReadAll(io.LimitReader(r.Body, maxMetricBody+1))
+	if err != nil {
+		return report, protocol.ErrInvalidMetrics
+	}
+
+	if len(body) > maxMetricBody {
+		return report, protocol.ErrMessageTooLarge
+	}
+
+	var data struct {
+		Metrics map[string]*float64 `json:"metrics"`
+		Message string              `json:"message"`
+	}
+
+	dec := json.NewDecoder(bytes.NewReader(body))
+	dec.DisallowUnknownFields()
+
+	if err := dec.Decode(&data); err != nil {
+		return report, protocol.ErrInvalidMetrics
+	}
+
+	if err := dec.Decode(new(any)); err != io.EOF {
+		return report, protocol.ErrInvalidMetrics
+	}
+
+	report.Metrics = make(protocol.Metrics, len(data.Metrics))
+	for name, v := range data.Metrics {
+		if v == nil {
+			return report, protocol.ErrInvalidMetrics
+		}
+
+		report.Metrics[name] = *v
+	}
+
+	switch report.Action {
+	case protocol.RunFailure:
+		report.FailureMessage = data.Message
+	case protocol.RunSuccess:
+		report.ExecutionSummary = data.Message
+	}
+
+	return report, report.Validate()
+}
