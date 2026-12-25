@@ -2,7 +2,7 @@
 package ingestion
 
 import (
-	"errors"
+	"fmt"
 	"time"
 )
 
@@ -19,7 +19,7 @@ const (
 
 // Configuration bounds are shared by validation and the command-line flags.
 const (
-	MaxBatchSize  = 128
+	MaxBatchSize  = 1024
 	MinBatchDelay = time.Microsecond
 	MaxBatchDelay = 100 * time.Millisecond
 	MaxWorkers    = 32
@@ -51,19 +51,19 @@ func DefaultConfig() Config {
 // Validate rejects unbounded or inconsistent ingestion settings.
 func (c *Config) Validate() error {
 	if c.Size < 0 || c.Size > MaxBatchSize {
-		return errors.New("ingestion batch size must be between 0 and 128")
+		return fmt.Errorf("ingestion batch size must be between 0 and %s", MaxBatchDelay)
 	}
 
 	if c.Delay < MinBatchDelay || c.Delay > MaxBatchDelay {
-		return errors.New("ingestion batch delay must be between 1us and 100ms")
+		return fmt.Errorf("ingestion batch delay must be between 1us and %s", MaxBatchDelay)
 	}
 
 	if c.Workers < 1 || c.Workers > MaxWorkers {
-		return errors.New("ingestion workers must be between 1 and 32")
+		return fmt.Errorf("ingestion workers must be between 1 and %d", MaxWorkers)
 	}
 
 	if c.QueueSize < max(1, c.Size) || c.QueueSize > MaxQueueSize {
-		return errors.New("ingestion queue size must accommodate a batch and not exceed 65536")
+		return fmt.Errorf("ingestion queue size must accommodate a batch and not exceed %s", MaxBatchDelay)
 	}
 
 	return nil
