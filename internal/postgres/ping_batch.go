@@ -155,12 +155,12 @@ func (b *pingBatch) persist(ctx context.Context, conn *pgx.Conn) error {
 		return err
 	}
 
-	states, err := loadBatchStates(ctx, conn, locked)
-	if err != nil {
+	states := pingStateIndex{ids: make(map[[16]byte]*pingState, len(locked))}
+	if err := scanBatchStates(ctx, conn, locked, states.add); err != nil {
 		return err
 	}
 
-	candidates := b.candidates(states)
+	candidates := b.resolveCandidates(states.lookup)
 	writes, err := b.prepareWrites(candidates)
 	if err != nil {
 		return err

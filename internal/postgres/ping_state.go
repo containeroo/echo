@@ -56,9 +56,32 @@ func scanPingState(row pgx.Row, state *pingState) error {
 }
 
 // loadBatchStates reads only the signals locked by the preceding statement.
-func loadBatchStates(ctx context.Context, conn *pgx.Conn, locked pgtype.FlatArray[pgtype.UUID]) (map[string]*pingState, error) {
+func loadBatchStates(
+	ctx context.Context,
+	conn *pgx.Conn,
+	locked pgtype.FlatArray[pgtype.UUID],
+) (map[string]*pingState, error) {
+	states := make(map[string]*pingState, len(locked)*2)
+
+	err := scanBatchStates(ctx, conn, locked, func(state *pingState) {
+		addBatchAddress(states, state.id.String(), state)
+		if state.alias != "" {
+			addBatchAddress(states, state.alias, state)
+		}
+	})
+
+	return states, err
+}
+
+// scanBatchStates reads fresh snapshots and passes each to the address index.
+func scanBatchStates(
+	ctx context.Context,
+	conn *pgx.Conn,
+	locked pgtype.FlatArray[pgtype.UUID],
+	add func(*pingState),
+) error {
 	if len(locked) == 0 {
-		return nil, nil
+		return nil
 	}
 
 	// A preceding report may have changed state while the lock statement waited.
@@ -68,25 +91,21 @@ FROM signals JOIN signal_state USING (id)
 WHERE id = ANY($1::uuid[])
 `, locked)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer rows.Close()
 
-	states := make(map[string]*pingState, len(locked)*2)
 	// Allocate snapshots together; addresses referencing the same signal share its snapshot.
 	snapshots := make([]pingState, 0, len(locked))
 	for rows.Next() {
 		snapshots = append(snapshots, pingState{})
 		state := &snapshots[len(snapshots)-1]
 		if err := scanPingState(rows, state); err != nil {
-			return nil, err
+			return err
 		}
-		addBatchAddress(states, state.id.String(), state)
-		if state.alias != "" {
-			addBatchAddress(states, state.alias, state)
-		}
+		add(state)
 	}
-	return states, rows.Err()
+	return rows.Err()
 }
 
 // addBatchAddress marks ambiguous addresses so they can use the original resolver.
@@ -95,5 +114,55 @@ func addBatchAddress(states map[string]*pingState, address string, state *pingSt
 		states[address] = nil
 		return
 	}
+
 	states[address] = state
+}
+
+// pingStateIndex indexes canonical IDs without formatting UUID strings.
+type pingStateIndex struct {
+	// ids contains canonical IDs and canonical-shaped aliases.
+	ids map[[16]byte]*pingState
+	// aliases contains noncanonical aliases, allocated only when present.
+	aliases map[string]*pingState
+}
+
+// add indexes a snapshot and preserves ambiguous address detection.
+func (index *pingStateIndex) add(state *pingState) {
+	addPingState(index.ids, state.id.Bytes, state)
+
+	if state.alias == "" {
+		return
+	}
+
+	if id, ok := signal.ParseCanonicalID(state.alias); ok {
+		addPingState(index.ids, [16]byte(id), state)
+		return
+	}
+
+	if index.aliases == nil {
+		index.aliases = make(map[string]*pingState)
+	}
+
+	addPingState(index.aliases, state.alias, state)
+}
+
+// addPingState marks conflicting keys as ambiguous.
+func addPingState[K comparable](states map[K]*pingState, key K, state *pingState) {
+	if previous, exists := states[key]; exists && previous != state {
+		states[key] = nil
+		return
+	}
+	states[key] = state
+}
+
+// lookup resolves an address and distinguishes missing from ambiguous targets.
+func (index *pingStateIndex) lookup(address string) (*pingState, bool) {
+	if id, ok := signal.ParseCanonicalID(address); ok {
+		state, exists := index.ids[id]
+		return state, exists
+	}
+
+	state, exists := index.aliases[address]
+
+	return state, exists
 }

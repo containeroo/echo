@@ -302,6 +302,10 @@ type pingReporter interface {
 // Ping queues ordinary successes and records correlated or metric reports individually.
 func Ping(repo pingReporter, logger *slog.Logger) http.HandlerFunc {
 	return pingHandler(func(r *http.Request, id, token string) error {
+		if r.URL.RawQuery == "" {
+			return repo.Ping(r.Context(), id, token)
+		}
+
 		runID, err := runIDFromQuery(r.URL.RawQuery)
 		if err != nil {
 			return err
@@ -397,16 +401,24 @@ func pingHandler(report func(*http.Request, string, string) error, logger *slog.
 		}
 		headers.Set("Content-Type", "text/plain; charset=utf-8")
 
-		if err := report(r, r.PathValue("id"), security.Bearer(r.Header.Values("Authorization"))); err != nil {
+		var token string
+		if authorization := r.Header["Authorization"]; len(authorization) != 0 {
+			token = security.Bearer(authorization)
+		}
+
+		if err := report(r, r.PathValue("id"), token); err != nil {
 			logPingError(logger, r, err)
 			writePingError(w, err)
 			return
 		}
 
 		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte("OK\n"))
+		_, _ = w.Write(pingOKResponse)
 	}
 }
+
+// pingOKResponse is the immutable successful ping response.
+var pingOKResponse = []byte("OK\n")
 
 // hasNoStoreCacheControl reports whether Cache-Control contains exactly one no-store value.
 func hasNoStoreCacheControl(headers http.Header) bool {

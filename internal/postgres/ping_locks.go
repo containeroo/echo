@@ -19,23 +19,11 @@ func beginAndLockSignals(ctx context.Context, conn *pgx.Conn, requests []ingesti
 		return nil, err
 	}
 
-	const lockSQL = `
-SELECT id
-FROM signals
-WHERE id = ANY($1::uuid[]) OR ping_alias = ANY($2::text[])
-ORDER BY id
-FOR UPDATE`
-	// A single hot signal can wait once for the entire group. Mixed batches
-	// must let independent signals proceed without waiting on a busy row.
-	query := lockSQL
-	waitForTarget := len(requests) > 1 && len(ids)+len(aliases) == 1
-	if !waitForTarget {
-		query += " SKIP LOCKED"
-	}
+	query, args := pingLockQuery(ids, aliases, len(requests) > 1 && len(ids)+len(aliases) == 1)
 
 	var batch pgx.Batch
 	batch.Queue("BEGIN")
-	batch.Queue(query, ids, aliases)
+	batch.Queue(query, args...)
 
 	results := conn.SendBatch(ctx, &batch)
 	if _, err := results.Exec(); err != nil {
@@ -47,6 +35,29 @@ FOR UPDATE`
 	}
 	locked, err := pgx.CollectRows(rows, pgx.RowTo[pgtype.UUID])
 	return locked, errors.Join(err, results.Close())
+}
+
+// pingLockQuery selects an index-friendly predicate while preserving ordered locking.
+func pingLockQuery(ids pgtype.FlatArray[pgtype.UUID], aliases []string, wait bool) (string, []any) {
+	const prefix = `SELECT id FROM signals WHERE `
+	const suffix = ` ORDER BY id FOR UPDATE`
+	var query string
+	var args []any
+	switch {
+	case len(aliases) == 0:
+		query = prefix + `id = ANY($1::uuid[])` + suffix
+		args = []any{ids}
+	case len(ids) == 0:
+		query = prefix + `ping_alias = ANY($1::text[])` + suffix
+		args = []any{aliases}
+	default:
+		query = prefix + `id = ANY($1::uuid[]) OR ping_alias = ANY($2::text[])` + suffix
+		args = []any{ids, aliases}
+	}
+	if !wait {
+		query += " SKIP LOCKED"
+	}
+	return query, args
 }
 
 // pingTargetSeed randomizes the distribution of public addresses.

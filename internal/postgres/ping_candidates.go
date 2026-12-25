@@ -39,17 +39,26 @@ func (b *pingBatch) deferCandidate(candidate pingCandidate, reason ingestion.Fal
 
 // candidates authenticates each request and groups eligible addresses by locked signal.
 func (b *pingBatch) candidates(states map[string]*pingState) []pingCandidate {
-	if hasAmbiguousBatchAddress(states, b.requests) {
-		// An inconsistent address mapping must not bypass authentication. Use the individual path.
-		for i := range b.requests {
-			b.deferPing(i, ingestion.FallbackAmbiguousAddress)
-		}
-		return nil
-	}
+	return b.resolveCandidates(func(address string) (*pingState, bool) {
+		state, exists := states[address]
+		return state, exists
+	})
+}
 
+// resolveCandidates authenticates requests and detects ambiguous addresses in one pass.
+func (b *pingBatch) resolveCandidates(lookup func(string) (*pingState, bool)) []pingCandidate {
 	candidates := make([]pingCandidate, 0, len(b.requests))
 	for i, ping := range b.requests {
-		state := states[ping.Address]
+		state, exists := lookup(ping.Address)
+		if exists && state == nil {
+			clear(b.result.Errors)
+			b.fallback = nil
+			clear(b.fallbackReasons[:])
+			for j := range b.requests {
+				b.deferPing(j, ingestion.FallbackAmbiguousAddress)
+			}
+			return nil
+		}
 		if state == nil {
 			// A missing snapshot may be a locked signal; the ordinary path resolves it safely.
 			b.deferPing(i, ingestion.FallbackTargetUnavailable)
@@ -73,16 +82,6 @@ func (b *pingBatch) candidates(states map[string]*pingState) []pingCandidate {
 	}
 
 	return candidates
-}
-
-// hasAmbiguousBatchAddress detects conflicting address mappings before routing any requests.
-func hasAmbiguousBatchAddress(states map[string]*pingState, requests []ingestion.Ping) bool {
-	for _, ping := range requests {
-		if state, exists := states[ping.Address]; exists && state == nil {
-			return true
-		}
-	}
-	return false
 }
 
 // prepareWrites groups ordinary successes and routes complex reports to individual transactions.
