@@ -8,7 +8,7 @@ import (
 
 // ingestionRows displays measured batching efficiency when available.
 func (r Report) ingestionRows(output *consoleSections) {
-	size, ok := metrics.Ratio(r.Counters, "echo_ingestion_batch_size_sum", "echo_ingestion_batch_size_count")
+	size, ok := metrics.MeanBatchSize.Value(r.Counters)
 	if !ok {
 		return
 	}
@@ -24,8 +24,8 @@ func (r Report) ingestionRows(output *consoleSections) {
 		output.row("Batches/sec", fmt.Sprintf("%.1f", r.Counters["echo_ingestion_batch_size_count"]/r.ElapsedSeconds))
 	}
 
-	if wait, ok := metrics.Ratio(r.Counters, "echo_ingestion_queue_wait_seconds_sum", "echo_ingestion_queue_wait_seconds_count"); ok {
-		output.row("Mean queue wait", fmt.Sprintf("%.3f ms", wait*1000))
+	if wait, ok := metrics.MeanQueueWait.Value(r.Counters); ok {
+		output.row("Mean queue wait", fmt.Sprintf("%.3f ms", wait))
 	}
 
 	if duration, ok := metrics.IngestionBatchDuration.Value(r.Counters); ok {
@@ -68,7 +68,7 @@ func (r Report) databaseRows(output *consoleSections) {
 		output.row("WAL syncs/sec", fmt.Sprintf("%.1f", syncs/r.ElapsedSeconds))
 	}
 
-	if sync, ok := metrics.Ratio(r.Postgres.Counters, "wal_sync_ms", "wal_syncs"); ok {
+	if sync, ok := metrics.WALSyncDuration.Value(r.Postgres.Counters); ok {
 		output.row("Mean WAL sync", fmt.Sprintf("%.3f ms", sync))
 	}
 }

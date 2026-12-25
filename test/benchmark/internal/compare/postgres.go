@@ -29,7 +29,7 @@ func (c *comparison) comparePostgres(baseline, candidate benchreport.Report) {
 			)
 		}
 	}
-	c.comparePostgresRatio(metrics.WALFullPageImages.Label, first.Counters, last.Counters, metrics.WALFullPageImages)
+	c.compareRatio(metrics.WALFullPageImages.Label, first.Counters, last.Counters, metrics.WALFullPageImages)
 	c.compareWALPerPing(baseline, candidate)
 	c.compareWALTimings(first.Counters, last.Counters)
 	c.compareSignalStorage(baseline, candidate)
@@ -41,8 +41,8 @@ func (c *comparison) comparePostgres(baseline, candidate benchreport.Report) {
 		if !ok {
 			continue
 		}
-		c.comparePostgresRatio(name+" "+metrics.HOTUpdates.Label, initial.Counters, final.Counters, metrics.HOTUpdates)
-		c.comparePostgresRatio(name+" "+metrics.NewPageUpdates.Label, initial.Counters, final.Counters, metrics.NewPageUpdates)
+		c.compareRatio(name+" "+metrics.HOTUpdates.Label, initial.Counters, final.Counters, metrics.HOTUpdates)
+		c.compareRatio(name+" "+metrics.NewPageUpdates.Label, initial.Counters, final.Counters, metrics.NewPageUpdates)
 		baselineGrowth := initial.After.IndexBytes - initial.Before.IndexBytes
 		candidateGrowth := final.After.IndexBytes - final.Before.IndexBytes
 		c.compareValue(
@@ -60,15 +60,6 @@ func (c *comparison) comparePostgres(baseline, candidate benchreport.Report) {
 			initial.Counters["autovacuum_count"]/baseline.ElapsedSeconds,
 			final.Counters["autovacuum_count"]/candidate.ElapsedSeconds,
 		)
-	}
-}
-
-// comparePostgresRatio compares ratios only if both reports contain nonzero denominators.
-func (c *comparison) comparePostgresRatio(label string, before, after map[string]float64, ratio metrics.Derived) {
-	first, ok := ratio.Value(before)
-	last, exists := ratio.Value(after)
-	if ok && exists {
-		c.compareValue(label, first, last)
 	}
 }
 

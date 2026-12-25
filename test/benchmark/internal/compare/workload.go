@@ -72,7 +72,7 @@ func (c *comparison) printMeanBatchSize(label string, r benchreport.Report) {
 		return
 	}
 
-	size, ok := metrics.Ratio(r.Counters, "echo_ingestion_batch_size_sum", "echo_ingestion_batch_size_count")
+	size, ok := metrics.MeanBatchSize.Value(r.Counters)
 	if !ok {
 		return
 	}

@@ -3,15 +3,14 @@ package report
 import (
 	"cmp"
 	"slices"
+
+	"github.com/containeroo/echo/test/benchmark/internal/metrics"
 )
 
 // printWALTimings reports cumulative WAL I/O time normalized by the actual operation counts.
 func printWALTimings(output *Writer, counters map[string]float64) {
-	for _, operation := range []string{"write", "sync"} {
-		elapsed, ok := counters["wal_"+operation+"_ms"]
-		if count := counters["wal_"+operation+"s"]; ok && count > 0 {
-			output.Printf("Mean WAL %s (ms): %.3f\n", operation, elapsed/count)
-		}
+	for _, metric := range []metrics.Derived{metrics.WALWriteDuration, metrics.WALSyncDuration} {
+		printAverage(output, counters, metric.Label, metric)
 	}
 }
 

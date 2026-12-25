@@ -71,11 +71,7 @@ func (c *comparison) compareDerived(baseline, candidate benchreport.Report) {
 		metrics.PoolContention,
 	}
 	for _, ratio := range ratios {
-		first, ok := ratio.Value(baseline.Counters)
-		last, exists := ratio.Value(candidate.Counters)
-		if ok && exists {
-			c.compareValue(ratio.Label, first, last)
-		}
+		c.compareRatio(ratio.Label, baseline.Counters, candidate.Counters, ratio)
 	}
 }
 

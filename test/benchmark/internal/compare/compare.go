@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 
+	"github.com/containeroo/echo/test/benchmark/internal/metrics"
 	benchreport "github.com/containeroo/echo/test/benchmark/internal/report"
 )
 
@@ -117,4 +118,13 @@ func (c *comparison) compareSchedulerBatchSize(baseline, candidate int) {
 		return
 	}
 	c.output.Printf("Scheduler batch size: %d vs %d (0 = unspecified)\n", baseline, candidate)
+}
+
+// compareRatio compares ratios only if both reports contain nonzero denominators.
+func (c *comparison) compareRatio(label string, before, after map[string]float64, ratio metrics.Derived) {
+	first, ok := ratio.Value(before)
+	last, exists := ratio.Value(after)
+	if ok && exists {
+		c.compareValue(label, first, last)
+	}
 }

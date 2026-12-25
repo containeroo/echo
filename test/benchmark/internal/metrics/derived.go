@@ -14,6 +14,15 @@ type Derived struct {
 }
 
 var (
+	// MeanBatchSize measures the average number of requests collected per batch.
+	MeanBatchSize = Derived{Label: "Mean batch size", Numerator: "echo_ingestion_batch_size_sum", Denominator: "echo_ingestion_batch_size_count", Scale: 1}
+	// MeanQueueWait measures average queue wait in milliseconds.
+	MeanQueueWait = Derived{Label: "Mean queue wait (ms)", Numerator: "echo_ingestion_queue_wait_seconds_sum", Denominator: "echo_ingestion_queue_wait_seconds_count", Scale: 1000}
+	// WALWriteDuration measures average WAL write latency in milliseconds.
+	WALWriteDuration = Derived{Label: "Mean WAL write (ms)", Numerator: "wal_write_ms", Denominator: "wal_writes", Scale: 1}
+	// WALSyncDuration measures average WAL synchronization latency in milliseconds.
+	WALSyncDuration = Derived{Label: "Mean WAL sync (ms)", Numerator: "wal_sync_ms", Denominator: "wal_syncs", Scale: 1}
+
 	// IngestionFallback measures the proportion of collected requests routed to synchronous processing.
 	IngestionFallback = Derived{
 		Label:       "Ingestion fallback (%)",
