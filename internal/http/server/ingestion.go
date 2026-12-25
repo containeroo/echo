@@ -5,6 +5,7 @@ import (
 
 	"github.com/containeroo/echo/internal/http/endpoint"
 	"github.com/containeroo/echo/internal/http/middleware"
+	httpmiddleware "github.com/containeroo/httpkit/middleware"
 )
 
 // newIngestion serves machine reports without browser sessions or management routes.
@@ -17,14 +18,10 @@ func newIngestion(config Config) http.Handler {
 	execution := limit.wrap(endpoint.ExecutionPing(config.Signals, config.Logger))
 	report := limit.wrap(endpoint.MetricReport(config.Signals, config.Logger))
 
-	mux.Handle("GET /ping/{id}", ping)
-	mux.Handle("POST /ping/{id}", ping)
-
-	mux.Handle("GET /ping/{id}/{action}", execution)
-	mux.Handle("POST /ping/{id}/{action}", execution)
-
-	mux.Handle("POST /ping/{id}/report", report)
-	mux.Handle("POST /ping/{id}/report/{action}", report)
+	mux.Handle("/ping/{id}", httpmiddleware.Methods(ping, http.MethodGet, http.MethodPost))
+	mux.Handle("/ping/{id}/{action}", httpmiddleware.Methods(execution, http.MethodGet, http.MethodPost))
+	mux.Handle("/ping/{id}/report", httpmiddleware.Methods(report, http.MethodPost))
+	mux.Handle("/ping/{id}/report/{action}", httpmiddleware.Methods(report, http.MethodPost))
 
 	mux.HandleFunc("/ping/", http.NotFound)
 	mux.HandleFunc("/ping", http.NotFound)
