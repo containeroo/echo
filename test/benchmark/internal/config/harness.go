@@ -7,8 +7,21 @@ import (
 	"strings"
 	"time"
 
+	"github.com/containeroo/echo/internal/ingestion"
 	"github.com/containeroo/echo/test/internal/profile/protocol"
 )
+
+const (
+	// minConnectionsPerProcess is the minimum usable database pool per Echo process.
+	minConnectionsPerProcess = 4
+	// maxSeededHistoryRows bounds the disposable fixture size.
+	maxSeededHistoryRows = 10_000_000
+	// maxRoundComponent bounds suite progress counters.
+	maxRoundComponent = 1_000_000
+)
+
+// errInvalidRound describes a malformed suite progress label.
+var errInvalidRound = errors.New("invalid BENCH_ROUND: must have the form current/total (for example 1/6)")
 
 // Harness contains the validated benchmark fixture environment, independent of Docker resources.
 type Harness struct {
@@ -134,8 +147,7 @@ func (s Harness) validateDeployment() error {
 	if s.Layout == LayoutSplit && s.Replicas < 3 {
 		return errors.New("split layout requires at least three Echo processes")
 	}
-
-	if s.Connections%s.Replicas != 0 || s.Connections/s.Replicas < 4 {
+	if !s.validConnectionBudget() {
 		return errors.New("the total pool budget must divide evenly with at least four connections per replica")
 	}
 
@@ -162,18 +174,16 @@ func (s Harness) validateWorkload() error {
 		return errors.New("ingestion queue must accommodate one batch")
 	}
 
-	if s.BatchDelay < time.Microsecond || s.BatchDelay > 100*time.Millisecond {
+	if s.BatchDelay < ingestion.MinBatchDelay || s.BatchDelay > ingestion.MaxBatchDelay {
 		return errors.New("invalid BENCH_INGESTION_BATCH_DELAY: must be between 1us and 100ms")
 	}
 
-	if s.Outage > 0 && s.Duration <= time.Second {
+	if s.Outage > 0 && s.Duration <= OutageStartDelay {
 		return errors.New("outage workload requires duration greater than 1s")
 	}
-
 	if s.ExpectedBatchSize > 0 && s.Outage == 0 {
 		return errors.New("expected batch size requires an outage workload")
 	}
-
 	return nil
 }
 
@@ -182,15 +192,12 @@ func (s Harness) validateHistory() error {
 	if s.ScatterHistory && (s.History == 0 || s.ExpiredHistory == 0) {
 		return errors.New("scattered history requires both recent and expired pings")
 	}
-
 	if s.ExpiredHistory > 0 && s.PingLimit > 0 {
 		return errors.New("expired-history fixtures require BENCH_PING_HISTORY_LIMIT=0 to isolate age pruning")
 	}
-
-	if int64(s.Signals)*int64(s.History+s.ExpiredHistory) > 10000000 {
+	if s.seededHistoryRows() > maxSeededHistoryRows {
 		return errors.New("seeded ping history is limited to 10000000 rows")
 	}
-
 	return nil
 }
 
@@ -199,11 +206,9 @@ func (s Harness) validateDiagnostics() error {
 	if s.Diagnostics && (s.DiagnosticsInterval < time.Second || s.DiagnosticsInterval > time.Minute) {
 		return errors.New("invalid BENCH_DIAGNOSTICS_INTERVAL: must be between 1s and 1m")
 	}
-
 	if s.Explain && !(s.ExplainRate > 0 && s.ExplainRate <= 1) {
 		return errors.New("invalid BENCH_EXPLAIN_SAMPLE_RATE: must be greater than zero and at most one")
 	}
-
 	if s.Profile == ProfileOff {
 		return nil
 	}
@@ -215,32 +220,66 @@ func (s Harness) validateDiagnostics() error {
 	if s.ProfileDuration+protocol.StartDelay+protocol.EndMargin > s.Duration {
 		return errors.New("measurement must be at least two seconds longer than profiling")
 	}
-
 	return nil
 }
 
 // validateOutput checks report filenames and optional suite progress.
 func (s Harness) validateOutput() error {
-	if s.Output != "" && (filepath.Base(s.Output) != s.Output || s.Output == "." || s.Output == "..") {
+	if !validOutputFilename(s.Output) {
 		return errors.New("invalid BENCH_OUTPUT: must be a filename within BENCH_RESULTS_DIR")
 	}
-
 	if s.Round == "" {
 		return nil
 	}
+	return validateRound(s.Round)
+}
 
-	current, total, ok := strings.Cut(s.Round, "/")
+// validConnectionBudget reports whether each process receives an equal usable pool.
+func (s Harness) validConnectionBudget() bool {
+	return s.Replicas > 0 && s.Connections%s.Replicas == 0 && s.Connections/s.Replicas >= minConnectionsPerProcess
+}
 
-	a, errA := strconv.Atoi(current)
+// seededHistoryRows counts recent and expired fixture rows.
+func (s Harness) seededHistoryRows() int64 {
+	return int64(s.Signals) * (int64(s.History) + int64(s.ExpiredHistory))
+}
 
-	b, errB := strconv.Atoi(total)
-	if !ok || errA != nil || errB != nil || a < 1 || b < 1 || a > 1000000 || b > 1000000 {
-		return errors.New("invalid BENCH_ROUND: must have the form current/total (for example 1/6)")
+// validOutputFilename permits an optional filename but not a directory or traversal.
+func validOutputFilename(name string) bool {
+	return name == "" || (filepath.Base(name) == name && name != "." && name != "..")
+}
+
+// validateRound checks the optional suite progress label.
+func validateRound(round string) error {
+	current, total, ok := strings.Cut(round, "/")
+	if !ok {
+		return errInvalidRound
+	}
+
+	a, err := parseRoundComponent(current)
+	if err != nil {
+		return err
+	}
+
+	b, err := parseRoundComponent(total)
+	if err != nil {
+		return err
 	}
 
 	if a > b {
 		return errors.New("invalid BENCH_ROUND: current must not exceed total")
 	}
-
 	return nil
+}
+
+// parseRoundComponent parses a positive, bounded suite counter.
+func parseRoundComponent(value string) (int, error) {
+	n, err := strconv.Atoi(value)
+	if err != nil {
+		return 0, errInvalidRound
+	}
+	if n < 1 || n > maxRoundComponent {
+		return 0, errInvalidRound
+	}
+	return n, nil
 }

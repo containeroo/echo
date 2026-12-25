@@ -9,6 +9,16 @@ import (
 	"github.com/containeroo/echo/test/internal/profile/protocol"
 )
 
+const (
+	// minProfileTokenBytes bounds the minimum authentication token length.
+	minProfileTokenBytes = 32
+	// maxTCPPort is the highest valid TCP port.
+	maxTCPPort = 65_535
+)
+
+// errProfileEndpoint describes an invalid profiling listener address.
+var errProfileEndpoint = errors.New("profiling URL must use http://127.0.0.1 with an explicit port")
+
 // Profiling configures one capture from the first ingestion replica of the isolated fixture.
 type Profiling struct {
 	// Mode selects the runtime profile; empty disables collection.
@@ -39,7 +49,7 @@ func (p Profiling) Validate(window time.Duration, output string) error {
 		return errors.New("measurement must be at least two seconds longer than the profiling duration")
 	}
 
-	if output == "" || len(p.Token) < 32 {
+	if output == "" || len(p.Token) < minProfileTokenBytes {
 		return errors.New("profiling requires a JSON output file and a token of at least 32 bytes")
 	}
 	return validateProfileURL(p.URL)
@@ -53,12 +63,26 @@ func validateProfileURL(address string) error {
 	}
 
 	port, err := strconv.Atoi(parsed.Port())
-	if err != nil || port < 1 || port > 65535 || parsed.Hostname() != "127.0.0.1" || parsed.Scheme != "http" {
-		return errors.New("profiling URL must use http://127.0.0.1 with an explicit port")
+	if err != nil {
+		return errProfileEndpoint
 	}
 
-	if parsed.User != nil || parsed.Path != "" || parsed.RawQuery != "" || parsed.ForceQuery || parsed.Fragment != "" {
+	if !validProfileEndpoint(parsed, port) {
+		return errProfileEndpoint
+	}
+
+	if hasProfileURLExtras(parsed) {
 		return errors.New("profiling URL must not contain credentials, paths, queries or fragments")
 	}
 	return nil
+}
+
+// validProfileEndpoint restricts captures to an explicit IPv4 loopback HTTP port.
+func validProfileEndpoint(address *url.URL, port int) bool {
+	return address.Scheme == "http" && address.Hostname() == "127.0.0.1" && port >= 1 && port <= maxTCPPort
+}
+
+// hasProfileURLExtras rejects credentials and request-specific URL components.
+func hasProfileURLExtras(address *url.URL) bool {
+	return address.User != nil || address.Path != "" || address.RawQuery != "" || address.ForceQuery || address.Fragment != ""
 }
