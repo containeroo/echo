@@ -84,7 +84,7 @@ func (args *dockerArguments) configureIngestion(s config.Harness) {
 }
 
 // replicaArguments applies limits and Echo settings before the Docker image name.
-func (h *Stack) replicaArguments(app, role, token, key string, profile bool) []string {
+func (h *Stack) replicaArguments(app string, role replicaRole, token, key string, profile bool) []string {
 	args := newDockerArguments(app, h.Name)
 	args.option("--cpus", h.settings.CPUs)
 	args.option("--memory", h.settings.Memory)
@@ -103,7 +103,7 @@ func (h *Stack) replicaArguments(app, role, token, key string, profile bool) []s
 	args.configureMaintenance(h.settings)
 	args.configureIngestion(h.settings)
 	args.envInt("ECHO__SCHEDULER_BATCH_SIZE", h.settings.SchedulerBatchSize)
-	args.env("ECHO__ROLES", role)
+	args.env("ECHO__ROLES", string(role))
 
 	return append(args, h.image)
 }

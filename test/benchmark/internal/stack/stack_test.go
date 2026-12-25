@@ -21,7 +21,7 @@ func TestRoles(t *testing.T) {
 		}
 		stack := New(settings, t.TempDir())
 
-		assert.Equal(t, "server,ingestion,scheduler,dispatcher,maintenance", stack.role(1))
+		assert.Equal(t, replicaRole("server,ingestion,scheduler,dispatcher,maintenance"), stack.role(1))
 		assert.Equal(t, stack.role(1), stack.role(2))
 	})
 
@@ -35,11 +35,11 @@ func TestRoles(t *testing.T) {
 		stack := New(settings, t.TempDir())
 
 		for replica := 1; replica <= 4; replica++ {
-			assert.Equal(t, "ingestion", stack.role(replica))
+			assert.Equal(t, replicaRole("ingestion"), stack.role(replica))
 		}
 
-		assert.Equal(t, "server", stack.role(5))
-		assert.Equal(t, "scheduler,dispatcher,maintenance", stack.role(6))
+		assert.Equal(t, replicaRole("server"), stack.role(5))
+		assert.Equal(t, replicaRole("scheduler,dispatcher,maintenance"), stack.role(6))
 	})
 }
 
