@@ -43,23 +43,26 @@ func takeSnapshot(ctx context.Context, client *http.Client, config benchconfig.C
 
 		snapshot.observers = append(snapshot.observers, values)
 	}
-	if config.Database.Container != "" {
-		var err error
-
-		snapshot.pings, err = postgres.PingHistorySnapshot(ctx, config.Database)
-		if err != nil {
-			return measurementSnapshot{}, err
-		}
-
-		snapshot.storage, err = postgres.StorageSnapshot(ctx, config.Database.Container)
-		if err != nil {
-			return measurementSnapshot{}, err
-		}
-
-		snapshot.postgres, err = postgres.TakeSnapshot(ctx, config.Database.Container)
-		if err != nil {
-			return measurementSnapshot{}, err
-		}
+	if config.Database.Container == "" {
+		return snapshot, nil
+	}
+	if err := snapshot.collectDatabase(ctx, config.Database); err != nil {
+		return measurementSnapshot{}, err
 	}
 	return snapshot, nil
+}
+
+// collectDatabase reads database observations at the same measurement boundary.
+func (s *measurementSnapshot) collectDatabase(ctx context.Context, database benchconfig.Database) error {
+	var err error
+	s.pings, err = postgres.PingHistorySnapshot(ctx, database)
+	if err != nil {
+		return err
+	}
+	s.storage, err = postgres.StorageSnapshot(ctx, database.Container)
+	if err != nil {
+		return err
+	}
+	s.postgres, err = postgres.TakeSnapshot(ctx, database.Container)
+	return err
 }
