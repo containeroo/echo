@@ -183,7 +183,8 @@ argument --database-connections 32
 argument --cpus-per-process 1
 argument --memory-per-process 512m
 argument --output "$test_dir/results with spaces/combined.json"
-contains "$test_dir/trace" '--summary=true'
+argument --report detailed
+argument --sql-width 100
 argument --outage-signals 0
 contains "$test_dir/trace" 'docker build --file test/benchmark/Dockerfile'
 [ "$(grep -c 'ECHO__ROLES=server,ingestion,scheduler,dispatcher,maintenance' "$test_dir/trace")" -eq 4 ] || fail 'expected four combined processes'
@@ -198,7 +199,8 @@ argument --database-connections 32
 argument --cpus-per-process 1
 argument --memory-per-process 512m
 argument --output "$test_dir/results with spaces/distributed.json"
-contains "$test_dir/trace" '--summary=true'
+argument --report detailed
+argument --sql-width 100
 argument --outage-signals 0
 contains "$test_dir/trace" 'docker build --file test/benchmark/Dockerfile'
 [ "$(grep -c 'ECHO__ROLES=ingestion ' "$test_dir/trace")" -eq 2 ] || fail 'expected two ingestion processes'
@@ -253,7 +255,8 @@ argument --ingestion-queue-size 4096
 argument --scheduler-batch-size 100
 argument --outage-signals 0
 argument --output "$test_dir/results with spaces/throughput.json"
-contains "$test_dir/trace" '--summary=true'
+argument --report detailed
+argument --sql-width 100
 contains "$test_dir/stdout" 'Seeding 100000 signals'
 contains "$test_dir/trace" 'signals=100000'
 contains "$test_dir/trace" 'history_per_signal=100'
@@ -279,7 +282,17 @@ argument --ingestion-batch-size 64
 argument --ingestion-batch-delay 2ms
 argument --ingestion-workers 1
 argument --output "$test_dir/results with spaces/throughput-custom.json"
-contains "$test_dir/trace" '--summary=false'
+argument --report detailed
+
+# Explicit report settings take precedence over the legacy summary flag.
+run 0 BENCH_SUMMARY=true BENCH_REPORT=debug BENCH_SQL_WIDTH=150
+argument --report debug
+argument --sql-width 150
+excludes "$test_dir/trace" '--summary='
+
+# The legacy summary flag still selects compact reporting when no mode is supplied.
+run 0 BENCH_SUMMARY=true
+argument --report compact
 
 # Explicit Make overrides still work; presets cannot accidentally select the opposite layout.
 run_fixture 0 BENCH_WARMUP=3s make -f "$benchmark_dir/benchmark.mk" benchmark-distributed \
@@ -296,7 +309,7 @@ excludes "$test_dir/trace" 'test/benchmark/Dockerfile'
 
 # The existing generic targets keep their workload defaults and outage semantics.
 run_fixture 0 make -f "$benchmark_dir/benchmark.mk" benchmark-ping BENCH_OUTAGE_SIGNALS=9
-contains "$test_dir/trace" '--summary=false'
+argument --report detailed
 argument --duration 30s
 argument --concurrency 64
 argument --process-count 1
@@ -385,7 +398,8 @@ contains "$test_dir/trace" 'http://127.0.0.1:20081/metrics,http://127.0.0.1:3008
 contains "$test_dir/trace" '--diagnostics-interval'
 contains "$test_dir/trace" '--explain-sample-rate'
 contains "$test_dir/trace" 'docker network disconnect'
-contains "$test_dir/stdout" '[Round 2/6] Completed: report.json'
+contains "$test_dir/stdout" '[Round 2/6] Running: report.json'
+excludes "$test_dir/stdout" 'Completed:'
 contains "$test_dir/stdout" 'Retained benchmark database:'
 [ -f "$test_dir/results with spaces/report.json.postgres.log" ] || fail 'missing saved PostgreSQL log'
 
@@ -488,3 +502,5 @@ contains "$test_dir/stdout" 'Highest median'
 [ ! -s "$test_dir/trace" ] || fail 'report replay launched a fixture'
 
 printf 'Benchmark runner tests passed\n'
+
+
