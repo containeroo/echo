@@ -57,30 +57,19 @@ func scanPingState(row pgx.Row, state *pingState) error {
 }
 
 // loadBatchStates reads only the signals locked by the preceding statement.
-func loadBatchStates(
-	ctx context.Context,
-	conn *pgx.Conn,
-	locked pgtype.FlatArray[pgtype.UUID],
-) (map[string]*pingState, error) {
+func loadBatchStates(ctx context.Context, conn *pgx.Conn, locked pgtype.FlatArray[pgtype.UUID]) (map[string]*pingState, error) {
 	states := make(map[string]*pingState, len(locked)*2)
-
 	err := scanBatchStates(ctx, conn, locked, func(state *pingState) {
 		addBatchAddress(states, state.id.String(), state)
 		if state.alias != "" {
 			addBatchAddress(states, state.alias, state)
 		}
 	})
-
 	return states, err
 }
 
 // scanBatchStates reads fresh snapshots and passes each to the address index.
-func scanBatchStates(
-	ctx context.Context,
-	conn *pgx.Conn,
-	locked pgtype.FlatArray[pgtype.UUID],
-	add func(*pingState),
-) error {
+func scanBatchStates(ctx context.Context, conn *pgx.Conn, locked pgtype.FlatArray[pgtype.UUID], add func(*pingState)) error {
 	if len(locked) == 0 {
 		return nil
 	}
@@ -115,7 +104,6 @@ func addBatchAddress(states map[string]*pingState, address string, state *pingSt
 		states[address] = nil
 		return
 	}
-
 	states[address] = state
 }
 
@@ -129,21 +117,17 @@ type pingStateIndex struct {
 
 // add indexes a snapshot and preserves ambiguous address detection.
 func (index *pingStateIndex) add(state *pingState) {
-	addPingState(index.ids, state.id.Bytes, state)
-
+	addPingState(index.ids, uuid.UUID(state.id.Bytes), state)
 	if state.alias == "" {
 		return
 	}
-
 	if id, ok := signal.ParseCanonicalID(state.alias); ok {
-		addPingState(index.ids, [16]byte(id), state)
+		addPingState(index.ids, id, state)
 		return
 	}
-
 	if index.aliases == nil {
 		index.aliases = make(map[string]*pingState)
 	}
-
 	addPingState(index.aliases, state.alias, state)
 }
 
@@ -162,8 +146,6 @@ func (index *pingStateIndex) lookup(address string) (*pingState, bool) {
 		state, exists := index.ids[id]
 		return state, exists
 	}
-
 	state, exists := index.aliases[address]
-
 	return state, exists
 }

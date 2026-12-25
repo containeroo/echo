@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/containeroo/echo/internal/ingestion"
 	"github.com/containeroo/echo/internal/signal"
 )
 
@@ -84,4 +86,39 @@ func checkPingRows(operation string, affected int64, expected int) error {
 		return fmt.Errorf("%s affected %d rows, expected %d", operation, affected, expected)
 	}
 	return nil
+}
+
+// pingWritesPool reuses transaction-local column buffers across batches.
+var pingWritesPool sync.Pool
+
+// acquirePingWrites obtains empty write columns with sufficient capacity.
+func acquirePingWrites(capacity int) *pingWrites {
+	if value := pingWritesPool.Get(); value != nil {
+		writes := value.(*pingWrites)
+		if cap(writes.ids) >= capacity {
+			return writes
+		}
+	}
+
+	writes := newPingWrites(capacity)
+
+	return &writes
+}
+
+// releasePingWrites clears pointer-bearing columns before returning buffers to the pool.
+func releasePingWrites(writes *pingWrites) {
+	if cap(writes.ids) > ingestion.MaxBatchSize {
+		return
+	}
+
+	clear(writes.cronDue)
+	clear(writes.timestamps)
+
+	writes.ids = writes.ids[:0]
+	writes.timestamps = writes.timestamps[:0]
+	writes.cronDue = writes.cronDue[:0]
+	writes.counts = writes.counts[:0]
+	writes.events = 0
+
+	pingWritesPool.Put(writes)
 }

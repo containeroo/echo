@@ -33,7 +33,7 @@ func beginAndLockSignals(ctx context.Context, conn *pgx.Conn, requests []ingesti
 	if err != nil {
 		return nil, errors.Join(err, results.Close())
 	}
-	locked, err := pgx.CollectRows(rows, pgx.RowTo[pgtype.UUID])
+	locked, err := collectLockedIDs(rows, len(ids)+len(aliases))
 	return locked, errors.Join(err, results.Close())
 }
 
@@ -129,4 +129,19 @@ func samePingTarget(requests []ingestion.Ping) bool {
 		}
 	}
 	return true
+}
+
+// collectLockedIDs decodes lock results directly into preallocated UUID storage.
+func collectLockedIDs(rows pgx.Rows, capacity int) (pgtype.FlatArray[pgtype.UUID], error) {
+	defer rows.Close()
+	locked := make(pgtype.FlatArray[pgtype.UUID], 0, capacity)
+
+	for rows.Next() {
+		locked = append(locked, pgtype.UUID{})
+		if err := rows.Scan(&locked[len(locked)-1]); err != nil {
+			return nil, err
+		}
+	}
+
+	return locked, rows.Err()
 }

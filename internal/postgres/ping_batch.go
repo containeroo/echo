@@ -3,10 +3,10 @@ package postgres
 import (
 	"context"
 	"errors"
-	"uuid"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"uuid"
 
 	"github.com/containeroo/echo/internal/ingestion"
 	"github.com/containeroo/echo/pkg/protocol"
@@ -162,8 +162,9 @@ func (b *pingBatch) persist(ctx context.Context, conn *pgx.Conn) error {
 	}
 
 	candidates := b.resolveCandidates(states.lookup)
-	writes, err := b.prepareWrites(candidates)
-	if err != nil {
+	writes := acquirePingWrites(len(candidates))
+	defer releasePingWrites(writes)
+	if err := b.prepareWritesInto(candidates, writes); err != nil {
 		return err
 	}
 
@@ -172,6 +173,5 @@ func (b *pingBatch) persist(ctx context.Context, conn *pgx.Conn) error {
 	}
 
 	b.committed = writes.events
-
 	return nil
 }

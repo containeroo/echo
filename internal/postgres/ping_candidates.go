@@ -87,6 +87,14 @@ func (b *pingBatch) resolveCandidates(lookup func(string) (*pingState, bool)) []
 // prepareWrites groups ordinary successes and routes complex reports to individual transactions.
 func (b *pingBatch) prepareWrites(candidates []pingCandidate) (pingWrites, error) {
 	writes := newPingWrites(len(candidates))
+	if err := b.prepareWritesInto(candidates, &writes); err != nil {
+		return pingWrites{}, err
+	}
+	return writes, nil
+}
+
+// prepareWritesInto fills caller-owned write columns.
+func (b *pingBatch) prepareWritesInto(candidates []pingCandidate, writes *pingWrites) error {
 	for _, candidate := range candidates {
 		state := candidate.state
 		if !state.standalone {
@@ -103,11 +111,11 @@ func (b *pingBatch) prepareWrites(candidates []pingCandidate) (pingWrites, error
 
 		count := 1 + len(candidate.additional)
 		if err := writes.add(state.id, state.schedule, now, count); err != nil {
-			return pingWrites{}, err
+			return err
 		}
 	}
 
-	return writes, nil
+	return nil
 }
 
 // eligibleForSuccess checks whether a standalone ping can skip lifecycle transitions.
