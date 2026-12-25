@@ -9,7 +9,7 @@ dialog {
   color: var(--echo-text);
   border: var(--border-default);
   border-radius: 0.75rem;
-  box-shadow: 0 16px 60px #0004;
+  box-shadow: 0 16px 60px color-mix(in srgb, var(--echo-shadow-color) 27%, transparent);
   padding: 0;
 }
 dialog::backdrop {
@@ -80,7 +80,8 @@ dialog::backdrop {
 .ping-token-dialog input {
   width: 100%;
   margin: var(--space-0-7) 0;
-  font-family: monospace;
+  font-family: var(--font-mono);
+  font-variant-numeric: slashed-zero;
 }
 .ping-token-dialog p {
   color: var(--echo-muted);

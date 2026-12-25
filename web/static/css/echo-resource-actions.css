@@ -15,7 +15,8 @@
   flex: 1;
   min-width: 0;
   width: 100%;
-  font-family: var(--font-mono, monospace);
+  font-family: var(--font-mono);
+  font-variant-numeric: slashed-zero;
   font-size: var(--font-size-0-8rem);
 }
 .input-action button {
@@ -42,7 +43,8 @@
 }
 .url-prefix {
   color: var(--echo-muted);
-  font-family: var(--font-mono, monospace);
+  font-family: var(--font-mono);
+  font-variant-numeric: slashed-zero;
   font-size: var(--font-size-0-75rem);
   overflow-wrap: anywhere;
 }
@@ -237,7 +239,7 @@ input[type="checkbox"][role="switch"]::before {
   height: 0.78rem;
   border-radius: 50%;
   background: var(--echo-panel);
-  box-shadow: 0 1px 2px #0003;
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--echo-shadow-color) 20%, transparent);
   transform: translateY(-50%);
   transition: transform var(--transition-fast);
 }

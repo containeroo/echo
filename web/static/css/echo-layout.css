@@ -82,13 +82,13 @@ footer {
   display: grid;
   min-width: 13rem;
   max-width: min(22rem, 88vw);
-  max-height: 60vh;
+  max-height: 60svh;
   overflow: auto;
   padding: var(--space-0-35);
   border: var(--border-default);
   border-radius: var(--echo-radius);
   background: var(--echo-panel);
-  box-shadow: 0 8px 24px #0002;
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--echo-shadow-color) 13%, transparent);
 }
 .menu-popover.align-right {
   left: auto;
@@ -129,9 +129,11 @@ footer {
 }
 nav {
   display: flex;
-  gap: 1.5rem;
+  column-gap: 1.5rem;
+  row-gap: 0;
   align-items: center;
-  overflow-x: auto;
+  flex-wrap: wrap;
+  min-width: 0;
 }
 nav a {
   color: var(--echo-muted);

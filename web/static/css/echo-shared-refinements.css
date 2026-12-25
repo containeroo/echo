@@ -51,7 +51,7 @@ h2 {
   letter-spacing: 0.015em;
 }
 .panel {
-  box-shadow: 0 1px 2px #00000008;
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--echo-shadow-color) 3%, transparent);
 }
 .overview {
   gap: var(--space-0-65);
@@ -93,7 +93,7 @@ thead th {
 }
 th,
 td {
-  padding: 0.72rem 0.95rem;
+  padding: 0.72rem var(--space-1-25);
 }
 .signal-table td:first-child {
   min-width: 13rem;
@@ -107,7 +107,7 @@ td {
 .status {
   padding: 0.22rem var(--space-0-55);
   border-radius: 999px;
-  font-size: 0.77rem;
+  font-size: var(--font-size-0-8rem);
   background: var(--echo-hover);
 }
 .status-active {
@@ -203,7 +203,7 @@ textarea:focus {
   background: var(--echo-panel);
   border-color: var(--echo-border);
   color: var(--echo-text);
-  box-shadow: 0 1px 2px #0000000a;
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--echo-shadow-color) 4%, transparent);
 }
 [data-interval],
 [data-cron],
@@ -374,6 +374,8 @@ dialog {
   *,
   *::before,
   *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0s !important;
     scroll-behavior: auto !important;
   }

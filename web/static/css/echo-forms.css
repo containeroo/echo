@@ -51,7 +51,8 @@ input[readonly] {
 }
 textarea {
   resize: vertical;
-  font-family: var(--font-mono, monospace);
+  font-family: var(--font-mono);
+  font-variant-numeric: slashed-zero;
   font-size: var(--font-size-0-82rem);
 }
 .editor {

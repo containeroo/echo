@@ -92,7 +92,7 @@
 }
 .cron-preview-date span {
   color: var(--echo-muted);
-  font-size: 0.65rem;
+  font-size: var(--font-size-0-8rem);
   text-transform: uppercase;
 }
 .cron-preview-date strong {
@@ -171,7 +171,8 @@
 }
 .page-api-tokens .editor input[readonly] {
   width: 100%;
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-mono);
+  font-variant-numeric: slashed-zero;
 }
 
 /* Preserve action-column width during an in-flight receiver test. */

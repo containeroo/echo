@@ -3,6 +3,8 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Current service status and availability, monitored by Echo.">
+    <meta name="robots" content="noindex, nofollow">
     <link rel="icon" type="image/svg+xml" href="{{.Icon}}">
     <title>{{if .Group}}Service status{{else}}{{(index .Items 0).Label}} · Status{{end}} · Echo</title>
     <style>
@@ -39,7 +41,7 @@
       }
       main {
         max-width: 45rem;
-        margin: clamp(1.25rem, 7vh, 5rem) auto;
+        margin: clamp(1.25rem, 7svh, 5rem) auto;
         padding: 0 1.25rem 2rem;
       }
       header, .heading, .row, .metric {
@@ -67,13 +69,13 @@
         background: var(--panel);
         border: 1px solid var(--border);
         border-radius: 1rem;
-        box-shadow: 0 4px 14px #12203c06;
+        box-shadow: 0 4px 14px color-mix(in srgb, var(--ink) 4%, transparent);
         overflow: hidden;
       }
       article + article, footer { border-top: 1px solid var(--border) }
       .row, footer { padding: 1.25rem clamp(1rem, 4vw, 1.6rem) }
       .row { font-weight: 600; color: inherit; text-decoration: none }
-      .label { overflow-wrap: anywhere; margin-right: auto }
+      .label { min-width: 0; overflow-wrap: anywhere; margin-right: auto }
       a.row:hover, a.row:focus-visible {
         background: color-mix(in srgb, var(--accent) 6%, transparent);
         color: var(--accent);
@@ -107,7 +109,7 @@
       .metric strong { font-size: 1.75rem; letter-spacing: -.035em; font-variant-numeric: tabular-nums }
       progress { display: block; margin-top: .8rem; accent-color: var(--accent); width: 100%; height: .65rem }
       @media (max-width: 30rem) {
-        .row { gap: .65rem }
+        .row { gap: .65rem; flex-wrap: wrap }
         time { max-width: 10rem; font-size: .8rem }
       }
     </style>

@@ -31,7 +31,7 @@
   border-radius: 0.8rem;
   background: var(--echo-panel);
   color: var(--echo-text);
-  box-shadow: 0 8px 30px rgb(0 0 0 / 16%);
+  box-shadow: 0 8px 30px color-mix(in srgb, var(--echo-shadow-color) 16%, transparent);
   font-size: var(--font-size-0-85rem);
   font-variant-numeric: tabular-nums;
   pointer-events: none;

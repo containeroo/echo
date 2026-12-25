@@ -22,7 +22,7 @@
   border-radius: var(--echo-radius);
   color: var(--echo-text);
   background: var(--echo-panel);
-  box-shadow: 0 4px 16px rgb(0 0 0 / 12%);
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--echo-shadow-color) 12%, transparent);
   pointer-events: auto;
 }
 .toast[data-toast-kind="error"] {

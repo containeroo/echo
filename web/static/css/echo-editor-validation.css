@@ -12,7 +12,8 @@
   outline-offset: -3px;
 }
 .cron-expression {
-  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-family: var(--font-mono);
+  font-variant-numeric: slashed-zero;
 }
 .secret-input-create {
   display: block;

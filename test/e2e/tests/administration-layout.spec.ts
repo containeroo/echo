@@ -40,3 +40,19 @@ test("administration pages align titles and first panels", async ({
     }
   }
 });
+
+test("administration pages fit a narrow viewport", async ({
+  page,
+  dashboard: _dashboard,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  for (const path of ["groups", "receivers", "secrets", "users", "api-tokens", "system"]) {
+    await page.goto(`/admin/${path}`);
+    await expect(page.locator("main .management-page-heading h1")).toBeVisible();
+    const overflow = await page.evaluate(() =>
+      document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow, path).toBeLessThanOrEqual(1);
+  }
+});

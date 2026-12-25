@@ -136,7 +136,7 @@
   height: 2rem;
 }
 .logo-change {
-  font-size: 0.72rem;
+  font-size: var(--font-size-0-8rem);
   color: var(--echo-muted);
 }
 .receiver-identity .receiver-icon-picker {
@@ -145,7 +145,7 @@
   z-index: 4;
   width: min(25rem, calc(100% - 2.5rem));
   background: var(--echo-panel);
-  box-shadow: 0 8px 24px #0002;
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--echo-shadow-color) 13%, transparent);
 }
 .webhook-connection {
   display: grid;

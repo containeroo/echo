@@ -147,6 +147,7 @@ dialog form > button:not([type]) {
   border-radius: var(--radius-0-4rem);
   font-weight: var(--weight-550);
   line-height: 1.4;
+  text-wrap: balance;
 }
 .primary-action,
 main button.primary-action,
