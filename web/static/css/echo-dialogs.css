@@ -9,7 +9,8 @@ dialog {
   color: var(--echo-text);
   border: var(--border-default);
   border-radius: 0.75rem;
-  box-shadow: 0 16px 60px color-mix(in srgb, var(--echo-shadow-color) 27%, transparent);
+  box-shadow: 0 16px 60px
+    color-mix(in srgb, var(--echo-shadow-color) 27%, transparent);
   padding: 0;
 }
 dialog::backdrop {

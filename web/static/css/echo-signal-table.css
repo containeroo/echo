@@ -25,7 +25,8 @@
   border-radius: var(--radius-0-35rem);
   background: var(--echo-panel);
   color: var(--echo-text);
-  box-shadow: 0 4px 12px color-mix(in srgb, var(--echo-shadow-color) 13%, transparent);
+  box-shadow: 0 4px 12px
+    color-mix(in srgb, var(--echo-shadow-color) 13%, transparent);
   font-size: var(--font-size-0-75rem);
   overflow-wrap: anywhere;
 }

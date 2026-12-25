@@ -90,7 +90,8 @@
   border-radius: 0.7rem;
   color: var(--echo-text);
   background: var(--echo-panel);
-  box-shadow: 0 10px 32px color-mix(in srgb, var(--echo-shadow-color) 14%, transparent);
+  box-shadow: 0 10px 32px
+    color-mix(in srgb, var(--echo-shadow-color) 14%, transparent);
   font-size: var(--font-size-0-875rem);
 }
 #history-picker:popover-open {

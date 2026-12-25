@@ -128,7 +128,8 @@
   border-radius: var(--form-radius);
   background: var(--echo-panel);
   color: var(--echo-text);
-  box-shadow: 0 4px 16px color-mix(in srgb, var(--echo-shadow-color) 13%, transparent);
+  box-shadow: 0 4px 16px
+    color-mix(in srgb, var(--echo-shadow-color) 13%, transparent);
 }
 .receiver-control-popover:popover-open {
   display: grid;
