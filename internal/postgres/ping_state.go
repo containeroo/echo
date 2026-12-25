@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"time"
+	"uuid"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -121,7 +122,7 @@ func addBatchAddress(states map[string]*pingState, address string, state *pingSt
 // pingStateIndex indexes canonical IDs without formatting UUID strings.
 type pingStateIndex struct {
 	// ids contains canonical IDs and canonical-shaped aliases.
-	ids map[[16]byte]*pingState
+	ids map[uuid.UUID]*pingState
 	// aliases contains noncanonical aliases, allocated only when present.
 	aliases map[string]*pingState
 }

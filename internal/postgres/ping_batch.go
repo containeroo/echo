@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"errors"
+	"uuid"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -155,7 +156,7 @@ func (b *pingBatch) persist(ctx context.Context, conn *pgx.Conn) error {
 		return err
 	}
 
-	states := pingStateIndex{ids: make(map[[16]byte]*pingState, len(locked))}
+	states := pingStateIndex{ids: make(map[uuid.UUID]*pingState, len(locked))}
 	if err := scanBatchStates(ctx, conn, locked, states.add); err != nil {
 		return err
 	}
@@ -171,5 +172,6 @@ func (b *pingBatch) persist(ctx context.Context, conn *pgx.Conn) error {
 	}
 
 	b.committed = writes.events
+
 	return nil
 }
