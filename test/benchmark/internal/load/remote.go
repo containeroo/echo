@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"sync"
 	"time"
 )
 
@@ -23,6 +24,10 @@ type remoteSession struct {
 	decoder *json.Decoder
 	// replicas is the expected listener count.
 	replicas int
+	// closeOnce ensures the attached process is reaped only once.
+	closeOnce sync.Once
+	// closeErr records the result of shutdown.
+	closeErr error
 }
 
 // OpenDockerSession starts the worker on the fixture network without publishing ports or mounting the Docker socket.
@@ -117,14 +122,36 @@ func (s *remoteSession) runPhase(ctx context.Context, phase phaseRequest) (Resul
 	if err := ctx.Err(); err != nil {
 		return Result{}, err
 	}
+	// Cancellation terminates the session because a partially exchanged phase cannot be reused.
+	stopped := make(chan struct{})
+	stop := context.AfterFunc(ctx, func() {
+		defer close(stopped)
+		_ = s.command.Process.Kill()
+	})
+	defer func() {
+		if !stop() {
+			<-stopped
+		}
+	}()
+
 	if err := s.encoder.Encode(phase); err != nil {
+		if ctx.Err() != nil {
+			return Result{}, ctx.Err()
+		}
 		return Result{}, err
 	}
 
 	var response phaseResponse
 
 	if err := s.decoder.Decode(&response); err != nil {
+		if ctx.Err() != nil {
+			return Result{}, ctx.Err()
+		}
 		return Result{}, fmt.Errorf("read load phase: %w", err)
+	}
+
+	if err := ctx.Err(); err != nil {
+		return Result{}, err
 	}
 
 	if len(response.Replicas) != s.replicas || response.Elapsed <= 0 {
@@ -137,5 +164,8 @@ func (s *remoteSession) runPhase(ctx context.Context, phase phaseRequest) (Resul
 
 // Close ends the attached stream and waits for the worker to exit.
 func (s *remoteSession) Close() error {
-	return errors.Join(s.input.Close(), s.command.Wait())
+	s.closeOnce.Do(func() {
+		s.closeErr = errors.Join(s.input.Close(), s.command.Wait())
+	})
+	return s.closeErr
 }

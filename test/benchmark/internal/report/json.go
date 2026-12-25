@@ -45,7 +45,7 @@ func (r Report) verified() bool {
 		return false
 	}
 
-	if r.SchemaVersion != SchemaVersion || r.Successful <= 0 || r.Failed != 0 || r.Committed != r.Successful {
+	if r.SchemaVersion != SchemaVersion || !r.successMatchesCommitted() {
 		return false
 	}
 
@@ -204,4 +204,9 @@ func validRingBoundary(counts PingHistoryCounts, workload Workload) bool {
 		counts.Excess != nil &&
 		*counts.Excess == 0 &&
 		counts.Retained <= int64(workload.Signals)*int64(workload.PingHistoryLimit)
+}
+
+// successMatchesCommitted requires every acknowledged request to be durably committed without failures.
+func (r Report) successMatchesCommitted() bool {
+	return r.Successful > 0 && r.Failed == 0 && r.Committed == r.Successful
 }

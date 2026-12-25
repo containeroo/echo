@@ -109,8 +109,18 @@ func (c *comparison) compareDeployment(baseline, candidate benchreport.Report) {
 			"Layouts: %s (%d processes, CPU %s, memory %s per process) | %s (%d processes, CPU %s, memory %s per process)\n",
 			baseline.Topology, baseline.ProcessCount, baseline.CPUsPerProcess, baseline.MemoryPerProcess,
 			candidate.Topology, candidate.ProcessCount, candidate.CPUsPerProcess, candidate.MemoryPerProcess)
-		if baseline.ProcessCount != candidate.ProcessCount || baseline.CPUsPerProcess != candidate.CPUsPerProcess || baseline.MemoryPerProcess != candidate.MemoryPerProcess || baseline.CPUsPerProcess == "" || baseline.MemoryPerProcess == "" {
+		if !matchingResourceBudgets(baseline, candidate) {
 			c.output.Println("Resource budgets differ or are unspecified; compare with care.")
 		}
 	}
+}
+
+// matchingResourceBudgets requires known, equal per-process resource limits and process counts.
+func matchingResourceBudgets(baseline, candidate benchreport.Report) bool {
+	if baseline.CPUsPerProcess == "" || baseline.MemoryPerProcess == "" {
+		return false
+	}
+	return baseline.ProcessCount == candidate.ProcessCount &&
+		baseline.CPUsPerProcess == candidate.CPUsPerProcess &&
+		baseline.MemoryPerProcess == candidate.MemoryPerProcess
 }

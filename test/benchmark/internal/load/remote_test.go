@@ -2,6 +2,7 @@ package load
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -89,5 +90,50 @@ func TestRemoteFailureAccounting(t *testing.T) {
 	result, err := session.Measure(ctx, 100*time.Millisecond, 1, false)
 	if err != nil || result.Successful != 0 || result.Failed() == 0 || result.failures["HTTP 503"] != result.Failed() {
 		t.Fatalf("lost remote failures: %v, %v", result.failures, err)
+	}
+}
+
+func TestRemotePhaseCancellation(t *testing.T) {
+	t.Parallel()
+	started := make(chan struct{}, 1)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case started <- struct{}{}:
+		default:
+		}
+		<-r.Context().Done()
+	}))
+	defer server.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestLoadWorkerProcess$")
+	cmd.Env = append(os.Environ(), "ECHO_TEST_LOAD_WORKER=1")
+	session, err := startRemote(cmd, [][]string{{server.URL}}, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer session.Close() // nolint:errcheck
+	phaseCtx, cancelPhase := context.WithCancel(ctx)
+	defer cancelPhase()
+	done := make(chan error, 1)
+	go func() { _, err := session.Measure(phaseCtx, time.Minute, 1, false); done <- err }()
+	select {
+	case <-started:
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+	cancelPhase()
+	select {
+	case err := <-done:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("expected cancellation, got %v", err)
+		}
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+	first := session.Close()
+	second := session.Close()
+	if first != second {
+		t.Fatal("close did not preserve its result")
 	}
 }

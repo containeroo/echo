@@ -3,9 +3,10 @@ package config
 import (
 	"errors"
 	"fmt"
-	"github.com/containeroo/echo/internal/signal"
 	"math"
 	"time"
+
+	"github.com/containeroo/echo/internal/signal"
 )
 
 // Validate checks required endpoints and workload bounds.
@@ -84,7 +85,11 @@ func (c Config) validateReplicas() error {
 	containers := make(map[string]bool, len(c.Replicas))
 
 	for _, replica := range c.Replicas {
-		if replica.URL == "" || replica.MetricsURL == "" || urls[replica.URL] || metrics[replica.MetricsURL] {
+		if replica.URL == "" || replica.MetricsURL == "" {
+			return errors.New("replica endpoints must be distinct and nonempty")
+		}
+
+		if urls[replica.URL] || metrics[replica.MetricsURL] {
 			return errors.New("replica endpoints must be distinct and nonempty")
 		}
 
