@@ -4,7 +4,6 @@ import (
 	"context"
 	"math/rand/v2"
 	"net/http"
-	"sync"
 	"time"
 )
 
@@ -27,47 +26,15 @@ func MeasureWithTimeline(ctx context.Context, client *http.Client, urls [][]stri
 
 // measure runs the workers with optional completion timeline accounting.
 func measure(ctx context.Context, client *http.Client, urls [][]string, concurrency int, duration time.Duration, seed uint64, collectTimeline bool) Result {
-	var connections connectionCounts
-	ctx = connections.trace(ctx)
-	before := readProcessUsage()
-	start := time.Now()
-	var timeline *completionTimeline
-	if collectTimeline {
-		timeline = &completionTimeline{start: start, counts: make(map[int]int64)}
-	}
-	deadline := start.Add(duration)
+	phase, ctx := beginPhase(ctx, collectTimeline)
+	deadline := phase.start.Add(duration)
 	partials := make([]*Result, concurrency)
 
-	var workers sync.WaitGroup
-	for worker := range concurrency {
-		workers.Go(func() {
-			partials[worker] = sendPings(ctx, client, urls, deadline, seed, uint64(worker), timeline)
-		})
-	}
-	workers.Wait()
+	runWorkers(concurrency, func(worker int) {
+		partials[worker] = sendPings(ctx, client, urls, deadline, seed, uint64(worker), phase.timeline)
+	})
 
-	return combineResults(partials, len(urls), time.Since(start), timeline, connections.clientStats(before))
-}
-
-// combineResults merges worker-local histograms after all HTTP calls return.
-func combineResults(partials []*Result, replicas int, elapsed time.Duration, timeline *completionTimeline, client *ClientStats) Result {
-	combined := Result{
-		Replicas: make([]int64, replicas),
-		failures: make(map[string]int64),
-		Elapsed:  elapsed,
-		Client:   client,
-	}
-	for _, partial := range partials {
-		combined.merge(partial)
-		for i, count := range partial.Replicas {
-			combined.Replicas[i] += count
-		}
-	}
-	if timeline != nil {
-		combined.StartedAt = timeline.start
-		combined.SuccessfulPerSecond = timeline.samples(combined.Elapsed)
-	}
-	return combined
+	return phase.finish(partials, len(urls))
 }
 
 // sendPings chooses signals uniformly and keeps at most one request in flight per worker.
@@ -82,10 +49,7 @@ func sendPings(
 ) *Result {
 	rng := rand.New(rand.NewPCG(seed, worker))
 	replica := int(worker % uint64(len(urls)))
-	stats := &Result{
-		Replicas: make([]int64, len(urls)),
-		failures: make(map[string]int64),
-	}
+	stats := newWorkerResult(len(urls))
 	var bucket completionBucket
 	if timeline != nil {
 		defer func() { timeline.add(bucket) }()

@@ -98,13 +98,7 @@ func servePhase(ctx context.Context, session Session, encoder *json.Encoder, pha
 		return errors.New("load phase duration must be positive")
 	}
 
-	var result Result
-	var err error
-	if phase.Burst {
-		result, err = session.Burst(ctx, phase.Duration)
-	} else {
-		result, err = session.Measure(ctx, phase.Duration, phase.Seed, phase.Timeline)
-	}
+	result, err := executePhase(ctx, session, phase)
 	if err != nil {
 		return err
 	}
@@ -114,4 +108,12 @@ func servePhase(ctx context.Context, session Session, encoder *json.Encoder, pha
 		Failures:  result.failures,
 		Histogram: result.histogram,
 	})
+}
+
+// executePhase selects the requested workload without handling the wire format.
+func executePhase(ctx context.Context, session Session, phase phaseRequest) (Result, error) {
+	if phase.Burst {
+		return session.Burst(ctx, phase.Duration)
+	}
+	return session.Measure(ctx, phase.Duration, phase.Seed, phase.Timeline)
 }

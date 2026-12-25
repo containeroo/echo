@@ -3,7 +3,6 @@ package load
 import (
 	"context"
 	"errors"
-	"sync"
 	"sync/atomic"
 	"time"
 )
@@ -21,35 +20,49 @@ type BurstStats struct {
 
 // Burst assigns each signal a fixed arrival time, even when all workers are busy.
 func (s *localSession) Burst(ctx context.Context, window time.Duration) (Result, error) {
-	if window <= 0 || len(s.urls) == 0 || len(s.urls[0]) == 0 || s.concurrency < 1 {
-		return Result{}, errors.New("invalid burst configuration")
+	if err := s.validateBurst(window); err != nil {
+		return Result{}, err
 	}
 	n := len(s.urls[0])
-	for _, row := range s.urls {
-		if len(row) != n {
-			return Result{}, errors.New("burst requires identical signal populations across replicas")
-		}
-	}
 
 	partials := make([]*Result, min(n, s.concurrency))
 	for i := range partials {
-		partials[i] = &Result{Burst: &BurstStats{}, Replicas: make([]int64, len(s.urls)), failures: make(map[string]int64)}
+		partials[i] = newWorkerResult(len(s.urls))
+		partials[i].Burst = &BurstStats{}
 	}
-	var connections connectionCounts
-	ctx = connections.trace(ctx)
-	before := readProcessUsage()
+	phase, ctx := beginPhase(ctx, true)
 	var next atomic.Int64
-	var workers sync.WaitGroup
-	timeline := &completionTimeline{counts: make(map[int]int64), start: time.Now()}
-	for _, part := range partials {
-		workers.Go(func() { s.sendBurst(ctx, window, timeline, &next, part) })
-	}
-	workers.Wait()
+	runWorkers(len(partials), func(worker int) {
+		s.sendBurst(ctx, window, phase.timeline, &next, partials[worker])
+	})
 	if err := ctx.Err(); err != nil {
 		return Result{}, err
 	}
 
-	result := combineResults(partials, len(s.urls), time.Since(timeline.start), timeline, connections.clientStats(before))
+	result := phase.finish(partials, len(s.urls))
+	result.Burst = summarizeBurst(partials, result.Elapsed, window)
+	return result, nil
+}
+
+// validateBurst checks the fixed arrival population before starting workers.
+func (s *localSession) validateBurst(window time.Duration) error {
+	if window <= 0 || s.concurrency < 1 {
+		return errors.New("invalid burst configuration")
+	}
+	if len(s.urls) == 0 || len(s.urls[0]) == 0 {
+		return errors.New("invalid burst configuration")
+	}
+	n := len(s.urls[0])
+	for _, row := range s.urls {
+		if len(row) != n {
+			return errors.New("burst requires identical signal populations across replicas")
+		}
+	}
+	return nil
+}
+
+// summarizeBurst merges dispatch statistics after all workers have drained.
+func summarizeBurst(partials []*Result, elapsed, window time.Duration) *BurstStats {
 	stats := &BurstStats{}
 	for _, part := range partials {
 		b := part.Burst
@@ -58,10 +71,9 @@ func (s *localSession) Burst(ctx context.Context, window time.Duration) (Result,
 		stats.LastStart = max(stats.LastStart, b.LastStart)
 		stats.MaxLag = max(stats.MaxLag, b.MaxLag)
 	}
-	stats.Drain = max(0, result.Elapsed-window)
-	stats.Tail = result.Elapsed - stats.LastStart
-	result.Burst = stats
-	return result, nil
+	stats.Drain = max(0, elapsed-window)
+	stats.Tail = elapsed - stats.LastStart
+	return stats
 }
 
 // sendBurst drains late arrivals instead of dropping them when concurrency is exhausted.
@@ -76,12 +88,8 @@ func (s *localSession) sendBurst(ctx context.Context, window time.Duration, time
 			return
 		}
 		offset := time.Duration(float64(window) * float64(i) / float64(n))
-		if delay := time.Until(timeline.start.Add(offset)); delay > 0 {
-			select {
-			case <-ctx.Done():
-				return
-			case <-time.After(delay):
-			}
+		if !waitForArrival(ctx, timeline.start.Add(offset)) {
+			return
 		}
 		replica := i % len(s.urls)
 		sent := time.Now()
@@ -103,5 +111,21 @@ func (s *localSession) sendBurst(ctx context.Context, window time.Duration, time
 		part.Replicas[replica]++
 		part.recordSuccess(finished.Sub(sent))
 		bucket.record(timeline, finished)
+	}
+}
+
+// waitForArrival waits until a scheduled dispatch or cancellation.
+func waitForArrival(ctx context.Context, arrival time.Time) bool {
+	delay := time.Until(arrival)
+	if delay <= 0 {
+		return true
+	}
+	timer := time.NewTimer(delay)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return false
+	case <-timer.C:
+		return true
 	}
 }
