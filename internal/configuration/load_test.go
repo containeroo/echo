@@ -104,7 +104,7 @@ func TestLoad(t *testing.T) {
 		assert.Equal(t, "${signing-key}", cfg.Receivers[0].Spec.Settings.SigningKey)
 		require.NotNil(t, cfg.Receivers[0].Spec.Settings.Response.JSON)
 		assert.JSONEq(t, "true", string(cfg.Receivers[0].Spec.Settings.Response.JSON.Equals))
-		record, err := cfg.Signals[0].Record()
+		record, err := cfg.Signals[0].SaveRequest()
 		require.NoError(t, err)
 		assert.Equal(t, 2*time.Hour, record.Limits.MaxRuntime)
 		assert.Equal(t, 30*time.Minute, record.Limits.RuntimeWarning)
@@ -246,7 +246,7 @@ func TestPingTokenBinding(t *testing.T) {
 	// A rotation after loading takes effect on the next reload.
 	t.Setenv("BACKUP_PING_TOKEN", "")
 	require.NoError(t, cfg.Validate())
-	record, err := cfg.Signals[0].Record()
+	record, err := cfg.Signals[0].SaveRequest()
 	require.NoError(t, err)
 	assert.True(t, record.Secure)
 	assert.Len(t, record.PingTokenHash, 32)

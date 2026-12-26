@@ -126,7 +126,7 @@ func claimPendingDelivery(t *testing.T, s *Store, ctx context.Context) (signal.R
 		Name: "Receiver", Kind: signal.ReceiverWebhook,
 		Settings: signal.ReceiverSettings{URL: "https://old.example.invalid/notify"},
 	})
-	record := createSignal(t, s, ctx, signal.Record{
+	record := createSignal(t, s, ctx, signal.SaveRequest{
 		Title: "Backup", ExpectedEvery: time.Hour, Receivers: []string{receiver.ID},
 	})
 	require.NoError(t, s.Fail(ctx, record.ID, ""))

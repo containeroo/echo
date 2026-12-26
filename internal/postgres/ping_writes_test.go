@@ -34,16 +34,16 @@ func TestBulkPingLifecycle(t *testing.T) {
 	t.Parallel()
 	s := testStore(t)
 	ctx := scoped(t, "admin", createGroup(t, s, "Bulk lifecycle"))
-	interval := createSignal(t, s, ctx, signal.Record{
+	interval := createSignal(t, s, ctx, signal.SaveRequest{
 		Title:         "Interval",
 		ExpectedEvery: time.Hour,
 	})
-	cron := createSignal(t, s, ctx, signal.Record{
+	cron := createSignal(t, s, ctx, signal.SaveRequest{
 		Title: "Cron",
 		Cron:  "0 8 * * *", Timezone: "Europe/Zurich", GracePeriod: time.Hour,
 	})
-	paused := createSignal(t, s, ctx, signal.Record{Title: "Paused", ExpectedEvery: time.Hour})
-	missing := createSignal(t, s, ctx, signal.Record{Title: "Missing", ExpectedEvery: time.Hour})
+	paused := createSignal(t, s, ctx, signal.SaveRequest{Title: "Paused", ExpectedEvery: time.Hour})
+	missing := createSignal(t, s, ctx, signal.SaveRequest{Title: "Missing", ExpectedEvery: time.Hour})
 	require.NoError(t, s.PauseSignal(ctx, paused.ID, signal.PauseRequest{Mode: signal.PauseManual}))
 	require.NoError(t, s.Fail(ctx, missing.ID, ""))
 
@@ -98,8 +98,8 @@ func TestBulkPingWriteCountMismatch(t *testing.T) {
 	t.Parallel()
 	s := testStore(t)
 	ctx := scoped(t, "admin", createGroup(t, s, "Bulk write count"))
-	a := createSignal(t, s, ctx, signal.Record{Title: "A", ExpectedEvery: time.Hour})
-	b := createSignal(t, s, ctx, signal.Record{Title: "B", ExpectedEvery: time.Hour})
+	a := createSignal(t, s, ctx, signal.SaveRequest{Title: "A", ExpectedEvery: time.Hour})
+	b := createSignal(t, s, ctx, signal.SaveRequest{Title: "B", ExpectedEvery: time.Hour})
 	// A trigger that suppresses an insert must not turn a partial write into acknowledged success.
 	_, err := s.db.Exec(ctx, `
 CREATE FUNCTION suppress_test_ping() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -136,7 +136,7 @@ func TestBatchPingTriggerCalls(t *testing.T) {
 
 	s := testStore(t)
 	ctx := scoped(t, "admin", createGroup(t, s, "Trigger calls"))
-	m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour})
+	m := createSignal(t, s, ctx, signal.SaveRequest{Title: "Backup", ExpectedEvery: time.Hour})
 	var id pgtype.UUID
 	require.NoError(t, id.Scan(m.ID))
 	first := time.Now().Add(-time.Minute).Truncate(time.Microsecond)

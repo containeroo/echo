@@ -36,7 +36,7 @@ func TestWarnSlowRuns(t *testing.T) {
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Slow runs"))
 		receiver := createReceiver(t, s, ctx, signal.Receiver{Name: "Ops", Kind: signal.ReceiverWebhook})
-		m := createSignal(t, s, ctx, signal.Record{
+		m := createSignal(t, s, ctx, signal.SaveRequest{
 			Title:         "Backup",
 			ExpectedEvery: time.Hour,
 			Limits: signal.ExecutionLimits{
@@ -87,7 +87,7 @@ func TestWarnSlowRuns(t *testing.T) {
 		t.Parallel()
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Overdue"))
-		m := createSignal(t, s, ctx, signal.Record{
+		m := createSignal(t, s, ctx, signal.SaveRequest{
 			Title:         "Backup",
 			ExpectedEvery: time.Hour,
 			Limits: signal.ExecutionLimits{
@@ -114,7 +114,7 @@ func TestUpdateRunProgress(t *testing.T) {
 		t.Parallel()
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Progress"))
-		m := createSignal(t, s, ctx, signal.Record{
+		m := createSignal(t, s, ctx, signal.SaveRequest{
 			Title:         "Backup",
 			ExpectedEvery: time.Hour,
 			Limits: signal.ExecutionLimits{
@@ -167,7 +167,7 @@ func TestUpdateRunProgress(t *testing.T) {
 		ctx := scoped(t, "admin", createGroup(t, s, "Secure progress"))
 		token, err := security.Generate()
 		require.NoError(t, err)
-		m := createSignal(t, s, ctx, signal.Record{
+		m := createSignal(t, s, ctx, signal.SaveRequest{
 			Title:         "Backup",
 			ExpectedEvery: time.Hour,
 			Secure:        true,
@@ -188,7 +188,7 @@ func TestUpdateRunProgress(t *testing.T) {
 		t.Parallel()
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Liveness"))
-		m := createSignal(t, s, ctx, signal.Record{
+		m := createSignal(t, s, ctx, signal.SaveRequest{
 			Title:         "Backup",
 			ExpectedEvery: time.Hour,
 			Limits:        signal.ExecutionLimits{HeartbeatTimeout: time.Minute},
@@ -216,7 +216,7 @@ func TestExecutionLimitSnapshots(t *testing.T) {
 		t.Parallel()
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Snapshots"))
-		m := createSignal(t, s, ctx, signal.Record{
+		m := createSignal(t, s, ctx, signal.SaveRequest{
 			Title:         "Backup",
 			ExpectedEvery: time.Hour,
 			Limits: signal.ExecutionLimits{
@@ -227,7 +227,7 @@ func TestExecutionLimitSnapshots(t *testing.T) {
 		reportRun(t, s, ctx, m.ID, "", "start", runA)
 		m.Limits.RuntimeWarning = 2 * time.Minute
 		m.Limits.ProgressTimeout = 10 * time.Minute
-		_, err := s.SaveSignal(ctx, m)
+		_, err := s.SaveSignal(ctx, replacementRequest(m))
 		require.NoError(t, err)
 		reportRun(t, s, ctx, m.ID, "", "progress", runA)
 		reportRun(t, s, ctx, m.ID, "", "start", runB)
@@ -254,7 +254,7 @@ func TestExecutionLimitSnapshots(t *testing.T) {
 		t.Parallel()
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Pause progress"))
-		m := createSignal(t, s, ctx, signal.Record{
+		m := createSignal(t, s, ctx, signal.SaveRequest{
 			Title:         "Backup",
 			ExpectedEvery: time.Hour,
 			Limits: signal.ExecutionLimits{

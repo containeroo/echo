@@ -17,7 +17,7 @@ func TestHistoryRetentionBatches(t *testing.T) {
 
 	s := testStore(t)
 	ctx := scoped(t, "admin", createGroup(t, s, "Batched retention"))
-	m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour})
+	m := createSignal(t, s, ctx, signal.SaveRequest{Title: "Backup", ExpectedEvery: time.Hour})
 	const total = 2*retentionBatchSize + 3
 	// Equal timestamps force the cursor to use the identity column, not just the timestamp.
 	_, err := s.db.Exec(ctx, `
@@ -49,7 +49,7 @@ func TestRetentionPreservesActiveHistory(t *testing.T) {
 
 	s := testStore(t)
 	ctx := scoped(t, "admin", createGroup(t, s, "Active history"))
-	m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour})
+	m := createSignal(t, s, ctx, signal.SaveRequest{Title: "Backup", ExpectedEvery: time.Hour})
 	_, err := s.db.Exec(ctx, `
 UPDATE signal_state SET history_since = now() - interval '40 days' WHERE id = $1
 `, m.ID)
@@ -95,7 +95,7 @@ func TestPingHistoryCountLimit(t *testing.T) {
 	t.Parallel()
 	s := testStore(t)
 	ctx := scoped(t, "admin", createGroup(t, s, "Ping history limit"))
-	m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour})
+	m := createSignal(t, s, ctx, signal.SaveRequest{Title: "Backup", ExpectedEvery: time.Hour})
 	_, err := s.db.Exec(ctx, `
 INSERT INTO signal_events (signal_id, kind, occurred_at)
 SELECT $1, 'ping', now() FROM generate_series(1, 1010)
@@ -131,7 +131,7 @@ func TestMaintenancePingHistoryLimit(t *testing.T) {
 	t.Parallel()
 	s := testStore(t)
 	ctx := scoped(t, "admin", createGroup(t, s, "Ping limit policy"))
-	m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour})
+	m := createSignal(t, s, ctx, signal.SaveRequest{Title: "Backup", ExpectedEvery: time.Hour})
 	_, err := s.db.Exec(ctx, `
 INSERT INTO signal_events (signal_id, kind, occurred_at)
 SELECT $1, 'ping', now() FROM generate_series(1, 1005)
@@ -155,7 +155,7 @@ func TestRetentionSkipsLockedRowsDuringIngestion(t *testing.T) {
 	s := testStore(t)
 	ctx, cancel := context.WithTimeout(scoped(t, "admin", createGroup(t, s, "Cooperative retention")), 15*time.Second)
 	defer cancel()
-	m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour})
+	m := createSignal(t, s, ctx, signal.SaveRequest{Title: "Backup", ExpectedEvery: time.Hour})
 	require.NoError(t, s.Ping(ctx, m.ID, ""))
 	_, err := s.db.Exec(ctx, `
 INSERT INTO signal_events (signal_id, kind, occurred_at)
@@ -229,7 +229,7 @@ func TestPingRetentionBatchBound(t *testing.T) {
 	t.Parallel()
 	s := testStore(t)
 	ctx := scoped(t, "admin", createGroup(t, s, "Bounded ping pruning"))
-	m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour})
+	m := createSignal(t, s, ctx, signal.SaveRequest{Title: "Backup", ExpectedEvery: time.Hour})
 	const keep = 10
 	const total = detailedPingBatchSize + keep + 1
 	_, err := s.db.Exec(ctx, `
@@ -256,7 +256,7 @@ func TestPingRetentionPreservesSnapshottedNotification(t *testing.T) {
 	t.Parallel()
 	s := testStore(t)
 	ctx := scoped(t, "admin", createGroup(t, s, "Cron retention"))
-	m := createSignal(t, s, ctx, signal.Record{Title: "Backup", Cron: "0 * * * *", Timezone: "UTC"})
+	m := createSignal(t, s, ctx, signal.SaveRequest{Title: "Backup", Cron: "0 * * * *", Timezone: "UTC"})
 	r := createReceiver(t, s, ctx, signal.Receiver{Name: "Ops", Kind: "webhook"})
 	_, err := s.db.Exec(ctx, `
 INSERT INTO signal_events (signal_id, kind, occurred_at)
@@ -305,7 +305,7 @@ func TestPingRetentionRollsBackWithProgress(t *testing.T) {
 	t.Parallel()
 	s := testStore(t)
 	ctx := scoped(t, "admin", createGroup(t, s, "Rollback retention"))
-	m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour})
+	m := createSignal(t, s, ctx, signal.SaveRequest{Title: "Backup", ExpectedEvery: time.Hour})
 	_, err := s.db.Exec(ctx, `
 INSERT INTO signal_events (signal_id, kind, occurred_at)
 SELECT $1, 'ping', now() FROM generate_series(1, 10)

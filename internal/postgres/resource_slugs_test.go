@@ -19,7 +19,7 @@ func TestResourceSlugs(t *testing.T) {
 		b := createGroup(t, s, "NAS")
 		firstCtx := scoped(t, "admin", a)
 		secondCtx := scoped(t, "admin", b)
-		input := signal.Record{
+		input := signal.SaveRequest{
 			Title:         "SnapRAID / Backup!",
 			AutoPingAlias: true,
 			ExpectedEvery: time.Hour,
@@ -44,7 +44,7 @@ func TestResourceSlugs(t *testing.T) {
 		_, err = s.Signal(firstCtx, first.Slug)
 		require.ErrorIs(t, err, signal.ErrUnknown)
 		first.Title = "Renamed"
-		_, err = s.SaveSignal(firstCtx, first)
+		_, err = s.SaveSignal(firstCtx, replacementRequest(first))
 		require.NoError(t, err)
 		require.NoError(t, s.MoveSignal(t.Context(), "admin", a, b, first.ID, nil))
 		moved, err := s.Signal(secondCtx, first.ID)

@@ -418,21 +418,18 @@ type securityRepo struct {
 	// Repository provides unused repository operations.
 	signal.Operations
 	// record stores the latest signal submitted by the handler.
-	record signal.Record
+	record signal.SaveRequest
 }
 
 // SaveSignal captures the submitted digest without retaining the plaintext token.
-func (s *securityRepo) SaveSignal(_ context.Context, record signal.Record) (string, error) {
+func (s *securityRepo) SaveSignal(_ context.Context, record signal.SaveRequest) (string, error) {
 	s.record = record
 	return record.ID, nil
 }
 
 // Signal returns the persisted signal's browser slug for editor redirects.
 func (s *securityRepo) Signal(_ context.Context, id string) (signal.Record, error) {
-	record := s.record
-	record.ID = id
-	record.Slug = "backup"
-	return record, nil
+	return signal.Record{ID: id, Slug: "backup", Settings: s.record.Settings}, nil
 }
 
 // Ping verifies the credential captured by SaveSignal.

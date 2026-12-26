@@ -60,29 +60,29 @@ type signalInput struct {
 	DisabledReceivers []string `json:"disabled_receiver_ids"`
 }
 
-// record converts public input to the existing validated signal model.
-func (i signalInput) record(id string) (signal.Record, error) {
+// saveRequest parses editable fields and hashes any replacement ping token.
+func (i signalInput) saveRequest(id string) (signal.SaveRequest, error) {
 	schedule, err := i.schedule()
 	if err != nil {
-		return signal.Record{}, err
+		return signal.SaveRequest{}, err
 	}
 
 	limits, err := contract.ExecutionLimits(i.MaxRuntime, i.RuntimeWarning, i.HeartbeatTimeout, i.ProgressTimeout)
 	if err != nil {
-		return signal.Record{}, err
+		return signal.SaveRequest{}, err
 	}
 
 	degradation, err := contract.DegradationPolicy(i.DegradationPercent, i.DegradationMinimum, i.DegradationConsecutive)
 	if err != nil {
-		return signal.Record{}, err
+		return signal.SaveRequest{}, err
 	}
 
 	digest, err := i.pingDigest()
 	if err != nil {
-		return signal.Record{}, err
+		return signal.SaveRequest{}, err
 	}
 
-	return signal.Record{
+	return signal.SaveRequest{
 		ID:                id,
 		Title:             i.Title,
 		Description:       i.Description,
@@ -310,12 +310,12 @@ func (a API) SaveSignal(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	record, err := input.record(r.PathValue("id"))
+	request, err := input.saveRequest(r.PathValue("id"))
 	if a.apiError(w, r, err) {
 		return
 	}
 
-	id, err := a.Signals.SaveSignal(r.Context(), record)
+	id, err := a.Signals.SaveSignal(r.Context(), request)
 	if a.apiError(w, r, err) {
 		return
 	}
@@ -326,10 +326,9 @@ func (a API) SaveSignal(w http.ResponseWriter, r *http.Request) {
 		status = http.StatusCreated
 	}
 
-	record.ID = id
 	response.JSON(w, status, savedSignalResponse{
 		ID:                id,
-		PingPath:          record.PingPath(),
+		PingPath:          request.PingPath(id),
 		PermanentPingPath: "/ping/" + id,
 	})
 }

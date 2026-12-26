@@ -13,7 +13,7 @@ func TestHistoryLimits(t *testing.T) {
 	t.Parallel()
 	s := testStore(t)
 	ctx := scoped(t, "admin", createGroup(t, s, "History limits"))
-	m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour})
+	m := createSignal(t, s, ctx, signal.SaveRequest{Title: "Backup", ExpectedEvery: time.Hour})
 	s.maintenancePolicy.EventHistoryLimit = 1
 	s.maintenancePolicy.RunHistoryLimit = 1
 	s.maintenancePolicy.PauseHistoryLimit = 1

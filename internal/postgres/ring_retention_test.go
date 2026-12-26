@@ -107,7 +107,7 @@ func TestRingInactiveSignal(t *testing.T) {
 	t.Parallel()
 	s := testStore(t)
 	ctx := scoped(t, "admin", createGroup(t, s, "Expiry"))
-	m := createSignal(t, s, ctx, signal.Record{Title: "Inactive", ExpectedEvery: time.Hour})
+	m := createSignal(t, s, ctx, signal.SaveRequest{Title: "Inactive", ExpectedEvery: time.Hour})
 	s.maintenancePolicy.PingHistoryLimit = 0
 	require.NoError(t, s.InitializeMaintenance(ctx))
 	now := time.Now().UTC().Truncate(time.Microsecond)

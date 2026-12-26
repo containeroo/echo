@@ -13,7 +13,7 @@ func TestBRINEventAgeRetention(t *testing.T) {
 	t.Parallel()
 	s := testStore(t)
 	ctx := scoped(t, "admin", createGroup(t, s, "BRIN history"))
-	m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour})
+	m := createSignal(t, s, ctx, signal.SaveRequest{Title: "Backup", ExpectedEvery: time.Hour})
 	r := createReceiver(t, s, ctx, signal.Receiver{Name: "Ops", Kind: "webhook"})
 
 	var method string
@@ -99,7 +99,7 @@ func TestBRINEventWindowSkipsLocksAndGaps(t *testing.T) {
 	t.Parallel()
 	s := testStore(t)
 	ctx := scoped(t, "admin", createGroup(t, s, "Sparse history"))
-	m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour})
+	m := createSignal(t, s, ctx, signal.SaveRequest{Title: "Backup", ExpectedEvery: time.Hour})
 	cutoff := time.Now().UTC().Truncate(time.Microsecond).Add(-30 * 24 * time.Hour)
 	old := cutoff.Add(-time.Hour)
 

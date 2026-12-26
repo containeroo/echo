@@ -22,7 +22,7 @@ func TestMetricReports(t *testing.T) {
 		zero := 0.0
 		condition := signal.MetricCondition{Operator: "eq", Value: &zero, Consecutive: 2}
 
-		m := createSignal(t, s, ctx, signal.Record{
+		m := createSignal(t, s, ctx, signal.SaveRequest{
 			Title:         "Import",
 			ExpectedEvery: time.Hour,
 			Receivers:     []string{receiver.ID},
@@ -76,7 +76,7 @@ WHERE e.signal_id = $1 AND d.receiver_id = $2
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Rollback"))
 
-		m := createSignal(t, s, ctx, signal.Record{Title: "Copy", ExpectedEvery: time.Hour, Metrics: []signal.Metric{{Name: "bytes"}}})
+		m := createSignal(t, s, ctx, signal.SaveRequest{Title: "Copy", ExpectedEvery: time.Hour, Metrics: []signal.Metric{{Name: "bytes"}}})
 		err := s.ReportExecution(ctx, m.ID, "", protocol.RunReport{Action: protocol.RunSuccess, Metrics: protocol.Metrics{"bytes": 10, "typo": 1}})
 		require.ErrorIs(t, err, protocol.ErrInvalidMetrics)
 		assertRolledBackPing(t, s, ctx, m.ID)
@@ -97,7 +97,7 @@ func TestMetricConfigurationChanges(t *testing.T) {
 	zero := 0.0
 	condition := signal.MetricCondition{Operator: "eq", Value: &zero, Consecutive: 2}
 
-	m := createSignal(t, s, ctx, signal.Record{
+	m := createSignal(t, s, ctx, signal.SaveRequest{
 		Title: "Export", ExpectedEvery: time.Hour,
 		Metrics: []signal.Metric{{Name: "errors", Conditions: []signal.MetricCondition{condition}}},
 	})
@@ -107,7 +107,7 @@ func TestMetricConfigurationChanges(t *testing.T) {
 
 	m.Metrics[0].Conditions[0].Consecutive = 3
 
-	_, err := s.SaveSignal(ctx, m)
+	_, err := s.SaveSignal(ctx, replacementRequest(m))
 	require.NoError(t, err)
 
 	history, err := s.MetricHistory(ctx, m.ID)
@@ -120,7 +120,7 @@ func TestMetricConfigurationChanges(t *testing.T) {
 
 	m.Metrics = nil
 
-	_, err = s.SaveSignal(ctx, m)
+	_, err = s.SaveSignal(ctx, replacementRequest(m))
 	require.NoError(t, err)
 
 	var count int

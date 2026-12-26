@@ -27,8 +27,8 @@ func TestIndependentDispatchers(t *testing.T) {
 	defer cancel()
 	slow := createReceiver(t, s, ctx, signal.Receiver{Name: "Slow", Kind: signal.ReceiverWebhook})
 	fast := createReceiver(t, s, ctx, signal.Receiver{Name: "Fast", Kind: signal.ReceiverWebhook})
-	first := createSignal(t, s, ctx, signal.Record{Title: "First", ExpectedEvery: time.Hour, Receivers: []string{slow.ID}})
-	second := createSignal(t, s, ctx, signal.Record{Title: "Second", ExpectedEvery: time.Hour, Receivers: []string{fast.ID}})
+	first := createSignal(t, s, ctx, signal.SaveRequest{Title: "First", ExpectedEvery: time.Hour, Receivers: []string{slow.ID}})
+	second := createSignal(t, s, ctx, signal.SaveRequest{Title: "Second", ExpectedEvery: time.Hour, Receivers: []string{fast.ID}})
 	require.NoError(t, s.Fail(ctx, first.ID, ""))
 	slowStarted, fastStarted, release := make(chan struct{}), make(chan struct{}), make(chan struct{})
 	var once sync.Once
@@ -111,12 +111,12 @@ func TestConcurrentDeliveries(t *testing.T) {
 		Kind:     signal.ReceiverWebhook,
 		Settings: signal.ReceiverSettings{URL: server.URL + "/fast"},
 	})
-	first := createSignal(t, s, ctx, signal.Record{
+	first := createSignal(t, s, ctx, signal.SaveRequest{
 		Title:         "First",
 		ExpectedEvery: time.Hour,
 		Receivers:     []string{slow.ID},
 	})
-	second := createSignal(t, s, ctx, signal.Record{
+	second := createSignal(t, s, ctx, signal.SaveRequest{
 		Title:         "Second",
 		ExpectedEvery: time.Hour,
 		Receivers:     []string{fast.ID},
@@ -188,7 +188,7 @@ func TestDeliveryReplayAfterCancellation(t *testing.T) {
 	s := testStore(t)
 	ctx := scoped(t, "admin", createGroup(t, s, "Interrupted delivery"))
 	receiver := createReceiver(t, s, ctx, signal.Receiver{Name: "Receiver", Kind: signal.ReceiverWebhook})
-	record := createSignal(t, s, ctx, signal.Record{
+	record := createSignal(t, s, ctx, signal.SaveRequest{
 		Title:         "Backup",
 		ExpectedEvery: time.Hour,
 		Receivers:     []string{receiver.ID},
@@ -267,7 +267,7 @@ func TestHookglassDelivery(t *testing.T) {
 			SigningKey: key,
 		},
 	})
-	record := createSignal(t, s, ctx, signal.Record{
+	record := createSignal(t, s, ctx, signal.SaveRequest{
 		Title:         "Hookglass test",
 		ExpectedEvery: time.Hour,
 		Receivers:     []string{receiver.ID},
@@ -294,7 +294,7 @@ func TestConcurrentReports(t *testing.T) {
 	ctx, cancel := context.WithTimeout(scoped(t, "admin", createGroup(t, s, "Concurrent reports")), 20*time.Second)
 	defer cancel()
 	receiver := createReceiver(t, s, ctx, signal.Receiver{Name: "Receiver", Kind: signal.ReceiverWebhook})
-	record := createSignal(t, s, ctx, signal.Record{
+	record := createSignal(t, s, ctx, signal.SaveRequest{
 		Title:         "Backup",
 		ExpectedEvery: time.Hour,
 		Receivers:     []string{receiver.ID},
@@ -357,7 +357,7 @@ func testReceiverMutationDuringDelivery(t *testing.T, deleting bool) {
 	ctx, cancel := context.WithTimeout(scoped(t, "admin", createGroup(t, s, "Receiver mutation during delivery")), 15*time.Second)
 	defer cancel()
 	receiver := createReceiver(t, s, ctx, signal.Receiver{Name: "Receiver", Kind: signal.ReceiverWebhook})
-	record := createSignal(t, s, ctx, signal.Record{
+	record := createSignal(t, s, ctx, signal.SaveRequest{
 		Title:         "Backup",
 		ExpectedEvery: time.Hour,
 		Receivers:     []string{receiver.ID},
@@ -435,12 +435,12 @@ func TestSharedReceiverDeliveryOrdering(t *testing.T) {
 	s := testStore(t)
 	ctx := scoped(t, "admin", createGroup(t, s, "Shared receiver"))
 	receiver := createReceiver(t, s, ctx, signal.Receiver{Name: "Shared", Kind: signal.ReceiverWebhook})
-	first := createSignal(t, s, ctx, signal.Record{
+	first := createSignal(t, s, ctx, signal.SaveRequest{
 		Title:         "First",
 		ExpectedEvery: time.Hour,
 		Receivers:     []string{receiver.ID},
 	})
-	second := createSignal(t, s, ctx, signal.Record{
+	second := createSignal(t, s, ctx, signal.SaveRequest{
 		Title:         "Second",
 		ExpectedEvery: time.Hour,
 		Receivers:     []string{receiver.ID},
@@ -503,7 +503,7 @@ func TestStaleDeliveryCompletion(t *testing.T) {
 	s := testStore(t)
 	ctx := scoped(t, "admin", createGroup(t, s, "Lease fencing"))
 	receiver := createReceiver(t, s, ctx, signal.Receiver{Name: "Receiver", Kind: signal.ReceiverWebhook})
-	record := createSignal(t, s, ctx, signal.Record{
+	record := createSignal(t, s, ctx, signal.SaveRequest{
 		Title:         "Backup",
 		ExpectedEvery: time.Hour,
 		Receivers:     []string{receiver.ID},
@@ -543,7 +543,7 @@ func TestManualRetryWaitsForActiveAssignmentLease(t *testing.T) {
 	s.retryPolicy.MaxAttempts = 1
 	ctx := scoped(t, "admin", createGroup(t, s, "Manual retry"))
 	receiver := createReceiver(t, s, ctx, signal.Receiver{Name: "Receiver", Kind: signal.ReceiverWebhook})
-	record := createSignal(t, s, ctx, signal.Record{
+	record := createSignal(t, s, ctx, signal.SaveRequest{
 		Title:         "Backup",
 		ExpectedEvery: time.Hour,
 		Receivers:     []string{receiver.ID},
@@ -593,10 +593,10 @@ func TestReceiverIsolationUnderSaturation(t *testing.T) {
 	slow := createReceiver(t, s, ctx, signal.Receiver{Name: "Slow", Kind: signal.ReceiverWebhook})
 	fast := createReceiver(t, s, ctx, signal.Receiver{Name: "Fast", Kind: signal.ReceiverWebhook})
 	for i := range 6 {
-		record := createSignal(t, s, ctx, signal.Record{Title: fmt.Sprintf("Slow %d", i), ExpectedEvery: time.Hour, Receivers: []string{slow.ID}})
+		record := createSignal(t, s, ctx, signal.SaveRequest{Title: fmt.Sprintf("Slow %d", i), ExpectedEvery: time.Hour, Receivers: []string{slow.ID}})
 		require.NoError(t, s.Fail(ctx, record.ID, ""))
 	}
-	record := createSignal(t, s, ctx, signal.Record{Title: "Fast", ExpectedEvery: time.Hour, Receivers: []string{fast.ID}})
+	record := createSignal(t, s, ctx, signal.SaveRequest{Title: "Fast", ExpectedEvery: time.Hour, Receivers: []string{fast.ID}})
 	require.NoError(t, s.Fail(ctx, record.ID, ""))
 
 	slowStarted := make(chan struct{}, 6)

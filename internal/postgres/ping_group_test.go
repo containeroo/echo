@@ -17,7 +17,7 @@ func TestPingBatchGroupsAuthenticatedRequests(t *testing.T) {
 	ctx := scoped(t, "admin", createGroup(t, s, "Grouped pings"))
 	token, err := security.Generate()
 	require.NoError(t, err)
-	m := createSignal(t, s, ctx, signal.Record{
+	m := createSignal(t, s, ctx, signal.SaveRequest{
 		Title:         "Secured cron",
 		PingAlias:     "grouped-cron",
 		Cron:          "0 8 * * *",
@@ -98,10 +98,10 @@ func TestPingBatchGroupsPreserveLifecycle(t *testing.T) {
 	t.Parallel()
 	s := testStore(t)
 	ctx := scoped(t, "admin", createGroup(t, s, "Grouped lifecycle"))
-	missing := createSignal(t, s, ctx, signal.Record{Title: "Missing", ExpectedEvery: time.Hour})
-	paused := createSignal(t, s, ctx, signal.Record{Title: "Paused", ExpectedEvery: time.Hour})
-	running := createSignal(t, s, ctx, signal.Record{Title: "Running", ExpectedEvery: time.Hour})
-	ordinary := createSignal(t, s, ctx, signal.Record{Title: "Ordinary", ExpectedEvery: time.Hour})
+	missing := createSignal(t, s, ctx, signal.SaveRequest{Title: "Missing", ExpectedEvery: time.Hour})
+	paused := createSignal(t, s, ctx, signal.SaveRequest{Title: "Paused", ExpectedEvery: time.Hour})
+	running := createSignal(t, s, ctx, signal.SaveRequest{Title: "Running", ExpectedEvery: time.Hour})
+	ordinary := createSignal(t, s, ctx, signal.SaveRequest{Title: "Ordinary", ExpectedEvery: time.Hour})
 	require.NoError(t, s.Fail(ctx, missing.ID, ""))
 	require.NoError(t, s.PauseSignal(ctx, paused.ID, signal.PauseRequest{Mode: signal.PauseManual}))
 	reportRun(t, s, ctx, running.ID, "", "start", "")

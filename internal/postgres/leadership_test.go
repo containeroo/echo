@@ -131,7 +131,7 @@ func testWorkerLeadership(t *testing.T, s *Store) {
 		t,
 		s,
 		ctx,
-		signal.Record{Title: "Election", ExpectedEvery: time.Hour},
+		signal.SaveRequest{Title: "Election", ExpectedEvery: time.Hour},
 	)
 	// Creating a waiting signal is silent; its first ping introduces a deadline.
 	require.NoError(t, s.Ping(ctx, m.ID, ""))

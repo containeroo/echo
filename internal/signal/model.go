@@ -48,8 +48,54 @@ type Health struct {
 	PauseUntil *time.Time `json:"-"`
 }
 
+// Settings contains signal configuration shared by submitted changes and query results.
+type Settings struct {
+	// PingAlias is an optional globally unique, readable alternative to the permanent ID.
+	PingAlias string
+	// Title is the administrator-facing signal label.
+	Title string
+	// Description provides optional context for the signal.
+	Description string
+	// Labels contains case-sensitive classification metadata.
+	Labels Labels
+	// Schedule sets the expected ping cadence and grace period.
+	Schedule
+	// Limits sets the optional execution deadlines.
+	Limits ExecutionLimits
+	// Metrics lists the measurements accepted on completed reports.
+	Metrics []Metric
+	// Degradation configures optional completed-runtime anomaly detection.
+	Degradation DegradationPolicy
+	// FailureMessages enables retention of short diagnostics submitted with failed reports.
+	FailureMessages bool
+	// SuccessSummaries enables retention of summaries submitted with successful completion reports.
+	SuccessSummaries bool
+	// Secure reports whether incoming pings require a token.
+	Secure bool
+	// Receivers lists assigned notification receiver IDs.
+	Receivers []string
+}
+
+// SaveRequest creates or replaces a signal without accepting observed state or access flags.
+type SaveRequest struct {
+	// ID selects the signal to replace. An empty ID creates a signal.
+	ID string
+	// Settings contains the desired configuration.
+	Settings
+	// AutoPingAlias requests an automatically allocated alias on browser creation.
+	AutoPingAlias bool `json:"-"`
+	// StartImmediately arms the signal before its first ping.
+	StartImmediately bool
+	// PingTokenHash supplies a new token digest on save; nil preserves an existing secured token.
+	PingTokenHash []byte `json:"-"`
+	// DisabledReceivers identifies assigned destinations to mute on replacement.
+	DisabledReceivers []string
+}
+
 // Record describes a configured signal and its latest health state.
 type Record struct {
+	// Settings holds the persisted configuration.
+	Settings
 	// Health reflects the last evaluation of the signal schedule.
 	Health
 	// RuntimeState tracks execution performance independently of availability.
@@ -66,48 +112,23 @@ type Record struct {
 	ID string
 	// Slug is the stable group-local browser identifier.
 	Slug string `json:"-"`
-	// AutoPingAlias requests an automatically allocated alias on browser creation.
-	AutoPingAlias bool `json:"-"`
-	// PingAlias is an optional globally unique, readable alternative to the permanent ID.
-	PingAlias string
-	// Title is the administrator-facing signal label.
-	Title string
-	// Description provides optional context for the signal.
-	Description string
-	// Labels contains case-sensitive classification metadata.
-	Labels Labels
-	// StartImmediately arms the signal before its first ping.
-	StartImmediately bool
-	// Schedule sets the expected ping cadence and grace period.
-	Schedule
-	// Limits sets the optional execution deadlines.
-	Limits ExecutionLimits
-	// Metrics lists the measurements accepted on completed reports.
-	Metrics []Metric
-	// Degradation configures optional completed-runtime anomaly detection.
-	Degradation DegradationPolicy
-	// FailureMessages enables retention of short diagnostics submitted with failed reports.
-	FailureMessages bool
-	// SuccessSummaries enables retention of summaries submitted with successful completion reports.
-	SuccessSummaries bool
-	// Secure reports whether incoming pings require a token.
-	Secure bool
-	// PingTokenHash supplies a new token digest on save; nil preserves an existing secured token.
-	PingTokenHash []byte `json:"-"`
 	// ReceiverBadges contains the safe display metadata for assigned destinations.
 	ReceiverBadges []ReceiverBadge `json:"-"`
-	// Receivers lists assigned notification receiver IDs.
-	Receivers []string
 	// DisabledReceivers lists assigned destinations muted for this signal only.
 	DisabledReceivers []string
 }
 
 // PingPath returns the preferred ping path without changing the permanent identifier.
 func (m Record) PingPath() string {
+	return m.Settings.PingPath(m.ID)
+}
+
+// PingPath selects the configured alias or the assigned signal ID.
+func (m Settings) PingPath(id string) string {
 	if m.PingAlias != "" {
 		return "/ping/" + m.PingAlias
 	}
-	return "/ping/" + m.ID
+	return "/ping/" + id
 }
 
 // ReceiverMetadata contains only receiver information safe for authorized listing.

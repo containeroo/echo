@@ -61,7 +61,7 @@ func TestStandaloneSuccess(t *testing.T) {
 		token, err := security.Generate()
 		require.NoError(t, err)
 		receiver := createReceiver(t, s, ctx, signal.Receiver{Name: "Ops", Kind: signal.ReceiverWebhook})
-		m := createSignal(t, s, ctx, signal.Record{
+		m := createSignal(t, s, ctx, signal.SaveRequest{
 			Title:            "Backup",
 			PingAlias:        "standalone-backup",
 			Secure:           true,
@@ -123,7 +123,7 @@ func TestStandaloneSuccess(t *testing.T) {
 		t.Parallel()
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Fast path"))
-		m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour})
+		m := createSignal(t, s, ctx, signal.SaveRequest{Title: "Backup", ExpectedEvery: time.Hour})
 		for range 2 {
 			require.NoError(t, pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 				state, err := loadReportState(ctx, tx, m.ID, false)
@@ -145,7 +145,7 @@ func TestStandaloneSuccess(t *testing.T) {
 		t.Parallel()
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Implicit timeout"))
-		m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour, Limits: signal.ExecutionLimits{MaxRuntime: time.Minute}})
+		m := createSignal(t, s, ctx, signal.SaveRequest{Title: "Backup", ExpectedEvery: time.Hour, Limits: signal.ExecutionLimits{MaxRuntime: time.Minute}})
 		reportRun(t, s, ctx, m.ID, "", "start", "")
 		_, err := s.db.Exec(ctx, `UPDATE signal_runs SET started_at = now() - interval '2 minutes', deadline = now() - interval '1 minute' WHERE signal_id = $1`, m.ID)
 		require.NoError(t, err)
@@ -177,7 +177,7 @@ func TestStandaloneSuccess(t *testing.T) {
 		t.Parallel()
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Old active run"))
-		m := createSignal(t, s, ctx, signal.Record{
+		m := createSignal(t, s, ctx, signal.SaveRequest{
 			Title:         "Backup",
 			ExpectedEvery: time.Hour,
 			Limits: signal.ExecutionLimits{
@@ -203,7 +203,7 @@ func TestStandaloneSuccess(t *testing.T) {
 		t.Parallel()
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Batch rollback"))
-		m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour})
+		m := createSignal(t, s, ctx, signal.SaveRequest{Title: "Backup", ExpectedEvery: time.Hour})
 		_, err := s.db.Exec(ctx, `ALTER TABLE signal_pings ADD CONSTRAINT reject_ping CHECK (false)`)
 		require.NoError(t, err)
 		require.Error(t, s.Ping(ctx, m.ID, ""))
@@ -228,7 +228,7 @@ func TestStandaloneSuccess(t *testing.T) {
 		s := testStore(t)
 		ctx, cancel := context.WithTimeout(scoped(t, "admin", createGroup(t, s, "Concurrent start")), 20*time.Second)
 		defer cancel()
-		m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour})
+		m := createSignal(t, s, ctx, signal.SaveRequest{Title: "Backup", ExpectedEvery: time.Hour})
 		tx, err := s.db.Begin(ctx)
 		require.NoError(t, err)
 		t.Cleanup(func() { _ = tx.Rollback(context.Background()) })
@@ -267,8 +267,8 @@ func TestStandaloneRunEligibility(t *testing.T) {
 	t.Parallel()
 	s := testStore(t)
 	ctx := scoped(t, "admin", createGroup(t, s, "Eligibility"))
-	m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour})
-	other := createSignal(t, s, ctx, signal.Record{Title: "Other", ExpectedEvery: time.Hour})
+	m := createSignal(t, s, ctx, signal.SaveRequest{Title: "Backup", ExpectedEvery: time.Hour})
+	other := createSignal(t, s, ctx, signal.SaveRequest{Title: "Other", ExpectedEvery: time.Hour})
 
 	check := func(want bool) {
 		t.Helper()
@@ -302,7 +302,7 @@ func TestOrdinaryActivityDoesNotCreateRuns(t *testing.T) {
 	t.Parallel()
 	s := testStore(t)
 	ctx := scoped(t, "admin", createGroup(t, s, "Ordinary activity"))
-	m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour, FailureMessages: true})
+	m := createSignal(t, s, ctx, signal.SaveRequest{Title: "Backup", ExpectedEvery: time.Hour, FailureMessages: true})
 	require.NoError(t, s.Ping(ctx, m.ID, ""))
 	require.NoError(t, s.ReportExecution(ctx, m.ID, "", protocol.RunReport{Action: protocol.RunFailure, FailureMessage: "Disk full"}))
 	require.NoError(t, s.Fail(ctx, m.ID, ""))

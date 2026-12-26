@@ -18,21 +18,21 @@ func TestOrdinaryDeadlineSnapshots(t *testing.T) {
 	global := createReceiver(t, s, globalScope(t, "admin"), signal.Receiver{Name: "Global", Kind: signal.ReceiverWebhook})
 	muted := createReceiver(t, s, ctx, signal.Receiver{Name: "Muted", Kind: signal.ReceiverWebhook})
 	skipped := createReceiver(t, s, ctx, signal.Receiver{Name: "Restored only", Kind: signal.ReceiverWebhook, SkipMissing: true})
-	interval := createSignal(t, s, ctx, signal.Record{
+	interval := createSignal(t, s, ctx, signal.SaveRequest{
 		Title:             "Interval",
 		ExpectedEvery:     time.Hour,
 		GracePeriod:       time.Minute,
 		Receivers:         []string{local.ID, global.ID, muted.ID, skipped.ID},
 		DisabledReceivers: []string{muted.ID},
 	})
-	cron := createSignal(t, s, ctx, signal.Record{
+	cron := createSignal(t, s, ctx, signal.SaveRequest{
 		Title:       "Cron",
 		Cron:        "0 * * * *",
 		Timezone:    "Europe/Zurich",
 		GracePeriod: 2 * time.Minute,
 		Receivers:   []string{global.ID},
 	})
-	armed := createSignal(t, s, ctx, signal.Record{
+	armed := createSignal(t, s, ctx, signal.SaveRequest{
 		Title:         "Armed without ping",
 		ExpectedEvery: time.Hour,
 	})
@@ -98,8 +98,8 @@ func TestOrdinaryDeadlineRollback(t *testing.T) {
 	s := testStore(t)
 	ctx := scoped(t, "admin", createGroup(t, s, "Outage rollback"))
 	r := createReceiver(t, s, ctx, signal.Receiver{Name: "Ops", Kind: signal.ReceiverWebhook})
-	first := createSignal(t, s, ctx, signal.Record{Title: "First", ExpectedEvery: time.Hour, Receivers: []string{r.ID}})
-	second := createSignal(t, s, ctx, signal.Record{Title: "Second", ExpectedEvery: time.Hour})
+	first := createSignal(t, s, ctx, signal.SaveRequest{Title: "First", ExpectedEvery: time.Hour, Receivers: []string{r.ID}})
+	second := createSignal(t, s, ctx, signal.SaveRequest{Title: "Second", ExpectedEvery: time.Hour})
 	_, err := s.db.Exec(ctx, `UPDATE signal_state SET last_ping = now() - interval '2 hours' WHERE id IN ($1, $2)`, first.ID, second.ID)
 	require.NoError(t, err)
 

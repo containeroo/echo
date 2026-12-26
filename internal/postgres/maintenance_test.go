@@ -30,7 +30,7 @@ func TestMaintenanceRetention(t *testing.T) {
 			t,
 			s,
 			ctx,
-			signal.Record{Title: "Retention", ExpectedEvery: time.Hour},
+			signal.SaveRequest{Title: "Retention", ExpectedEvery: time.Hour},
 		)
 		_, err := s.db.Exec(
 			ctx,
@@ -98,7 +98,7 @@ WHERE receiver_id = $1
 			t,
 			s,
 			ctx,
-			signal.Record{
+			signal.SaveRequest{
 				Title:         "Backup",
 				ExpectedEvery: time.Hour,
 				Receivers:     []string{r.ID},

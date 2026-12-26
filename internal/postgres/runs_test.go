@@ -30,7 +30,7 @@ func TestExecutionLifecycle(t *testing.T) {
 
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Runs"))
-		m := createSignal(t, s, ctx, signal.Record{
+		m := createSignal(t, s, ctx, signal.SaveRequest{
 			Title:         "Backup",
 			PingAlias:     "backup",
 			Limits:        signal.ExecutionLimits{MaxRuntime: time.Minute},
@@ -78,7 +78,7 @@ func TestExecutionLifecycle(t *testing.T) {
 
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Timeouts"))
-		m := createSignal(t, s, ctx, signal.Record{
+		m := createSignal(t, s, ctx, signal.SaveRequest{
 			Title:         "Backup",
 			Limits:        signal.ExecutionLimits{MaxRuntime: 10 * time.Minute},
 			ExpectedEvery: time.Hour,
@@ -122,7 +122,7 @@ func TestExecutionLifecycle(t *testing.T) {
 		ctx := scoped(t, "admin", createGroup(t, s, "Secured"))
 		token, err := security.Generate()
 		require.NoError(t, err)
-		m := createSignal(t, s, ctx, signal.Record{
+		m := createSignal(t, s, ctx, signal.SaveRequest{
 			Title:         "Backup",
 			Secure:        true,
 			PingTokenHash: security.Digest(token),
@@ -150,7 +150,7 @@ func TestExecutionLifecycle(t *testing.T) {
 
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Implicit"))
-		m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour})
+		m := createSignal(t, s, ctx, signal.SaveRequest{Title: "Backup", ExpectedEvery: time.Hour})
 		reportRun(t, s, ctx, m.ID, "", "start", "")
 		reportRun(t, s, ctx, m.ID, "", "start", "")
 		require.NoError(t, s.Ping(ctx, m.ID, ""))
@@ -180,7 +180,7 @@ func TestFailureMessagePersistence(t *testing.T) {
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Messages"))
 		r := createReceiver(t, s, ctx, signal.Receiver{Name: "Ops", Kind: signal.ReceiverWebhook})
-		m := createSignal(t, s, ctx, signal.Record{
+		m := createSignal(t, s, ctx, signal.SaveRequest{
 			Title:           "Backup",
 			Receivers:       []string{r.ID},
 			FailureMessages: true,
@@ -229,7 +229,7 @@ func TestFailureMessagePersistence(t *testing.T) {
 		ctx := scoped(t, "admin", createGroup(t, s, "Disabled messages"))
 		token, err := security.Generate()
 		require.NoError(t, err)
-		m := createSignal(t, s, ctx, signal.Record{
+		m := createSignal(t, s, ctx, signal.SaveRequest{
 			Title:         "Backup",
 			Secure:        true,
 			PingTokenHash: security.Digest(token),
@@ -258,7 +258,7 @@ func TestFailureMessagePersistence(t *testing.T) {
 
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Paused messages"))
-		m := createSignal(t, s, ctx, signal.Record{
+		m := createSignal(t, s, ctx, signal.SaveRequest{
 			Title:           "Backup",
 			FailureMessages: true,
 			ExpectedEvery:   time.Hour,
@@ -288,7 +288,7 @@ func TestExecutionSummaryPersistence(t *testing.T) {
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Summaries"))
 		receiver := createReceiver(t, s, ctx, signal.Receiver{Name: "Ops", Kind: signal.ReceiverWebhook})
-		m := createSignal(t, s, ctx, signal.Record{
+		m := createSignal(t, s, ctx, signal.SaveRequest{
 			Title:            "Backup",
 			ExpectedEvery:    time.Hour,
 			SuccessSummaries: true,
@@ -337,7 +337,7 @@ func TestExecutionSummaryPersistence(t *testing.T) {
 		ctx := scoped(t, "admin", createGroup(t, s, "Disabled summaries"))
 		token, err := security.Generate()
 		require.NoError(t, err)
-		m := createSignal(t, s, ctx, signal.Record{
+		m := createSignal(t, s, ctx, signal.SaveRequest{
 			Title:         "Backup",
 			ExpectedEvery: time.Hour,
 			Secure:        true,
@@ -359,7 +359,7 @@ func TestExecutionSummaryPersistence(t *testing.T) {
 		t.Parallel()
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Paused summaries"))
-		m := createSignal(t, s, ctx, signal.Record{
+		m := createSignal(t, s, ctx, signal.SaveRequest{
 			Title:            "Backup",
 			ExpectedEvery:    time.Hour,
 			SuccessSummaries: true,

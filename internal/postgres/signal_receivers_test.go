@@ -22,12 +22,12 @@ func TestSetSignalReceiverEnabled(t *testing.T) {
 			Name: "Global",
 			Kind: signal.ReceiverWebhook,
 		})
-		first := createSignal(t, s, ctx, signal.Record{
+		first := createSignal(t, s, ctx, signal.SaveRequest{
 			Title:         "First",
 			ExpectedEvery: time.Hour,
 			Receivers:     []string{receiver.ID},
 		})
-		second := createSignal(t, s, ctx, signal.Record{
+		second := createSignal(t, s, ctx, signal.SaveRequest{
 			Title:         "Second",
 			ExpectedEvery: time.Hour,
 			Receivers:     []string{receiver.ID},
@@ -75,7 +75,7 @@ WHERE e.signal_id = $1
 			Name: "Global",
 			Kind: signal.ReceiverWebhook,
 		})
-		record := createSignal(t, s, ctx, signal.Record{
+		record := createSignal(t, s, ctx, signal.SaveRequest{
 			Title:             "Transfer",
 			ExpectedEvery:     time.Hour,
 			Receivers:         []string{receiver.ID},

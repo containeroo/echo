@@ -115,7 +115,7 @@ func (apiSignalFixture) Signal(ctx context.Context, id string) (signal.Record, e
 // Ping accepts public signal reports for combined application route tests.
 func (apiSignalFixture) Ping(context.Context, string, string) error { return nil }
 
-func (apiSignalFixture) SaveSignal(ctx context.Context, r signal.Record) (string, error) {
+func (apiSignalFixture) SaveSignal(ctx context.Context, r signal.SaveRequest) (string, error) {
 	if group.FromContext(ctx).GroupID != apiGroupID || r.Title != "Backup" {
 		return "", group.ErrForbidden
 	}

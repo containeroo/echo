@@ -62,7 +62,7 @@ func availableResourceSlug(ctx context.Context, tx pgx.Tx, query, scope, base st
 }
 
 // allocateSignalSlugs allocates scoped browser identifiers and optional global ping aliases.
-func allocateSignalSlugs(ctx context.Context, tx pgx.Tx, groupID string, m signal.Record) (string, string, error) {
+func allocateSignalSlugs(ctx context.Context, tx pgx.Tx, groupID string, m signal.SaveRequest) (string, string, error) {
 	base := group.SlugFromName(m.Title, "signal")
 	slug, err := availableResourceSlug(ctx, tx, signalSlugQuery, groupID, base, true)
 	if err != nil {

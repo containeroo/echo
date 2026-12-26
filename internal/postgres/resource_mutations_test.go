@@ -21,7 +21,7 @@ func TestSharedSignalMutationSchedule(t *testing.T) {
 
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Jobs"))
-		m := signal.Record{
+		m := signal.SaveRequest{
 			Title:    "Backup",
 			Cron:     "0 2 * * *",
 			Timezone: "UTC",
@@ -124,7 +124,7 @@ func TestSharedResourceMutationAdoption(t *testing.T) {
 			Method: "POST",
 		},
 	})
-	m := createSignal(t, s, ctx, signal.Record{
+	m := createSignal(t, s, ctx, signal.SaveRequest{
 		Title:             "Original signal",
 		ExpectedEvery:     time.Hour,
 		GracePeriod:       5 * time.Minute,
@@ -192,7 +192,7 @@ func TestSharedResourceMutationAdoption(t *testing.T) {
 	_, baseline := readMutationSchedule(t, s, ctx, m.ID)
 	assert.Nil(t, baseline)
 
-	_, err = s.SaveSignal(ctx, after)
+	_, err = s.SaveSignal(ctx, replacementRequest(after))
 	require.ErrorIs(t, err, group.ErrManaged)
 	_, err = s.SaveReceiver(ctx, receiver)
 	require.ErrorIs(t, err, group.ErrManaged)
@@ -210,7 +210,7 @@ func TestSharedSignalMutationAssignments(t *testing.T) {
 		Kind:     signal.ReceiverWebhook,
 		Settings: signal.ReceiverSettings{URL: "https://example.invalid/notify", Method: "POST"},
 	})
-	m := createSignal(t, s, ctx, signal.Record{
+	m := createSignal(t, s, ctx, signal.SaveRequest{
 		Title:         "Backup",
 		ExpectedEvery: time.Hour,
 		Receivers:     []string{r.ID},
@@ -221,7 +221,7 @@ func TestSharedSignalMutationAssignments(t *testing.T) {
 	require.NotNil(t, claim)
 
 	m.DisabledReceivers = []string{r.ID}
-	_, err = s.SaveSignal(ctx, m)
+	_, err = s.SaveSignal(ctx, replacementRequest(m))
 	require.NoError(t, err)
 	after, err := s.Signal(ctx, m.ID)
 	require.NoError(t, err)
@@ -234,7 +234,7 @@ func TestSharedSignalMutationAssignments(t *testing.T) {
 	assert.False(t, result.Attempted)
 
 	m.DisabledReceivers = nil
-	_, err = s.SaveSignal(ctx, m)
+	_, err = s.SaveSignal(ctx, replacementRequest(m))
 	require.NoError(t, err)
 	after, err = s.Signal(ctx, m.ID)
 	require.NoError(t, err)

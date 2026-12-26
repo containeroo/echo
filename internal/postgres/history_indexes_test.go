@@ -15,7 +15,7 @@ func TestHistoryIndexes(t *testing.T) {
 
 	s := testStore(t)
 	ctx := scoped(t, "admin", createGroup(t, s, "History indexes"))
-	m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour})
+	m := createSignal(t, s, ctx, signal.SaveRequest{Title: "Backup", ExpectedEvery: time.Hour})
 
 	// Uncorrelated completions and explicit run IDs obey the current indexes.
 	var err error

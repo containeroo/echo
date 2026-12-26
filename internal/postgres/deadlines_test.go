@@ -16,9 +16,9 @@ func TestIndexedScheduleDeadline(t *testing.T) {
 		t.Parallel()
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Schedules"))
-		interval := createSignal(t, s, ctx, signal.Record{Title: "Interval", ExpectedEvery: 24 * time.Hour, GracePeriod: time.Hour})
-		cron := createSignal(t, s, ctx, signal.Record{Title: "Cron", Cron: "0 2 * * *", Timezone: "Europe/Zurich", GracePeriod: time.Hour})
-		createSignal(t, s, ctx, signal.Record{Title: "Waiting", ExpectedEvery: time.Hour})
+		interval := createSignal(t, s, ctx, signal.SaveRequest{Title: "Interval", ExpectedEvery: 24 * time.Hour, GracePeriod: time.Hour})
+		cron := createSignal(t, s, ctx, signal.SaveRequest{Title: "Cron", Cron: "0 2 * * *", Timezone: "Europe/Zurich", GracePeriod: time.Hour})
+		createSignal(t, s, ctx, signal.SaveRequest{Title: "Waiting", ExpectedEvery: time.Hour})
 
 		tx, err := s.db.Begin(ctx)
 		require.NoError(t, err)
@@ -51,7 +51,7 @@ FROM signals JOIN signal_state USING (id)
 		t.Parallel()
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Schedules"))
-		m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour, GracePeriod: time.Minute})
+		m := createSignal(t, s, ctx, signal.SaveRequest{Title: "Backup", ExpectedEvery: time.Hour, GracePeriod: time.Minute})
 		next, err := s.NextSignalDeadline(ctx)
 		require.NoError(t, err)
 		assert.True(t, next.IsZero())
@@ -82,7 +82,7 @@ func TestIndexedDeadlineSelection(t *testing.T) {
 	t.Parallel()
 	s := testStore(t)
 	ctx := scoped(t, "admin", createGroup(t, s, "Executions"))
-	m := createSignal(t, s, ctx, signal.Record{
+	m := createSignal(t, s, ctx, signal.SaveRequest{
 		Title:         "Overlapping deadlines",
 		ExpectedEvery: time.Hour,
 		Limits: signal.ExecutionLimits{
@@ -92,16 +92,16 @@ func TestIndexedDeadlineSelection(t *testing.T) {
 	})
 	reportRun(t, s, ctx, m.ID, "", "start", runA)
 	reportRun(t, s, ctx, m.ID, "", "start", runB)
-	paused := createSignal(t, s, ctx, signal.Record{Title: "Paused execution", ExpectedEvery: time.Hour, Limits: signal.ExecutionLimits{MaxRuntime: time.Hour}})
+	paused := createSignal(t, s, ctx, signal.SaveRequest{Title: "Paused execution", ExpectedEvery: time.Hour, Limits: signal.ExecutionLimits{MaxRuntime: time.Hour}})
 	reportRun(t, s, ctx, paused.ID, "", "start", runA)
 	require.NoError(t, s.PauseSignal(ctx, paused.ID, signal.PauseRequest{Mode: signal.PauseManual}))
-	warning := createSignal(t, s, ctx, signal.Record{Title: "Warning only", ExpectedEvery: time.Hour, Limits: signal.ExecutionLimits{RuntimeWarning: time.Minute}})
+	warning := createSignal(t, s, ctx, signal.SaveRequest{Title: "Warning only", ExpectedEvery: time.Hour, Limits: signal.ExecutionLimits{RuntimeWarning: time.Minute}})
 	reportRun(t, s, ctx, warning.ID, "", "start", runA)
-	createSignal(t, s, ctx, signal.Record{Title: "Waiting", ExpectedEvery: time.Hour})
-	ordinary := createSignal(t, s, ctx, signal.Record{Title: "Ordinary overdue", ExpectedEvery: time.Hour})
-	healthy := createSignal(t, s, ctx, signal.Record{Title: "Healthy stale check", ExpectedEvery: time.Hour})
+	createSignal(t, s, ctx, signal.SaveRequest{Title: "Waiting", ExpectedEvery: time.Hour})
+	ordinary := createSignal(t, s, ctx, signal.SaveRequest{Title: "Ordinary overdue", ExpectedEvery: time.Hour})
+	healthy := createSignal(t, s, ctx, signal.SaveRequest{Title: "Healthy stale check", ExpectedEvery: time.Hour})
 	require.NoError(t, s.Ping(ctx, healthy.ID, ""))
-	timed := createSignal(t, s, ctx, signal.Record{
+	timed := createSignal(t, s, ctx, signal.SaveRequest{
 		Title:            "Timed pause",
 		ExpectedEvery:    time.Hour,
 		StartImmediately: true,

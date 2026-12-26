@@ -35,7 +35,7 @@ func TestAdaptivePingRetention(t *testing.T) {
 
 	s := testStore(t)
 	ctx := scoped(t, "admin", createGroup(t, s, "Adaptive retention"))
-	m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour})
+	m := createSignal(t, s, ctx, signal.SaveRequest{Title: "Backup", ExpectedEvery: time.Hour})
 	s.maintenancePolicy.PingHistoryLimit = 5
 
 	var generalDeadline time.Time

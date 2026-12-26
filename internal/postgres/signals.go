@@ -17,7 +17,7 @@ import (
 const historyEventLimit = 100
 
 // SaveSignal persists a signal and returns its immutable identifier.
-func (s *Store) SaveSignal(ctx context.Context, m signal.Record) (string, error) {
+func (s *Store) SaveSignal(ctx context.Context, m signal.SaveRequest) (string, error) {
 	if err := m.ValidateMonitoring(); err != nil {
 		return "", err
 	}
@@ -38,7 +38,7 @@ func (s *Store) SaveSignal(ctx context.Context, m signal.Record) (string, error)
 }
 
 // saveSignal authorizes an ordinary signal replacement before shared persistence.
-func (s *Store) saveSignal(ctx context.Context, tx pgx.Tx, scope group.Scope, m signal.Record) (string, error) {
+func (s *Store) saveSignal(ctx context.Context, tx pgx.Tx, scope group.Scope, m signal.SaveRequest) (string, error) {
 	if err := requireGroup(ctx, tx, scope.Actor, scope.GroupID, group.Member); err != nil {
 		return "", err
 	}
@@ -62,7 +62,7 @@ const (
 
 // persistSignal writes signal configuration, schedule changes and assignments atomically.
 // The caller must hold the organization lock and authorize the mutation or adoption.
-func (s *Store) persistSignal(ctx context.Context, tx pgx.Tx, groupID string, m signal.Record, mode signalSaveMode) (string, error) {
+func (s *Store) persistSignal(ctx context.Context, tx pgx.Tx, groupID string, m signal.SaveRequest, mode signalSaveMode) (string, error) {
 	if err := validateReceiverScope(ctx, tx, groupID, m.Receivers); err != nil {
 		return "", err
 	}
@@ -102,7 +102,7 @@ func (s *Store) persistSignal(ctx context.Context, tx pgx.Tx, groupID string, m 
 }
 
 // prepareSignalUpdate locks the scoped signal and decides whether its persisted cron deadline must change.
-func prepareSignalUpdate(ctx context.Context, tx pgx.Tx, groupID string, m *signal.Record, mode signalSaveMode) (bool, error) {
+func prepareSignalUpdate(ctx context.Context, tx pgx.Tx, groupID string, m *signal.SaveRequest, mode signalSaveMode) (bool, error) {
 	if err := lockSignal(ctx, tx, groupID, m.ID); err != nil {
 		return false, err
 	}
@@ -129,7 +129,7 @@ WHERE id = $1 AND group_id = $2
 }
 
 // preserveMutedReceivers retains mutes only for assignments that remain in the desired configuration.
-func preserveMutedReceivers(ctx context.Context, tx pgx.Tx, m *signal.Record) error {
+func preserveMutedReceivers(ctx context.Context, tx pgx.Tx, m *signal.SaveRequest) error {
 	var disabled []string
 	err := tx.QueryRow(ctx, `
 SELECT ARRAY(SELECT receiver_id FROM signal_receivers WHERE signal_id = $1 AND NOT enabled)
@@ -171,7 +171,7 @@ SELECT EXISTS (
 }
 
 // writeSignal persists static configuration and arming within the same transaction.
-func writeSignal(ctx context.Context, tx pgx.Tx, groupID string, m signal.Record) (id string, baseline *time.Time, secured bool, err error) {
+func writeSignal(ctx context.Context, tx pgx.Tx, groupID string, m signal.SaveRequest) (id string, baseline *time.Time, secured bool, err error) {
 	if m.Labels == nil {
 		m.Labels = signal.Labels{}
 	}
@@ -186,7 +186,7 @@ func writeSignal(ctx context.Context, tx pgx.Tx, groupID string, m signal.Record
 }
 
 // writeSignalConfiguration chooses insertion or replacement of static settings.
-func writeSignalConfiguration(ctx context.Context, tx pgx.Tx, groupID string, m signal.Record) (string, bool, error) {
+func writeSignalConfiguration(ctx context.Context, tx pgx.Tx, groupID string, m signal.SaveRequest) (string, bool, error) {
 	if m.ID == "" {
 		return insertSignalConfiguration(ctx, tx, groupID, m)
 	}
@@ -216,7 +216,7 @@ WHERE id = $1
 }
 
 // insertSignalConfiguration creates a signal with a server-owned slug and optional alias.
-func insertSignalConfiguration(ctx context.Context, tx pgx.Tx, groupID string, m signal.Record) (string, bool, error) {
+func insertSignalConfiguration(ctx context.Context, tx pgx.Tx, groupID string, m signal.SaveRequest) (string, bool, error) {
 	slug, alias, err := allocateSignalSlugs(ctx, tx, groupID, m)
 	if err != nil {
 		return "", false, err
@@ -247,7 +247,7 @@ RETURNING id, ping_token_hash IS NOT NULL
 }
 
 // updateSignalConfiguration replaces settings without modifying runtime fields.
-func updateSignalConfiguration(ctx context.Context, tx pgx.Tx, groupID string, m signal.Record) (string, bool, error) {
+func updateSignalConfiguration(ctx context.Context, tx pgx.Tx, groupID string, m signal.SaveRequest) (string, bool, error) {
 	var id string
 	var secured bool
 	err := tx.QueryRow(ctx, `

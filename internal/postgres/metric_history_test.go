@@ -15,7 +15,7 @@ func TestMetricHistoryRetention(t *testing.T) {
 	s := testStore(t)
 	ctx := scoped(t, "admin", createGroup(t, s, "Retention"))
 
-	m := createSignal(t, s, ctx, signal.Record{Title: "Export", ExpectedEvery: time.Hour, Metrics: []signal.Metric{{Name: "bytes"}}})
+	m := createSignal(t, s, ctx, signal.SaveRequest{Title: "Export", ExpectedEvery: time.Hour, Metrics: []signal.Metric{{Name: "bytes"}}})
 
 	conn, err := s.db.Acquire(ctx)
 	require.NoError(t, err)

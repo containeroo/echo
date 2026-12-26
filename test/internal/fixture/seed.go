@@ -116,7 +116,7 @@ func createReceivers(ctx context.Context, tx *postgres.ResourceTransaction, d de
 
 // createSignal admits one signal and replays the activity selected for it.
 func createSignal(ctx context.Context, tx *postgres.ResourceTransaction, definition signalDefinition, groups, receivers map[string]string, options Options) error {
-	record, err := signalRecord(definition, receivers)
+	record, err := signalSaveRequest(definition, receivers)
 	if err != nil {
 		return err
 	}
@@ -133,21 +133,21 @@ func createSignal(ctx context.Context, tx *postgres.ResourceTransaction, definit
 	return nil
 }
 
-// signalRecord uses production configuration conversion and resolves editable receiver IDs.
-func signalRecord(definition signalDefinition, receivers map[string]string) (signal.Record, error) {
+// signalSaveRequest uses production configuration conversion and resolves editable receiver IDs.
+func signalSaveRequest(definition signalDefinition, receivers map[string]string) (signal.SaveRequest, error) {
 	resource := configuration.Signal{Spec: definition.Spec}
 
 	if definition.Secure {
 		token, err := security.Generate()
 		if err != nil {
-			return signal.Record{}, err
+			return signal.SaveRequest{}, err
 		}
 
 		resource.Spec.PingToken = &configuration.Binding{}
 		resource.TokenDigest = security.Digest(token)
 	}
 
-	record, err := resource.Record()
+	record, err := resource.SaveRequest()
 	if err != nil {
 		return record, err
 	}

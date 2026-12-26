@@ -226,7 +226,7 @@ func TestValidateReceiverAssignments(t *testing.T) {
 	t.Run("assigned receiver can be muted", func(t *testing.T) {
 		t.Parallel()
 
-		require.NoError(t, ValidateReceiverAssignments(Record{
+		require.NoError(t, ValidateReceiverAssignments(SaveRequest{
 			Receivers:         []string{"a"},
 			DisabledReceivers: []string{"a"},
 		}))
@@ -235,7 +235,7 @@ func TestValidateReceiverAssignments(t *testing.T) {
 	t.Run("unassigned receiver cannot be muted", func(t *testing.T) {
 		t.Parallel()
 
-		assert.ErrorIs(t, ValidateReceiverAssignments(Record{
+		assert.ErrorIs(t, ValidateReceiverAssignments(SaveRequest{
 			Receivers:         []string{"a"},
 			DisabledReceivers: []string{"b"},
 		}), ErrInvalid)
@@ -245,13 +245,13 @@ func TestValidateReceiverAssignments(t *testing.T) {
 // mutationFixture records validated signal and receiver writes.
 type mutationFixture struct {
 	Repository
-	savedSignal   Record
+	savedSignal   SaveRequest
 	savedReceiver Receiver
 	err           error
 	calls         int
 }
 
-func (f *mutationFixture) SaveSignal(_ context.Context, m Record) (string, error) {
+func (f *mutationFixture) SaveSignal(_ context.Context, m SaveRequest) (string, error) {
 	f.savedSignal = m
 	f.calls++
 	return "signal-id", f.err
@@ -271,7 +271,7 @@ func TestSaveSignal(t *testing.T) {
 
 		repo := &mutationFixture{}
 		service := New(repo, nil, nil, nil)
-		record := Record{
+		record := SaveRequest{
 			Title:         "Backup",
 			ExpectedEvery: time.Hour,
 			Secure:        true,
@@ -288,7 +288,7 @@ func TestSaveSignal(t *testing.T) {
 		t.Parallel()
 
 		repo := &mutationFixture{}
-		_, err := New(repo, nil, nil, nil).SaveSignal(t.Context(), Record{
+		_, err := New(repo, nil, nil, nil).SaveSignal(t.Context(), SaveRequest{
 			Title:         "Backup",
 			ExpectedEvery: time.Hour,
 			PingTokenHash: security.Digest("test credential"),
@@ -303,7 +303,7 @@ func TestSaveSignal(t *testing.T) {
 		t.Parallel()
 
 		repo := &mutationFixture{}
-		_, err := New(repo, nil, nil, nil).SaveSignal(t.Context(), Record{
+		_, err := New(repo, nil, nil, nil).SaveSignal(t.Context(), SaveRequest{
 			Title:         "Backup",
 			ExpectedEvery: time.Hour,
 			Limits:        ExecutionLimits{MaxRuntime: -time.Second},
@@ -317,7 +317,7 @@ func TestSaveSignal(t *testing.T) {
 	t.Run("missing title rejected", func(t *testing.T) {
 		t.Parallel()
 
-		_, err := New(nil, nil, nil, nil).SaveSignal(t.Context(), Record{ExpectedEvery: time.Hour})
+		_, err := New(nil, nil, nil, nil).SaveSignal(t.Context(), SaveRequest{ExpectedEvery: time.Hour})
 		var field *FieldError
 		require.ErrorAs(t, err, &field)
 		assert.Equal(t, "title", field.Field)
@@ -327,7 +327,7 @@ func TestSaveSignal(t *testing.T) {
 		t.Parallel()
 
 		repo := &mutationFixture{err: group.ErrForbidden}
-		_, err := New(repo, nil, nil, nil).SaveSignal(t.Context(), Record{
+		_, err := New(repo, nil, nil, nil).SaveSignal(t.Context(), SaveRequest{
 			Title:         "Backup",
 			ExpectedEvery: time.Hour,
 		})

@@ -98,7 +98,7 @@ func TestDeliveryWorkerRecoversAfterProcessDeath(t *testing.T) {
 			Body:   `{{ .Status }}`,
 		},
 	})
-	record := createSignal(t, s, ctx, signal.Record{
+	record := createSignal(t, s, ctx, signal.SaveRequest{
 		Title: "Backup", ExpectedEvery: time.Hour, Receivers: []string{receiver.ID},
 	})
 	require.NoError(t, s.Fail(ctx, record.ID, ""))
@@ -269,7 +269,7 @@ func TestWorkerExpiresRunBeforeLateCompletion(t *testing.T) {
 		Name: "Receiver", Kind: signal.ReceiverWebhook,
 		Settings: signal.ReceiverSettings{URL: server.URL, Method: http.MethodPost, Body: `{{ .Status }}`},
 	})
-	record := createSignal(t, s, ctx, signal.Record{
+	record := createSignal(t, s, ctx, signal.SaveRequest{
 		Title:         "Backup",
 		ExpectedEvery: time.Hour,
 		Limits:        signal.ExecutionLimits{MaxRuntime: time.Hour},

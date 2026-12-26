@@ -17,7 +17,7 @@ func TestPublicationLifecycle(t *testing.T) {
 	reader := s.StatusReader()
 	g := createGroup(t, s, "Internal")
 	ctx := scoped(t, "admin", g)
-	record := createSignal(t, s, ctx, signal.Record{Title: "Sensitive", ExpectedEvery: time.Hour})
+	record := createSignal(t, s, ctx, signal.SaveRequest{Title: "Sensitive", ExpectedEvery: time.Hour})
 	require.NoError(t, reader.Ready(ctx))
 
 	settings, err := s.Publication(ctx, record.ID)
@@ -74,7 +74,7 @@ func TestPublicationScope(t *testing.T) {
 	source := createGroup(t, s, "A")
 	destination := createGroup(t, s, "B")
 	ctx := scoped(t, "admin", source)
-	record := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour})
+	record := createSignal(t, s, ctx, signal.SaveRequest{Title: "Backup", ExpectedEvery: time.Hour})
 	settings := status.Settings{Visibility: status.Public, Label: "Backup"}
 
 	require.NoError(t, s.CreateLocalUser(ctx, "alice", "hash"))

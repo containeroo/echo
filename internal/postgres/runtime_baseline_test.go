@@ -19,7 +19,7 @@ func TestResetRuntimeBaseline(t *testing.T) {
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Baseline reset"))
 		receiver := createReceiver(t, s, ctx, signal.Receiver{Name: "Ops", Kind: signal.ReceiverWebhook})
-		m := createSignal(t, s, ctx, signal.Record{
+		m := createSignal(t, s, ctx, signal.SaveRequest{
 			Title:         "Backup",
 			ExpectedEvery: time.Hour,
 			Degradation:   signal.DegradationPolicy{Percent: 50, Consecutive: 1},
@@ -86,7 +86,7 @@ WHERE e.signal_id = $1 AND e.kind = 'runtime_baseline_reset'
 		s := testStore(t)
 		id := createGroup(t, s, "Permissions")
 		ctx := scoped(t, "admin", id)
-		m := createSignal(t, s, ctx, signal.Record{
+		m := createSignal(t, s, ctx, signal.SaveRequest{
 			Title: "Backup", ExpectedEvery: time.Hour,
 			Degradation: signal.DegradationPolicy{Percent: 50},
 		})
@@ -94,7 +94,7 @@ WHERE e.signal_id = $1 AND e.kind = 'runtime_baseline_reset'
 		require.NoError(t, s.SetMembership(ctx, "admin", id, "viewer", group.Viewer))
 		require.ErrorIs(t, s.ResetRuntimeBaseline(scoped(t, "viewer", id), m.ID), group.ErrForbidden)
 		require.ErrorIs(t, s.ResetRuntimeBaseline(scoped(t, "admin", createGroup(t, s, "Other")), m.ID), signal.ErrUnknown)
-		disabled := createSignal(t, s, ctx, signal.Record{Title: "Disabled", ExpectedEvery: time.Hour})
+		disabled := createSignal(t, s, ctx, signal.SaveRequest{Title: "Disabled", ExpectedEvery: time.Hour})
 		require.ErrorIs(t, s.ResetRuntimeBaseline(ctx, disabled.ID), signal.ErrInvalid)
 	})
 }

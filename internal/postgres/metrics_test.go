@@ -25,7 +25,7 @@ func TestOperationalSnapshot(t *testing.T) {
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Operations"))
 		r := createReceiver(t, s, ctx, signal.Receiver{Name: "Ops", Kind: signal.ReceiverWebhook})
-		m := createSignal(t, s, ctx, signal.Record{
+		m := createSignal(t, s, ctx, signal.SaveRequest{
 			Title:         "Backup",
 			ExpectedEvery: time.Hour,
 			Receivers:     []string{r.ID},
@@ -98,7 +98,7 @@ func TestOperationalSnapshot(t *testing.T) {
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Retries"))
 		r := createReceiver(t, s, ctx, signal.Receiver{Name: "Ops", Kind: signal.ReceiverWebhook})
-		m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour, Receivers: []string{r.ID}})
+		m := createSignal(t, s, ctx, signal.SaveRequest{Title: "Backup", ExpectedEvery: time.Hour, Receivers: []string{r.ID}})
 		require.NoError(t, s.Fail(ctx, m.ID, ""))
 		_, err := s.db.Exec(ctx, `UPDATE notification_deliveries SET queued_at = now() - interval '2 minutes'`)
 		require.NoError(t, err)
@@ -134,7 +134,7 @@ func TestOperationalSchedulerLag(t *testing.T) {
 		t.Parallel()
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Schedules"))
-		m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour, StartImmediately: true})
+		m := createSignal(t, s, ctx, signal.SaveRequest{Title: "Backup", ExpectedEvery: time.Hour, StartImmediately: true})
 		assert.Zero(t, readOperationalSnapshot(t, s, ctx).SchedulerLagSeconds)
 		_, err := s.db.Exec(ctx, `UPDATE signal_state SET armed_at = now() - interval '2 hours', schedule_anchor = now() - interval '2 hours' WHERE id = $1`, m.ID)
 		require.NoError(t, err)
@@ -152,7 +152,7 @@ func TestOperationalSchedulerLag(t *testing.T) {
 		t.Parallel()
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Executions"))
-		m := createSignal(t, s, ctx, signal.Record{
+		m := createSignal(t, s, ctx, signal.SaveRequest{
 			Title:         "Backup",
 			ExpectedEvery: time.Hour,
 			Limits: signal.ExecutionLimits{
@@ -177,7 +177,7 @@ func TestOperationalSchedulerLag(t *testing.T) {
 		t.Parallel()
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Pauses"))
-		m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour, StartImmediately: true})
+		m := createSignal(t, s, ctx, signal.SaveRequest{Title: "Backup", ExpectedEvery: time.Hour, StartImmediately: true})
 		require.NoError(t, s.PauseSignal(ctx, m.ID, signal.PauseRequest{Mode: signal.PauseTimed, Duration: time.Hour}))
 		_, err := s.db.Exec(ctx, `UPDATE signal_state SET armed_at = now() - interval '3 hours' WHERE id = $1`, m.ID)
 		require.NoError(t, err)

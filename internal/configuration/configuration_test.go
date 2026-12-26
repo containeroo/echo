@@ -22,7 +22,7 @@ func TestExecutionApply(t *testing.T) {
 			HeartbeatTimeout: "2m",
 			ProgressTimeout:  "10m",
 		}
-		var record signal.Record
+		var record signal.SaveRequest
 		require.NoError(t, e.apply(&record))
 
 		assert.Equal(t, 2*time.Hour, record.Limits.MaxRuntime)
@@ -34,7 +34,7 @@ func TestExecutionApply(t *testing.T) {
 	t.Run("empty durations disable limits", func(t *testing.T) {
 		t.Parallel()
 
-		record := signal.Record{
+		record := signal.SaveRequest{
 			Limits: signal.ExecutionLimits{
 				MaxRuntime:       time.Hour,
 				RuntimeWarning:   time.Minute,
@@ -43,34 +43,34 @@ func TestExecutionApply(t *testing.T) {
 			},
 		}
 		require.NoError(t, (Execution{}).apply(&record))
-		assert.Equal(t, signal.Record{}, record)
+		assert.Equal(t, signal.SaveRequest{}, record)
 	})
 
 	t.Run("rejects invalid maximum runtime", func(t *testing.T) {
 		t.Parallel()
 
-		var record signal.Record
+		var record signal.SaveRequest
 		require.ErrorContains(t, (Execution{MaxRuntime: "invalid"}).apply(&record), "max-runtime")
 	})
 
 	t.Run("rejects invalid runtime warning", func(t *testing.T) {
 		t.Parallel()
 
-		var record signal.Record
+		var record signal.SaveRequest
 		require.ErrorContains(t, (Execution{RuntimeWarning: "invalid"}).apply(&record), "runtime-warning")
 	})
 
 	t.Run("rejects invalid heartbeat timeout", func(t *testing.T) {
 		t.Parallel()
 
-		var record signal.Record
+		var record signal.SaveRequest
 		require.ErrorContains(t, (Execution{HeartbeatTimeout: "invalid"}).apply(&record), "heartbeat-timeout")
 	})
 
 	t.Run("does not partially modify record when progress timeout is invalid", func(t *testing.T) {
 		t.Parallel()
 
-		record := signal.Record{Limits: signal.ExecutionLimits{MaxRuntime: time.Hour}}
+		record := signal.SaveRequest{Limits: signal.ExecutionLimits{MaxRuntime: time.Hour}}
 		e := Execution{
 			MaxRuntime:       "2h",
 			RuntimeWarning:   "30m",
@@ -78,7 +78,7 @@ func TestExecutionApply(t *testing.T) {
 			ProgressTimeout:  "invalid",
 		}
 		require.ErrorContains(t, e.apply(&record), "progress-timeout")
-		assert.Equal(t, signal.Record{Limits: signal.ExecutionLimits{MaxRuntime: time.Hour}}, record)
+		assert.Equal(t, signal.SaveRequest{Limits: signal.ExecutionLimits{MaxRuntime: time.Hour}}, record)
 	})
 }
 
@@ -86,7 +86,7 @@ func TestExecutionDegradation(t *testing.T) {
 	t.Parallel()
 	t.Run("maps deployment configuration", func(t *testing.T) {
 		t.Parallel()
-		var record signal.Record
+		var record signal.SaveRequest
 		e := Execution{DegradationPercent: 50, DegradationMinimum: "10s", DegradationConsecutive: 3}
 		require.NoError(t, e.apply(&record))
 		assert.Equal(t, signal.DegradationPolicy{Percent: 50, Minimum: 10 * time.Second, Consecutive: 3}, record.Degradation)
@@ -99,7 +99,7 @@ func TestExecutionDegradation(t *testing.T) {
 	})
 	t.Run("invalid threshold does not modify the record", func(t *testing.T) {
 		t.Parallel()
-		record := signal.Record{Limits: signal.ExecutionLimits{MaxRuntime: time.Hour}}
+		record := signal.SaveRequest{Limits: signal.ExecutionLimits{MaxRuntime: time.Hour}}
 		require.Error(t, (Execution{MaxRuntime: "2h", DegradationMinimum: "invalid"}).apply(&record))
 		assert.Equal(t, time.Hour, record.Limits.MaxRuntime)
 	})

@@ -28,7 +28,7 @@ func TestDeclarativeResolvedRevision(t *testing.T) {
 		Kind:     signal.ReceiverWebhook,
 		Settings: signal.ReceiverSettings{URL: "${hook}"},
 	})
-	record := createSignal(t, s, ctx, signal.Record{
+	record := createSignal(t, s, ctx, signal.SaveRequest{
 		Title:             "Original signal",
 		ExpectedEvery:     time.Hour,
 		Receivers:         []string{receiver.ID},

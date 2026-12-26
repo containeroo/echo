@@ -207,7 +207,7 @@ WHERE group_id = $1
 		return err
 	}
 
-	m, err := v.Record()
+	m, err := v.SaveRequest()
 	if err != nil {
 		return err
 	}

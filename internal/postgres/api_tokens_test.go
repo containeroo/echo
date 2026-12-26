@@ -76,7 +76,7 @@ func TestAPITokens(t *testing.T) {
 		assert.ErrorIs(t, err, group.ErrNotFound)
 
 		scope := group.WithScope(machine, group.Scope{GroupID: id})
-		created, err := s.SaveSignal(scope, signal.Record{Title: "CI", ExpectedEvery: time.Hour})
+		created, err := s.SaveSignal(scope, signal.SaveRequest{Title: "CI", ExpectedEvery: time.Hour})
 		require.NoError(t, err)
 
 		records, err := s.Signals(scope)
@@ -162,7 +162,7 @@ func TestAPITokens(t *testing.T) {
 		assert.Equal(t, group.Viewer, role)
 
 		scope := group.WithScope(machine, group.Scope{GroupID: id, Actor: "alice"})
-		_, saveSignalErr := s.SaveSignal(scope, signal.Record{Title: "Denied", ExpectedEvery: time.Hour})
+		_, saveSignalErr := s.SaveSignal(scope, signal.SaveRequest{Title: "Denied", ExpectedEvery: time.Hour})
 		assert.ErrorIs(t, saveSignalErr, group.ErrForbidden)
 		require.NoError(t, s.SetLocalAccess(ctx, "admin", "alice", false))
 

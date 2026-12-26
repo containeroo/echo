@@ -98,11 +98,17 @@ func globalScope(t *testing.T, actor string) context.Context {
 	return group.WithScope(t.Context(), group.Scope{Actor: actor, Global: true})
 }
 
+// replacementRequest carries editable settings and mutes into a test update.
+func replacementRequest(record signal.Record) signal.SaveRequest {
+	return signal.SaveRequest{ID: record.ID, Settings: record.Settings, DisabledReceivers: record.DisabledReceivers}
+}
+
+// createSignal saves a test signal and reads its persisted state.
 func createSignal(
 	t *testing.T,
 	s *Store,
 	ctx context.Context,
-	record signal.Record,
+	record signal.SaveRequest,
 ) signal.Record {
 	t.Helper()
 

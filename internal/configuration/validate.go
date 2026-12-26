@@ -158,7 +158,7 @@ func validateSignals(values []Signal, groups, receivers map[string]bool) error {
 			return fmt.Errorf("%s: missing resolved ping token digest", v.Origin)
 		}
 
-		if _, err := v.Record(); err != nil {
+		if _, err := v.SaveRequest(); err != nil {
 			return fmt.Errorf("%s: %w", v.Origin, err)
 		}
 

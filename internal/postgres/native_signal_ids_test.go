@@ -15,9 +15,9 @@ func TestNativeSignalAddressResolution(t *testing.T) {
 	t.Parallel()
 	s := testStore(t)
 	ctx := scoped(t, "admin", createGroup(t, s, "Address resolution"))
-	a := createSignal(t, s, ctx, signal.Record{Title: "A", ExpectedEvery: time.Hour, PingAlias: "backup-a"})
-	b := createSignal(t, s, ctx, signal.Record{Title: "B", ExpectedEvery: time.Hour})
-	c := createSignal(t, s, ctx, signal.Record{Title: "C", ExpectedEvery: time.Hour})
+	a := createSignal(t, s, ctx, signal.SaveRequest{Title: "A", ExpectedEvery: time.Hour, PingAlias: "backup-a"})
+	b := createSignal(t, s, ctx, signal.SaveRequest{Title: "B", ExpectedEvery: time.Hour})
+	c := createSignal(t, s, ctx, signal.SaveRequest{Title: "C", ExpectedEvery: time.Hour})
 	assert.ErrorIs(t, s.Ping(ctx, "not-a-uuid", ""), signal.ErrUnknown)
 	assert.ErrorIs(t, s.Ping(ctx, strings.ReplaceAll(a.ID, "-", ""), ""), signal.ErrUnknown)
 	result := s.processPingBatch(ctx, []ingestion.Ping{

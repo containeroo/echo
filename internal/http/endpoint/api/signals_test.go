@@ -29,12 +29,12 @@ func TestSignalAPIInput(t *testing.T) {
 			Secure:      true,
 			PingToken:   strings.Repeat("a", 43),
 		}
-		r, err := i.record("")
+		r, err := i.saveRequest("")
 		require.NoError(t, err)
 		assert.Equal(t, 24*time.Hour, r.ExpectedEvery)
 		assert.Equal(t, security.Digest(i.PingToken), r.PingTokenHash)
 
-		encoded, err := json.Marshal(signalView(r))
+		encoded, err := json.Marshal(signalView(signal.Record{Settings: r.Settings}))
 		require.NoError(t, err)
 		assert.NotContains(t, string(encoded), i.PingToken)
 		assert.NotContains(t, string(encoded), "ping_token")
@@ -50,12 +50,12 @@ func TestSignalAPIInput(t *testing.T) {
 		)
 		require.NoError(t, decodeErr)
 
-		record, err := input.record("")
+		record, err := input.saveRequest("")
 		require.NoError(t, err)
 		assert.Equal(t, "Daily backup", record.Description)
 		assert.Equal(t, signal.Labels{"service": "postgresql"}, record.Labels)
 
-		view := signalView(record)
+		view := signalView(signal.Record{Settings: record.Settings})
 
 		assert.Equal(t, record.Description, view.Description)
 		assert.Equal(t, record.Labels, view.Labels)
@@ -68,10 +68,10 @@ func TestSignalAPIInput(t *testing.T) {
 		var input signalInput
 		require.NoError(t, json.Unmarshal([]byte(`{"title":"Backup","every":"24h","max_runtime":"2h"}`), &input))
 
-		record, err := input.record("")
+		record, err := input.saveRequest("")
 		require.NoError(t, err)
 		assert.Equal(t, 2*time.Hour, record.Limits.MaxRuntime)
-		assert.Equal(t, "2h0m0s", signalView(record).MaxRuntime)
+		assert.Equal(t, "2h0m0s", signalView(signal.Record{Settings: record.Settings}).MaxRuntime)
 	})
 
 	t.Run("failure messages setting round trip", func(t *testing.T) {
@@ -79,10 +79,10 @@ func TestSignalAPIInput(t *testing.T) {
 
 		var input signalInput
 		require.NoError(t, json.Unmarshal([]byte(`{"title":"Backup","every":"24h","failure_messages":true}`), &input))
-		record, err := input.record("")
+		record, err := input.saveRequest("")
 		require.NoError(t, err)
 		assert.True(t, record.FailureMessages)
-		assert.True(t, signalView(record).FailureMessages)
+		assert.True(t, signalView(signal.Record{Settings: record.Settings}).FailureMessages)
 	})
 
 	t.Run("negative maximum runtime is invalid", func(t *testing.T) {
@@ -92,7 +92,7 @@ func TestSignalAPIInput(t *testing.T) {
 			Title:      "Backup",
 			Every:      "24h",
 			MaxRuntime: "-1s",
-		}).record("")
+		}).saveRequest("")
 		assert.ErrorIs(t, err, signal.ErrInvalid)
 	})
 
@@ -103,7 +103,7 @@ func TestSignalAPIInput(t *testing.T) {
 			Title: "Backup",
 			Cron:  "0 2 * * *",
 			Every: "24h",
-		}).record("")
+		}).saveRequest("")
 		assert.ErrorIs(t, err, signal.ErrInvalid)
 	})
 }
@@ -123,7 +123,6 @@ func TestSignalView(t *testing.T) {
 			PingAlias:         "backup",
 			Status:            signal.Active,
 			Secure:            true,
-			PingTokenHash:     []byte("private"),
 			Receivers:         []string{"receiver"},
 			DisabledReceivers: []string{"receiver"},
 			ExpectedEvery:     24 * time.Hour,
@@ -254,9 +253,9 @@ func TestSignalAPIQueries(t *testing.T) {
 	t.Run("list hides credential digest", func(t *testing.T) {
 		t.Parallel()
 		f := &apiSignalFixture{rows: []signal.Record{{
-			ID:            "signal-id",
-			Title:         "Backup",
-			PingTokenHash: []byte("private-digest"),
+			ID:     "signal-id",
+			Title:  "Backup",
+			Secure: true,
 		}}}
 		w := httptest.NewRecorder()
 		API{Signals: f}.ListSignals(w, apiResourceRequest(http.MethodGet, "", "", ""))
@@ -329,12 +328,12 @@ func TestSignalAPIExecutionLimits(t *testing.T) {
 		t.Parallel()
 		var input signalInput
 		require.NoError(t, json.Unmarshal([]byte(`{"title":"Backup","every":"24h","max_runtime":"2h","runtime_warning":"30m","heartbeat_timeout":"2m","progress_timeout":"10m"}`), &input))
-		record, err := input.record("")
+		record, err := input.saveRequest("")
 		require.NoError(t, err)
 		assert.Equal(t, 30*time.Minute, record.Limits.RuntimeWarning)
 		assert.Equal(t, 2*time.Minute, record.Limits.HeartbeatTimeout)
 		assert.Equal(t, 10*time.Minute, record.Limits.ProgressTimeout)
-		view := signalView(record)
+		view := signalView(signal.Record{Settings: record.Settings})
 		assert.Equal(t, "30m0s", view.RuntimeWarning)
 		assert.Equal(t, "2m0s", view.HeartbeatTimeout)
 		assert.Equal(t, "10m0s", view.ProgressTimeout)
@@ -342,7 +341,7 @@ func TestSignalAPIExecutionLimits(t *testing.T) {
 
 	t.Run("invalid progress timeout returns its own field error", func(t *testing.T) {
 		t.Parallel()
-		_, err := (signalInput{Title: "Backup", Every: "24h", ProgressTimeout: "-1s"}).record("")
+		_, err := (signalInput{Title: "Backup", Every: "24h", ProgressTimeout: "-1s"}).saveRequest("")
 		var field *signal.FieldError
 		require.ErrorAs(t, err, &field)
 		assert.Equal(t, "progress_timeout", field.Field)
@@ -355,11 +354,11 @@ func TestSuccessSummaries(t *testing.T) {
 		t.Parallel()
 		var input signalInput
 		require.NoError(t, json.Unmarshal([]byte(`{"title":"Backup","every":"24h","success_summaries":true}`), &input))
-		record, err := input.record("")
+		record, err := input.saveRequest("")
 		require.NoError(t, err)
 		assert.True(t, record.SuccessSummaries)
 		assert.False(t, record.FailureMessages)
-		assert.True(t, signalView(record).SuccessSummaries)
+		assert.True(t, signalView(signal.Record{Settings: record.Settings}).SuccessSummaries)
 	})
 	t.Run("disabled setting is omitted", func(t *testing.T) {
 		t.Parallel()
@@ -375,11 +374,12 @@ func TestSignalAPIDegradation(t *testing.T) {
 		t.Parallel()
 		var input signalInput
 		require.NoError(t, json.Unmarshal([]byte(`{"title":"Backup","every":"24h","degradation_percent":50,"degradation_minimum":"10s","degradation_consecutive":3}`), &input))
-		record, err := input.record("")
+		request, err := input.saveRequest("")
 		require.NoError(t, err)
-		assert.Equal(t, signal.DegradationPolicy{Percent: 50, Minimum: 10 * time.Second, Consecutive: 3}, record.Degradation)
-		record.RuntimeDegraded = true
-		record.Status = signal.Active
+		assert.Equal(t, signal.DegradationPolicy{Percent: 50, Minimum: 10 * time.Second, Consecutive: 3}, request.Degradation)
+		record := signal.Record{Settings: request.Settings,
+			RuntimeDegraded: true,
+			Status:          signal.Active}
 		view := signalView(record)
 		assert.Equal(t, 50, view.DegradationPercent)
 		assert.Equal(t, "10s", view.DegradationMinimum)
@@ -389,7 +389,7 @@ func TestSignalAPIDegradation(t *testing.T) {
 	})
 	t.Run("invalid thresholds use their own field errors", func(t *testing.T) {
 		t.Parallel()
-		_, err := (signalInput{Title: "Backup", Every: "24h", DegradationPercent: -1}).record("")
+		_, err := (signalInput{Title: "Backup", Every: "24h", DegradationPercent: -1}).saveRequest("")
 		var field *signal.FieldError
 		require.ErrorAs(t, err, &field)
 		assert.Equal(t, "degradation_percent", field.Field)

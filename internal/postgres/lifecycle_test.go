@@ -31,7 +31,7 @@ func TestFailureLifecycle(t *testing.T) {
 			t,
 			s,
 			ctx,
-			signal.Record{
+			signal.SaveRequest{
 				Title:         "Backup",
 				Description:   "Nightly backup",
 				Labels:        signal.Labels{"service": "database"},
@@ -117,7 +117,7 @@ func TestFailureLifecycle(t *testing.T) {
 			t,
 			s,
 			ctx,
-			signal.Record{
+			signal.SaveRequest{
 				Title:         "Backup",
 				PingAlias:     "backup",
 				ExpectedEvery: time.Hour,
@@ -178,7 +178,7 @@ func TestFailureLifecycle(t *testing.T) {
 			t,
 			s,
 			ctx,
-			signal.Record{
+			signal.SaveRequest{
 				Title:         "Cron",
 				PingAlias:     "cron-job",
 				Secure:        true,
@@ -262,7 +262,7 @@ func TestPingAlias(t *testing.T) {
 			t,
 			s,
 			ctx,
-			signal.Record{
+			signal.SaveRequest{
 				Title:         "Backup",
 				PingAlias:     "nightly-backup",
 				ExpectedEvery: time.Hour,
@@ -289,14 +289,14 @@ func TestPingAlias(t *testing.T) {
 			t,
 			s,
 			ctx,
-			signal.Record{
+			signal.SaveRequest{
 				Title:         "Backup",
 				PingAlias:     "backup",
 				ExpectedEvery: time.Hour,
 			},
 		)
 		m.PingAlias = ""
-		_, writeErr1 := s.SaveSignal(ctx, m)
+		_, writeErr1 := s.SaveSignal(ctx, replacementRequest(m))
 		require.NoError(t, writeErr1)
 		assert.ErrorIs(t, s.Ping(t.Context(), "backup", ""), signal.ErrUnknown)
 		require.NoError(t, s.Ping(t.Context(), m.ID, ""))
@@ -336,7 +336,7 @@ func TestReceiverNotificationFiltering(t *testing.T) {
 			t,
 			s,
 			ctx,
-			signal.Record{
+			signal.SaveRequest{
 				Title:         "Backup",
 				ExpectedEvery: time.Minute,
 				Receivers: []string{
@@ -671,7 +671,7 @@ func queueSecretDelivery(
 		t,
 		s,
 		ctx,
-		signal.Record{
+		signal.SaveRequest{
 			Title:         "Backup",
 			ExpectedEvery: time.Minute,
 			Receivers:     []string{id},
@@ -716,7 +716,7 @@ func TestPingLifecycle(t *testing.T) {
 			t,
 			s,
 			ctx,
-			signal.Record{
+			signal.SaveRequest{
 				Title:         "Watchdog",
 				ExpectedEvery: time.Minute,
 				Receivers:     []string{r.ID},
@@ -770,7 +770,7 @@ WHERE id = $1
 
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Jobs"))
-		record := signal.Record{
+		record := signal.SaveRequest{
 			Title:       "Weekly",
 			Cron:        "0 8 * * 1",
 			Timezone:    "Europe/Zurich",
@@ -849,7 +849,7 @@ func TestSignalAuthentication(t *testing.T) {
 		replacement, err := security.Generate()
 		require.NoError(t, err)
 
-		record := signal.Record{
+		record := signal.SaveRequest{
 			Title:         "Backup",
 			Secure:        true,
 			PingTokenHash: security.Digest(token),
@@ -903,7 +903,7 @@ func TestNotificationContext(t *testing.T) {
 			t,
 			s,
 			ctx,
-			signal.Record{
+			signal.SaveRequest{
 				Title:         "Backup",
 				ExpectedEvery: time.Hour,
 				GracePeriod:   time.Minute,
@@ -919,7 +919,7 @@ func TestNotificationContext(t *testing.T) {
 			Timezone:    "Europe/Zurich",
 			GracePeriod: 2 * time.Minute,
 		}
-		_, writeErr7 := s.SaveSignal(ctx, m)
+		_, writeErr7 := s.SaveSignal(ctx, replacementRequest(m))
 		require.NoError(t, writeErr7)
 		require.NoError(t, s.Ping(ctx, m.ID, ""))
 

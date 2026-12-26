@@ -10,7 +10,7 @@ import (
 )
 
 // replaceReceiverAssignments reconciles assigned destinations while the signal row is locked.
-func replaceReceiverAssignments(ctx context.Context, tx pgx.Tx, id string, m signal.Record) error {
+func replaceReceiverAssignments(ctx context.Context, tx pgx.Tx, id string, m signal.SaveRequest) error {
 	if _, err := tx.Exec(ctx, `
 DELETE FROM signal_receivers
 WHERE signal_id = $1

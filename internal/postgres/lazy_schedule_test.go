@@ -29,7 +29,7 @@ func TestLazyScheduleChecks(t *testing.T) {
 		t.Parallel()
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Ordinary reports"))
-		m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour, GracePeriod: time.Minute})
+		m := createSignal(t, s, ctx, signal.SaveRequest{Title: "Backup", ExpectedEvery: time.Hour, GracePeriod: time.Minute})
 		check, deadline := readScheduleCheck(t, s, ctx, m.ID)
 		assert.Nil(t, check)
 		assert.Nil(t, deadline)
@@ -60,7 +60,7 @@ func TestLazyScheduleChecks(t *testing.T) {
 
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Clock regression"))
-		m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour})
+		m := createSignal(t, s, ctx, signal.SaveRequest{Title: "Backup", ExpectedEvery: time.Hour})
 		first := time.Now().Truncate(time.Microsecond)
 		const ping = `UPDATE signal_state SET last_ping = $2 WHERE id = $1`
 		_, err := s.db.Exec(ctx, ping, m.ID, first)
@@ -82,7 +82,7 @@ func TestLazyScheduleChecks(t *testing.T) {
 
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Execution anchor"))
-		m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour})
+		m := createSignal(t, s, ctx, signal.SaveRequest{Title: "Backup", ExpectedEvery: time.Hour})
 		first := time.Now().Add(-time.Minute).Truncate(time.Microsecond)
 		_, err := s.db.Exec(ctx, `
 UPDATE signal_state
@@ -111,7 +111,7 @@ WHERE id = $1
 		t.Parallel()
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Early checks"))
-		m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour})
+		m := createSignal(t, s, ctx, signal.SaveRequest{Title: "Backup", ExpectedEvery: time.Hour})
 		require.NoError(t, s.Ping(ctx, m.ID, ""))
 		old := time.Now().Add(-time.Minute).Truncate(time.Microsecond)
 		_, err := s.db.Exec(ctx, `UPDATE signal_state SET next_check_at = $2 WHERE id = $1`, m.ID, old)
@@ -142,7 +142,7 @@ WHERE id = $1
 		t.Parallel()
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Overdue checks"))
-		m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour, GracePeriod: time.Minute})
+		m := createSignal(t, s, ctx, signal.SaveRequest{Title: "Backup", ExpectedEvery: time.Hour, GracePeriod: time.Minute})
 		anchor := time.Now().Add(-2 * time.Hour).Truncate(time.Microsecond)
 		_, err := s.db.Exec(ctx, `UPDATE signal_state SET last_ping = $2, next_check_at = $3 WHERE id = $1`, m.ID, anchor, anchor)
 		require.NoError(t, err)
@@ -169,7 +169,7 @@ WHERE id = $1
 		t.Parallel()
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Late ping"))
-		m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour})
+		m := createSignal(t, s, ctx, signal.SaveRequest{Title: "Backup", ExpectedEvery: time.Hour})
 		_, err := s.db.Exec(ctx, `UPDATE signal_state SET last_ping = now() - interval '2 hours' WHERE id = $1`, m.ID)
 		require.NoError(t, err)
 		result := s.processPingBatch(ctx, []ingestion.Ping{{Address: m.ID}})
@@ -193,7 +193,7 @@ func TestLazyScheduleCheckLifecycle(t *testing.T) {
 	t.Parallel()
 	s := testStore(t)
 	ctx := scoped(t, "admin", createGroup(t, s, "Cron checks"))
-	m := createSignal(t, s, ctx, signal.Record{Title: "Cron", Cron: "0 * * * *", Timezone: "UTC", GracePeriod: time.Minute})
+	m := createSignal(t, s, ctx, signal.SaveRequest{Title: "Cron", Cron: "0 * * * *", Timezone: "UTC", GracePeriod: time.Minute})
 	anchor := time.Now().Truncate(time.Microsecond)
 	const setCron = `UPDATE signal_state SET armed_at = $2, cron_due = $3 WHERE id = $1`
 	_, err := s.db.Exec(ctx, setCron, m.ID, anchor, anchor.Add(time.Hour))

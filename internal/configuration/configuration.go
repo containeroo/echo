@@ -188,14 +188,14 @@ type Execution struct {
 	FailureMessages bool `yaml:"failure-messages"`
 }
 
-// Record converts a definition into a validated signal model without resolving receiver IDs.
-func (s Signal) Record() (signal.Record, error) {
+// SaveRequest converts a definition into a validated signal model without resolving receiver IDs.
+func (s Signal) SaveRequest() (signal.SaveRequest, error) {
 	schedule, err := s.Spec.Schedule.record()
 	if err != nil {
-		return signal.Record{}, err
+		return signal.SaveRequest{}, err
 	}
 
-	m := signal.Record{
+	m := signal.SaveRequest{
 		Title:            s.Spec.Title,
 		Description:      s.Spec.Description,
 		PingAlias:        s.Spec.PingAlias,
@@ -210,7 +210,7 @@ func (s Signal) Record() (signal.Record, error) {
 	}
 
 	if err := s.Spec.Execution.apply(&m); err != nil {
-		return signal.Record{}, err
+		return signal.SaveRequest{}, err
 	}
 
 	return m, signal.ValidateSignal(m)
@@ -245,7 +245,7 @@ func (s Schedule) record() (signal.Schedule, error) {
 }
 
 // apply parses execution durations into the domain record.
-func (e Execution) apply(m *signal.Record) error {
+func (e Execution) apply(m *signal.SaveRequest) error {
 	maxRuntime, err := duration(e.MaxRuntime, "max-runtime")
 	if err != nil {
 		return err

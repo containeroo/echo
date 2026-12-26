@@ -85,7 +85,7 @@ func TestReconcileConfiguration(t *testing.T) {
 		assert.Equal(t, before.PingPath(), after.PingPath())
 		assert.Equal(t, before.Slug, after.Slug)
 		// Configuration-managed resources cannot be edited or deleted through ordinary mutations.
-		_, err = s.SaveSignal(ctx, after)
+		_, err = s.SaveSignal(ctx, replacementRequest(after))
 		require.ErrorIs(t, err, group.ErrManaged)
 		require.ErrorIs(t, s.DeleteSignal(ctx, after.ID), group.ErrManaged)
 		require.ErrorIs(t, s.DeleteReceiver(ctx, after.Receivers[0]), group.ErrManaged)
@@ -104,7 +104,7 @@ func TestReconcileConfiguration(t *testing.T) {
 		// Operational controls and independently created resources remain available.
 		require.NoError(t, s.PauseSignal(ctx, after.ID, signal.PauseRequest{Mode: signal.PauseManual}))
 		require.NoError(t, s.ResumeSignal(ctx, after.ID))
-		unmanaged, err := s.SaveSignal(ctx, signal.Record{Title: "Manual", ExpectedEvery: time.Hour})
+		unmanaged, err := s.SaveSignal(ctx, signal.SaveRequest{Title: "Manual", ExpectedEvery: time.Hour})
 		require.NoError(t, err)
 		require.NoError(t, s.DeleteSignal(ctx, unmanaged))
 		// Omission never prunes.

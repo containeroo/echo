@@ -20,7 +20,7 @@ func TestSignalPause(t *testing.T) {
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Manual pause"))
 		r := createReceiver(t, s, ctx, signal.Receiver{Name: "Ops", Kind: signal.ReceiverWebhook})
-		m := createSignal(t, s, ctx, signal.Record{
+		m := createSignal(t, s, ctx, signal.SaveRequest{
 			Title:         "Backup",
 			ExpectedEvery: time.Hour,
 			Receivers:     []string{r.ID},
@@ -59,7 +59,7 @@ func TestSignalPause(t *testing.T) {
 		ctx := scoped(t, "admin", createGroup(t, s, "Ping pause"))
 		token, err := security.Generate()
 		require.NoError(t, err)
-		m := createSignal(t, s, ctx, signal.Record{
+		m := createSignal(t, s, ctx, signal.SaveRequest{
 			Title:         "Backup",
 			ExpectedEvery: time.Hour,
 			Secure:        true,
@@ -83,7 +83,7 @@ func TestSignalPause(t *testing.T) {
 		t.Parallel()
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Timed pause"))
-		m := createSignal(t, s, ctx, signal.Record{
+		m := createSignal(t, s, ctx, signal.SaveRequest{
 			Title:            "Backup",
 			ExpectedEvery:    time.Hour,
 			StartImmediately: true,
@@ -113,7 +113,7 @@ func TestSignalPause(t *testing.T) {
 		t.Parallel()
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Runtime pause"))
-		m := createSignal(t, s, ctx, signal.Record{
+		m := createSignal(t, s, ctx, signal.SaveRequest{
 			Title:         "Backup",
 			ExpectedEvery: time.Hour,
 			Limits:        signal.ExecutionLimits{MaxRuntime: time.Hour},
@@ -144,7 +144,7 @@ func TestSignalPause(t *testing.T) {
 		s := testStore(t)
 		id := createGroup(t, s, "Permissions")
 		ctx := scoped(t, "admin", id)
-		m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour})
+		m := createSignal(t, s, ctx, signal.SaveRequest{Title: "Backup", ExpectedEvery: time.Hour})
 		require.NoError(t, s.CreateLocalUser(ctx, "viewer", "hash"))
 		require.NoError(t, s.SetMembership(ctx, "admin", id, "viewer", group.Viewer))
 		viewer := scoped(t, "viewer", id)
@@ -162,7 +162,7 @@ func TestSignalPause(t *testing.T) {
 		t.Parallel()
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Coverage"))
-		m := createSignal(t, s, ctx, signal.Record{
+		m := createSignal(t, s, ctx, signal.SaveRequest{
 			Title:            "Backup",
 			ExpectedEvery:    24 * time.Hour,
 			StartImmediately: true,

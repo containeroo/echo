@@ -47,7 +47,7 @@ type ReceiverQueries interface {
 
 // SignalMutations manages signal definitions and receiver assignments.
 type SignalMutations interface {
-	SaveSignal(context.Context, Record) (string, error)
+	SaveSignal(context.Context, SaveRequest) (string, error)
 	SetSignalReceiverEnabled(context.Context, string, string, bool) error
 	DeleteSignal(context.Context, string) error
 	MoveSignal(context.Context, string, string, string, string, []string) error
@@ -187,7 +187,7 @@ func validIDCharacters(id string) bool {
 }
 
 // ValidateSignal checks a submitted signal without persisting it.
-func ValidateSignal(m Record) error {
+func ValidateSignal(m SaveRequest) error {
 	if err := validateOptionalID(m.ID); err != nil {
 		return err
 	}
@@ -219,7 +219,7 @@ func ValidateSignal(m Record) error {
 }
 
 // ValidateReceiverAssignments rejects disabled destinations that are not assigned.
-func ValidateReceiverAssignments(m Record) error {
+func ValidateReceiverAssignments(m SaveRequest) error {
 	for _, id := range m.DisabledReceivers {
 		if !slices.Contains(m.Receivers, id) {
 			return InvalidField("disabled_receiver_ids", "Muted receivers must be assigned to the signal.")
@@ -290,7 +290,7 @@ func validateOptionalID(id string) error {
 }
 
 // SaveSignal validates and saves a signal, returning its generated identifier.
-func (s *Service) SaveSignal(ctx context.Context, m Record) (string, error) {
+func (s *Service) SaveSignal(ctx context.Context, m SaveRequest) (string, error) {
 	if err := ValidateSignal(m); err != nil {
 		return "", err
 	}
@@ -353,7 +353,7 @@ func (s *Service) TestReceiver(ctx context.Context, id string, send func(context
 }
 
 // validPingTokenConfiguration accepts an absent digest or a SHA-256 digest on a secured signal.
-func validPingTokenConfiguration(m Record) bool {
+func validPingTokenConfiguration(m SaveRequest) bool {
 	return len(m.PingTokenHash) == 0 || (m.Secure && len(m.PingTokenHash) == sha256.Size)
 }
 

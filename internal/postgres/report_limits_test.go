@@ -19,8 +19,8 @@ func TestReportLimits(t *testing.T) {
 	require.Nil(t, s.pingQueue)
 	token, err := security.Generate()
 	require.NoError(t, err)
-	a := createSignal(t, s, ctx, signal.Record{Title: "A", PingAlias: "job-a", ExpectedEvery: time.Hour, Secure: true, PingTokenHash: security.Digest(token)})
-	b := createSignal(t, s, ctx, signal.Record{Title: "B", ExpectedEvery: time.Hour})
+	a := createSignal(t, s, ctx, signal.SaveRequest{Title: "A", PingAlias: "job-a", ExpectedEvery: time.Hour, Secure: true, PingTokenHash: security.Digest(token)})
+	b := createSignal(t, s, ctx, signal.SaveRequest{Title: "B", ExpectedEvery: time.Hour})
 	require.ErrorIs(t, s.Ping(ctx, a.ID, "wrong"), signal.ErrUnauthorized)
 	require.NoError(t, s.Ping(ctx, a.PingAlias, token))
 

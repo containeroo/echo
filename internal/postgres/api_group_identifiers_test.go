@@ -157,7 +157,7 @@ func TestAPIGroupIdentifierPermissions(t *testing.T) {
 	id := createGroup(t, s, "HQ")
 	other := createGroup(t, s, "Other")
 	otherScope := scoped(t, "admin", other)
-	foreignSignal := createSignal(t, s, otherScope, signal.Record{Title: "Foreign", ExpectedEvery: time.Hour})
+	foreignSignal := createSignal(t, s, otherScope, signal.SaveRequest{Title: "Foreign", ExpectedEvery: time.Hour})
 	foreignReceiver := createReceiver(t, s, otherScope, signal.Receiver{
 		Name: "Foreign", Kind: signal.ReceiverWebhook,
 		Settings: signal.ReceiverSettings{URL: "https://example.com/webhook", Method: http.MethodPost},

@@ -15,7 +15,7 @@ func newRingSignal(t *testing.T, limit int) (*Store, context.Context, string) {
 	t.Helper()
 	s := testStore(t)
 	ctx := scoped(t, "admin", createGroup(t, s, "Ring"))
-	m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour})
+	m := createSignal(t, s, ctx, signal.SaveRequest{Title: "Backup", ExpectedEvery: time.Hour})
 	s.maintenancePolicy.PingHistoryLimit = limit
 	require.NoError(t, s.InitializeMaintenance(ctx))
 	return s, ctx, m.ID
@@ -82,7 +82,7 @@ func TestRingPagination(t *testing.T) {
 	s := testStore(t)
 	ctx := scoped(t, "admin", createGroup(t, s, "Ring pages"))
 
-	m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour})
+	m := createSignal(t, s, ctx, signal.SaveRequest{Title: "Backup", ExpectedEvery: time.Hour})
 
 	const limit = signal.HistoryPageSize + 3
 	s.maintenancePolicy.PingHistoryLimit = limit

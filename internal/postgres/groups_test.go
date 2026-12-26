@@ -78,7 +78,7 @@ func TestGroupPermissions(t *testing.T) {
 		require.NoError(t, setMembershipErr)
 
 		ctx := scoped(t, "alice", id)
-		record := signal.Record{Title: "Backup", ExpectedEvery: time.Hour}
+		record := signal.SaveRequest{Title: "Backup", ExpectedEvery: time.Hour}
 		_, writeErr1 := s.SaveSignal(ctx, record)
 		assert.ErrorIs(t, writeErr1, group.ErrForbidden)
 
@@ -194,7 +194,7 @@ func TestScopedResources(t *testing.T) {
 			t,
 			s,
 			other,
-			signal.Record{Title: "Private signal", ExpectedEvery: time.Hour},
+			signal.SaveRequest{Title: "Private signal", ExpectedEvery: time.Hour},
 		)
 		require.NoError(t, s.Ping(t.Context(), m.ID, ""))
 
@@ -217,7 +217,7 @@ func TestScopedResources(t *testing.T) {
 		assert.ErrorIs(t, saveReceiverErr, signal.ErrUnknown)
 		assert.ErrorIs(t, s.DeleteReceiver(ctx, r.ID), signal.ErrUnknown)
 
-		_, saveSignalErr := s.SaveSignal(ctx, signal.Record{
+		_, saveSignalErr := s.SaveSignal(ctx, signal.SaveRequest{
 			ID:            m.ID,
 			Title:         "Forged",
 			ExpectedEvery: time.Hour,
@@ -227,7 +227,7 @@ func TestScopedResources(t *testing.T) {
 
 		_, saveSignalErr2 := s.SaveSignal(
 			ctx,
-			signal.Record{
+			signal.SaveRequest{
 				Title:         "Invalid association",
 				ExpectedEvery: time.Hour,
 				Receivers:     []string{r.ID},
@@ -239,7 +239,7 @@ func TestScopedResources(t *testing.T) {
 			t,
 			s,
 			ctx,
-			signal.Record{Title: "Local", ExpectedEvery: time.Hour},
+			signal.SaveRequest{Title: "Local", ExpectedEvery: time.Hour},
 		)
 		_, err = s.db.Exec(
 			t.Context(),
@@ -313,7 +313,7 @@ VALUES ($1, $2)
 			t,
 			s,
 			ctx,
-			signal.Record{
+			signal.SaveRequest{
 				Title:         "Backup",
 				ExpectedEvery: time.Hour,
 				Receivers:     []string{r.ID},
@@ -363,7 +363,7 @@ func TestMoveSignal(t *testing.T) {
 			t,
 			s,
 			old,
-			signal.Record{
+			signal.SaveRequest{
 				Title:         "Backup",
 				Secure:        true,
 				PingTokenHash: security.Digest(token),
@@ -475,7 +475,7 @@ FROM deliveries
 			t,
 			s,
 			scoped(t, "alice", a),
-			signal.Record{
+			signal.SaveRequest{
 				Title:         "Backup",
 				ExpectedEvery: time.Hour,
 			},
@@ -527,7 +527,7 @@ func TestPingAliasAfterTransfer(t *testing.T) {
 			t,
 			s,
 			scoped(t, "admin", a),
-			signal.Record{
+			signal.SaveRequest{
 				Title:         "Backup",
 				PingAlias:     "backup",
 				ExpectedEvery: time.Hour,

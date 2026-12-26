@@ -57,7 +57,7 @@ func (r *ResourceTransaction) CreateReceiver(ctx context.Context, groupID string
 }
 
 // CreateSignal validates and admits a new signal, enabling historical report imports for it.
-func (r *ResourceTransaction) CreateSignal(ctx context.Context, groupID string, record signal.Record) (string, error) {
+func (r *ResourceTransaction) CreateSignal(ctx context.Context, groupID string, record signal.SaveRequest) (string, error) {
 	if record.ID != "" {
 		return "", errors.New("expected a new signal")
 	}

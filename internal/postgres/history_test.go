@@ -22,7 +22,7 @@ func TestOperationalHistory(t *testing.T) {
 			t,
 			s,
 			ctx,
-			signal.Record{Title: "Backup", ExpectedEvery: time.Hour},
+			signal.SaveRequest{Title: "Backup", ExpectedEvery: time.Hour},
 		)
 		require.NoError(t, s.Ping(ctx, m.ID, ""))
 		require.NoError(t, s.Fail(ctx, m.ID, ""))
@@ -51,7 +51,7 @@ func TestOperationalHistory(t *testing.T) {
 			t,
 			s,
 			ctx,
-			signal.Record{
+			signal.SaveRequest{
 				Title:         "Backup",
 				ExpectedEvery: time.Hour,
 				Receivers:     []string{r.ID},
@@ -138,7 +138,7 @@ func TestOperationalHistory(t *testing.T) {
 			t,
 			s,
 			ctx,
-			signal.Record{Title: "Backup", ExpectedEvery: time.Hour},
+			signal.SaveRequest{Title: "Backup", ExpectedEvery: time.Hour},
 		)
 		unknown, err := s.Availability(ctx, m.ID)
 		require.NoError(t, err)
@@ -182,7 +182,7 @@ func TestActivityWindow(t *testing.T) {
 	t.Parallel()
 	s := testStore(t)
 	ctx := scoped(t, "admin", createGroup(t, s, "Activity"))
-	record := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour})
+	record := createSignal(t, s, ctx, signal.SaveRequest{Title: "Backup", ExpectedEvery: time.Hour})
 	end := time.Now().UTC().Truncate(time.Microsecond)
 	window := signal.ActivityWindow{From: end.Add(-time.Hour), Until: end}
 

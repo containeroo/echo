@@ -24,7 +24,7 @@ func TestRuntimeDegradation(t *testing.T) {
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Degradation"))
 		receiver := createReceiver(t, s, ctx, signal.Receiver{Name: "Ops", Kind: signal.ReceiverWebhook})
-		m := createSignal(t, s, ctx, signal.Record{
+		m := createSignal(t, s, ctx, signal.SaveRequest{
 			Title:         "Backup",
 			ExpectedEvery: time.Hour,
 			Degradation:   signal.DegradationPolicy{Percent: 50, Minimum: 10 * time.Second, Consecutive: 3},
@@ -103,27 +103,27 @@ VALUES ($1, gen_random_uuid(), now() - interval '5 minutes', now() - interval '1
 		t.Parallel()
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Disabled degradation"))
-		m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour})
+		m := createSignal(t, s, ctx, signal.SaveRequest{Title: "Backup", ExpectedEvery: time.Hour})
 		seedRuntimeSamples(t, s, ctx, m.ID, 10)
 		run := reportMeasuredRuntime(t, s, ctx, m.ID, time.Minute)
 		var baseline *int64
 		require.NoError(t, s.db.QueryRow(ctx, `SELECT runtime_baseline_ns FROM signal_runs WHERE signal_id=$1 AND run_id=$2::uuid`, m.ID, run).Scan(&baseline))
 		assert.Nil(t, baseline)
 		m.Degradation = signal.DegradationPolicy{Percent: 50, Consecutive: 1}
-		_, err := s.SaveSignal(ctx, m)
+		_, err := s.SaveSignal(ctx, replacementRequest(m))
 		require.NoError(t, err)
 		reportMeasuredRuntime(t, s, ctx, m.ID, 75*time.Second)
 		current, err := s.Signal(ctx, m.ID)
 		require.NoError(t, err)
 		assert.True(t, current.RuntimeDegraded)
 		current.Title = "Renamed backup"
-		_, err = s.SaveSignal(ctx, current)
+		_, err = s.SaveSignal(ctx, replacementRequest(current))
 		require.NoError(t, err)
 		current, err = s.Signal(ctx, m.ID)
 		require.NoError(t, err)
 		assert.True(t, current.RuntimeDegraded)
 		current.Degradation = signal.DegradationPolicy{}
-		_, err = s.SaveSignal(ctx, current)
+		_, err = s.SaveSignal(ctx, replacementRequest(current))
 		require.NoError(t, err)
 		current, err = s.Signal(ctx, m.ID)
 		require.NoError(t, err)

@@ -19,7 +19,7 @@ func TestPingAliasUniqueness(t *testing.T) {
 		s := testStore(t)
 		a := scoped(t, "admin", createGroup(t, s, "A"))
 		b := scoped(t, "admin", createGroup(t, s, "B"))
-		m := signal.Record{
+		m := signal.SaveRequest{
 			Title:         "Backup",
 			PingAlias:     "backup",
 			ExpectedEvery: time.Hour,
@@ -43,7 +43,7 @@ func TestSignalMetadata(t *testing.T) {
 			t,
 			s,
 			ctx,
-			signal.Record{
+			signal.SaveRequest{
 				Title:       "Backup",
 				Description: "Daily backup",
 				Labels: signal.Labels{
@@ -61,7 +61,7 @@ func TestSignalMetadata(t *testing.T) {
 
 		m.Description = "Changed"
 		m.Labels = signal.Labels{"environment": "staging"}
-		_, writeErr1 := s.SaveSignal(ctx, m)
+		_, writeErr1 := s.SaveSignal(ctx, replacementRequest(m))
 		require.NoError(t, writeErr1)
 
 		rows, err := s.Signals(ctx)
@@ -73,7 +73,7 @@ func TestSignalMetadata(t *testing.T) {
 
 		m.Description = ""
 		m.Labels = nil
-		_, writeErr2 := s.SaveSignal(ctx, m)
+		_, writeErr2 := s.SaveSignal(ctx, replacementRequest(m))
 		require.NoError(t, writeErr2)
 
 		rows, err = s.Signals(ctx)
@@ -92,13 +92,13 @@ func TestSignalLookup(t *testing.T) {
 	b := createGroup(t, s, "B")
 	ctx := scoped(t, "admin", a)
 	receiver := createReceiver(t, s, ctx, signal.Receiver{Name: "Email", Kind: signal.ReceiverEmail})
-	first := createSignal(t, s, ctx, signal.Record{
+	first := createSignal(t, s, ctx, signal.SaveRequest{
 		Title:             "Backup",
 		ExpectedEvery:     time.Hour,
 		Receivers:         []string{receiver.ID},
 		DisabledReceivers: []string{receiver.ID},
 	})
-	createSignal(t, s, ctx, signal.Record{Title: "Other", ExpectedEvery: time.Hour})
+	createSignal(t, s, ctx, signal.SaveRequest{Title: "Other", ExpectedEvery: time.Hour})
 
 	t.Run("reads one record with complete assignment metadata", func(t *testing.T) {
 		record, err := s.Signal(ctx, first.ID)

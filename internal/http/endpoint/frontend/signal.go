@@ -94,12 +94,12 @@ func SaveSignal(repo signalSaveRepository, p *Pages) http.HandlerFunc {
 
 		id := strings.TrimSpace(r.PostForm.Get("id"))
 
-		record, token, err := signalFromForm(id, r.PostForm)
+		request, token, err := signalFromForm(id, r.PostForm)
 		if !finishSaveError(p, w, r, err) {
 			return
 		}
 
-		saved, err := repo.SaveSignal(r.Context(), record)
+		saved, err := repo.SaveSignal(r.Context(), request)
 		if !finishSaveError(p, w, r, err) {
 			return
 		}
@@ -115,10 +115,10 @@ func SaveSignal(repo signalSaveRepository, p *Pages) http.HandlerFunc {
 }
 
 // signalFromForm parses the schedule, credentials and metadata without persisting the signal.
-func signalFromForm(id string, form url.Values) (signal.Record, string, error) {
+func signalFromForm(id string, form url.Values) (signal.SaveRequest, string, error) {
 	schedule, err := scheduleFromForm(form)
 	if err != nil {
-		return signal.Record{}, "", err
+		return signal.SaveRequest{}, "", err
 	}
 
 	limits, err := contract.ExecutionLimits(
@@ -128,19 +128,19 @@ func signalFromForm(id string, form url.Values) (signal.Record, string, error) {
 		form.Get("progress_timeout"),
 	)
 	if err != nil {
-		return signal.Record{}, "", err
+		return signal.SaveRequest{}, "", err
 	}
 
 	degradation, err := degradationFromForm(form)
 	if err != nil {
-		return signal.Record{}, "", err
+		return signal.SaveRequest{}, "", err
 	}
 
 	secure := form.Get("secure") == "on"
 
 	token, err := pingTokenFromForm(form, secure)
 	if err != nil {
-		return signal.Record{}, "", err
+		return signal.SaveRequest{}, "", err
 	}
 
 	var digest []byte
@@ -154,20 +154,20 @@ func signalFromForm(id string, form url.Values) (signal.Record, string, error) {
 		alias, err = pingAliasFromForm(form)
 	}
 	if err != nil {
-		return signal.Record{}, "", err
+		return signal.SaveRequest{}, "", err
 	}
 
 	labels, err := labelsFromForm(form)
 	if err != nil {
-		return signal.Record{}, "", err
+		return signal.SaveRequest{}, "", err
 	}
 
 	metrics, err := metricsFromForm(form)
 	if err != nil {
-		return signal.Record{}, "", err
+		return signal.SaveRequest{}, "", err
 	}
 
-	return signal.Record{
+	return signal.SaveRequest{
 		ID:                id,
 		PingAlias:         alias,
 		AutoPingAlias:     autoAlias,

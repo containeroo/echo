@@ -17,14 +17,14 @@ func TestGroupQuotas(t *testing.T) {
 	source := createGroup(t, s, "Source")
 	target := createGroup(t, s, "Target")
 	ctx := scoped(t, "admin", source)
-	first := createSignal(t, s, ctx, signal.Record{Title: "First", ExpectedEvery: time.Hour})
-	second := createSignal(t, s, scoped(t, "admin", target), signal.Record{Title: "Second", ExpectedEvery: time.Hour})
+	first := createSignal(t, s, ctx, signal.SaveRequest{Title: "First", ExpectedEvery: time.Hour})
+	second := createSignal(t, s, scoped(t, "admin", target), signal.SaveRequest{Title: "Second", ExpectedEvery: time.Hour})
 
-	_, err := s.SaveSignal(ctx, signal.Record{Title: "Extra", ExpectedEvery: time.Hour})
+	_, err := s.SaveSignal(ctx, signal.SaveRequest{Title: "Extra", ExpectedEvery: time.Hour})
 	require.ErrorIs(t, err, group.ErrQuota)
 	require.ErrorIs(t, s.MoveSignal(ctx, "admin", target, source, second.ID, nil), group.ErrQuota)
 	first.Title = "Edited"
-	_, err = s.SaveSignal(ctx, first)
+	_, err = s.SaveSignal(ctx, replacementRequest(first))
 	require.NoError(t, err)
 
 	createReceiver(t, s, ctx, signal.Receiver{Name: "Ops", Kind: "webhook"})
