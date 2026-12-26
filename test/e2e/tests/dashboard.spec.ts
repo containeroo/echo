@@ -49,10 +49,11 @@ test("filter and edit signal metadata", async ({
   await expect(
     page.getByRole("heading", { name: "Edit signal", exact: true }),
   ).toBeVisible();
-  await expect(page.locator('[name="description"]')).toHaveValue(
-    "Daily backup to object storage",
-  );
-  await page.locator('[name="description"]').fill("Updated backup description");
+  const description = page
+    .getByRole("dialog", { name: "Edit signal" })
+    .getByRole("textbox", { name: "Description" });
+  await expect(description).toHaveValue("Daily backup to object storage");
+  await description.fill("Updated backup description");
   await page.getByRole("button", { name: "Add label" }).click();
   await page.locator('[name="label_key"]').last().fill("team");
   await page.locator('[name="label_value"]').last().fill("platform");
