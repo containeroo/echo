@@ -40,9 +40,10 @@ func verifiedReport(
 			committed,
 		)
 	}
-	if measured.Failed() > 0 || measured.Successful == 0 {
-		return benchreport.Report{}, errors.New("benchmark completed with failed requests or no successful pings")
+	if err := verifyAcknowledgements(measured, committed); err != nil {
+		return benchreport.Report{}, err
 	}
+
 	if config.Ingestion.Size > 0 {
 		if err := metrics.VerifyBatchCounters(counters, committed); err != nil {
 			return benchreport.Report{}, err
@@ -67,4 +68,16 @@ func verifiedReport(
 		return benchreport.Report{}, errors.New("expired history pruning does not match retained expired pings")
 	}
 	return report, nil
+}
+
+// verifyAcknowledgements reconciles the load generator total with durable replica counts.
+func verifyAcknowledgements(measured *load.Result, committed int64) error {
+	if measured.Failed() > 0 || measured.Successful == 0 {
+		return errors.New("benchmark completed with failed requests or no successful pings")
+	}
+	if measured.Successful != committed {
+		return fmt.Errorf("load generator acknowledged %d pings but replicas committed %d", measured.Successful, committed)
+	}
+
+	return nil
 }
