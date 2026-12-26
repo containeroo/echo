@@ -2,6 +2,8 @@ package compare
 
 import (
 	"bytes"
+	"encoding/json"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -53,10 +55,10 @@ func TestReportComparison(t *testing.T) {
 		t.Fatal(output.String())
 	}
 	baseline.Committed--
-
-	if err := benchreport.Write(path, baseline); err != nil {
-		t.Fatal(err)
-	}
+	require.Error(t, benchreport.Write(path, baseline))
+	data, err := json.Marshal(baseline)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(path, data, 0o600))
 
 	if _, err := benchreport.Read(path); err == nil {
 		t.Fatal("expected unverified report error")
@@ -115,10 +117,10 @@ func TestOutageReport(t *testing.T) {
 	}
 
 	baseline.Outage.Signals--
-
-	if err := benchreport.Write(path, baseline); err != nil {
-		t.Fatal(err)
-	}
+	require.Error(t, benchreport.Write(path, baseline))
+	data, err := json.Marshal(baseline)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(path, data, 0o600))
 
 	if _, err := benchreport.Read(path); err == nil {
 		t.Fatal("expected unverified outage report error")

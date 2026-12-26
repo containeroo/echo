@@ -1,12 +1,17 @@
 package report
 
 import (
-	"github.com/containeroo/echo/test/benchmark/internal/config"
 	"path/filepath"
+
+	"github.com/containeroo/echo/test/benchmark/internal/config"
 )
 
 // Publish prints a verified result and saves its JSON independently of console errors.
 func (r Report) Publish(settings config.Config, output *Writer) error {
+	if !r.verified() {
+		return errUnverified
+	}
+
 	r.printResult(config.EffectiveReport(settings.Report, settings.Summary), output, settings.SQLWidth)
 	if r.Profile != nil {
 		output.Printf("Runtime profile: %s\n", filepath.Join(filepath.Dir(settings.OutputFile), r.Profile.File))
@@ -14,7 +19,7 @@ func (r Report) Publish(settings config.Config, output *Writer) error {
 	if settings.OutputFile == "" {
 		return nil
 	}
-	if err := Write(settings.OutputFile, r); err != nil {
+	if err := writeJSON(settings.OutputFile, r); err != nil {
 		return err
 	}
 	output.Printf("JSON result: %s\n", settings.OutputFile)

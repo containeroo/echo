@@ -15,6 +15,9 @@ const (
 	throughputTolerance = 0.001
 )
 
+// errUnverified prevents publishing or comparing results with inconsistent counters.
+var errUnverified = errors.New("unsupported or unverified benchmark report")
+
 // Read loads and validates the supported verified benchmark report format.
 func Read(path string) (Report, error) {
 	file, err := os.Open(path)
@@ -34,12 +37,12 @@ func Read(path string) (Report, error) {
 	}
 
 	if !report.verified() {
-		return Report{}, errors.New("unsupported or unverified benchmark report")
+		return Report{}, errUnverified
 	}
 	return report, nil
 }
 
-// verified checks the JSON schema and success accounting before comparison.
+// verified checks the schema and success accounting before publication or comparison.
 func (r Report) verified() bool {
 	if !r.burstMatchesWorkload() {
 		return false
@@ -176,6 +179,14 @@ func (r Report) replicasMatchCommitted() bool {
 
 // Write replaces the requested JSON file atomically after a successful benchmark.
 func Write(path string, report Report) error {
+	if !report.verified() {
+		return errUnverified
+	}
+	return writeJSON(path, report)
+}
+
+// writeJSON atomically replaces the destination after the caller validates the report.
+func writeJSON(path string, report Report) error {
 	file, err := os.CreateTemp(filepath.Dir(path), ".echo-benchmark-*.json")
 	if err != nil {
 		return err

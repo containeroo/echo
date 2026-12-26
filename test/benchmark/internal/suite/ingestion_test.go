@@ -3,7 +3,9 @@ package suite
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -73,7 +75,9 @@ func TestSuite(t *testing.T) {
 			Committed:      1,
 			PingsPerSecond: 2,
 		}
-		require.NoError(t, report.Write(filepath.Join(dir, "bad.json"), r))
+		data, err := json.Marshal(r)
+		require.NoError(t, err)
+		require.NoError(t, os.WriteFile(filepath.Join(dir, "bad.json"), data, 0o600))
 
 		var out bytes.Buffer
 		require.Error(t, Summary(&out, dir, "*.json"))
