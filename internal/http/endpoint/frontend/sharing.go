@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/containeroo/echo/internal/group"
-	statusendpoint "github.com/containeroo/echo/internal/http/endpoint/status"
+	"github.com/containeroo/echo/internal/http/badge"
 	"github.com/containeroo/echo/internal/signal"
 	"github.com/containeroo/echo/internal/status"
 )
@@ -57,7 +57,7 @@ type badgeLink struct {
 	// URL is the external SVG address.
 	URL string
 	// Draft is the editable inline version of this badge.
-	Draft statusendpoint.BadgeDesign
+	Draft badge.Design
 	// Preview is a local copy of the rendered badge.
 	Preview template.URL
 }
@@ -111,7 +111,7 @@ func (v *sharingView) addLinks(base string, item status.Summary) {
 
 // setBadges uses one design per metric for both the draft and the published preview.
 func (v *sharingView) setBadges(base string, item status.Summary) {
-	link := func(name string, kind statusendpoint.BadgeKind) badgeLink {
+	link := func(name string, kind badge.Kind) badgeLink {
 		badge := badgeLink{Name: name, Draft: kind.Design(item)}
 		if v.Key == "" {
 			return badge
@@ -125,8 +125,8 @@ func (v *sharingView) setBadges(base string, item status.Summary) {
 	}
 
 	v.Badges = []badgeLink{
-		link("Status", statusendpoint.StateBadge),
-		link("Availability", statusendpoint.AvailabilityBadge),
+		link("Status", badge.State),
+		link("Availability", badge.Availability),
 	}
 }
 

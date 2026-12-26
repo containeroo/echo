@@ -1,4 +1,4 @@
-package status
+package badge
 
 import (
 	"bytes"
@@ -10,13 +10,13 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestBadgeDesign(t *testing.T) {
+func TestDesign(t *testing.T) {
 	t.Parallel()
 
 	t.Run("width reflects glyphs and value", func(t *testing.T) {
 		t.Parallel()
-		thin := StateBadge.Design(status.Summary{Label: "iii", State: "active"})
-		wide := StateBadge.Design(status.Summary{Label: "WWW", State: "active"})
+		thin := State.Design(status.Summary{Label: "iii", State: "active"})
+		wide := State.Design(status.Summary{Label: "WWW", State: "active"})
 		assert.Greater(t, wide.Width, thin.Width)
 		assert.Equal(t, wide.ValueWidth, thin.ValueWidth)
 		assert.Greater(t, badgeTextWidth("100.00%"), badgeTextWidth("N/A"))
@@ -24,12 +24,12 @@ func TestBadgeDesign(t *testing.T) {
 
 	t.Run("preview matches escaped public SVG", func(t *testing.T) {
 		t.Parallel()
-		design := AvailabilityBadge.Design(status.Summary{Label: "Backup & <db>"})
+		design := Availability.Design(status.Summary{Label: "Backup & <db>"})
 		preview, err := design.Preview()
 		require.NoError(t, err)
 
 		var svg bytes.Buffer
-		require.NoError(t, badgeTemplate.ExecuteTemplate(&svg, "badge", design))
+		require.NoError(t, design.Render(&svg))
 		assert.Equal(t, "data:image/svg+xml;base64,"+base64.StdEncoding.EncodeToString(svg.Bytes()), string(preview))
 		assert.Contains(t, svg.String(), "Backup &amp; &lt;db&gt;: N/A")
 		assert.Contains(t, svg.String(), `height="20"`)

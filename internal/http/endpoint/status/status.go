@@ -2,14 +2,13 @@ package status
 
 import (
 	"context"
-	"encoding/base64"
 	"errors"
-	"fmt"
 	"html/template"
 	"net/http"
 	"time"
 	"uuid"
 
+	"github.com/containeroo/echo/internal/http/badge"
 	"github.com/containeroo/echo/internal/status"
 	"github.com/containeroo/echo/web"
 	"github.com/containeroo/echo/web/static/assets"
@@ -24,29 +23,16 @@ const (
 const statusCachePolicy = "public, max-age=15, must-revalidate"
 
 // statusIcon embeds the shared favicon without exposing a static asset route.
-var statusIcon = svgDataURL(assets.Icon)
-
-// svgDataURL encodes bundled or server-rendered SVG as a local image.
-func svgDataURL(svg string) template.URL {
-	return template.URL("data:image/svg+xml;base64," + base64.StdEncoding.EncodeToString([]byte(svg)))
-}
+var statusIcon = badge.SVGDataURL(assets.Icon)
 
 // statusPage renders only the public read model.
 var statusPage = newStatusTemplate()
 
 // newStatusTemplate inlines the bundled logo without exposing a static file server.
 func newStatusTemplate() *template.Template {
-	page := template.New("status").Funcs(template.FuncMap{"percentage": percentage})
+	page := template.New("status").Funcs(template.FuncMap{"percentage": badge.Percentage})
 	template.Must(page.New("logo").Parse(assets.Logo))
 	return template.Must(page.Parse(web.StatusPage))
-}
-
-// percentage distinguishes a new signal from one with measured downtime.
-func percentage(value *float64) string {
-	if value == nil {
-		return "N/A"
-	}
-	return fmt.Sprintf("%.2f%%", *value)
 }
 
 // statusResponse validates the public identifier and bounds database work.
