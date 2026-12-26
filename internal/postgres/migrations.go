@@ -233,7 +233,7 @@ func (s *Store) applyMigrations(ctx context.Context, tx pgx.Tx, migrations []mig
 	baseline := migrations[0]
 	if latest > 0 && latest < baseline.version {
 		if latest != baseline.replacesThrough {
-			return nil, fmt.Errorf("database version %d must upgrade to version %d before adopting baseline %d", latest, baseline.replacesThrough, baseline.version)
+			return nil, baselineUpgradeError(latest, baseline)
 		}
 
 		if _, err := tx.Exec(ctx, `INSERT INTO echo_schema_migrations (version, name) VALUES ($1, $2)`, baseline.version, baseline.name); err != nil {
@@ -298,4 +298,14 @@ VALUES ($1, $2)
 	}
 
 	return true, nil
+}
+
+// baselineUpgradeError identifies the release that can supply the missing migration.
+func baselineUpgradeError(latest int64, baseline migration) error {
+	const metricsRevision = 16
+	message := fmt.Sprintf("database version %d must upgrade to version %d before adopting baseline %d", latest, baseline.replacesThrough, baseline.version)
+	if baseline.replacesThrough == metricsRevision && latest == metricsRevision-1 {
+		message += ". Run Echo v0.36.1 first, then restart with this version"
+	}
+	return errors.New(message)
 }

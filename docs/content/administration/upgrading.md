@@ -2,9 +2,21 @@
 
 The application listener no longer accepts reports. Route the `/ping` subtree under any configured route prefix to the ingestion listener (default port 8082), or update clients to use the new address. Generated ping links inherit `ECHO__PUBLIC_URL`. Set `ECHO__INGESTION_PUBLIC_URL` on server replicas when reports use a different host or port.
 
-Echo is under active development. Databases initialized with development schemas before the current `001_fresh_baseline.sql` lineage cannot be upgraded automatically. Existing databases on the current migration lineage upgrade in place.
+## Upgrading to baseline 17
 
-For incompatible pre-baseline databases, stop all Echo processes and initialize a new empty database before starting this version. Echo creates its schema at startup. All replicas sharing a database must run the same version and use the same receiver encryption key.
+Back up PostgreSQL and the receiver encryption key, then stop all Echo processes. Check the database revision before starting the new version.
+
+```sql
+SELECT max(version) FROM echo_schema_migrations;
+```
+
+- **Revision 15** (Echo v0.34.1) requires an intermediate upgrade. Start one v0.36.1 instance with the same database and encryption key. Wait for revision 16, then stop that instance.
+- **Revision 16** can upgrade directly. Start one new instance and confirm that it records revision 17 before starting the remaining replicas.
+- **Earlier revisions** require a release containing the missing migrations. Check the migration notes below before upgrading.
+
+If the upgrade fails, keep other replicas stopped. Check the recorded revision and resolve the migration error before retrying. To roll back across the baseline, restore the backup before restarting the previous release.
+
+Only for development schemas predating `001_fresh_baseline.sql`, stop all Echo processes and initialize a new empty database before starting this version. Echo creates its schema at startup. All replicas sharing a database must run the same version and use the same receiver encryption key.
 
 Reinitializing a database removes its users, configuration, receivers, signals and history. Back up any existing data and the receiver encryption key before replacing a database. Reapply your desired configuration and create the initial administrator in the new database.
 

@@ -1,8 +1,12 @@
 package postgres
 
 import (
+	"archive/zip"
+	"bytes"
 	"fmt"
+	"io/fs"
 	"log/slog"
+	"os/exec"
 	"testing"
 	"testing/fstest"
 
@@ -90,4 +94,47 @@ func TestBaselineAdoption(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "Preserved", group.Name)
 	require.ErrorContains(t, s.Migrate(ctx, slog.Default()), "newer than this binary")
+}
+
+// releaseMigrations reads the SQL shipped in a local release tag.
+func releaseMigrations(t *testing.T, tag string) fs.FS {
+	t.Helper()
+	data, err := exec.Command("git", "archive", "--format=zip", tag, "migrations").Output()
+	if err != nil {
+		t.Skipf("release fixture requires local tag %s: %v", tag, err)
+	}
+	source, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	require.NoError(t, err)
+	return source
+}
+
+func TestBaselineUpgradePath(t *testing.T) {
+	t.Parallel()
+
+	previous, err := loadMigrations(releaseMigrations(t, "v0.34.1"))
+	require.NoError(t, err)
+	bridge, err := loadMigrations(releaseMigrations(t, "v0.36.1"))
+	require.NoError(t, err)
+	current, err := loadMigrations(migrationFiles)
+	require.NoError(t, err)
+
+	require.Len(t, bridge, len(previous)+1)
+	assert.Equal(t, previous, bridge[:len(previous)])
+	assert.Equal(t, current[0].replacesThrough, bridge[len(bridge)-1].version)
+	assert.ErrorContains(t, baselineUpgradeError(previous[len(previous)-1].version, current[0]), "v0.36.1")
+}
+
+func TestUpgradeFromVersion15(t *testing.T) {
+	t.Parallel()
+	previous := releaseMigrations(t, "v0.34.1")
+	bridge := releaseMigrations(t, "v0.36.1")
+	s := testStoreWithMigrations(t, previous)
+	ctx := t.Context()
+	id := createGroup(t, s, "Preserved")
+	require.ErrorContains(t, s.Migrate(ctx, slog.Default()), "v0.36.1")
+	require.NoError(t, s.migrate(ctx, slog.Default(), bridge))
+	require.NoError(t, s.Migrate(ctx, slog.Default()))
+	group, err := s.Group(ctx, "admin", id)
+	require.NoError(t, err)
+	assert.Equal(t, "Preserved", group.Name)
 }
