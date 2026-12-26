@@ -239,8 +239,8 @@ RETURNING id, ping_token_hash IS NOT NULL
 `,
 		groupID, m.Title, m.ExpectedEvery.Nanoseconds(), m.GracePeriod.Nanoseconds(),
 		m.Cron, m.Timezone, m.Secure, m.PingTokenHash, alias, m.Description, m.Labels,
-		slug, m.MaxRuntime.Nanoseconds(), m.FailureMessages, m.RuntimeWarning.Nanoseconds(),
-		m.HeartbeatTimeout.Nanoseconds(), m.ProgressTimeout.Nanoseconds(), m.SuccessSummaries,
+		slug, m.Limits.MaxRuntime.Nanoseconds(), m.FailureMessages, m.Limits.RuntimeWarning.Nanoseconds(),
+		m.Limits.HeartbeatTimeout.Nanoseconds(), m.Limits.ProgressTimeout.Nanoseconds(), m.SuccessSummaries,
 		m.Degradation.Percent, m.Degradation.Minimum.Nanoseconds(), m.Degradation.Consecutive, m.Metrics,
 	).Scan(&id, &secured)
 	return id, secured, err
@@ -276,8 +276,8 @@ RETURNING id, ping_token_hash IS NOT NULL
 `,
 		m.ID, groupID, m.Title, m.ExpectedEvery.Nanoseconds(), m.GracePeriod.Nanoseconds(),
 		m.Cron, m.Timezone, m.Secure, m.PingTokenHash, m.PingAlias, m.Description, m.Labels,
-		m.MaxRuntime.Nanoseconds(), m.FailureMessages, m.RuntimeWarning.Nanoseconds(),
-		m.HeartbeatTimeout.Nanoseconds(), m.ProgressTimeout.Nanoseconds(), m.SuccessSummaries,
+		m.Limits.MaxRuntime.Nanoseconds(), m.FailureMessages, m.Limits.RuntimeWarning.Nanoseconds(),
+		m.Limits.HeartbeatTimeout.Nanoseconds(), m.Limits.ProgressTimeout.Nanoseconds(), m.SuccessSummaries,
 		m.Degradation.Percent, m.Degradation.Minimum.Nanoseconds(), m.Degradation.Consecutive, m.Metrics,
 	).Scan(&id, &secured)
 	return id, secured, err
@@ -469,12 +469,12 @@ func scanSignal(row pgx.CollectableRow, now time.Time) (signal.Record, error) {
 		&m.Timezone,
 		&m.Secure,
 		&alerting,
-		(*int64)(&m.MaxRuntime),
+		(*int64)(&m.Limits.MaxRuntime),
 		&m.FailureMessages,
 		&m.SuccessSummaries,
-		(*int64)(&m.RuntimeWarning),
-		(*int64)(&m.HeartbeatTimeout),
-		(*int64)(&m.ProgressTimeout),
+		(*int64)(&m.Limits.RuntimeWarning),
+		(*int64)(&m.Limits.HeartbeatTimeout),
+		(*int64)(&m.Limits.ProgressTimeout),
 		&m.Metrics,
 		&m.Degradation.Percent,
 		(*int64)(&m.Degradation.Minimum),

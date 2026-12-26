@@ -83,17 +83,19 @@ func TestIndexedDeadlineSelection(t *testing.T) {
 	s := testStore(t)
 	ctx := scoped(t, "admin", createGroup(t, s, "Executions"))
 	m := createSignal(t, s, ctx, signal.Record{
-		Title:          "Overlapping deadlines",
-		ExpectedEvery:  time.Hour,
-		MaxRuntime:     30 * time.Minute,
-		RuntimeWarning: 5 * time.Minute,
+		Title:         "Overlapping deadlines",
+		ExpectedEvery: time.Hour,
+		Limits: signal.ExecutionLimits{
+			MaxRuntime:     30 * time.Minute,
+			RuntimeWarning: 5 * time.Minute,
+		},
 	})
 	reportRun(t, s, ctx, m.ID, "", "start", runA)
 	reportRun(t, s, ctx, m.ID, "", "start", runB)
-	paused := createSignal(t, s, ctx, signal.Record{Title: "Paused execution", ExpectedEvery: time.Hour, MaxRuntime: time.Hour})
+	paused := createSignal(t, s, ctx, signal.Record{Title: "Paused execution", ExpectedEvery: time.Hour, Limits: signal.ExecutionLimits{MaxRuntime: time.Hour}})
 	reportRun(t, s, ctx, paused.ID, "", "start", runA)
 	require.NoError(t, s.PauseSignal(ctx, paused.ID, signal.PauseRequest{Mode: signal.PauseManual}))
-	warning := createSignal(t, s, ctx, signal.Record{Title: "Warning only", ExpectedEvery: time.Hour, RuntimeWarning: time.Minute})
+	warning := createSignal(t, s, ctx, signal.Record{Title: "Warning only", ExpectedEvery: time.Hour, Limits: signal.ExecutionLimits{RuntimeWarning: time.Minute}})
 	reportRun(t, s, ctx, warning.ID, "", "start", runA)
 	createSignal(t, s, ctx, signal.Record{Title: "Waiting", ExpectedEvery: time.Hour})
 	ordinary := createSignal(t, s, ctx, signal.Record{Title: "Ordinary overdue", ExpectedEvery: time.Hour})

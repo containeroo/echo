@@ -33,7 +33,7 @@ func TestExecutionLifecycle(t *testing.T) {
 		m := createSignal(t, s, ctx, signal.Record{
 			Title:         "Backup",
 			PingAlias:     "backup",
-			MaxRuntime:    time.Minute,
+			Limits:        signal.ExecutionLimits{MaxRuntime: time.Minute},
 			ExpectedEvery: time.Hour,
 		})
 		reportRun(t, s, ctx, m.PingAlias, "", "start", runA)
@@ -80,7 +80,7 @@ func TestExecutionLifecycle(t *testing.T) {
 		ctx := scoped(t, "admin", createGroup(t, s, "Timeouts"))
 		m := createSignal(t, s, ctx, signal.Record{
 			Title:         "Backup",
-			MaxRuntime:    10 * time.Minute,
+			Limits:        signal.ExecutionLimits{MaxRuntime: 10 * time.Minute},
 			ExpectedEvery: time.Hour,
 		})
 		reportRun(t, s, ctx, m.ID, "", "start", runA)

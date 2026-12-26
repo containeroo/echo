@@ -625,7 +625,7 @@ func TestExecutionMonitoringForm(t *testing.T) {
 				ID:               "backup",
 				Title:            "Backup",
 				ExpectedEvery:    time.Hour,
-				MaxRuntime:       time.Minute,
+				Limits:           signal.ExecutionLimits{MaxRuntime: time.Minute},
 				SuccessSummaries: true,
 			},
 		}

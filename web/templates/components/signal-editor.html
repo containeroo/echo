@@ -234,22 +234,22 @@
           <p class="muted">Monitor running executions with runtime limits, early warnings, heartbeat and progress timeouts. All time limits are optional.</p>
           <label>
             Maximum runtime
-            <input name="max_runtime" placeholder="2h" value="{{with .SignalEdit}}{{if .MaxRuntime}}{{.MaxRuntime}}{{end}}{{end}}" aria-describedby="runtime-help" />
+            <input name="max_runtime" placeholder="2h" value="{{with .SignalEdit}}{{if .Limits.MaxRuntime}}{{.Limits.MaxRuntime}}{{end}}{{end}}" aria-describedby="runtime-help" />
             <small id="runtime-help">Mark missing if a run exceeds this duration. Blank disables the limit.</small>
           </label>
           <label>
             Runtime warning
-            <input name="runtime_warning" placeholder="30m" value="{{with .SignalEdit}}{{if .RuntimeWarning}}{{.RuntimeWarning}}{{end}}{{end}}" />
+            <input name="runtime_warning" placeholder="30m" value="{{with .SignalEdit}}{{if .Limits.RuntimeWarning}}{{.Limits.RuntimeWarning}}{{end}}{{end}}" />
             <small>Warn once per run via Missing-enabled receivers without changing health. Must be below any maximum runtime.</small>
           </label>
           <label>
             Heartbeat timeout
-            <input name="heartbeat_timeout" placeholder="2m" value="{{with .SignalEdit}}{{if .HeartbeatTimeout}}{{.HeartbeatTimeout}}{{end}}{{end}}" />
+            <input name="heartbeat_timeout" placeholder="2m" value="{{with .SignalEdit}}{{if .Limits.HeartbeatTimeout}}{{.Limits.HeartbeatTimeout}}{{end}}{{end}}" />
             <small>Mark missing when a correlated run stops sending heartbeats.</small>
           </label>
           <label>
             Progress timeout
-            <input name="progress_timeout" placeholder="10m" value="{{with .SignalEdit}}{{if .ProgressTimeout}}{{.ProgressTimeout}}{{end}}{{end}}" />
+            <input name="progress_timeout" placeholder="10m" value="{{with .SignalEdit}}{{if .Limits.ProgressTimeout}}{{.Limits.ProgressTimeout}}{{end}}{{end}}" />
             <small>Mark missing without explicit progress. Heartbeats do not reset this timeout.</small>
           </label>
           <label class="check">

@@ -270,7 +270,10 @@ func TestWorkerExpiresRunBeforeLateCompletion(t *testing.T) {
 		Settings: signal.ReceiverSettings{URL: server.URL, Method: http.MethodPost, Body: `{{ .Status }}`},
 	})
 	record := createSignal(t, s, ctx, signal.Record{
-		Title: "Backup", ExpectedEvery: time.Hour, MaxRuntime: time.Hour, Receivers: []string{receiver.ID},
+		Title:         "Backup",
+		ExpectedEvery: time.Hour,
+		Limits:        signal.ExecutionLimits{MaxRuntime: time.Hour},
+		Receivers:     []string{receiver.ID},
 	})
 	stopDispatcher := startReliabilityDispatcher(ctx, s)
 	defer stopDispatcher()

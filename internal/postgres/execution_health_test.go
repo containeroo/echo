@@ -37,11 +37,13 @@ func TestWarnSlowRuns(t *testing.T) {
 		ctx := scoped(t, "admin", createGroup(t, s, "Slow runs"))
 		receiver := createReceiver(t, s, ctx, signal.Receiver{Name: "Ops", Kind: signal.ReceiverWebhook})
 		m := createSignal(t, s, ctx, signal.Record{
-			Title:          "Backup",
-			ExpectedEvery:  time.Hour,
-			RuntimeWarning: time.Minute,
-			MaxRuntime:     10 * time.Minute,
-			Receivers:      []string{receiver.ID},
+			Title:         "Backup",
+			ExpectedEvery: time.Hour,
+			Limits: signal.ExecutionLimits{
+				RuntimeWarning: time.Minute,
+				MaxRuntime:     10 * time.Minute,
+			},
+			Receivers: []string{receiver.ID},
 		})
 		reportRun(t, s, ctx, m.ID, "", "start", runA)
 		_, err := s.db.Exec(ctx, `UPDATE signal_runs SET started_at = now() - interval '2 minutes', warning_deadline = now() - interval '1 minute' WHERE signal_id = $1`, m.ID)
@@ -86,10 +88,12 @@ func TestWarnSlowRuns(t *testing.T) {
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Overdue"))
 		m := createSignal(t, s, ctx, signal.Record{
-			Title:          "Backup",
-			ExpectedEvery:  time.Hour,
-			RuntimeWarning: time.Minute,
-			MaxRuntime:     2 * time.Minute,
+			Title:         "Backup",
+			ExpectedEvery: time.Hour,
+			Limits: signal.ExecutionLimits{
+				RuntimeWarning: time.Minute,
+				MaxRuntime:     2 * time.Minute,
+			},
 		})
 		reportRun(t, s, ctx, m.ID, "", "start", runA)
 		_, err := s.db.Exec(ctx, `UPDATE signal_runs SET started_at = now() - interval '3 minutes', warning_deadline = now() - interval '2 minutes', deadline = now() - interval '1 minute' WHERE signal_id = $1`, m.ID)
@@ -111,10 +115,12 @@ func TestUpdateRunProgress(t *testing.T) {
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Progress"))
 		m := createSignal(t, s, ctx, signal.Record{
-			Title:            "Backup",
-			ExpectedEvery:    time.Hour,
-			HeartbeatTimeout: 5 * time.Minute,
-			ProgressTimeout:  10 * time.Minute,
+			Title:         "Backup",
+			ExpectedEvery: time.Hour,
+			Limits: signal.ExecutionLimits{
+				HeartbeatTimeout: 5 * time.Minute,
+				ProgressTimeout:  10 * time.Minute,
+			},
 		})
 		reportRun(t, s, ctx, m.ID, "", "start", runA)
 		before, err := s.Signal(ctx, m.ID)
@@ -162,11 +168,11 @@ func TestUpdateRunProgress(t *testing.T) {
 		token, err := security.Generate()
 		require.NoError(t, err)
 		m := createSignal(t, s, ctx, signal.Record{
-			Title:            "Backup",
-			ExpectedEvery:    time.Hour,
-			Secure:           true,
-			PingTokenHash:    security.Digest(token),
-			HeartbeatTimeout: time.Minute,
+			Title:         "Backup",
+			ExpectedEvery: time.Hour,
+			Secure:        true,
+			PingTokenHash: security.Digest(token),
+			Limits:        signal.ExecutionLimits{HeartbeatTimeout: time.Minute},
 		})
 		r := protocol.RunReport{ID: runA, Action: protocol.RunProgress, ProgressMessage: "Work"}
 		assert.ErrorIs(t, s.ReportExecution(ctx, m.ID, "", r), signal.ErrUnauthorized)
@@ -183,9 +189,9 @@ func TestUpdateRunProgress(t *testing.T) {
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Liveness"))
 		m := createSignal(t, s, ctx, signal.Record{
-			Title:            "Backup",
-			ExpectedEvery:    time.Hour,
-			HeartbeatTimeout: time.Minute,
+			Title:         "Backup",
+			ExpectedEvery: time.Hour,
+			Limits:        signal.ExecutionLimits{HeartbeatTimeout: time.Minute},
 		})
 		reportRun(t, s, ctx, m.ID, "", "start", runA)
 		_, err := s.db.Exec(ctx, `UPDATE signal_runs SET started_at = now() - interval '2 minutes', heartbeat_deadline = now() - interval '1 minute' WHERE signal_id = $1`, m.ID)
@@ -211,14 +217,16 @@ func TestExecutionLimitSnapshots(t *testing.T) {
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Snapshots"))
 		m := createSignal(t, s, ctx, signal.Record{
-			Title:           "Backup",
-			ExpectedEvery:   time.Hour,
-			RuntimeWarning:  time.Minute,
-			ProgressTimeout: 5 * time.Minute,
+			Title:         "Backup",
+			ExpectedEvery: time.Hour,
+			Limits: signal.ExecutionLimits{
+				RuntimeWarning:  time.Minute,
+				ProgressTimeout: 5 * time.Minute,
+			},
 		})
 		reportRun(t, s, ctx, m.ID, "", "start", runA)
-		m.RuntimeWarning = 2 * time.Minute
-		m.ProgressTimeout = 10 * time.Minute
+		m.Limits.RuntimeWarning = 2 * time.Minute
+		m.Limits.ProgressTimeout = 10 * time.Minute
 		_, err := s.SaveSignal(ctx, m)
 		require.NoError(t, err)
 		reportRun(t, s, ctx, m.ID, "", "progress", runA)
@@ -247,11 +255,13 @@ func TestExecutionLimitSnapshots(t *testing.T) {
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Pause progress"))
 		m := createSignal(t, s, ctx, signal.Record{
-			Title:            "Backup",
-			ExpectedEvery:    time.Hour,
-			RuntimeWarning:   5 * time.Minute,
-			HeartbeatTimeout: 5 * time.Minute,
-			ProgressTimeout:  10 * time.Minute,
+			Title:         "Backup",
+			ExpectedEvery: time.Hour,
+			Limits: signal.ExecutionLimits{
+				RuntimeWarning:   5 * time.Minute,
+				HeartbeatTimeout: 5 * time.Minute,
+				ProgressTimeout:  10 * time.Minute,
+			},
 		})
 		reportRun(t, s, ctx, m.ID, "", "start", runA)
 		require.NoError(t, s.PauseSignal(ctx, m.ID, signal.PauseRequest{Mode: signal.PauseManual}))

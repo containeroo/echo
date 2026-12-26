@@ -70,7 +70,7 @@ func TestSignalAPIInput(t *testing.T) {
 
 		record, err := input.record("")
 		require.NoError(t, err)
-		assert.Equal(t, 2*time.Hour, record.MaxRuntime)
+		assert.Equal(t, 2*time.Hour, record.Limits.MaxRuntime)
 		assert.Equal(t, "2h0m0s", signalView(record).MaxRuntime)
 	})
 
@@ -331,9 +331,9 @@ func TestSignalAPIExecutionLimits(t *testing.T) {
 		require.NoError(t, json.Unmarshal([]byte(`{"title":"Backup","every":"24h","max_runtime":"2h","runtime_warning":"30m","heartbeat_timeout":"2m","progress_timeout":"10m"}`), &input))
 		record, err := input.record("")
 		require.NoError(t, err)
-		assert.Equal(t, 30*time.Minute, record.RuntimeWarning)
-		assert.Equal(t, 2*time.Minute, record.HeartbeatTimeout)
-		assert.Equal(t, 10*time.Minute, record.ProgressTimeout)
+		assert.Equal(t, 30*time.Minute, record.Limits.RuntimeWarning)
+		assert.Equal(t, 2*time.Minute, record.Limits.HeartbeatTimeout)
+		assert.Equal(t, 10*time.Minute, record.Limits.ProgressTimeout)
 		view := signalView(record)
 		assert.Equal(t, "30m0s", view.RuntimeWarning)
 		assert.Equal(t, "2m0s", view.HeartbeatTimeout)

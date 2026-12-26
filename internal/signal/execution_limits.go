@@ -33,13 +33,7 @@ func (m ExecutionLimits) Validate() error {
 
 // ValidateMonitoring checks time limits, metric definitions and degradation thresholds.
 func (m Record) ValidateMonitoring() error {
-	limits := ExecutionLimits{
-		MaxRuntime:       m.MaxRuntime,
-		RuntimeWarning:   m.RuntimeWarning,
-		HeartbeatTimeout: m.HeartbeatTimeout,
-		ProgressTimeout:  m.ProgressTimeout,
-	}
-	if err := limits.Validate(); err != nil {
+	if err := m.Limits.Validate(); err != nil {
 		return err
 	}
 

@@ -25,20 +25,22 @@ func TestExecutionApply(t *testing.T) {
 		var record signal.Record
 		require.NoError(t, e.apply(&record))
 
-		assert.Equal(t, 2*time.Hour, record.MaxRuntime)
-		assert.Equal(t, 30*time.Minute, record.RuntimeWarning)
-		assert.Equal(t, 2*time.Minute, record.HeartbeatTimeout)
-		assert.Equal(t, 10*time.Minute, record.ProgressTimeout)
+		assert.Equal(t, 2*time.Hour, record.Limits.MaxRuntime)
+		assert.Equal(t, 30*time.Minute, record.Limits.RuntimeWarning)
+		assert.Equal(t, 2*time.Minute, record.Limits.HeartbeatTimeout)
+		assert.Equal(t, 10*time.Minute, record.Limits.ProgressTimeout)
 	})
 
 	t.Run("empty durations disable limits", func(t *testing.T) {
 		t.Parallel()
 
 		record := signal.Record{
-			MaxRuntime:       time.Hour,
-			RuntimeWarning:   time.Minute,
-			HeartbeatTimeout: time.Minute,
-			ProgressTimeout:  time.Minute,
+			Limits: signal.ExecutionLimits{
+				MaxRuntime:       time.Hour,
+				RuntimeWarning:   time.Minute,
+				HeartbeatTimeout: time.Minute,
+				ProgressTimeout:  time.Minute,
+			},
 		}
 		require.NoError(t, (Execution{}).apply(&record))
 		assert.Equal(t, signal.Record{}, record)
@@ -68,7 +70,7 @@ func TestExecutionApply(t *testing.T) {
 	t.Run("does not partially modify record when progress timeout is invalid", func(t *testing.T) {
 		t.Parallel()
 
-		record := signal.Record{MaxRuntime: time.Hour}
+		record := signal.Record{Limits: signal.ExecutionLimits{MaxRuntime: time.Hour}}
 		e := Execution{
 			MaxRuntime:       "2h",
 			RuntimeWarning:   "30m",
@@ -76,7 +78,7 @@ func TestExecutionApply(t *testing.T) {
 			ProgressTimeout:  "invalid",
 		}
 		require.ErrorContains(t, e.apply(&record), "progress-timeout")
-		assert.Equal(t, signal.Record{MaxRuntime: time.Hour}, record)
+		assert.Equal(t, signal.Record{Limits: signal.ExecutionLimits{MaxRuntime: time.Hour}}, record)
 	})
 }
 
@@ -97,8 +99,8 @@ func TestExecutionDegradation(t *testing.T) {
 	})
 	t.Run("invalid threshold does not modify the record", func(t *testing.T) {
 		t.Parallel()
-		record := signal.Record{MaxRuntime: time.Hour}
+		record := signal.Record{Limits: signal.ExecutionLimits{MaxRuntime: time.Hour}}
 		require.Error(t, (Execution{MaxRuntime: "2h", DegradationMinimum: "invalid"}).apply(&record))
-		assert.Equal(t, time.Hour, record.MaxRuntime)
+		assert.Equal(t, time.Hour, record.Limits.MaxRuntime)
 	})
 }

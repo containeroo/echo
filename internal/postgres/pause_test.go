@@ -116,7 +116,7 @@ func TestSignalPause(t *testing.T) {
 		m := createSignal(t, s, ctx, signal.Record{
 			Title:         "Backup",
 			ExpectedEvery: time.Hour,
-			MaxRuntime:    time.Hour,
+			Limits:        signal.ExecutionLimits{MaxRuntime: time.Hour},
 		})
 		reportRun(t, s, ctx, m.ID, "", "start", runA)
 		require.NoError(t, s.PauseSignal(ctx, m.ID, signal.PauseRequest{Mode: signal.PauseManual}))

@@ -42,14 +42,8 @@ type Record struct {
 	StartImmediately bool
 	// Schedule sets the expected ping cadence and grace period.
 	Schedule
-	// MaxRuntime limits time between a start and completion; zero disables runtime deadlines.
-	MaxRuntime time.Duration
-	// RuntimeWarning triggers a non-failing warning once per running execution.
-	RuntimeWarning time.Duration
-	// HeartbeatTimeout limits the time without an execution liveness report.
-	HeartbeatTimeout time.Duration
-	// ProgressTimeout limits the time without an explicit execution progress report.
-	ProgressTimeout time.Duration
+	// Limits sets the optional execution deadlines.
+	Limits ExecutionLimits
 	// Metrics lists the measurements accepted on completed reports.
 	Metrics []Metric
 	// Degradation configures optional completed-runtime anomaly detection.

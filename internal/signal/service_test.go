@@ -306,7 +306,7 @@ func TestSaveSignal(t *testing.T) {
 		_, err := New(repo, nil, nil, nil).SaveSignal(t.Context(), Record{
 			Title:         "Backup",
 			ExpectedEvery: time.Hour,
-			MaxRuntime:    -time.Second,
+			Limits:        ExecutionLimits{MaxRuntime: -time.Second},
 		})
 		var field *FieldError
 		require.ErrorAs(t, err, &field)

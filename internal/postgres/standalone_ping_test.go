@@ -145,7 +145,7 @@ func TestStandaloneSuccess(t *testing.T) {
 		t.Parallel()
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Implicit timeout"))
-		m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour, MaxRuntime: time.Minute})
+		m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour, Limits: signal.ExecutionLimits{MaxRuntime: time.Minute}})
 		reportRun(t, s, ctx, m.ID, "", "start", "")
 		_, err := s.db.Exec(ctx, `UPDATE signal_runs SET started_at = now() - interval '2 minutes', deadline = now() - interval '1 minute' WHERE signal_id = $1`, m.ID)
 		require.NoError(t, err)
@@ -177,7 +177,14 @@ func TestStandaloneSuccess(t *testing.T) {
 		t.Parallel()
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Old active run"))
-		m := createSignal(t, s, ctx, signal.Record{Title: "Backup", ExpectedEvery: time.Hour, RuntimeWarning: time.Minute, MaxRuntime: time.Hour})
+		m := createSignal(t, s, ctx, signal.Record{
+			Title:         "Backup",
+			ExpectedEvery: time.Hour,
+			Limits: signal.ExecutionLimits{
+				RuntimeWarning: time.Minute,
+				MaxRuntime:     time.Hour,
+			},
+		})
 		reportRun(t, s, ctx, m.ID, "", "start", runA)
 		_, err := s.db.Exec(ctx, `UPDATE signals SET runtime_warning_ns = 0, max_runtime_ns = 0 WHERE id = $1`, m.ID)
 		require.NoError(t, err)

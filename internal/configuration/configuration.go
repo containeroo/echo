@@ -271,10 +271,10 @@ func (e Execution) apply(m *signal.Record) error {
 		return err
 	}
 
-	m.MaxRuntime = maxRuntime
-	m.RuntimeWarning = runtimeWarning
-	m.HeartbeatTimeout = heartbeatTimeout
-	m.ProgressTimeout = progressTimeout
+	m.Limits.MaxRuntime = maxRuntime
+	m.Limits.RuntimeWarning = runtimeWarning
+	m.Limits.HeartbeatTimeout = heartbeatTimeout
+	m.Limits.ProgressTimeout = progressTimeout
 
 	m.Degradation = degradation
 

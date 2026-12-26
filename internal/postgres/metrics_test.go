@@ -153,7 +153,12 @@ func TestOperationalSchedulerLag(t *testing.T) {
 		s := testStore(t)
 		ctx := scoped(t, "admin", createGroup(t, s, "Executions"))
 		m := createSignal(t, s, ctx, signal.Record{
-			Title: "Backup", ExpectedEvery: time.Hour, RuntimeWarning: time.Minute, MaxRuntime: 10 * time.Minute,
+			Title:         "Backup",
+			ExpectedEvery: time.Hour,
+			Limits: signal.ExecutionLimits{
+				RuntimeWarning: time.Minute,
+				MaxRuntime:     10 * time.Minute,
+			},
 		})
 		reportRun(t, s, ctx, m.ID, "", "start", runA)
 		_, err := s.db.Exec(ctx, `UPDATE signal_runs SET started_at = now() - interval '2 minutes', warning_deadline = now() - interval '1 minute' WHERE signal_id = $1`, m.ID)

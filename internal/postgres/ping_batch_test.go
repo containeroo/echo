@@ -183,7 +183,7 @@ func TestBatchEligibility(t *testing.T) {
 	empty := createSignal(t, s, ctx, signal.Record{Title: "No executions", ExpectedEvery: time.Hour})
 	active := createSignal(t, s, ctx, signal.Record{Title: "Explicit active", ExpectedEvery: time.Hour})
 	terminal := createSignal(t, s, ctx, signal.Record{Title: "Implicit success", ExpectedEvery: time.Hour})
-	expired := createSignal(t, s, ctx, signal.Record{Title: "Implicit expiry", ExpectedEvery: time.Hour, MaxRuntime: time.Minute})
+	expired := createSignal(t, s, ctx, signal.Record{Title: "Implicit expiry", ExpectedEvery: time.Hour, Limits: signal.ExecutionLimits{MaxRuntime: time.Minute}})
 	reportRun(t, s, ctx, active.ID, "", "start", runA)
 	reportRun(t, s, ctx, terminal.ID, "", "start", "")
 	reportRun(t, s, ctx, terminal.ID, "", "0", "")
