@@ -14,8 +14,46 @@ var ErrUnauthorized = errors.New("invalid ping token")
 // ErrUnknown indicates a ping was submitted for an unknown signal.
 var ErrUnknown = errors.New("unknown signal")
 
+// RuntimeState summarizes running and completed executions at the last observation.
+type RuntimeState struct {
+	// RunningCount counts currently unfinished executions.
+	RunningCount int64 `json:"-"`
+	// RunningSince is the oldest unfinished execution start.
+	RunningSince *time.Time `json:"-"`
+	// LastRuntime is the last measured terminal execution duration, when known.
+	LastRuntime *time.Duration `json:"-"`
+	// SlowCount counts running executions past their warning threshold.
+	SlowCount int64 `json:"-"`
+	// RuntimeDegraded reports the persisted performance warning independently of health.
+	RuntimeDegraded bool `json:"-"`
+}
+
+// Health describes availability and suspension at a single observation time.
+type Health struct {
+	// ObservedAt is the timestamp of the status snapshot.
+	ObservedAt time.Time `json:"-"`
+	// LastPing records the most recent successfully received ping.
+	LastPing *time.Time
+	// NextExpected is the next expected ping timestamp, if monitoring has started.
+	NextExpected *time.Time
+	// Status reflects recorded missing transitions and the current signal deadline.
+	Status Status
+	// FailureReason describes the latest unresolved failure.
+	FailureReason string `json:"-"`
+	// Late indicates an expected ping has not arrived but its grace period remains.
+	Late bool `json:"-"`
+	// PauseMode describes the active suspension, if any.
+	PauseMode PauseMode `json:"-"`
+	// PauseUntil is the automatic resumption deadline for a timed suspension.
+	PauseUntil *time.Time `json:"-"`
+}
+
 // Record describes a configured signal and its latest health state.
 type Record struct {
+	// Health reflects the last evaluation of the signal schedule.
+	Health
+	// RuntimeState tracks execution performance independently of availability.
+	RuntimeState
 	// GroupID owns the signal independently of its immutable ping slug.
 	GroupID string
 	// GroupName displays the current owning group.
@@ -48,36 +86,10 @@ type Record struct {
 	Metrics []Metric
 	// Degradation configures optional completed-runtime anomaly detection.
 	Degradation DegradationPolicy
-	// RuntimeDegraded reports the persisted performance warning independently of health.
-	RuntimeDegraded bool `json:"-"`
-	// SlowCount counts running executions past their warning threshold.
-	SlowCount int64 `json:"-"`
 	// FailureMessages enables retention of short diagnostics submitted with failed reports.
 	FailureMessages bool
 	// SuccessSummaries enables retention of summaries submitted with successful completion reports.
 	SuccessSummaries bool
-	// PauseMode describes the active suspension, if any.
-	PauseMode PauseMode `json:"-"`
-	// PauseUntil is the automatic resumption deadline for a timed suspension.
-	PauseUntil *time.Time `json:"-"`
-	// RunningCount counts currently unfinished executions.
-	RunningCount int64 `json:"-"`
-	// ObservedAt is the timestamp of the status snapshot.
-	ObservedAt time.Time `json:"-"`
-	// RunningSince is the oldest unfinished execution start.
-	RunningSince *time.Time `json:"-"`
-	// LastRuntime is the last measured terminal execution duration, when known.
-	LastRuntime *time.Duration `json:"-"`
-	// FailureReason describes the latest unresolved failure.
-	FailureReason string `json:"-"`
-	// Late indicates an expected ping has not arrived but its grace period remains.
-	Late bool `json:"-"`
-	// LastPing records the most recent successfully received ping.
-	LastPing *time.Time
-	// NextExpected is the next expected ping timestamp, if monitoring has started.
-	NextExpected *time.Time
-	// Status reflects recorded missing transitions and the current signal deadline.
-	Status Status
 	// Secure reports whether incoming pings require a token.
 	Secure bool
 	// PingTokenHash supplies a new token digest on save; nil preserves an existing secured token.

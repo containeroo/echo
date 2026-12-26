@@ -90,7 +90,9 @@ func TestApplyHealth(t *testing.T) {
 	t.Run("paused overrides outstanding deadlines", func(t *testing.T) {
 		t.Parallel()
 
-		m := Record{PauseMode: "manual", FailureReason: "old failure"}
+		m := Record{
+			PauseMode:     "manual",
+			FailureReason: "old failure"}
 		m.ApplyHealth(HealthObservation{
 			Now:            now,
 			Expected:       &expected,
@@ -188,4 +190,15 @@ func TestApplyHealthDeadlineBoundary(t *testing.T) {
 		assert.Equal(t, Missing, record.Status)
 		assert.False(t, record.Late)
 	})
+}
+
+func TestApplyHealthPreservesRuntimeState(t *testing.T) {
+	t.Parallel()
+
+	runtime := RuntimeState{RunningCount: 2, SlowCount: 1, RuntimeDegraded: true}
+	record := Record{RuntimeState: runtime}
+	record.ApplyHealth(HealthObservation{Now: time.Now(), Alerting: true})
+
+	assert.Equal(t, Missing, record.Status)
+	assert.Equal(t, runtime, record.RuntimeState)
 }
