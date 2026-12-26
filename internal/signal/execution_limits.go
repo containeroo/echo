@@ -30,15 +30,3 @@ func (m ExecutionLimits) Validate() error {
 	}
 	return nil
 }
-
-// ValidateMonitoring checks time limits, metric definitions and degradation thresholds.
-func (m SaveRequest) ValidateMonitoring() error {
-	if err := m.Limits.Validate(); err != nil {
-		return err
-	}
-
-	if err := validateMetrics(m.Metrics); err != nil {
-		return err
-	}
-	return m.Degradation.Validate()
-}

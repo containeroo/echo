@@ -15,13 +15,13 @@ func TestValidateMetadata(t *testing.T) {
 	t.Run("optional metadata", func(t *testing.T) {
 		t.Parallel()
 
-		require.NoError(t, validateMetadata(SaveRequest{}))
+		require.NoError(t, validateMetadata(Settings{}))
 	})
 
 	t.Run("case sensitive labels and empty values", func(t *testing.T) {
 		t.Parallel()
 
-		validationErr := validateMetadata(SaveRequest{
+		validationErr := validateMetadata(Settings{
 			Description: "Daily backup\nÄ",
 			Labels: Labels{
 				"Service.Name": "postgresql",
@@ -34,17 +34,17 @@ func TestValidateMetadata(t *testing.T) {
 	t.Run("description length", func(t *testing.T) {
 		t.Parallel()
 
-		validationErr := validateMetadata(SaveRequest{Description: strings.Repeat("ä", 2048)})
+		validationErr := validateMetadata(Settings{Description: strings.Repeat("ä", 2048)})
 		require.NoError(t, validationErr)
 
-		validationErr2 := validateMetadata(SaveRequest{Description: strings.Repeat("a", 2049)})
+		validationErr2 := validateMetadata(Settings{Description: strings.Repeat("a", 2049)})
 		assert.ErrorIs(t, validationErr2, ErrInvalid)
 	})
 
 	t.Run("description null byte", func(t *testing.T) {
 		t.Parallel()
 
-		assert.ErrorIs(t, validateMetadata(SaveRequest{Description: "a\x00b"}), ErrInvalid)
+		assert.ErrorIs(t, validateMetadata(Settings{Description: "a\x00b"}), ErrInvalid)
 	})
 
 	t.Run("too many labels", func(t *testing.T) {
@@ -54,27 +54,27 @@ func TestValidateMetadata(t *testing.T) {
 		for i := range 33 {
 			labels[strings.Repeat("a", i+1)] = ""
 		}
-		assert.ErrorIs(t, validateMetadata(SaveRequest{Labels: labels}), ErrInvalid)
+		assert.ErrorIs(t, validateMetadata(Settings{Labels: labels}), ErrInvalid)
 	})
 
 	t.Run("invalid key", func(t *testing.T) {
 		t.Parallel()
 
-		validationErr := validateMetadata(SaveRequest{Labels: Labels{"bad key": "x"}})
+		validationErr := validateMetadata(Settings{Labels: Labels{"bad key": "x"}})
 		assert.ErrorIs(t, validationErr, ErrInvalid)
-		assert.ErrorIs(t, validateMetadata(SaveRequest{Labels: Labels{"": "x"}}), ErrInvalid)
+		assert.ErrorIs(t, validateMetadata(Settings{Labels: Labels{"": "x"}}), ErrInvalid)
 
-		validationErr2 := validateMetadata(SaveRequest{Labels: Labels{strings.Repeat("k", 65): "x"}})
+		validationErr2 := validateMetadata(Settings{Labels: Labels{strings.Repeat("k", 65): "x"}})
 		assert.ErrorIs(t, validationErr2, ErrInvalid)
 	})
 
 	t.Run("invalid value", func(t *testing.T) {
 		t.Parallel()
 
-		validationErr := validateMetadata(SaveRequest{Labels: Labels{"service": strings.Repeat("a", 257)}})
+		validationErr := validateMetadata(Settings{Labels: Labels{"service": strings.Repeat("a", 257)}})
 		assert.ErrorIs(t, validationErr, ErrInvalid)
 
-		validationErr2 := validateMetadata(SaveRequest{Labels: Labels{"service": "a\nb"}})
+		validationErr2 := validateMetadata(Settings{Labels: Labels{"service": "a\nb"}})
 		assert.ErrorIs(t, validationErr2, ErrInvalid)
 	})
 }

@@ -62,7 +62,7 @@ func (r *ResourceTransaction) CreateSignal(ctx context.Context, groupID string, 
 		return "", errors.New("expected a new signal")
 	}
 
-	if err := signal.ValidateSignal(record); err != nil {
+	if err := record.Validate(); err != nil {
 		return "", err
 	}
 

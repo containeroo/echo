@@ -213,7 +213,7 @@ func (s Signal) SaveRequest() (signal.SaveRequest, error) {
 		return signal.SaveRequest{}, err
 	}
 
-	return m, signal.ValidateSignal(m)
+	return m, m.Validate()
 }
 
 // record parses a schedule without silently accepting conflicting modes.

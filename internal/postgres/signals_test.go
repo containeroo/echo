@@ -141,3 +141,13 @@ func TestSignalLookup(t *testing.T) {
 		require.ErrorIs(t, err, signal.ErrUnknown)
 	})
 }
+
+func TestSaveSignalRejectsInvalidSettingsBeforeOpeningTransaction(t *testing.T) {
+	t.Parallel()
+
+	store := &Store{}
+	_, err := store.SaveSignal(t.Context(), signal.SaveRequest{Title: "Backup", PingAlias: "invalid alias", ExpectedEvery: time.Hour})
+	var field *signal.FieldError
+	require.ErrorAs(t, err, &field)
+	assert.Equal(t, "ping_alias", field.Field)
+}

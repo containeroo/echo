@@ -90,7 +90,7 @@ func decodeLabel(decoder *json.Decoder, labels Labels) error {
 }
 
 // validateMetadata bounds signal descriptions and label maps before persistence.
-func validateMetadata(m SaveRequest) error {
+func validateMetadata(m Settings) error {
 	if !validDescription(m.Description) {
 		return InvalidField("description", fmt.Sprintf("Use at most %d characters without null bytes.", maxDescriptionLength))
 	}
