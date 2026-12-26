@@ -8,31 +8,31 @@ import (
 )
 
 // ExecutionLimits parses the optional monitoring limits shared by the browser and REST API.
-func ExecutionLimits(maximum, warning, heartbeat, progress string) (signal.Record, error) {
-	var limits signal.Record
+func ExecutionLimits(maximum, warning, heartbeat, progress string) (signal.ExecutionLimits, error) {
+	var limits signal.ExecutionLimits
 	var err error
 
 	limits.MaxRuntime, err = DurationFromInput("max_runtime", maximum)
 	if err != nil {
-		return signal.Record{}, err
+		return signal.ExecutionLimits{}, err
 	}
 
 	limits.RuntimeWarning, err = DurationFromInput("runtime_warning", warning)
 	if err != nil {
-		return signal.Record{}, err
+		return signal.ExecutionLimits{}, err
 	}
 
 	limits.HeartbeatTimeout, err = DurationFromInput("heartbeat_timeout", heartbeat)
 	if err != nil {
-		return signal.Record{}, err
+		return signal.ExecutionLimits{}, err
 	}
 
 	limits.ProgressTimeout, err = DurationFromInput("progress_timeout", progress)
 	if err != nil {
-		return signal.Record{}, err
+		return signal.ExecutionLimits{}, err
 	}
 
-	return limits, limits.ValidateExecutionLimits()
+	return limits, limits.Validate()
 }
 
 // OptionalDuration omits disabled limits from REST responses.

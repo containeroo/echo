@@ -18,7 +18,7 @@ const historyEventLimit = 100
 
 // SaveSignal persists a signal and returns its immutable identifier.
 func (s *Store) SaveSignal(ctx context.Context, m signal.Record) (string, error) {
-	if err := m.ValidateExecutionLimits(); err != nil {
+	if err := m.ValidateMonitoring(); err != nil {
 		return "", err
 	}
 	if err := signal.ValidateReceiverAssignments(m); err != nil {

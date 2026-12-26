@@ -200,7 +200,7 @@ func ValidateSignal(m Record) error {
 	if err := validateMetadata(m); err != nil {
 		return err
 	}
-	if err := m.ValidateExecutionLimits(); err != nil {
+	if err := m.ValidateMonitoring(); err != nil {
 		return err
 	}
 	if err := m.Validate(); err != nil {
