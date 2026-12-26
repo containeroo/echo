@@ -19,7 +19,7 @@ type pingReporter interface {
 	signal.ExecutionReporter
 }
 
-// Ping queues ordinary successes and records correlated or metric reports individually.
+// Ping queues ordinary successes and records correlated completions individually.
 func Ping(repo pingReporter, logger *slog.Logger) http.HandlerFunc {
 	return pingHandler(func(r *http.Request, id, token string) error {
 		if r.URL.RawQuery == "" {
