@@ -184,12 +184,3 @@ func ExecutionWindow(window string) (time.Duration, error) {
 		return 0, protocol.ErrInvalidRun
 	}
 }
-
-// ElapsedRuntime returns the age of the oldest running execution for the dashboard.
-func (m Record) ElapsedRuntime(now time.Time) string {
-	if m.RunningSince == nil {
-		return "—"
-	}
-
-	return max(0, now.Sub(*m.RunningSince)).Round(time.Second).String()
-}

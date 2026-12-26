@@ -203,7 +203,7 @@ func ValidateSignal(m Record) error {
 	if err := m.ValidateMonitoring(); err != nil {
 		return err
 	}
-	if err := m.Validate(); err != nil {
+	if err := m.Schedule.Validate(); err != nil {
 		return err
 	}
 

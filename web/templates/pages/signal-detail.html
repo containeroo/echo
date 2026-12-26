@@ -11,7 +11,7 @@
           <span class="status status-{{.Status}}"><i class="dot {{.Status}}"></i>{{.Status.Label}}</span>
           {{if .Late}}<span class="execution-late">Late · within grace</span>{{end}}
           {{if .RuntimeDegraded}}<small class="execution-warning">Degraded runtime</small>{{end}}{{if .SlowCount}}<small class="execution-warning">{{.SlowCount}} slow</small>{{end}}{{if .RunningCount}}<span class="execution-running">{{.RunningCount}} running{{if .RunningSince}} · <time data-run-elapsed
-                                                                                                                                                                                                                                                                                               datetime="{{.RunningSince.UTC.Format "2006-01-02T15:04:05Z07:00"}}">{{.ElapsedRuntime .ObservedAt}}</time>{{end}}</span>{{end}}
+                                                                                                                                                                                                                                                                                               datetime="{{.RunningSince.UTC.Format "2006-01-02T15:04:05Z07:00"}}">{{elapsedRuntime .RunningSince .ObservedAt}}</time>{{end}}</span>{{end}}
         </div>
         <div data-signal-live="reason">
           {{if eq .Status "paused"}}

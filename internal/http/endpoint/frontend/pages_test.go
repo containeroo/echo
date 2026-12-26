@@ -478,3 +478,12 @@ func TestStorageDashboard(t *testing.T) {
 	assert.Contains(t, body.String(), "Cleanup pending")
 	assert.Contains(t, body.String(), "/echo/maintenance?oldest=1#storage")
 }
+
+func TestElapsedRuntime(t *testing.T) {
+	t.Parallel()
+
+	start := time.Unix(100, 0)
+	assert.Equal(t, "—", elapsedRuntime(nil, start))
+	assert.Equal(t, "0s", elapsedRuntime(&start, start.Add(-time.Second)))
+	assert.Equal(t, "1m1s", elapsedRuntime(&start, start.Add(time.Minute+600*time.Millisecond)))
+}

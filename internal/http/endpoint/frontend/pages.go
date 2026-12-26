@@ -122,6 +122,7 @@ func NewPages(cfg PagesConfig) (*Pages, error) {
 		"pingSnippets":         pingSnippets,
 		"apiSnippets":          apiSnippets,
 		"fmtTime":              formatTime,
+		"elapsedRuntime":       elapsedRuntime,
 		"compactDuration":      compactDuration,
 		"availabilityDuration": availabilityDuration,
 		"availabilityPercent":  func(value float64) string { return fmt.Sprintf("%.2f%%", value) },
@@ -284,6 +285,15 @@ func formatTime(value any) string {
 	}
 
 	return timestamp.UTC().Format("2006-01-02 15:04:05 UTC")
+}
+
+// elapsedRuntime formats the oldest running execution at the time of the snapshot.
+func elapsedRuntime(start *time.Time, observed time.Time) string {
+	if start == nil {
+		return "—"
+	}
+
+	return max(0, observed.Sub(*start)).Round(time.Second).String()
 }
 
 // compactDuration omits trailing zero units without rounding the duration.
