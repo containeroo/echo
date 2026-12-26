@@ -75,7 +75,7 @@ CASCADE
 	return s
 }
 
-// migrationsThrough returns the real embedded migrations up to the selected version.
+// createGroup creates a group as the fixture administrator and returns its ID.
 func createGroup(t *testing.T, s *Store, name string) string {
 	t.Helper()
 

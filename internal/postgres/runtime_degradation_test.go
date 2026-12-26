@@ -2,11 +2,8 @@ package postgres
 
 import (
 	"context"
-	"errors"
-	"io/fs"
 	"log/slog"
 	"testing"
-	"testing/fstest"
 	"time"
 	"uuid"
 
@@ -134,17 +131,9 @@ VALUES ($1, gen_random_uuid(), now() - interval '5 minutes', now() - interval '1
 
 func TestRuntimeDegradationMigration(t *testing.T) {
 	t.Parallel()
-	source := fstest.MapFS{}
-	for _, name := range []string{"001_fresh_baseline.sql", "002_receiver_lease_index.sql", "003_signal_state_hot.sql"} {
-		path := "migrations/" + name
-		data, err := fs.ReadFile(migrationFiles, path)
-		if errors.Is(err, fs.ErrNotExist) {
-			t.Skip("historical migration consolidated into baseline")
-		}
-		require.NoError(t, err)
-		source[path] = &fstest.MapFile{Data: data}
-	}
-	s := testStoreWithMigrations(t, source)
+	previous := releaseMigrations(t, "v0.23.0")
+	bridge := releaseMigrations(t, "v0.36.1")
+	s := testStoreWithMigrations(t, previous)
 	ctx := t.Context()
 	groupID := createGroup(t, s, "Migration")
 	var id string
@@ -152,6 +141,8 @@ func TestRuntimeDegradationMigration(t *testing.T) {
 INSERT INTO signals (group_id,title,slug,expected_every_ns) VALUES ($1,'Old backup','old-backup',$2) RETURNING id
 `, groupID, int64(time.Hour)).Scan(&id))
 	seedRuntimeSamples(t, s, ctx, id, 10)
+
+	require.NoError(t, s.migrate(ctx, slog.Default(), bridge))
 	require.NoError(t, s.Migrate(ctx, slog.Default()))
 	require.NoError(t, s.Migrate(ctx, slog.Default()))
 	current, err := s.Signal(scoped(t, "admin", groupID), id)
