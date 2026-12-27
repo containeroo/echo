@@ -15,6 +15,7 @@ KUMBUKA_CLI_ASSET ?= kumbuka-cli_{version}_{os}_{arch}.tar.gz
 
 NPM ?= npm
 NPX ?= npx
+DJLINT ?= djlint
 WEB_NODE_DEPS := web/node_modules/.echo-installed
 PLAYWRIGHT_NODE_DEPS := test/e2e/node_modules/.echo-installed
 FRONTEND_BUNDLE := web/static/js/app.js web/static/js/scalar.js web/static/js/api-reference.js
@@ -366,7 +367,7 @@ check-web: test-frontend ## Check frontend TypeScript and bundle.
 ##@ Formatting
 
 .PHONY: fmt
-fmt: fmt-go fmt-web ## Format authored source.
+fmt: fmt-go fmt-web fmt-templates ## Format authored source.
 
 .PHONY: fmt-go
 fmt-go: ## Format Go code.
@@ -375,6 +376,14 @@ fmt-go: ## Format Go code.
 .PHONY: fmt-web
 fmt-web: ## Format CSS and TypeScript source.
 	$(NPX) prettier --write "web/static/css/*.css" "web/src/**/*.ts" "test/e2e/**/*.ts"
+
+.PHONY: fmt-templates
+fmt-templates: ## Format Go HTML templates.
+	$(DJLINT) web/templates --reformat --warn
+
+.PHONY: check-templates
+check-templates: ## Check Go HTML template formatting.
+	$(DJLINT) web/templates --check
 
 .PHONY: modernize
 modernize: frontend ## Preview Go modernization opportunities.
@@ -387,7 +396,7 @@ modernize-fix: frontend ## Apply Go modernization fixes.
 ##@ Linting
 
 .PHONY: lint
-lint: lint-go check-web ## Run all linters.
+lint: lint-go check-web check-templates ## Run all linters.
 
 .PHONY: lint-go
 lint-go: frontend golangci-lint ## Run golangci-lint.
