@@ -135,7 +135,8 @@ func (s *Store) finishPingBatch(ctx context.Context, batch *pingBatch, complete 
 			continue
 		}
 		ping := batch.requests[i]
-		result.Errors[i] = s.ReportExecution(ctx, ping.Address, ping.Token, protocol.RunReport{Action: protocol.RunSuccess})
+		// Batch workers already bound fallback concurrency.
+		result.Errors[i] = s.reportExecution(ctx, ping.Address, ping.Token, protocol.RunReport{Action: protocol.RunSuccess})
 		complete(i, result.Errors[i])
 	}
 	return result

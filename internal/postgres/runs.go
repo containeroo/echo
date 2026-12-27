@@ -7,10 +7,14 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/containeroo/echo/internal/ingestion"
 	"github.com/containeroo/echo/internal/security"
 	"github.com/containeroo/echo/internal/signal"
 	"github.com/containeroo/echo/pkg/protocol"
 )
+
+// synchronousConcurrencyMultiplier allows bounded waiting beyond the pool capacity.
+const synchronousConcurrencyMultiplier = 4
 
 // reportState is the lifecycle snapshot protected by the signal row lock.
 type reportState struct {
@@ -106,6 +110,30 @@ func (s *Store) ReportExecution(ctx context.Context, address, token string, repo
 	if err := report.Validate(); err != nil {
 		return err
 	}
+	if err := s.admitSynchronousReport(ctx); err != nil {
+		return err
+	}
+	defer func() { <-s.synchronousReports }()
+
+	return s.reportExecution(ctx, address, token, report)
+}
+
+// admitSynchronousReport reserves capacity without waiting for a database connection.
+func (s *Store) admitSynchronousReport(ctx context.Context) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+
+	select {
+	case s.synchronousReports <- struct{}{}:
+		return nil
+	default:
+		return ingestion.ErrUnavailable
+	}
+}
+
+// reportExecution persists a validated report with admission managed by the caller.
+func (s *Store) reportExecution(ctx context.Context, address, token string, report protocol.RunReport) error {
 	return pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		state, err := loadReportState(ctx, tx, address, true)
 		if err != nil {

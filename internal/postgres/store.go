@@ -26,6 +26,8 @@ type Store struct {
 	reportLimits ingestion.ReportLimits
 	// pingQueue optionally batches ordinary successes; configured before serving HTTP.
 	pingQueue *ingestion.Queue
+	// synchronousReports bounds direct reports waiting for or using the pool.
+	synchronousReports chan struct{}
 	// db owns the connection pool.
 	db *pgxpool.Pool
 	// icons validates installed icon selections.
@@ -55,9 +57,16 @@ func New(
 		return nil, err
 	}
 
+	var synchronousReports chan struct{}
+	if db != nil {
+		// Allow a bounded number of reports to wait when all pool connections are busy.
+		synchronousReports = make(chan struct{}, int(db.Config().MaxConns)*synchronousConcurrencyMultiplier)
+	}
+
 	return &Store{
 		logger:             slog.Default(),
 		db:                 db,
+		synchronousReports: synchronousReports,
 		icons:              catalog,
 		cipher:             aead,
 		maintenancePolicy:  housekeeping,
