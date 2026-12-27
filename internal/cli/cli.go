@@ -98,8 +98,6 @@ type Flags struct {
 	GroupQuotas group.Quotas
 	// ReportLimits bounds authenticated reports across ingestion replicas.
 	ReportLimits ingestion.ReportLimits
-	// PingRateLimit is the per-process average accepted ping requests per second; zero disables it.
-	PingRateLimit int
 	// PingConcurrency limits in-flight ping requests per process; zero disables it.
 	PingConcurrency int
 	// Ingestion controls optional durable ordinary-ping batching.
@@ -222,11 +220,6 @@ func registerServerFlags(tf *tinyflags.FlagSet, flags *Flags) func() {
 	tf.IntVar(&flags.ReportLimits.Group, "group-rate-limit", 0, "Reports per second per group across replicas (0 disables)").
 		Section(appkitconfig.SectionServer).
 		Validate(tinyflags.Between(0, maxPingLimit)).
-		Placeholder("N")
-
-	tf.IntVar(&flags.PingRateLimit, "ping-rate-limit", pingLimitDisabled, "Per-instance ping requests per second (0 disables rate limiting)").
-		Section(appkitconfig.SectionServer).
-		Validate(tinyflags.Between(pingLimitDisabled, maxPingLimit)).
 		Placeholder("N")
 
 	tf.IntVar(&flags.PingConcurrency, "ping-concurrency", pingLimitDisabled, "Maximum in-flight ping requests per instance (0 disables the limit)").

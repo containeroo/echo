@@ -19,20 +19,17 @@ type requestLimiter struct {
 	tokens float64
 	// last records the last token refill.
 	last time.Time
-	// active bounds concurrent requests when configured.
-	active chan struct{}
+	// concurrency bounds concurrent requests when configured.
+	concurrency concurrencyLimiter
 }
 
 // newRequestLimiter initializes optional per-process rate and concurrency limits.
 func newRequestLimiter(rate, concurrency int) *requestLimiter {
 	l := &requestLimiter{
-		rate:   float64(rate),
-		tokens: float64(rate),
-		last:   time.Now(),
-	}
-
-	if concurrency > 0 {
-		l.active = make(chan struct{}, concurrency)
+		rate:        float64(rate),
+		tokens:      float64(rate),
+		last:        time.Now(),
+		concurrency: newConcurrencyLimiter(concurrency),
 	}
 
 	return l
@@ -73,32 +70,19 @@ func (l *requestLimiter) admitRate(now time.Time) bool {
 	return true
 }
 
-// wrap rejects excess requests before they reach a database-backed handler.
+// wrap applies the status rate limit after acquiring a concurrency slot.
 func (l *requestLimiter) wrap(next http.Handler) http.Handler {
-	if l.rate == 0 && l.active == nil {
-		return next
+	if l.rate == 0 {
+		return l.concurrency.wrap(next)
 	}
 
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// Acquire a concurrency slot without waiting for capacity.
-		if l.active != nil {
-			select {
-			case l.active <- struct{}{}:
-				defer func() { <-l.active }()
-			default:
-				w.Header().Set("Retry-After", ingestionRetryAfter)
-				http.Error(w, "Request capacity temporarily exhausted", http.StatusServiceUnavailable)
-				return
-			}
-		}
-
-		// Check concurrency first so capacity rejections do not consume tokens.
-		if l.rate != 0 && !l.admitRate(time.Now()) {
+	return l.concurrency.wrap(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !l.admitRate(time.Now()) {
 			w.Header().Set("Retry-After", ingestionRetryAfter)
 			http.Error(w, "Request rate limit exceeded", http.StatusTooManyRequests)
 			return
 		}
 
 		next.ServeHTTP(w, r)
-	})
+	}))
 }

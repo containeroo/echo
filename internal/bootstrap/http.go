@@ -53,13 +53,13 @@ func NewHTTPConfig(
 // newHTTPConfig supplies the shared HTTP settings without initializing browser dependencies.
 func newHTTPConfig(cfg cli.Flags, infrastructure *Infrastructure, logger *slog.Logger) server.Config {
 	return server.Config{
-		RoutePrefix:     cfg.Server.RoutePrefix,
-		Logger:          logger.With("component", "http"),
-		AccessLog:       cfg.Logging.AccessLog,
-		Ready:           infrastructure.Ready,
-		MetricsEnabled:  cfg.Metrics,
-		Metrics:         infrastructure.metrics,
-		PingRateLimit:   cfg.PingRateLimit,
+		RoutePrefix:    cfg.Server.RoutePrefix,
+		Logger:         logger.With("component", "http"),
+		AccessLog:      cfg.Logging.AccessLog,
+		Ready:          infrastructure.Ready,
+		MetricsEnabled: cfg.Metrics,
+		Metrics:        infrastructure.metrics,
+
 		PingConcurrency: cfg.PingConcurrency,
 		Roles:           cfg.Roles,
 		Status:          infrastructure.statusReader,

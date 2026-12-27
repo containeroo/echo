@@ -12,7 +12,7 @@ import (
 func newIngestion(config Config) http.Handler {
 	mux := http.NewServeMux()
 
-	limit := newRequestLimiter(config.PingRateLimit, config.PingConcurrency)
+	limit := newConcurrencyLimiter(config.PingConcurrency)
 
 	ping := limit.wrap(ingestionendpoint.Ping(config.Signals, config.Logger))
 	execution := limit.wrap(ingestionendpoint.ExecutionPing(config.Signals, config.Logger))

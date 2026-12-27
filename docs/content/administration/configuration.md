@@ -4,11 +4,11 @@ Echo uses command-line flags and environment variables. Flags use kebab-case; th
 
 ## Server and database
 
-Incoming ping traffic can be bounded per Echo instance with `--ping-rate-limit` (`ECHO__PING_RATE_LIMIT`, requests per second) and `--ping-concurrency` (`ECHO__PING_CONCURRENCY`, in-flight requests). Both default to `0`, which disables the corresponding limit. The rate limiter permits a burst of one second's configured rate. Excess requests receive HTTP 429 for the rate limit or HTTP 503 for exhausted concurrency, with `Retry-After: 1`. These limits are local to each replica, so aggregate capacity changes with the number of replicas. Clients should retry with backoff.
+Use `--ping-concurrency` (`ECHO__PING_CONCURRENCY`) to bound in-flight ingestion requests per instance. The default is `0` (disabled). All ping and execution-report routes share the same limit. Excess requests receive HTTP 503 with `Retry-After: 1`; clients should retry with backoff and jitter. The limit is local to each replica. Ordinary batched pings also have a bounded queue, but direct execution reports and pings with batching disabled rely on the concurrency limit for immediate admission backpressure.
 
 Use `--signal-rate-limit` (`ECHO__SIGNAL_RATE_LIMIT`) and `--group-rate-limit` (`ECHO__GROUP_RATE_LIMIT`) for shared per-second report budgets across replicas. Both default to zero (off) and accept up to 1,000,000. Use the same values on every ingestion replica. UUIDs and aliases share an allowance. Successful pings, failures and execution actions consume slots after authentication. Rejected transactions roll back their charges. Exhaustion returns HTTP 429 with `Retry-After: 1`.
 
-Each budget resets on the first report at least one second after its window started. Enabling either shared limit switches ordinary pings to individual database transactions and adds counter writes. A busy group can contend on its shared counter. Keep the instance limits for protection before database access and benchmark with your chosen settings.
+Each budget resets on the first report at least one second after its window started. Enabling either shared limit switches ordinary pings to individual database transactions and adds counter writes. A busy group can contend on its shared counter. Use the instance concurrency limit for protection before database access and benchmark with your chosen settings.
 
 ### Group quotas
 
