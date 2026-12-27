@@ -243,7 +243,10 @@ func TestPageNavigation(t *testing.T) {
 func TestFooter(t *testing.T) {
 	t.Parallel()
 
-	footer, err := template.ParseFS(web.Assets, "templates/components/footer.html")
+	footer, err := template.ParseFS(web.Assets,
+		"templates/components/footer.html",
+		"templates/components/icons.html",
+	)
 	require.NoError(t, err)
 
 	t.Run("release links to its tag and repository", func(t *testing.T) {
