@@ -1,4 +1,4 @@
-{{define "content"}}
+{{define "receiver-list"}}
   <div class="page-heading management-page-heading">
     <h1>{{if .Global}}Global receivers{{else}}Receivers{{end}}</h1>
     {{if .CanWrite}}
@@ -31,17 +31,13 @@
             {{range .Receivers}}
               <tr data-table-search-value="{{.Name}} {{.Description}} {{.Kind}} {{if not .GroupID}}Global{{end}}"
                   id="receiver-{{.ID}}"
-                  {{if or .CanEdit .Managed}}data-clickable-row{{end}}>
+                  data-clickable-row>
                 <td>
                   <div class="receiver-name">
                     <span class="receiver-display-icon" aria-hidden="true">{{template "receiver-image" (receiverImageURL .Icon .ID $.Prefix (receiverFallback .Kind))}}</span>
-                    {{if or .CanEdit .Managed}}
-                      <a class="receiver-label signal-name"
-                         data-row-link
-                         href="{{$.Prefix}}{{$.ScopePath}}/receivers/{{if .Managed}}{{.ID}}{{else}}{{.PathIdentifier}}/edit{{end}}">{{.Name}}</a>
-                    {{else}}
-                      <span class="receiver-label">{{.Name}}</span>
-                    {{end}}
+                    <a class="receiver-label signal-name"
+                       data-row-link
+                       href="{{$.Prefix}}{{$.ScopePath}}/receivers/{{.ID}}">{{.Name}}</a>
                     {{if .Managed}}<span class="receiver-tag scope-tag">{{template "ui-lock"}} Managed by configuration</span>{{end}}
                     {{if and (not .GroupID) (not $.Global)}}
                       <span class="receiver-tag scope-tag">{{template "ui-lock"}} Global</span>
@@ -100,6 +96,13 @@
       {{template "pagination" "receivers"}}
     </div>
   </section>
+{{end}}
+{{define "content"}}
+  {{if .Detail}}
+    {{template "receiver-detail" .}}
+  {{else}}
+    {{template "receiver-list" .}}
+  {{end}}
   {{if or .CanWrite .Inspect}}
     <dialog id="receiver-test-dialog"
             class="compact-dialog"
@@ -156,12 +159,7 @@
     <template id="secret-key-icon">
       {{template "ui-key"}}
     </template>
-    <dialog id="receiver-editor"
-            class="editor-dialog editor-dialog-wide"
-            data-editor-navigates-on-close
-            aria-labelledby="receiver-heading"
-            data-dialog-return="{{.Prefix}}{{.ScopePath}}/receivers"
-            {{if or .ReceiverEdit .ReceiverCreate}}data-open-on-load{{end}}>
+    <dialog id="receiver-editor" class="editor-dialog editor-dialog-wide" aria-labelledby="receiver-heading" {{if not .Inspect}} data-editor-navigates-on-close data-dialog-return="{{.Prefix}}{{.ScopePath}}/receivers{{if .ReturnToDetail}}/{{.ReceiverEdit.ID}}{{end}}" {{if or .ReceiverEdit .ReceiverCreate}}data-open-on-load{{end}} {{end}}>
       <header class="dialog-heading">
         <div>
           <h2 id="receiver-heading">{{if .Inspect}}{{.ReceiverEdit.Name}}{{else if .ReceiverEdit}}Edit receiver{{else}}Create receiver{{end}}</h2>
@@ -175,365 +173,367 @@
                 title="Close receiver editor">{{template "ui-close"}}</button>
       </header>
       {{if or (not .ReceiverEdit) (eq .ReceiverEdit.Kind "webhook")}}
-      <form data-kind="webhook"
-            {{if .Inspect}}data-inspect{{else}}data-editor-family="receiver"
-            data-unsaved-form{{end}}
-            method="post"
-            action="{{.Prefix}}{{.ScopePath}}/receivers">
-        {{if .Inspect}}
-          <fieldset disabled class="inspection-fields">
-        {{end}}
-        <input type="hidden" name="kind" value="webhook" />
-        {{with .ReceiverEdit}}
-          <input type="hidden" name="id" value="{{.ID}}" />
-        {{end}}{{template "receiver-identity" .}}
-        <label>
-          Receiver type
-          <select data-receiver-kind {{if .ReceiverEdit}}disabled{{end}}>
-            <option value="webhook" selected>Webhook</option>
-            <option value="email">Email</option>
-          </select>
-        </label>
-        {{template "notify-on" .}}
-        {{if or (not .Inspect) .ShowSettings}}
-          <section class="notification-config full-width"
-                   aria-label="Notification configuration">
-            <h3 class="form-section-heading">Notification configuration</h3>
-            {{if not .Inspect}}{{template "webhook-notification-preset" .}}{{end}}
-            <details class="notification-section"
-                     data-connection-section
-                     {{if not .ReceiverEdit}}open{{end}}>
-              <summary>
-                <span>Connection settings</span>
-                <span class="notification-summary" data-connection-summary></span>
-              </summary>
-              <div class="advanced-content">
-                <div class="webhook-connection full-width">
+        <form data-kind="webhook"
+              {{if .Inspect}}data-inspect{{else}}data-editor-family="receiver"
+              data-unsaved-form{{end}}
+              method="post"
+              action="{{.Prefix}}{{.ScopePath}}/receivers">
+          {{if .ReturnToDetail}}<input type="hidden" name="return_to" value="detail" />{{end}}
+          {{if .Inspect}}
+            <fieldset disabled class="inspection-fields">
+          {{end}}
+          <input type="hidden" name="kind" value="webhook" />
+          {{with .ReceiverEdit}}
+            <input type="hidden" name="id" value="{{.ID}}" />
+          {{end}}{{template "receiver-identity" .}}
+          <label>
+            Receiver type
+            <select data-receiver-kind {{if .ReceiverEdit}}disabled{{end}}>
+              <option value="webhook" selected>Webhook</option>
+              <option value="email">Email</option>
+            </select>
+          </label>
+          {{template "notify-on" .}}
+          {{if or (not .Inspect) .ShowSettings}}
+            <section class="notification-config full-width"
+                     aria-label="Notification configuration">
+              <h3 class="form-section-heading">Notification configuration</h3>
+              {{if not .Inspect}}{{template "webhook-notification-preset" .}}{{end}}
+              <details class="notification-section"
+                       data-connection-section
+                       {{if not .ReceiverEdit}}open{{end}}>
+                <summary>
+                  <span>Connection settings</span>
+                  <span class="notification-summary" data-connection-summary></span>
+                </summary>
+                <div class="advanced-content">
+                  <div class="webhook-connection full-width">
+                    <label>
+                      HTTP method
+                      <select name="method">
+                        <option value="POST">POST</option>
+                        <option value="GET"
+                                {{if and .ReceiverEdit (eq .ReceiverEdit.Settings.Method "GET")}}selected{{end}}>GET</option>
+                        <option value="PUT"
+                                {{if and .ReceiverEdit (eq .ReceiverEdit.Settings.Method "PUT")}}selected{{end}}>PUT</option>
+                        <option value="PATCH"
+                                {{if and .ReceiverEdit (eq .ReceiverEdit.Settings.Method "PATCH")}}selected{{end}}>PATCH</option>
+                        <option value="DELETE"
+                                {{if and .ReceiverEdit (eq .ReceiverEdit.Settings.Method "DELETE")}}selected{{end}}>DELETE</option>
+                      </select>
+                    </label>
+                    <div class="secret-field">
+                      <label>
+                        Webhook URL
+                        <input data-secret-input
+                               required
+                               name="url"
+                               type="text"
+                               inputmode="url"
+                               spellcheck="false"
+                               value="{{with .ReceiverEdit}}{{.Settings.URL}}{{end}}" />
+                      </label>
+                    </div>
+                  </div>
+                  <fieldset class="header-settings" data-headers>
+                    <legend>HTTP headers</legend>
+                    <template data-header-template>
+                      <div class="header-row">
+                        <label>
+                          <span class="header-field-label">Name</span>
+                          <input name="header_name"
+                                 placeholder="Authorization"
+                                 autocomplete="off"
+                                 spellcheck="false" />
+                        </label>
+                        <div class="secret-field">
+                          <label>
+                            <span class="header-field-label">Value</span>
+                            <input data-secret-input
+                                   name="header_value"
+                                   type="text"
+                                   autocomplete="off"
+                                   spellcheck="false" />
+                          </label>
+                        </div>
+                        <button type="button"
+                                class="secondary-action"
+                                data-remove-header
+                                aria-label="Remove header">{{template "ui-close"}}</button>
+                      </div>
+                    </template>
+                    <div class="header-table">
+                      <div class="header-columns" aria-hidden="true">
+                        <span>Name</span>
+                        <span>Value</span>
+                        <span></span>
+                      </div>
+                      <div data-header-rows>
+                        {{if .ReceiverEdit}}
+                          {{range $name, $value := .ReceiverEdit.Settings.Headers}}
+                            <div class="header-row">
+                              <label>
+                                <span class="header-field-label">Name</span>
+                                <input name="header_name"
+                                       value="{{$name}}"
+                                       autocomplete="off"
+                                       spellcheck="false" />
+                              </label>
+                              <div class="secret-field">
+                                <label>
+                                  <span class="header-field-label">Value</span>
+                                  <input data-secret-input
+                                         name="header_value"
+                                         type="text"
+                                         autocomplete="off"
+                                         spellcheck="false"
+                                         value="{{$value}}" />
+                                </label>
+                              </div>
+                              <button type="button"
+                                      class="secondary-action"
+                                      data-remove-header
+                                      aria-label="Remove header {{$name}}">{{template "ui-close"}}</button>
+                            </div>
+                          {{end}}
+                        {{end}}
+                      </div>
+                    </div>
+                    <button type="button" class="text-action" data-add-header>{{template "ui-plus"}} Add header</button>
+                  </fieldset>
+                </div>
+              </details>
+              {{if not .Inspect}}{{template "notification-variables" .}}{{end}}
+              {{template "notification-templates" .}}
+              {{template "response-validation" .}}
+              <details class="notification-section signing-disclosure">
+                <summary>
+                  <span>Webhook signing</span>
+                  <span class="notification-summary" data-signing-summary>{{if and .ReceiverEdit .ReceiverEdit.Settings.SigningKey}}Configured{{else}}Disabled{{end}}</span>
+                </summary>
+                <div class="advanced-content">
+                  <fieldset class="signing-section" data-receiver-security>
+                    <input type="hidden"
+                           name="key_action"
+                           data-signing-action
+                           value="{{if and .ReceiverEdit .ReceiverEdit.Settings.SigningKey}}keep{{else}}disabled{{end}}" />
+                    <button type="button"
+                            data-add-signing-key
+                            {{if and .ReceiverEdit .ReceiverEdit.Settings.SigningKey}}hidden{{end}}>{{template "ui-plus"}} Add signing key</button>
+                    <div data-signing-options
+                         {{if not (and .ReceiverEdit .ReceiverEdit.Settings.SigningKey)}}hidden{{end}}>
+                      <div data-saved-signing-key
+                           {{if not (and .ReceiverEdit .ReceiverEdit.Settings.SigningKey)}}hidden{{end}}>
+                        {{if and .ReceiverEdit .ReceiverEdit.Settings.SigningKey}}
+                          <label>
+                            Signing key
+                            <input type="password"
+                                   data-existing-secret
+                                   readonly
+                                   autocomplete="off"
+                                   value="{{.ReceiverEdit.Settings.SigningKey}}" />
+                          </label>
+                          <div class="editor-actions">
+                            <button type="button" data-reveal-secret>
+                              <span data-signing-show>{{template "icon-eye"}}</span>
+                              <span data-signing-hide hidden>{{template "ui-eye-off"}}</span>
+                              <span data-action-label>Show key</span>
+                            </button>
+                            <button type="button" data-copy-secret>
+                              {{template "ui-copy"}}
+                              <span data-action-label aria-live="polite">Copy key</span>
+                            </button>
+                            <button type="button"
+                                    data-regenerate-signing-key>{{template "ui-refresh"}} Regenerate</button>
+                            <button type="button" data-replace-signing-key>Use custom key</button>
+                          </div>
+                        {{end}}
+                      </div>
+                      <div data-new-signing-key hidden>
+                        <label>
+                          Signing key
+                          <select data-signing-mode>
+                            <option value="generate">Generate random key</option>
+                            <option value="custom">Use custom key</option>
+                          </select>
+                        </label>
+                        <p class="muted" data-generated-signing-key>A secure random key will be generated on save.</p>
+                        <div data-custom-secret class="secret-field" hidden>
+                          <label>
+                            Custom key or secret reference
+                            <input data-secret-input
+                                   name="signing_key"
+                                   type="password"
+                                   autocomplete="new-password"
+                                   maxlength="256"
+                                   spellcheck="false"
+                                   disabled />
+                          </label>
+                        </div>
+                        {{if and .ReceiverEdit .ReceiverEdit.Settings.SigningKey}}
+                          <button type="button" data-keep-signing-key>Keep existing key</button>
+                        {{end}}
+                      </div>
+                      <button type="button" data-remove-signing-key>{{template "ui-trash"}} Remove signing key</button>
+                      <p class="muted">Signing uses HMAC-SHA256. Removing or replacing a key takes effect on save.</p>
+                    </div>
+                  </fieldset>
+                </div>
+              </details>
+              {{if not .Inspect}}{{template "notification-preview" .}}{{end}}
+            </section>
+          {{end}}{{if .Inspect}}
+            </fieldset>
+          {{else}}
+            <div class="editor-actions form-footer">
+              {{if .ReceiverEdit}}
+                <button type="button"
+                        class="secondary-action danger-action footer-leading"
+                        data-open-dialog="delete-receiver"
+                        aria-haspopup="dialog">{{template "ui-trash"}} Delete</button>
+              {{end}}
+              <span class="footer-spacer"></span>
+              {{if .ReceiverEdit}}
+                <button type="button"
+                        class="secondary-action"
+                        data-test-receiver="{{.Prefix}}{{.ScopePath}}/receivers/{{.ReceiverEdit.ID}}/test"
+                        data-test-receiver-name="{{.ReceiverEdit.Name}}"
+                        aria-label="Send test to {{.ReceiverEdit.Name}}"
+                        title="Send a test using saved settings"
+                        aria-haspopup="dialog">{{template "ui-send"}} Test</button>
+              {{end}}
+              <button type="button" class="secondary-action" data-close-dialog>Cancel</button>
+              <button class="primary-action"
+                      type="submit">{{if .ReceiverEdit}}Save changes{{else}}Save webhook{{end}}</button>
+            </div>
+          {{end}}
+        </form>
+      {{end}}
+      {{if or (not .ReceiverEdit) (eq .ReceiverEdit.Kind "email")}}
+        <form data-kind="email"
+              {{if .Inspect}}data-inspect{{else}}data-editor-family="receiver"
+              data-unsaved-form{{end}}
+              {{if not .ReceiverEdit}}hidden{{end}}
+              method="post"
+              action="{{.Prefix}}{{.ScopePath}}/receivers">
+          {{if .ReturnToDetail}}<input type="hidden" name="return_to" value="detail" />{{end}}
+          {{if .Inspect}}
+            <fieldset disabled class="inspection-fields">
+          {{end}}
+          <input type="hidden" name="kind" value="email" />
+          {{with .ReceiverEdit}}
+            <input type="hidden" name="id" value="{{.ID}}" />
+          {{end}}{{template "receiver-identity" .}}
+          <label>
+            Receiver type
+            <select data-receiver-kind {{if .ReceiverEdit}}disabled{{end}}>
+              <option value="webhook">Webhook</option>
+              <option value="email" selected>Email</option>
+            </select>
+          </label>
+          {{template "notify-on" .}}
+          {{if or (not .Inspect) .ShowSettings}}
+            <section class="notification-config full-width"
+                     aria-label="Notification configuration">
+              <h3 class="form-section-heading">Notification configuration</h3>
+              {{if not .Inspect}}{{template "email-notification-preset" .}}{{end}}
+              <details class="notification-section"
+                       data-connection-section
+                       {{if not .ReceiverEdit}}open{{end}}>
+                <summary>
+                  <span>Connection settings</span>
+                  <span class="notification-summary" data-connection-summary></span>
+                </summary>
+                <div class="advanced-content form-grid">
                   <label>
-                    HTTP method
-                    <select name="method">
-                      <option value="POST">POST</option>
-                      <option value="GET"
-                              {{if and .ReceiverEdit (eq .ReceiverEdit.Settings.Method "GET")}}selected{{end}}>GET</option>
-                      <option value="PUT"
-                              {{if and .ReceiverEdit (eq .ReceiverEdit.Settings.Method "PUT")}}selected{{end}}>PUT</option>
-                      <option value="PATCH"
-                              {{if and .ReceiverEdit (eq .ReceiverEdit.Settings.Method "PATCH")}}selected{{end}}>PATCH</option>
-                      <option value="DELETE"
-                              {{if and .ReceiverEdit (eq .ReceiverEdit.Settings.Method "DELETE")}}selected{{end}}>DELETE</option>
+                    SMTP host
+                    <input required
+                           name="host"
+                           value="{{with .ReceiverEdit}}{{.Settings.Host}}{{end}}" />
+                  </label>
+                  <label>
+                    Port
+                    <input required
+                           name="port"
+                           type="number"
+                           min="1"
+                           max="65535"
+                           value="{{if and .ReceiverEdit .ReceiverEdit.Settings.Port}}{{.ReceiverEdit.Settings.Port}}{{else}}587{{end}}" />
+                  </label>
+                  <label>
+                    Encryption
+                    <select name="tls">
+                      <option value="starttls">STARTTLS</option>
+                      <option value="implicit"
+                              {{if and .ReceiverEdit (eq .ReceiverEdit.Settings.TLS "implicit")}}selected{{end}}>Implicit TLS</option>
+                      <option value="plaintext"
+                              {{if and .ReceiverEdit (eq .ReceiverEdit.Settings.TLS "plaintext")}}selected{{end}}>Plaintext</option>
                     </select>
                   </label>
                   <div class="secret-field">
                     <label>
-                      Webhook URL
+                      Username
                       <input data-secret-input
-                             required
-                             name="url"
-                             type="text"
-                             inputmode="url"
-                             spellcheck="false"
-                             value="{{with .ReceiverEdit}}{{.Settings.URL}}{{end}}" />
+                             name="user"
+                             value="{{with .ReceiverEdit}}{{.Settings.User}}{{end}}" />
                     </label>
                   </div>
-                </div>
-                <fieldset class="header-settings" data-headers>
-                  <legend>HTTP headers</legend>
-                  <template data-header-template>
-                    <div class="header-row">
-                      <label>
-                        <span class="header-field-label">Name</span>
-                        <input name="header_name"
-                               placeholder="Authorization"
-                               autocomplete="off"
-                               spellcheck="false" />
-                      </label>
-                      <div class="secret-field">
-                        <label>
-                          <span class="header-field-label">Value</span>
-                          <input data-secret-input
-                                 name="header_value"
-                                 type="text"
-                                 autocomplete="off"
-                                 spellcheck="false" />
-                        </label>
-                      </div>
-                      <button type="button"
-                              class="secondary-action"
-                              data-remove-header
-                              aria-label="Remove header">{{template "ui-close"}}</button>
-                    </div>
-                  </template>
-                  <div class="header-table">
-                    <div class="header-columns" aria-hidden="true">
-                      <span>Name</span>
-                      <span>Value</span>
-                      <span></span>
-                    </div>
-                    <div data-header-rows>
-                      {{if .ReceiverEdit}}
-                        {{range $name, $value := .ReceiverEdit.Settings.Headers}}
-                          <div class="header-row">
-                            <label>
-                              <span class="header-field-label">Name</span>
-                              <input name="header_name"
-                                     value="{{$name}}"
-                                     autocomplete="off"
-                                     spellcheck="false" />
-                            </label>
-                            <div class="secret-field">
-                              <label>
-                                <span class="header-field-label">Value</span>
-                                <input data-secret-input
-                                       name="header_value"
-                                       type="text"
-                                       autocomplete="off"
-                                       spellcheck="false"
-                                       value="{{$value}}" />
-                              </label>
-                            </div>
-                            <button type="button"
-                                    class="secondary-action"
-                                    data-remove-header
-                                    aria-label="Remove header {{$name}}">{{template "ui-close"}}</button>
-                          </div>
-                        {{end}}
-                      {{end}}
-                    </div>
+                  <div class="secret-field">
+                    <label>
+                      Password
+                      <input data-secret-input
+                             type="password"
+                             name="password"
+                             value="{{with .ReceiverEdit}}{{.Settings.Password}}{{end}}"
+                             autocomplete="new-password" />
+                    </label>
                   </div>
-                  <button type="button" class="text-action" data-add-header>{{template "ui-plus"}} Add header</button>
-                </fieldset>
-              </div>
-            </details>
-            {{if not .Inspect}}{{template "notification-variables" .}}{{end}}
-            {{template "notification-templates" .}}
-            {{template "response-validation" .}}
-            <details class="notification-section signing-disclosure">
-              <summary>
-                <span>Webhook signing</span>
-                <span class="notification-summary" data-signing-summary>{{if and .ReceiverEdit .ReceiverEdit.Settings.SigningKey}}Configured{{else}}Disabled{{end}}</span>
-              </summary>
-              <div class="advanced-content">
-                <fieldset class="signing-section" data-receiver-security>
-                  <input type="hidden"
-                         name="key_action"
-                         data-signing-action
-                         value="{{if and .ReceiverEdit .ReceiverEdit.Settings.SigningKey}}keep{{else}}disabled{{end}}" />
-                  <button type="button"
-                          data-add-signing-key
-                          {{if and .ReceiverEdit .ReceiverEdit.Settings.SigningKey}}hidden{{end}}>{{template "ui-plus"}} Add signing key</button>
-                  <div data-signing-options
-                       {{if not (and .ReceiverEdit .ReceiverEdit.Settings.SigningKey)}}hidden{{end}}>
-                    <div data-saved-signing-key
-                         {{if not (and .ReceiverEdit .ReceiverEdit.Settings.SigningKey)}}hidden{{end}}>
-                      {{if and .ReceiverEdit .ReceiverEdit.Settings.SigningKey}}
-                        <label>
-                          Signing key
-                          <input type="password"
-                                 data-existing-secret
-                                 readonly
-                                 autocomplete="off"
-                                 value="{{.ReceiverEdit.Settings.SigningKey}}" />
-                        </label>
-                        <div class="editor-actions">
-                          <button type="button" data-reveal-secret>
-                            <span data-signing-show>{{template "icon-eye"}}</span>
-                            <span data-signing-hide hidden>{{template "ui-eye-off"}}</span>
-                            <span data-action-label>Show key</span>
-                          </button>
-                          <button type="button" data-copy-secret>
-                            {{template "ui-copy"}}
-                            <span data-action-label aria-live="polite">Copy key</span>
-                          </button>
-                          <button type="button"
-                                  data-regenerate-signing-key>{{template "ui-refresh"}} Regenerate</button>
-                          <button type="button" data-replace-signing-key>Use custom key</button>
-                        </div>
-                      {{end}}
-                    </div>
-                    <div data-new-signing-key hidden>
-                      <label>
-                        Signing key
-                        <select data-signing-mode>
-                          <option value="generate">Generate random key</option>
-                          <option value="custom">Use custom key</option>
-                        </select>
-                      </label>
-                      <p class="muted" data-generated-signing-key>A secure random key will be generated on save.</p>
-                      <div data-custom-secret class="secret-field" hidden>
-                        <label>
-                          Custom key or secret reference
-                          <input data-secret-input
-                                 name="signing_key"
-                                 type="password"
-                                 autocomplete="new-password"
-                                 maxlength="256"
-                                 spellcheck="false"
-                                 disabled />
-                        </label>
-                      </div>
-                      {{if and .ReceiverEdit .ReceiverEdit.Settings.SigningKey}}
-                        <button type="button" data-keep-signing-key>Keep existing key</button>
-                      {{end}}
-                    </div>
-                    <button type="button" data-remove-signing-key>{{template "ui-trash"}} Remove signing key</button>
-                    <p class="muted">Signing uses HMAC-SHA256. Removing or replacing a key takes effect on save.</p>
-                  </div>
-                </fieldset>
-              </div>
-            </details>
-            {{if not .Inspect}}{{template "notification-preview" .}}{{end}}
-          </section>
-        {{end}}{{if .Inspect}}
-          </fieldset>
-        {{else}}
-          <div class="editor-actions form-footer">
-            {{if .ReceiverEdit}}
-              <button type="button"
-                      class="secondary-action danger-action footer-leading"
-                      data-open-dialog="delete-receiver"
-                      aria-haspopup="dialog">{{template "ui-trash"}} Delete</button>
-            {{end}}
-            <span class="footer-spacer"></span>
-            {{if .ReceiverEdit}}
-              <button type="button"
-                      class="secondary-action"
-                      data-test-receiver="{{.Prefix}}{{.ScopePath}}/receivers/{{.ReceiverEdit.ID}}/test"
-                      data-test-receiver-name="{{.ReceiverEdit.Name}}"
-                      aria-label="Send test to {{.ReceiverEdit.Name}}"
-                      title="Send a test using saved settings"
-                      aria-haspopup="dialog">{{template "ui-send"}} Test</button>
-            {{end}}
-            <button type="button" class="secondary-action" data-close-dialog>Cancel</button>
-            <button class="primary-action"
-                    type="submit">{{if .ReceiverEdit}}Save changes{{else}}Save webhook{{end}}</button>
-          </div>
-        {{end}}
-        </form>
-      {{end}}
-      {{if or (not .ReceiverEdit) (eq .ReceiverEdit.Kind "email")}}
-      <form data-kind="email"
-            {{if .Inspect}}data-inspect{{else}}data-editor-family="receiver"
-            data-unsaved-form{{end}}
-            {{if not .ReceiverEdit}}hidden{{end}}
-            method="post"
-            action="{{.Prefix}}{{.ScopePath}}/receivers">
-        {{if .Inspect}}
-          <fieldset disabled class="inspection-fields">
-        {{end}}
-        <input type="hidden" name="kind" value="email" />
-        {{with .ReceiverEdit}}
-          <input type="hidden" name="id" value="{{.ID}}" />
-        {{end}}{{template "receiver-identity" .}}
-        <label>
-          Receiver type
-          <select data-receiver-kind {{if .ReceiverEdit}}disabled{{end}}>
-            <option value="webhook">Webhook</option>
-            <option value="email" selected>Email</option>
-          </select>
-        </label>
-        {{template "notify-on" .}}
-        {{if or (not .Inspect) .ShowSettings}}
-          <section class="notification-config full-width"
-                   aria-label="Notification configuration">
-            <h3 class="form-section-heading">Notification configuration</h3>
-            {{if not .Inspect}}{{template "email-notification-preset" .}}{{end}}
-            <details class="notification-section"
-                     data-connection-section
-                     {{if not .ReceiverEdit}}open{{end}}>
-              <summary>
-                <span>Connection settings</span>
-                <span class="notification-summary" data-connection-summary></span>
-              </summary>
-              <div class="advanced-content form-grid">
-                <label>
-                  SMTP host
-                  <input required
-                         name="host"
-                         value="{{with .ReceiverEdit}}{{.Settings.Host}}{{end}}" />
-                </label>
-                <label>
-                  Port
-                  <input required
-                         name="port"
-                         type="number"
-                         min="1"
-                         max="65535"
-                         value="{{if and .ReceiverEdit .ReceiverEdit.Settings.Port}}{{.ReceiverEdit.Settings.Port}}{{else}}587{{end}}" />
-                </label>
-                <label>
-                  Encryption
-                  <select name="tls">
-                    <option value="starttls">STARTTLS</option>
-                    <option value="implicit"
-                            {{if and .ReceiverEdit (eq .ReceiverEdit.Settings.TLS "implicit")}}selected{{end}}>Implicit TLS</option>
-                    <option value="plaintext"
-                            {{if and .ReceiverEdit (eq .ReceiverEdit.Settings.TLS "plaintext")}}selected{{end}}>Plaintext</option>
-                  </select>
-                </label>
-                <div class="secret-field">
                   <label>
-                    Username
-                    <input data-secret-input
-                           name="user"
-                           value="{{with .ReceiverEdit}}{{.Settings.User}}{{end}}" />
+                    From
+                    <input required
+                           type="email"
+                           name="from"
+                           value="{{with .ReceiverEdit}}{{.Settings.From}}{{end}}" />
+                  </label>
+                  <label>
+                    Recipients
+                    <input required
+                           type="email"
+                           multiple
+                           name="to"
+                           value="{{with .ReceiverEdit}}{{join .Settings.To ", "}}{{end}}" />
                   </label>
                 </div>
-                <div class="secret-field">
-                  <label>
-                    Password
-                    <input data-secret-input
-                           type="password"
-                           name="password"
-                           value="{{with .ReceiverEdit}}{{.Settings.Password}}{{end}}"
-                           autocomplete="new-password" />
-                  </label>
-                </div>
-                <label>
-                  From
-                  <input required
-                         type="email"
-                         name="from"
-                         value="{{with .ReceiverEdit}}{{.Settings.From}}{{end}}" />
-                </label>
-                <label>
-                  Recipients
-                  <input required
-                         type="email"
-                         multiple
-                         name="to"
-                         value="{{with .ReceiverEdit}}{{join .Settings.To ", "}}{{end}}" />
-                </label>
-              </div>
-            </details>
-            {{if not .Inspect}}{{template "notification-variables" .}}{{end}}
-            {{template "notification-templates" .}}
-            {{if not .Inspect}}{{template "notification-preview" .}}{{end}}
-          </section>
-        {{end}}{{if .Inspect}}
-          </fieldset>
-        {{else}}
-          <div class="editor-actions form-footer">
-            {{if .ReceiverEdit}}
-              <button type="button"
-                      class="secondary-action danger-action footer-leading"
-                      data-open-dialog="delete-receiver"
-                      aria-haspopup="dialog">{{template "ui-trash"}} Delete</button>
-            {{end}}
-            <span class="footer-spacer"></span>
-            {{if .ReceiverEdit}}
-              <button type="button"
-                      class="secondary-action"
-                      data-test-receiver="{{.Prefix}}{{.ScopePath}}/receivers/{{.ReceiverEdit.ID}}/test"
-                      data-test-receiver-name="{{.ReceiverEdit.Name}}"
-                      aria-label="Send test to {{.ReceiverEdit.Name}}"
-                      title="Send a test using saved settings"
-                      aria-haspopup="dialog">{{template "ui-send"}} Test</button>
-            {{end}}
-            <button type="button" class="secondary-action" data-close-dialog>Cancel</button>
-            <button class="primary-action"
-                    type="submit">{{if .ReceiverEdit}}Save changes{{else}}Save email receiver{{end}}</button>
-          </div>
-        {{end}}
+              </details>
+              {{if not .Inspect}}{{template "notification-variables" .}}{{end}}
+              {{template "notification-templates" .}}
+              {{if not .Inspect}}{{template "notification-preview" .}}{{end}}
+            </section>
+          {{end}}{{if .Inspect}}
+            </fieldset>
+          {{else}}
+            <div class="editor-actions form-footer">
+              {{if .ReceiverEdit}}
+                <button type="button"
+                        class="secondary-action danger-action footer-leading"
+                        data-open-dialog="delete-receiver"
+                        aria-haspopup="dialog">{{template "ui-trash"}} Delete</button>
+              {{end}}
+              <span class="footer-spacer"></span>
+              {{if .ReceiverEdit}}
+                <button type="button"
+                        class="secondary-action"
+                        data-test-receiver="{{.Prefix}}{{.ScopePath}}/receivers/{{.ReceiverEdit.ID}}/test"
+                        data-test-receiver-name="{{.ReceiverEdit.Name}}"
+                        aria-label="Send test to {{.ReceiverEdit.Name}}"
+                        title="Send a test using saved settings"
+                        aria-haspopup="dialog">{{template "ui-send"}} Test</button>
+              {{end}}
+              <button type="button" class="secondary-action" data-close-dialog>Cancel</button>
+              <button class="primary-action"
+                      type="submit">{{if .ReceiverEdit}}Save changes{{else}}Save email receiver{{end}}</button>
+            </div>
+          {{end}}
         </form>
       {{end}}
     </dialog>

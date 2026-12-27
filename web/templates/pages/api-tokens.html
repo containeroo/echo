@@ -63,51 +63,51 @@
             </thead>
             <tbody>
               {{range .APITokens}}
-              <tr data-table-search-value="{{.Name}} {{.Description}} {{.CreatedBy}} {{.Username}} {{.GroupName}} {{.Kind}} {{if .ReadOnly}}Read only{{else}}Read write{{end}} {{if .Expired}}Expired{{end}}">
-                <td>
-                  <strong>{{.Name}}</strong>
-                  {{if .Description}}
-                    <div class="muted">{{.Description}}</div>
-                  {{end}}
-                  <div class="muted">Created by {{if .CreatedBy}}{{.CreatedBy}}{{else}}deleted user{{end}}</div>
-                  {{if eq .Kind "user"}}
-                    <div class="muted">
-                      {{if .AllGroups}}
-                        All accessible groups
-                      {{else}}
-                        {{len .GroupIDs}} selected groups
-                      {{end}}
-                    </div>
-                  {{end}}
-                </td>
-                {{if eq $.TokenKind "all"}}
+                <tr data-table-search-value="{{.Name}} {{.Description}} {{.CreatedBy}} {{.Username}} {{.GroupName}} {{.Kind}} {{if .ReadOnly}}Read only{{else}}Read write{{end}} {{if .Expired}}Expired{{end}}">
                   <td>
+                    <strong>{{.Name}}</strong>
+                    {{if .Description}}
+                      <div class="muted">{{.Description}}</div>
+                    {{end}}
+                    <div class="muted">Created by {{if .CreatedBy}}{{.CreatedBy}}{{else}}deleted user{{end}}</div>
                     {{if eq .Kind "user"}}
-                      User · {{.Username}}
-                    {{else if eq .Kind "group"}}
-                      Group · {{.GroupName}}
-                    {{else}}
-                      Instance
+                      <div class="muted">
+                        {{if .AllGroups}}
+                          All accessible groups
+                        {{else}}
+                          {{len .GroupIDs}} selected groups
+                        {{end}}
+                      </div>
                     {{end}}
                   </td>
-                {{end}}
-                <td>{{if .ReadOnly}}Read only{{else}}Read / Write{{end}}</td>
-                <td>{{if .LastUsedAt}}{{fmtTime .LastUsedAt}}{{else}}Never{{end}}</td>
-                <td>
-                  {{if .ExpiresAt}}
-                    {{fmtTime .ExpiresAt}}
-                    {{if .Expired}}
-                      <span class="muted">(Expired)</span>
-                    {{end}}
-                  {{else}}
-                    Never
+                  {{if eq $.TokenKind "all"}}
+                    <td>
+                      {{if eq .Kind "user"}}
+                        User · {{.Username}}
+                      {{else if eq .Kind "group"}}
+                        Group · {{.GroupName}}
+                      {{else}}
+                        Instance
+                      {{end}}
+                    </td>
                   {{end}}
-                </td>
-                <td>
-                  <button class="row-link danger-link"
-                          type="button"
-                          data-open-dialog="revoke-{{.ID}}">{{template "ui-trash"}} Revoke</button>
-                </td>
+                  <td>{{if .ReadOnly}}Read only{{else}}Read / Write{{end}}</td>
+                  <td>{{if .LastUsedAt}}{{fmtTime .LastUsedAt}}{{else}}Never{{end}}</td>
+                  <td>
+                    {{if .ExpiresAt}}
+                      {{fmtTime .ExpiresAt}}
+                      {{if .Expired}}
+                        <span class="muted">(Expired)</span>
+                      {{end}}
+                    {{else}}
+                      Never
+                    {{end}}
+                  </td>
+                  <td>
+                    <button class="row-link danger-link"
+                            type="button"
+                            data-open-dialog="revoke-{{.ID}}">{{template "ui-trash"}} Revoke</button>
+                  </td>
                 </tr>
               {{else}}
                 <tr>

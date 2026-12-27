@@ -4,19 +4,9 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 .header-inner,
-.nav-inner,
 main,
 footer {
   max-width: 76rem;
-}
-.header-inner {
-  min-height: 3.65rem;
-}
-.group-menu summary {
-  color: var(--echo-text);
-}
-.nav-menu summary {
-  min-height: 2.25rem;
 }
 nav a {
   font-size: 0.86rem;
@@ -346,15 +336,6 @@ dialog {
   }
 }
 @media (max-width: 480px) {
-  .header-inner {
-    gap: 0.3rem;
-  }
-  .nav-menu summary {
-    padding-inline: 0.35rem;
-  }
-  .admin-menu .menu-popover {
-    right: -2rem;
-  }
   .signal-editor-form {
     padding: 1rem;
   }

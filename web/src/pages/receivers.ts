@@ -1,3 +1,4 @@
+import { initTableTooltips } from "../components/table-tooltip";
 import { required, optional, field as formField, target } from "../lib/dom";
 import { object } from "../lib/api";
 import { showToast } from "../components/toast";
@@ -8,6 +9,8 @@ const HTTP_NO_CONTENT = 204;
 
 // Initialize receiver editors, template presets and logo pickers.
 export function initReceivers(): void {
+  const actions = document.querySelector<HTMLElement>("[data-receiver-actions]");
+  if (actions) initTableTooltips(actions, (button) => button.dataset.tooltip ?? "");
   const editor = optional(document, "#receiver-editor", HTMLDialogElement);
   if (editor) initEditor(editor);
   initTestDialog();

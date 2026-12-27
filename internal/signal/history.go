@@ -30,6 +30,8 @@ var ErrRetryUnavailable = errors.New("notification cannot be retried")
 type HistoryQuery struct {
 	// Window restricts activity to a selected time interval.
 	Window *ActivityWindow
+	// ReceiverID restricts notifications to a visible receiver.
+	ReceiverID string
 	// SignalID filters a specific signal, if supplied.
 	SignalID string
 	// Kind selects significant, all, ping, lifecycle, or notification events.
@@ -108,6 +110,9 @@ func (q HistoryQuery) Validate() error {
 	if len(q.Search) > maxHistorySearchLength || strings.ContainsRune(q.Search, 0) {
 		return ErrInvalid
 	}
+	if q.ReceiverID != "" && q.Kind != HistoryNotifications {
+		return ErrInvalid
+	}
 	if q.SignalID != "" {
 		return validateID(q.SignalID)
 	}
@@ -183,6 +188,11 @@ func (e HistoryEntry) Label() string {
 	default:
 		return "Notification"
 	}
+}
+
+// TriggerLabel describes the signal event that queued a notification.
+func (e HistoryEntry) TriggerLabel() string {
+	return (Event{Kind: e.Trigger}).Label()
 }
 
 // OutageDuration formats a known recovery interval without inventing missing history.

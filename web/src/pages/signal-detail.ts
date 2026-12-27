@@ -1,3 +1,4 @@
+import { initTableTooltips } from "../components/table-tooltip";
 import { initAvailability } from "./availability";
 import { clearFieldError } from "../components/field-errors";
 import { initDurationChart } from "./duration-chart";
@@ -6,9 +7,21 @@ import { initExecutionDiagnostics } from "./execution-diagnostics";
 // Match the dashboard refresh interval without reloading the selected page.
 const SIGNAL_DETAIL_REFRESH_INTERVAL_MS = 10_000;
 
+// Show the time left until monitoring resumes automatically.
+function pauseTooltip(button: HTMLElement): string {
+  const remaining = Number(button.dataset.pauseUntil) - Date.now();
+  const minutes = Math.ceil(remaining / 60_000);
+  const hours = Math.floor(minutes / 60);
+  const time = hours ? `${hours}h ${minutes % 60}m` : `${minutes}m`;
+  if (remaining <= 0) return "Monitoring is resuming";
+  return `${button.dataset.tooltip} · ${remaining < 60_000 ? "Less than a minute" : time} remaining`;
+}
+
 // Update live signal details without replacing configuration controls or activity filters.
 export function initSignalDetail(): void {
   if (!document.querySelector("[data-signal-detail]")) return;
+  const actions = document.querySelector<HTMLElement>(".signal-heading-actions");
+  if (actions) initTableTooltips(actions, pauseTooltip);
   initAvailability();
   initDurationChart(document);
   initExecutionDiagnostics();
@@ -46,7 +59,7 @@ export function initSignalDetail(): void {
       stopped ||
       document.hidden ||
       document.querySelector(
-        "#signal-editor[open], #reset-runtime-baseline[open], #execution-diagnostic[open], #ping-integrations[open]",
+        "#pause-signal[open], #signal-editor[open], #reset-runtime-baseline[open], #execution-diagnostic[open], #ping-integrations[open]",
       ) !== null
     );
   }
@@ -118,6 +131,7 @@ export function initSignalDetail(): void {
 
 // Preserve expanded statistics, focus and horizontal table position during refresh.
 function replaceLiveSection(current: HTMLElement, next: HTMLElement): void {
+  if (current.matches(".signal-heading-actions") && current.isEqualNode(next)) return;
   if (current.querySelector(".availability-tip:not([hidden])")) return;
   const active = document.activeElement;
   const details = current.querySelector<HTMLDetailsElement>(

@@ -58,7 +58,7 @@ func (s *Store) History(ctx context.Context, q signal.HistoryQuery) (signal.Hist
 		q.Before.ID,
 		q.Kind,
 		signal.HistoryPageSize+1,
-		historyAttemptPreviewLimit, start, end,
+		historyAttemptPreviewLimit, start, end, q.ReceiverID,
 	)...)
 	if err != nil {
 		return signal.HistoryPage{}, err
@@ -353,6 +353,10 @@ const historyTimelineSQLSuffix = `
     LEFT JOIN deliveries d ON d.event_id = h.event_id
         AND d.receiver_id = h.receiver_id
     WHERE $9 IN ('all', 'significant', 'notification')
+        AND ($14 = '' OR (
+            h.receiver_id = $14
+            AND (h.receiver_group_id IS NULL OR h.receiver_group_id = m.group_id)
+        ))
 ), page AS (
     SELECT *
     FROM timeline t

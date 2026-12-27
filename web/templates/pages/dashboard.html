@@ -140,77 +140,77 @@
                     <small class="muted execution-runtime">Runtime: {{.}}</small>
                   {{end}}
                 </td>
-            <td data-label="Schedule"
-                class="schedule-cell"
-                tabindex="0"
-                data-schedule="{{.Cron}}"
-                {{if .Cron}}
-                data-timezone="{{or .Timezone "UTC"}}"{{end}}
-                {{if eq .Status "paused"}}
-                data-paused
-                {{else if .NextExpected}}
-                data-expected="{{.NextExpected.UTC.Format "2006-01-02T15:04:05Z07:00"}}"
-                data-deadline="{{(.NextExpected.Add .GracePeriod).UTC.Format "2006-01-02T15:04:05Z07:00"}}"
-                {{end}}>
-                {{if .Cron}}
-                  <span class="cron-expression">{{.Cron}}</span>
-                {{else}}
-                  <span>Every <span data-compact-duration>{{.ExpectedEvery}}</span></span>
-                {{end}}
-              </td>
-              <td data-label="Grace" class="numeric">
-                <span data-compact-duration>{{.GracePeriod}}</span>
-              </td>
-              <td data-label="Receivers">
-                <div class="receiver-list">
-                  {{$signal := .}}
-                  {{range .ReceiverBadges}}
-                    {{$state := "Enabled"}}
-                    {{if .Disabled}}{{$state = "Muted"}}{{end}}
-                    {{if and $signal.CanEdit .ID}}
-                      <button type="button"
-                              class="receiver-display-icon receiver-toggle"
-                              aria-label="{{.Name}} · {{$state}}"
-                              aria-haspopup="dialog"
-                              aria-expanded="false"
-                              data-tooltip="{{.Name}} · {{$state}}"
-                              data-receiver-name="{{.Name}}"
-                              data-receiver-enabled="{{not .Disabled}}"
-                              data-receiver-url="{{$.Prefix}}/api/v1/groups/{{$signal.GroupID}}/signals/{{$signal.ID}}/receivers/{{.ID}}">{{template "receiver-image" (receiverImageURL .Icon .ID $.Prefix (receiverFallback .Kind))}}</button>
-                    {{else}}
-                      <span class="receiver-display-icon"
-                            role="img"
-                            aria-label="{{.Name}} · {{$state}}"
-                            data-tooltip="{{.Name}} · {{$state}}"
-                            data-receiver-enabled="{{not .Disabled}}"
-                            tabindex="0">
-                        {{template "receiver-image" (receiverImageURL .Icon .ID $.Prefix (receiverFallback .Kind))}}
-                      </span>
-                    {{end}}
+                <td data-label="Schedule"
+                    class="schedule-cell"
+                    tabindex="0"
+                    data-schedule="{{.Cron}}"
+                    {{if .Cron}}
+                    data-timezone="{{or .Timezone "UTC"}}"{{end}}
+                    {{if eq .Status "paused"}}
+                    data-paused
+                    {{else if .NextExpected}}
+                    data-expected="{{.NextExpected.UTC.Format "2006-01-02T15:04:05Z07:00"}}"
+                    data-deadline="{{(.NextExpected.Add .GracePeriod).UTC.Format "2006-01-02T15:04:05Z07:00"}}"
+                    {{end}}>
+                  {{if .Cron}}
+                    <span class="cron-expression">{{.Cron}}</span>
                   {{else}}
-                    <span class="muted" aria-label="No receivers">—</span>
+                    <span>Every <span data-compact-duration>{{.ExpectedEvery}}</span></span>
                   {{end}}
-                </div>
-              </td>
-              <td class="row-actions" data-label="Actions">
-                <div class="table-actions">
-                  <button type="button"
-                          class="row-link signal-copy"
-                          data-copy="{{$.PingBase}}{{.PingPath}}"
-                          data-copy-label="Copy"
-                          aria-label="Copy ping URL for {{.Title}}"
-                          title="Copy ping URL">
-                    {{template "ui-copy"}}
-                    <span class="copy-feedback sr-only" role="status">Copy</span>
-                  </button>
-                  {{if and .CanEdit (not .Managed)}}
-                    <a class="row-link"
-                       href="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/{{.PathIdentifier}}/edit{{if not $.GroupID}}?from=all{{end}}"
-                       aria-label="Edit signal {{.Title}}"
-                       title="Edit signal">{{template "ui-edit"}}</a>
-                  {{end}}
-                </div>
-              </td>
+                </td>
+                <td data-label="Grace" class="numeric">
+                  <span data-compact-duration>{{.GracePeriod}}</span>
+                </td>
+                <td data-label="Receivers">
+                  <div class="receiver-list">
+                    {{$signal := .}}
+                    {{range .ReceiverBadges}}
+                      {{$state := "Enabled"}}
+                      {{if .Disabled}}{{$state = "Muted"}}{{end}}
+                      {{if and $signal.CanEdit .ID}}
+                        <button type="button"
+                                class="receiver-display-icon receiver-toggle"
+                                aria-label="{{.Name}} · {{$state}}"
+                                aria-haspopup="dialog"
+                                aria-expanded="false"
+                                data-tooltip="{{.Name}} · {{$state}}"
+                                data-receiver-name="{{.Name}}"
+                                data-receiver-enabled="{{not .Disabled}}"
+                                data-receiver-url="{{$.Prefix}}/api/v1/groups/{{$signal.GroupID}}/signals/{{$signal.ID}}/receivers/{{.ID}}">{{template "receiver-image" (receiverImageURL .Icon .ID $.Prefix (receiverFallback .Kind))}}</button>
+                      {{else}}
+                        <span class="receiver-display-icon"
+                              role="img"
+                              aria-label="{{.Name}} · {{$state}}"
+                              data-tooltip="{{.Name}} · {{$state}}"
+                              data-receiver-enabled="{{not .Disabled}}"
+                              tabindex="0">
+                          {{template "receiver-image" (receiverImageURL .Icon .ID $.Prefix (receiverFallback .Kind))}}
+                        </span>
+                      {{end}}
+                    {{else}}
+                      <span class="muted" aria-label="No receivers">—</span>
+                    {{end}}
+                  </div>
+                </td>
+                <td class="row-actions" data-label="Actions">
+                  <div class="table-actions">
+                    <button type="button"
+                            class="row-link signal-copy"
+                            data-copy="{{$.PingBase}}{{.PingPath}}"
+                            data-copy-label="Copy"
+                            aria-label="Copy ping URL for {{.Title}}"
+                            title="Copy ping URL">
+                      {{template "ui-copy"}}
+                      <span class="copy-feedback sr-only" role="status">Copy</span>
+                    </button>
+                    {{if and .CanEdit (not .Managed)}}
+                      <a class="row-link"
+                         href="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/{{.PathIdentifier}}/edit{{if not $.GroupID}}?from=all{{end}}"
+                         aria-label="Edit signal {{.Title}}"
+                         title="Edit signal">{{template "ui-edit"}}</a>
+                    {{end}}
+                  </div>
+                </td>
               </tr>
             {{else}}
               <tr>

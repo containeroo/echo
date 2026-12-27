@@ -118,6 +118,20 @@ type dashboardData struct {
 
 // receiversData contains data for the receiver list and editor.
 type receiversData struct {
+	// Detail identifies the receiver shown outside the editor.
+	Detail *signal.ReceiverMetadata
+	// DetailTab selects the receiver overview, assignments or delivery activity.
+	DetailTab string
+	// LinkedSignals lists visible assignments, including muted signals.
+	LinkedSignals []signal.Record
+	// LastDelivery holds the most recently updated notification.
+	LastDelivery *signal.HistoryEntry
+	// Timeline holds the requested page of delivery activity.
+	Timeline signal.HistoryPage
+	// Older indicates that the activity page follows a cursor.
+	Older bool
+	// ReturnToDetail restores the receiver page when its editor closes.
+	ReturnToDetail bool
 	// Inspect opens the existing receiver editor in read-only mode.
 	Inspect bool
 	// ShowSettings permits rendering the filtered delivery settings.

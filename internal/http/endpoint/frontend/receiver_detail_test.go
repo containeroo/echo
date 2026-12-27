@@ -19,10 +19,18 @@ type detailReceiverFixture struct {
 	editor      bool
 	reads       int
 	settingsErr error
+	query       signal.HistoryQuery
+	records     []signal.Record
+	deliveries  signal.HistoryPage
 }
 
-func (f *detailReceiverFixture) Receivers(context.Context) ([]signal.ReceiverMetadata, error) {
-	return nil, nil
+func (f *detailReceiverFixture) History(_ context.Context, q signal.HistoryQuery) (signal.HistoryPage, error) {
+	f.query = q
+	return f.deliveries, nil
+}
+
+func (f *detailReceiverFixture) Signals(context.Context) ([]signal.Record, error) {
+	return f.records, nil
 }
 
 func (f *detailReceiverFixture) ReceiverMetadata(context.Context, string) (signal.ReceiverMetadata, error) {
@@ -47,9 +55,9 @@ func TestReceiverDetail(t *testing.T) {
 	p, err := NewPages(testPagesConfig(t, "", slog.Default(), ""))
 	require.NoError(t, err)
 
-	render := func(t *testing.T, f *detailReceiverFixture) string {
+	render := func(t *testing.T, f *detailReceiverFixture, tab string) string {
 		t.Helper()
-		r := httptest.NewRequest(http.MethodGet, "/groups/hq/receivers/ops", nil)
+		r := httptest.NewRequest(http.MethodGet, "/groups/hq/receivers/ops?tab="+tab, nil)
 		r.SetPathValue("id", "ops")
 		w := httptest.NewRecorder()
 		ReceiverDetail(f, p)(w, r)
@@ -59,18 +67,45 @@ func TestReceiverDetail(t *testing.T) {
 
 	t.Run("viewer reads managed metadata without loading settings", func(t *testing.T) {
 		f := &detailReceiverFixture{}
-		html := render(t, f)
+		html := render(t, f, "overview")
 		assert.Contains(t, html, "Managed by configuration")
 		assert.Contains(t, html, "Operations")
 		assert.Contains(t, html, "inspection-fields")
+		assert.Contains(t, html, `aria-label="Receiver details"`)
+		assert.NotContains(t, html, "data-open-on-load")
+		assert.NotContains(t, html, "data-test-receiver=")
 		assert.NotContains(t, html, ">Save changes</button>")
 		assert.NotContains(t, html, "HTTP method")
 		assert.Zero(t, f.reads)
 	})
 
+	t.Run("signals include only current assignments", func(t *testing.T) {
+		linked := signal.Record{Slug: "backup", ReceiverBadges: []signal.ReceiverBadge{{ID: "ops", Disabled: true}}}
+		linked.Title = "Database backup"
+		linked.Receivers = []string{"ops"}
+		unlinked := signal.Record{}
+		unlinked.Title = "Unrelated job"
+		f := &detailReceiverFixture{records: []signal.Record{linked, unlinked}}
+		html := render(t, f, "signals")
+		assert.Contains(t, html, "Database backup")
+		assert.Contains(t, html, "Muted")
+		assert.NotContains(t, html, "Unrelated job")
+	})
+
+	t.Run("activity requests only this receiver's notifications", func(t *testing.T) {
+		entry := signal.HistoryEntry{Kind: signal.EventNotification, Status: signal.DeliveryRetrying, Trigger: signal.EventRuntimeWarning, Reason: "HTTP 503"}
+		f := &detailReceiverFixture{deliveries: signal.HistoryPage{Entries: []signal.HistoryEntry{entry}}}
+		html := render(t, f, "activity")
+		assert.Equal(t, "ops", f.query.ReceiverID)
+		assert.Equal(t, signal.HistoryNotifications, f.query.Kind)
+		assert.Contains(t, html, "Slow execution")
+		assert.Contains(t, html, "HTTP 503")
+		assert.Zero(t, f.reads)
+	})
+
 	t.Run("editor sees header names without stored credentials", func(t *testing.T) {
 		f := &detailReceiverFixture{editor: true}
-		html := render(t, f)
+		html := render(t, f, "overview")
 		assert.Equal(t, 1, f.reads)
 		assert.Contains(t, html, "Authorization")
 		assert.Contains(t, html, "PATCH")

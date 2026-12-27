@@ -38,72 +38,72 @@
             </thead>
             <tbody>
               {{range .Users}}
-              <tr data-table-search-value="{{.Profile.Label .Username}} {{.Username}} {{.Profile.Email}} {{if .Enabled}}Active{{else}}Disabled{{end}} {{if .Admin}}Administrator{{else}}User{{end}} {{if .HasExternalIdentity}}External identity{{end}} {{if .HasLocalCredentials}}Local password{{end}}">
-                <th scope="row" class="wrap-cell">
-                  {{.Profile.Label .Username}}
-                  {{if ne (.Profile.Label .Username) .Username}}
-                    <div class="muted">{{.Username}}</div>
-                  {{end}}
-                </th>
-                <td>
-              <span class="status {{if .Enabled}}status-active{{else}}status-waiting{{end}}">
-                  {{if .Enabled}}
-                    Active
-                  {{else}}
-                    Disabled
-                  {{end}}
-                </span>
-                </td>
-                <td>
-                  {{if .Founder}}
-                    Initial administrator
-                  {{else if .Admin}}
-                    Administrator
-                  {{else}}
-                    User
-                  {{end}}
-                  {{if eq .Username $.User}}
-                    <span class="cell-note">Current account</span>
-                  {{end}}
-                </td>
-                <td>
-                  {{if .HasExternalIdentity}}
-                    <span class="cell-line">External identity</span>
-                  {{end}}
-                  {{if .HasLocalCredentials}}
-                    Local password
-                  {{else}}
-                    <span class="muted">No local password</span>
-                  {{end}}
-                </td>
-                <td class="action-column">
-                  {{if and (not .Founder) (ne .Username $.User)}}
-                    <form method="post" action="{{$.Prefix}}/admin/users" class="row-form">
-                      <input type="hidden" name="username" value="{{.Username}}" />
-                      <input type="hidden"
-                             name="operation"
-                             value="{{if .Enabled}}disable{{else}}enable{{end}}" />
-                      <button type="submit" class="row-link">{{if .Enabled}}Disable{{else}}Enable{{end}}</button>
-                    </form>
-                    {{if .Enabled}}
+                <tr data-table-search-value="{{.Profile.Label .Username}} {{.Username}} {{.Profile.Email}} {{if .Enabled}}Active{{else}}Disabled{{end}} {{if .Admin}}Administrator{{else}}User{{end}} {{if .HasExternalIdentity}}External identity{{end}} {{if .HasLocalCredentials}}Local password{{end}}">
+                  <th scope="row" class="wrap-cell">
+                    {{.Profile.Label .Username}}
+                    {{if ne (.Profile.Label .Username) .Username}}
+                      <div class="muted">{{.Username}}</div>
+                    {{end}}
+                  </th>
+                  <td>
+                    <span class="status {{if .Enabled}}status-active{{else}}status-waiting{{end}}">
+                      {{if .Enabled}}
+                        Active
+                      {{else}}
+                        Disabled
+                      {{end}}
+                    </span>
+                  </td>
+                  <td>
+                    {{if .Founder}}
+                      Initial administrator
+                    {{else if .Admin}}
+                      Administrator
+                    {{else}}
+                      User
+                    {{end}}
+                    {{if eq .Username $.User}}
+                      <span class="cell-note">Current account</span>
+                    {{end}}
+                  </td>
+                  <td>
+                    {{if .HasExternalIdentity}}
+                      <span class="cell-line">External identity</span>
+                    {{end}}
+                    {{if .HasLocalCredentials}}
+                      Local password
+                    {{else}}
+                      <span class="muted">No local password</span>
+                    {{end}}
+                  </td>
+                  <td class="action-column">
+                    {{if and (not .Founder) (ne .Username $.User)}}
                       <form method="post" action="{{$.Prefix}}/admin/users" class="row-form">
                         <input type="hidden" name="username" value="{{.Username}}" />
                         <input type="hidden"
                                name="operation"
-                               value="{{if .Admin}}demote{{else}}promote{{end}}" />
-                        <button type="submit" class="row-link">
-                          {{if .Admin}}
-                            Revoke administrator
-                          {{else}}
-                            Make administrator
-                          {{end}}
-                        </button>
+                               value="{{if .Enabled}}disable{{else}}enable{{end}}" />
+                        <button type="submit" class="row-link">{{if .Enabled}}Disable{{else}}Enable{{end}}</button>
                       </form>
+                      {{if .Enabled}}
+                        <form method="post" action="{{$.Prefix}}/admin/users" class="row-form">
+                          <input type="hidden" name="username" value="{{.Username}}" />
+                          <input type="hidden"
+                                 name="operation"
+                                 value="{{if .Admin}}demote{{else}}promote{{end}}" />
+                          <button type="submit" class="row-link">
+                            {{if .Admin}}
+                              Revoke administrator
+                            {{else}}
+                              Make administrator
+                            {{end}}
+                          </button>
+                        </form>
+                      {{end}}
+                    {{else}}
+                      <span class="muted">—</span>
                     {{end}}
-                  {{else}}
-                    <span class="muted">—</span>
-                  {{end}}
-                </td>
+                  </td>
                 </tr>
               {{end}}
               <tr data-table-no-results hidden>

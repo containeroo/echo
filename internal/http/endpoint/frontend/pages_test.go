@@ -211,6 +211,7 @@ func TestSignalDetailOverview(t *testing.T) {
 			Secure:        true,
 			CanEdit:       true,
 			Status:        signal.Missing,
+			ObservedAt:    now,
 			LastPing:      &lastPing,
 			NextExpected:  &nextExpected,
 			ExpectedEvery: 10 * time.Second,
@@ -267,6 +268,39 @@ func TestSignalDetailOverview(t *testing.T) {
 	require.NotContains(t, body.String(), `aria-label="Execution history"`)
 	require.NotContains(t, body.String(), `data-history-filters`)
 	require.Contains(t, body.String(), `aria-label="Signal configuration"`)
+
+	t.Run("managed signals allow pausing but prevent editing", func(t *testing.T) {
+		view := data
+		record := *data.HistorySignal
+		record.Managed = true
+		view.HistorySignal = &record
+		var page bytes.Buffer
+		require.NoError(t, p.templates["signal-detail"].ExecuteTemplate(&page, "base", view))
+		assert.Contains(t, page.String(), `aria-description="Managed by configuration"`)
+		assert.Contains(t, page.String(), `data-open-dialog="pause-signal"`)
+		assert.NotContains(t, page.String(), `/signals/backup/edit`)
+	})
+
+	t.Run("read-only actions have no submission targets", func(t *testing.T) {
+		view := data
+		record := *data.HistorySignal
+		record.CanEdit = false
+		view.HistorySignal = &record
+		var page bytes.Buffer
+		require.NoError(t, p.templates["signal-detail"].ExecuteTemplate(&page, "base", view))
+		assert.Contains(t, page.String(), `permission to pause this signal`)
+		assert.Contains(t, page.String(), `permission to edit this signal`)
+		assert.NotContains(t, page.String(), `/signals/backup/pause`)
+		assert.NotContains(t, page.String(), `/signals/backup/edit`)
+
+		page.Reset()
+		record.Status = signal.Paused
+		record.PauseUntil = &now
+		require.NoError(t, p.templates["signal-detail"].ExecuteTemplate(&page, "base", view))
+		assert.Contains(t, page.String(), `permission to resume this signal`)
+		assert.Contains(t, page.String(), `data-pause-until=`)
+		assert.NotContains(t, page.String(), `/signals/backup/resume`)
+	})
 
 	body.Reset()
 	data.DetailTab = "executions"

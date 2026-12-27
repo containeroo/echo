@@ -239,6 +239,11 @@
 }
 .notification-config > .form-section-heading {
   margin: 0;
+  font-size: 1.05rem;
+  line-height: 1.35;
+}
+.notification-config > .form-section-heading + .notification-section {
+  border-top: none;
 }
 .notification-config > p {
   margin: 0;

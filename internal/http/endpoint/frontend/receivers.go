@@ -86,6 +86,7 @@ func loadReceiverEdit(repo receiverEditorQueries, p *Pages, w http.ResponseWrite
 	case receiver.Managed:
 		canonicalResourceRedirect(p, w, r, scopePath(r)+"/receivers/"+receiver.ID)
 	default:
+		data.ReturnToDetail = r.URL.Query().Get("return_to") == "detail"
 		data.ReceiverEdit = &receiver
 		return true
 	}
@@ -106,6 +107,10 @@ func SaveReceiver(repo signal.ReceiverMutations, p *Pages) http.HandlerFunc {
 		id := strings.TrimSpace(r.PostForm.Get("id"))
 		err := saveReceiverForm(repo, p, r, id)
 		if !finishSaveError(p, w, r, err) {
+			return
+		}
+		if id != "" && r.PostForm.Get("return_to") == "detail" {
+			p.redirect(w, r, scopePath(r)+"/receivers/"+url.PathEscape(id))
 			return
 		}
 		p.redirect(w, r, scopePath(r)+"/receivers")

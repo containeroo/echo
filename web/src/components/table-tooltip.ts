@@ -1,9 +1,9 @@
 import { target } from "../lib/dom";
 
-// Keep dashboard tooltips visible above scrolling tables on hover or keyboard focus.
+// Keep tooltips inside the viewport on hover or keyboard focus.
 export function initTableTooltips(
-  table: HTMLTableElement,
-  describeSchedule: (cell: HTMLElement) => string,
+  container: HTMLElement,
+  describe: (cell: HTMLElement) => string,
 ): () => void {
   const tooltip = document.createElement("div");
   tooltip.id = "signal-table-tooltip";
@@ -12,10 +12,13 @@ export function initTableTooltips(
   document.body.append(tooltip);
   let active: HTMLElement | null = null;
 
+  let timer: number | undefined;
+
   // Dismiss the current tooltip, including before a live table refresh.
   function hide(): void {
-    if (active?.hasAttribute("data-schedule"))
+    if (active?.matches("[data-schedule], [data-pause-until]"))
       active.removeAttribute("aria-describedby");
+    window.clearInterval(timer);
     tooltip.hidden = true;
     active = null;
   }
@@ -26,12 +29,16 @@ export function initTableTooltips(
     active = trigger;
     const schedule = trigger.hasAttribute("data-schedule");
     tooltip.className = schedule ? "schedule-tooltip" : "receiver-tooltip";
-    tooltip.textContent = schedule
-      ? describeSchedule(trigger)
-      : (trigger.dataset.tooltip ?? "");
-    // Receiver controls already have an accessible name.
-    tooltip.setAttribute("aria-hidden", String(!schedule));
-    if (schedule) trigger.setAttribute("aria-describedby", tooltip.id);
+    const timed = trigger.hasAttribute("data-pause-until");
+    tooltip.textContent = schedule || timed ? describe(trigger) : (trigger.dataset.tooltip ?? "");
+    if (timed) {
+      timer = window.setInterval(() => {
+        if (!trigger.isConnected) return hide();
+        tooltip.textContent = describe(trigger);
+      }, 1000);
+    }
+    tooltip.setAttribute("aria-hidden", String(!schedule && !timed));
+    if (schedule || timed) trigger.setAttribute("aria-describedby", tooltip.id);
     tooltip.hidden = false;
     const rect = trigger.getBoundingClientRect();
     const width = tooltip.offsetWidth;
@@ -71,12 +78,12 @@ export function initTableTooltips(
     hide();
   }
 
-  table.addEventListener("pointerover", enter);
-  table.addEventListener("pointerout", (event) => {
+  container.addEventListener("pointerover", enter);
+  container.addEventListener("pointerout", (event) => {
     if (active?.contains(target(event))) leave(event);
   });
-  table.addEventListener("focusin", enter);
-  table.addEventListener("focusout", (event) => {
+  container.addEventListener("focusin", enter);
+  container.addEventListener("focusout", (event) => {
     if (active?.contains(target(event))) leave(event);
   });
   tooltip.addEventListener("pointerleave", leave);

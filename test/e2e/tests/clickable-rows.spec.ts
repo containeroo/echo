@@ -106,8 +106,22 @@ test("navigate group and editable receiver rows", async ({
   ).toBeVisible();
   await page.keyboard.press("Escape");
   await receiver.getByText("Webhook", { exact: true }).click();
-  await expect(page).toHaveURL("/groups/infrastructure/receivers/slack/edit");
+  await expect(page.getByRole("heading", { name: "Slack", exact: true })).toBeVisible();
+  await expect(page.locator("#receiver-editor")).toBeHidden();
+  const detail = page.url();
+  const tabs = page.getByRole("navigation", { name: "Receiver details" });
+  await tabs.getByRole("link", { name: "Signals" }).click();
+  await expect(page.getByRole("region", { name: "Linked signals" })).toBeVisible();
+  await tabs.getByRole("link", { name: "Activity" }).click();
+  await expect(page.getByRole("region", { name: "Delivery activity" })).toBeVisible();
+  await page.getByRole("button", { name: "View configuration" }).click();
   await expect(page.locator("#receiver-editor")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#receiver-editor")).toBeHidden();
+  await page.getByRole("link", { name: "Edit receiver", exact: true }).click();
+  await expect(page.locator("#receiver-editor")).toBeVisible();
+  await page.getByRole("button", { name: "Close receiver editor" }).click();
+  await expect(page).toHaveURL(detail);
 });
 
 // Live refresh replaces the table body without registering another click handler.

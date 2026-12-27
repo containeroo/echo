@@ -24,7 +24,8 @@
 .history-table:has(.history-signal) {
   min-width: 34rem;
 }
-.history-table:has(.history-group) {
+.history-table:has(.history-group),
+.history-table.receiver-activity {
   min-width: 44rem;
 }
 .history-table .history-signal,

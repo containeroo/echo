@@ -1,3 +1,4 @@
+import { initSidebar } from "./components/sidebar";
 import { initThemePreview } from "./pages/preferences";
 import { initIntegrationTabs } from "./components/integration-tabs";
 import { initUnsavedChanges } from "./components/unsaved";
@@ -19,6 +20,7 @@ import { initHistory, initRunElapsed } from "./pages/history";
 import { initAPITokens } from "./pages/api-tokens";
 
 initUI();
+initSidebar();
 initIntegrationTabs();
 initPasswordVisibility();
 initReceivers();

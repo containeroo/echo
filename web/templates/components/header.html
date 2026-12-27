@@ -1,14 +1,32 @@
 {{define "header"}}
   <a class="skip-link" href="#main-content">Skip to content</a>
-  <header class="site-header">
+  <header class="site-header{{if .User}} sidebar{{end}}">
     <div class="header-inner">
-      <a class="brand" href="{{.Prefix}}/">
+      <a class="brand" href="{{.Prefix}}/" aria-label="Echo">
         <img src="{{.Prefix}}/static/assets/logo.svg" alt="" width="60">
+        {{if .User}}<img class="brand-mark"
+                         src="{{.Prefix}}/static/assets/echo.svg"
+                         alt=""
+                         width="30">{{end}}
       </a>
       {{if .User}}
+        <button type="button"
+                class="sidebar-toggle"
+                aria-controls="sidebar-links"
+                aria-expanded="true"
+                aria-label="Collapse navigation"
+                hidden>
+          {{template "ui-chevron-left"}}
+          {{template "ui-chevron-right"}}
+          {{template "icon-menu"}}
+        </button>
+      {{end}}
+    </div>
+    {{if .User}}
+      <div id="sidebar-links">
         <details class="nav-menu group-menu" data-menu>
           <summary>
-            <span class="nav-divider" aria-hidden="true">/</span>
+            {{template "ui-users"}}
             <span class="group-label">{{if .GroupID}}{{.GroupName}}{{else}}All groups{{end}}</span>
             {{template "ui-chevron"}}
           </summary>
@@ -29,7 +47,34 @@
             {{end}}
           </div>
         </details>
-        <div class="header-spacer"></div>
+        <div class="nav-inner">
+          <nav aria-label="Workspace navigation">
+            <a href="{{.Prefix}}{{if .GroupID}}{{.ScopePath}}/signals{{else}}/{{end}}"
+               {{if eq .ActiveNav "signals"}}aria-current="page"{{end}}>{{template "ui-activity"}}<span>Signals</span>
+            </a>
+            {{if .GroupID}}
+              <a href="{{.Prefix}}{{.ScopePath}}/receivers"
+                 {{if eq .ActiveNav "receivers"}}aria-current="page"{{end}}>{{template "ui-bell"}}<span>Receivers</span>
+              </a>
+            {{end}}
+            {{if and .GroupID .CanWrite}}
+              <a href="{{.Prefix}}{{.ScopePath}}/secrets"
+                 {{if eq .ActiveNav "secrets"}}aria-current="page"{{end}}>{{template "ui-key-round"}}<span>Secrets</span>
+              </a>
+            {{end}}
+            <a href="{{.Prefix}}{{if .GroupID}}{{.ScopePath}}{{end}}/history"
+               {{if eq .ActiveNav "history"}}aria-current="page"{{end}}>{{template "ui-history"}}<span>History</span>
+            </a>
+            {{if and .GroupID .CanManage}}
+              <a href="{{.Prefix}}{{.ScopePath}}/settings"
+                 {{if eq .ActiveNav "settings"}}aria-current="page"{{end}}>{{template "ui-settings"}}<span>Settings</span>
+              </a>
+            {{end}}
+          </nav>
+          {{if .WorkspaceContext}}
+            <span class="workspace-context">{{.WorkspaceContext}}</span>
+          {{end}}
+        </div>
         {{if .Admin}}
           <details class="nav-menu admin-menu" data-menu>
             <summary>
@@ -37,7 +82,7 @@
               <span>Administration</span>
               {{template "ui-chevron"}}
             </summary>
-            <div class="menu-popover align-right">
+            <div class="menu-popover">
               <a href="{{.Prefix}}/admin/groups">{{template "ui-users"}}<span>Groups</span>
               </a>
               <a href="{{.Prefix}}/admin/receivers">{{template "ui-bell"}}<span>Global receivers</span>
@@ -60,7 +105,7 @@
             <span class="account-name">{{.Profile.Label .User}}</span>
             {{template "ui-chevron"}}
           </summary>
-          <div class="menu-popover align-right">
+          <div class="menu-popover">
             <span class="menu-caption">Signed in as {{.User}}</span>
             <a href="{{.Prefix}}/preferences">{{template "ui-palette"}}<span>Preferences</span>
             </a>
@@ -74,36 +119,6 @@
             </form>
           </div>
         </details>
-      {{end}}
-    </div>
-    {{if .User}}
-      <div class="nav-inner">
-        <nav aria-label="Workspace navigation">
-    <a href="{{.Prefix}}{{if .GroupID}}{{.ScopePath}}/signals{{else}}/{{end}}"
-       {{if eq .ActiveNav "signals"}}aria-current="page"{{end}}>{{template "ui-activity"}}<span>Signals</span>
-      </a>
-      {{if .GroupID}}
-        <a href="{{.Prefix}}{{.ScopePath}}/receivers"
-           {{if eq .ActiveNav "receivers"}}aria-current="page"{{end}}>{{template "ui-bell"}}<span>Receivers</span>
-        </a>
-      {{end}}
-      {{if and .GroupID .CanWrite}}
-        <a href="{{.Prefix}}{{.ScopePath}}/secrets"
-           {{if eq .ActiveNav "secrets"}}aria-current="page"{{end}}>{{template "ui-key-round"}}<span>Secrets</span>
-        </a>
-      {{end}}
-      <a href="{{.Prefix}}{{if .GroupID}}{{.ScopePath}}{{end}}/history"
-         {{if eq .ActiveNav "history"}}aria-current="page"{{end}}>{{template "ui-history"}}<span>History</span>
-      </a>
-      {{if and .GroupID .CanManage}}
-        <a href="{{.Prefix}}{{.ScopePath}}/settings"
-           {{if eq .ActiveNav "settings"}}aria-current="page"{{end}}>{{template "ui-settings"}}<span>Settings</span>
-        </a>
-      {{end}}
-      </nav>
-      {{if .WorkspaceContext}}
-        <span class="workspace-context">{{.WorkspaceContext}}</span>
-      {{end}}
       </div>
     {{end}}
   </header>

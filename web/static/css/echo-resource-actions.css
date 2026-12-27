@@ -75,6 +75,11 @@
 .resource-action > :last-child {
   flex: none;
 }
+@media (max-width: 480px) {
+  [data-management-table="receiver-signals"] :is(th, td) {
+    padding-inline: var(--space-0-5);
+  }
+}
 .receiver-name {
   display: flex;
   align-items: center;

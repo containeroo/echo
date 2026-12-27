@@ -42,14 +42,18 @@ test("signal overview and activity", async ({
   });
   await openBackupDetail(page);
   const overview = page.locator(".signal-overview");
-  await expect(overview.locator(".overview-card")).toHaveCount(3);
-  const config = page.getByRole("region", { name: "Signal configuration" });
+  await expect(overview.getByRole("heading")).toHaveText([
+    "Status",
+    "Last ping",
+    "Next expected ping",
+  ]);
+  const actions = page.locator(".signal-heading-actions");
   await expect(
     page.getByRole("region", { name: "Execution history" }),
   ).toHaveCount(0);
   await expect(page.locator("[data-history]")).toHaveCount(0);
   await expect(
-    config.getByRole("link", { name: "View configuration" }),
+    actions.getByRole("link", { name: "View configuration" }),
   ).toHaveAttribute("href", /\/view\?tab=overview$/);
 
   const copy = page.getByRole("button", { name: "Copy ping URL", exact: true });

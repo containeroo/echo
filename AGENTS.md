@@ -35,13 +35,36 @@ These preferences apply throughout this repository. Follow the user's current re
 - Add regression coverage for fixes. Exercise real boundaries in integration tests. Use disposable PostgreSQL for database behavior, Playwright for browser flows and Hookglass for webhook capture and configurable responses where available.
 - Never reset the regular development database to run a test. Use isolated fixtures and clean up only resources created by the run.
 
-## Echo behavior and UI
+## Echo behavior
 
 - Preserve the distinction between accepted requests and durable commits. A successful ping acknowledgement requires a PostgreSQL commit. Check concurrency, retries, retention and failure paths when changing ingestion.
 - Keep application, ingestion, status and management listeners distinct. Management exposes `/healthz`, `/readyz` and `/metrics`. Respect URL prefixes and configured public URLs.
 - Check combined and split deployments when changing startup, migrations, readiness or worker coordination. Explain write locks, rollout implications and recovery steps for expensive schema or retention changes.
-- Reuse existing editors, dialogs, styles, icons and interaction patterns. Keep spacing, typography and controls consistent. Give icon-only buttons accessible names and show validation errors beside the affected fields.
-- Check changed UI flows in a browser when possible. Update Playwright coverage and the screenshot workflow when user-visible changes affect documented screens.
+
+## Frontend design
+
+- Design for operators checking many signals. On the signal list, make missing signals easy to spot and keep names, groups, last pings and next due times easy to compare. On detail pages, put current status, timing and the next useful action ahead of configuration details.
+- Give each page one clear title and at most one visually dominant action per task. Keep filters near their results, row actions beside their target and destructive actions separate from common actions.
+- Align page titles, toolbars, tables and forms to shared edges. Use the same column positions for comparable values. Keep related controls closer together than separate groups. Follow the existing spacing scale and use 4px increments for new gaps.
+- Use headings, whitespace and subtle separators to group content. Reserve panels for independently meaningful sections. Avoid nested cards, decorative gradients, oversized summaries and badges for ordinary text.
+- Reuse the type hierarchy and theme variables in `web/static/css/echo-variables.css`. Keep the existing palette unless explicitly asked to change it. Use tabular numerals for comparable times and counts. Reserve monospace for technical values such as URLs, IDs and cron expressions.
+- Pair status colors with text or a recognizable symbol. Keep secondary text legible in both themes. Use the shared icons in `icons.html`, give icon-only controls accessible names and keep keyboard focus visible.
+- Match control heights, padding and action order across editors and dialogs. Keep labels visible, show validation beside the affected field and preserve input after errors. Make essential actions available without hover.
+- At narrow widths, wrap toolbars and stack form fields before hiding information. Keep signal names, status and primary actions visible. Confine horizontal scrolling to wide data regions. Check long names, URLs, empty results and errors.
+- For routine changes, reuse existing editors, dialogs and interaction patterns. Put shared styling in the CSS module that owns the component. Avoid page-specific overrides for shared problems.
+
+## Redesign requests
+
+- Treat “redesign” as permission to rethink the structure of the named screens. The routine reuse rule yields to this instruction. Preserve functionality, permissions, supported URLs, keyboard access and theme support. Keep the palette unless the request changes it.
+- Inspect the current screens and capture a baseline. Identify the main user task and what makes it harder. Consider two distinct layouts, choose one and implement it in the same turn unless the user asks to discuss or review first.
+- Change the information hierarchy, layout or interaction flow in a way that improves the main task. Changes limited to colors, spacing, borders, fonts or icons do not satisfy a redesign. Replace obsolete markup and styles within scope.
+- Verify the result against the original task. For example, an operator should be able to identify a missing signal, see when it was due and open its history without searching through configuration.
+
+## Visual verification
+
+- Use Playwright to inspect changed flows with realistic data. For redesigns, compare before and after screenshots at 1440px, 768px and 390px with the same fixtures. Check light and dark themes and exercise keyboard navigation.
+- Inspect the rendered result for clipping, misalignment, unclear actions, poor contrast and layout shifts. Fix issues and capture the affected views again. Update Playwright coverage and the screenshot workflow for changed behavior and documented screens.
+- Report the visible changes and which views, states and widths were checked. Include representative before and after screenshots for redesigns. If browser checks are blocked, state why and identify what remains unverified.
 
 ## Writing and documentation
 

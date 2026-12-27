@@ -43,6 +43,11 @@
   color: var(--echo-muted);
   font-size: var(--font-size-0-75rem);
 }
+.overview-status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-0-5);
+}
 .overview-time {
   display: grid;
   gap: 0.1rem;

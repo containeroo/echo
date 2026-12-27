@@ -298,11 +298,6 @@
 .signal-configuration-list .overview-receivers {
   justify-content: flex-end;
 }
-.signal-configuration-ping {
-  border-top: var(--border-default);
-  padding-top: var(--space-0-75);
-  margin-top: var(--space-0-35);
-}
 .execution-content {
   min-width: 0;
 }
@@ -365,16 +360,22 @@
   }
 }
 
-.signal-heading-actions,
-.signal-pause-form {
+.signal-heading-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-0-5);
 }
-.signal-pause-form select {
-  width: auto;
-  min-width: 0;
+.signal-heading-actions [data-tooltip] {
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  justify-content: center;
+}
+.signal-heading-actions .secondary-action[aria-disabled="true"] {
+  color: var(--echo-muted);
+  opacity: 0.65;
+  cursor: not-allowed;
 }
 
 /* Open execution diagnostics independently of table layout. */

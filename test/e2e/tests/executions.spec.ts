@@ -41,7 +41,7 @@ test("track concurrent runs and display execution statistics", async ({
     .getByRole("link", { name: "Executions", exact: true })
     .click();
   await expect(page).toHaveURL(/tab=executions/);
-  await expect(page.locator(".signal-overview")).toHaveCount(0);
+  await expect(page.locator(".signal-overview")).toBeVisible();
   await expect(page.locator("[data-history]")).toHaveCount(0);
   const history = page.getByRole("region", { name: "Execution history" });
   await expect(history.getByText("Running", { exact: true })).toHaveCount(2);
@@ -210,11 +210,14 @@ WHERE ping_alias = 'database-backup';
   await reportMeasuredRun(page, stack, ping, 75);
   await reportMeasuredRun(page, stack, ping, 90);
   await page.reload();
-  await expect(page.locator(".signal-detail-title .status")).toHaveText(
+  await expect(page.locator(".overview-status")).toHaveText(
     "Active",
   );
   await expect(
-    page.getByText("Degraded runtime", { exact: true }),
+    page
+      .locator(".signal-overview .overview-card")
+      .filter({ has: page.getByRole("heading", { name: "Status", exact: true }) })
+      .getByText("Degraded runtime", { exact: true }),
   ).toBeVisible();
   await page
     .getByRole("navigation", { name: "Signal details" })
@@ -241,7 +244,7 @@ WHERE ping_alias = 'database-backup';
   await expect(page.getByText("Degraded runtime", { exact: true })).toHaveCount(
     0,
   );
-  await expect(page.locator(".signal-detail-title .status")).toHaveText(
+  await expect(page.locator(".overview-status")).toHaveText(
     "Active",
   );
 });
@@ -280,7 +283,7 @@ test("reset a degraded runtime baseline without deleting history", async ({
   await expect(page.getByText("Degraded runtime", { exact: true })).toHaveCount(
     0,
   );
-  await expect(page.locator(".signal-detail-title .status")).toHaveText(
+  await expect(page.locator(".overview-status")).toHaveText(
     "Active",
   );
   await expect(anomalies).toHaveCount(3);

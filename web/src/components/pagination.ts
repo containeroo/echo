@@ -1,3 +1,4 @@
+import { readPreference, writePreference } from "../lib/preferences";
 import { required } from "../lib/dom";
 
 // Define the supported page sizes and default for all resource tables.
@@ -6,31 +7,6 @@ const PAGE_SIZES = [MIN_PAGE_SIZE, 25, 50, 100];
 const DEFAULT_PAGE_SIZE = 25;
 const PAGE_SIZE_KEY = "echo:table-page-size";
 const PAGE_SIZE_EVENT = "echo:table-page-size-changed";
-
-// Read an optional browser preference without requiring storage availability.
-function readPreference(
-  storage: "localStorage" | "sessionStorage",
-  key: string,
-): string | null {
-  try {
-    return window[storage].getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-// Persist a browser preference when storage is available.
-function writePreference(
-  storage: "localStorage" | "sessionStorage",
-  key: string,
-  value: string,
-): void {
-  try {
-    window[storage].setItem(key, value);
-  } catch {
-    // Pagination remains usable when browser storage is disabled.
-  }
-}
 
 // Return a supported page size, rejecting invalid stored values.
 function preferredPageSize(): number {

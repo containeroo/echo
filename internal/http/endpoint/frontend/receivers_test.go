@@ -180,11 +180,13 @@ func TestReceiverEditForm(t *testing.T) {
 
 		var body bytes.Buffer
 		data := receiversData{
-			CanWrite: true,
+			CanWrite:       true,
+			ReturnToDetail: true,
 			ReceiverEdit: &signal.Receiver{
 				ID:   "mail",
 				Kind: "email",
 				Settings: signal.ReceiverSettings{
+					From:     "backup@example.org",
 					Host:     "smtp.example.org",
 					Port:     465,
 					TLS:      "implicit",
@@ -198,6 +200,9 @@ func TestReceiverEditForm(t *testing.T) {
 
 		root := parseRenderedHTML(t, body.String())
 		form := requireElement(t, root, "form", map[string]string{"data-kind": "email"})
+		requireElement(t, form, "input", map[string]string{"name": "return_to", "value": "detail"})
+		requireElement(t, form, "input", map[string]string{"name": "from", "value": "backup@example.org"})
+		assert.Equal(t, 1, strings.Count(body.String(), `name="from"`))
 		kind := requireElement(
 			t,
 			form,

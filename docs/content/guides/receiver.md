@@ -2,6 +2,10 @@
 
 Receivers deliver notifications when a signal becomes Missing or is restored. A receiver is either a Webhook or Email receiver. Services such as Slack and Discord are webhook destinations, not separate receiver types.
 
+Select a receiver name to open its detail page. **Overview** shows the receiver type, notification preferences and latest delivery update. **Signals** lists current assignments, including muted ones. **Activity** shows delivery outcomes, errors and retry attempts. Open a signal from a delivery to investigate its activity.
+
+Group pages show only that group’s signals and deliveries, including those sent through global receivers. Administrators can open a global receiver under **Administration** to see activity across groups.
+
 ## Ownership
 
 Create group receivers inside a group. Instance administrators can create global receivers under Administration. Groups can assign global receivers but cannot view or modify their delivery settings or credentials. See [Groups and permissions](groups.md).

@@ -113,93 +113,93 @@
           batches. PostgreSQL manages vacuuming. {{if .NextPing}}Ping count
           retention keeps the newest {{.Policy.PingHistoryLimit}} pings per signal
           and adapts its interval between one second and one minute.{{end}}
-      </p>
-      <details>
-        <summary>History limits per signal</summary>
+        </p>
+        <details>
+          <summary>History limits per signal</summary>
+          <dl class="run-results">
+            <div>
+              <dt>Pings</dt>
+              <dd>
+                {{or .Policy.PingHistoryLimit "Disabled"}}
+              </dd>
+            </div>
+            <div>
+              <dt>Other events</dt>
+              <dd>
+                {{or .Policy.EventHistoryLimit "Disabled"}}
+              </dd>
+            </div>
+            <div>
+              <dt>Completed runs</dt>
+              <dd>
+                {{or .Policy.RunHistoryLimit "Disabled"}}
+              </dd>
+            </div>
+            <div>
+              <dt>Terminal notifications</dt>
+              <dd>
+                {{or .Policy.NotificationHistoryLimit "Disabled"}}
+              </dd>
+            </div>
+            <div>
+              <dt>Closed pauses</dt>
+              <dd>
+                {{or .Policy.PauseHistoryLimit "Disabled"}}
+              </dd>
+            </div>
+          </dl>
+        </details>
+        <form method="post" action="{{$.Prefix}}/maintenance">
+          <button class="primary-action">{{template "ui-wrench"}} Request maintenance</button>
+        </form>
+      </div>
+    </section>
+    <section class="panel maintenance-card">
+      <header class="panel-heading">
+        <h2>Last maintenance pass</h2>
+      </header>
+      {{if .Started}}
         <dl class="run-results">
           <div>
-            <dt>Pings</dt>
+            <dt>Started</dt>
             <dd>
-              {{or .Policy.PingHistoryLimit "Disabled"}}
+              {{fmtTime .Started}}
             </dd>
           </div>
           <div>
-            <dt>Other events</dt>
+            <dt>Finished</dt>
             <dd>
-              {{or .Policy.EventHistoryLimit "Disabled"}}
+              {{fmtTime .Finished}}
             </dd>
           </div>
           <div>
-            <dt>Completed runs</dt>
+            <dt>Events removed</dt>
             <dd>
-              {{or .Policy.RunHistoryLimit "Disabled"}}
+              {{.Events}}
             </dd>
           </div>
           <div>
-            <dt>Terminal notifications</dt>
+            <dt>Total pings pruned since upgrade</dt>
             <dd>
-              {{or .Policy.NotificationHistoryLimit "Disabled"}}
+              {{.PrunedPings}}
             </dd>
           </div>
           <div>
-            <dt>Closed pauses</dt>
+            <dt>Notifications removed (including attempts)</dt>
             <dd>
-              {{or .Policy.PauseHistoryLimit "Disabled"}}
+              {{.Deliveries}}
+            </dd>
+          </div>
+          <div>
+            <dt>Sessions removed</dt>
+            <dd>
+              {{.Sessions}}
             </dd>
           </div>
         </dl>
-      </details>
-      <form method="post" action="{{$.Prefix}}/maintenance">
-        <button class="primary-action">{{template "ui-wrench"}} Request maintenance</button>
-      </form>
-    </div>
-  </section>
-  <section class="panel maintenance-card">
-    <header class="panel-heading">
-      <h2>Last maintenance pass</h2>
-    </header>
-    {{if .Started}}
-      <dl class="run-results">
-        <div>
-          <dt>Started</dt>
-          <dd>
-            {{fmtTime .Started}}
-          </dd>
-        </div>
-        <div>
-          <dt>Finished</dt>
-          <dd>
-            {{fmtTime .Finished}}
-          </dd>
-        </div>
-        <div>
-          <dt>Events removed</dt>
-          <dd>
-            {{.Events}}
-          </dd>
-        </div>
-        <div>
-          <dt>Total pings pruned since upgrade</dt>
-          <dd>
-            {{.PrunedPings}}
-          </dd>
-        </div>
-        <div>
-          <dt>Notifications removed (including attempts)</dt>
-          <dd>
-            {{.Deliveries}}
-          </dd>
-        </div>
-        <div>
-          <dt>Sessions removed</dt>
-          <dd>
-            {{.Sessions}}
-          </dd>
-        </div>
-      </dl>
-    {{else}}
-      <p class="maintenance-body muted">Maintenance has not run yet.</p>
-    {{end}}
-  </section>
-{{end}}
+      {{else}}
+        <p class="maintenance-body muted">Maintenance has not run yet.</p>
+      {{end}}
+    </section>
+  {{end}}
 {{end}}

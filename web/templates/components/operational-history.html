@@ -210,12 +210,12 @@
               </tr>
             {{else}}
               <tr>
-            <td colspan="{{if eq $.Page "signal-detail"}}2{{else if $.GroupID}}3{{else}}4{{end}}"
-                class="empty">
-                <div class="empty-icon">{{template "ui-activity"}}</div>
-                <strong>No matching activity</strong>
-                <p>Try another filter or wait for signal activity.</p>
-              </td>
+                <td colspan="{{if eq $.Page "signal-detail"}}2{{else if $.GroupID}}3{{else}}4{{end}}"
+                    class="empty">
+                  <div class="empty-icon">{{template "ui-activity"}}</div>
+                  <strong>No matching activity</strong>
+                  <p>Try another filter or wait for signal activity.</p>
+                </td>
               </tr>
             {{end}}
           </tbody>

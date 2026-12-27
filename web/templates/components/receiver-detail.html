@@ -1,0 +1,255 @@
+{{define "receiver-detail"}}
+  {{$base := printf "%s%s/receivers" .Prefix .ScopePath}}
+  {{with .Detail}}
+    <div class="page-heading signal-detail-heading">
+      <div>
+        <p class="eyebrow">
+          <a href="{{$base}}">{{if $.Global}}Global receivers{{else}}{{$.GroupName}} / Receivers{{end}}</a>
+        </p>
+        <div class="signal-detail-title">
+          <span class="receiver-display-icon">{{template "receiver-image" (receiverImageURL .Icon .ID $.Prefix (receiverFallback .Kind))}}</span>
+          <h1>{{.Name}}</h1>
+        </div>
+        {{if and .Description (ne .Description .Name)}}
+          <p class="muted">{{.Description}}</p>
+        {{end}}
+      </div>
+      <div class="signal-heading-actions" data-receiver-actions>
+        {{if $.ShowSettings}}
+          <button type="button"
+                  class="secondary-action"
+                  data-test-receiver="{{$base}}/{{.ID}}/test"
+                  data-test-receiver-name="{{.Name}}"
+                  aria-label="Test receiver"
+                  aria-haspopup="dialog"
+                  data-tooltip="Test receiver">{{template "ui-send"}}</button>
+        {{else}}
+          <button type="button"
+                  class="secondary-action"
+                  aria-label="Test receiver"
+                  aria-disabled="true"
+                  aria-description="You don't have permission to test this receiver."
+                  data-tooltip="You don't have permission to test this receiver.">{{template "ui-send"}}</button>
+        {{end}}
+        <button type="button"
+                class="secondary-action"
+                aria-label="View configuration"
+                aria-haspopup="dialog"
+                data-open-dialog="receiver-editor"
+                data-tooltip="View configuration">{{template "icon-eye"}}</button>
+        {{if and $.ShowSettings (not .Managed)}}
+          <a class="secondary-action"
+             href="{{$base}}/{{.PathIdentifier}}/edit?return_to=detail"
+             aria-label="Edit receiver"
+             data-tooltip="Edit receiver">{{template "ui-edit"}}</a>
+        {{else}}
+          {{$reason := "You don't have permission to edit this receiver."}}
+          {{if .Managed}}{{$reason = "Managed by configuration"}}{{end}}
+          <button class="secondary-action"
+                  type="button"
+                  aria-label="Edit receiver"
+                  aria-disabled="true"
+                  aria-description="{{$reason}}"
+                  data-tooltip="{{$reason}}">{{template "ui-edit"}}</button>
+        {{end}}
+      </div>
+    </div>
+    <div class="signal-overview">
+      <section class="panel overview-card">
+        <h2>Receiver type</h2>
+        <strong>{{if eq .Kind "webhook"}}Webhook{{else}}Email{{end}}</strong>
+        <small>{{if .GroupID}}{{$.GroupName}}{{else}}Global{{end}}</small>
+      </section>
+      <section class="panel overview-card">
+        <h2>Notify on</h2>
+        <strong>{{if .SkipMissing}}Restored{{else if .SkipRestored}}Missing{{else}}Missing and restored{{end}}</strong>
+      </section>
+      <section class="panel overview-card">
+        <h2>Last delivery</h2>
+        {{with $.LastDelivery}}
+          <strong class="delivery-{{.Status}}">{{.Label}}</strong>
+          <small>{{fmtTime .At}}</small>
+        {{else}}
+          <strong>—</strong>
+          <small>No recorded deliveries</small>
+        {{end}}
+      </section>
+    </div>
+  {{end}}
+  <nav class="signal-detail-tabs" aria-label="Receiver details">
+    <a href="?tab=overview"
+       {{if eq .DetailTab "overview"}}aria-current="page"{{end}}>Overview</a>
+    <a href="?tab=signals"
+       {{if eq .DetailTab "signals"}}aria-current="page"{{end}}>Signals</a>
+    <a href="?tab=activity"
+       {{if eq .DetailTab "activity"}}aria-current="page"{{end}}>Activity</a>
+  </nav>
+  {{if eq .DetailTab "signals"}}
+    {{template "receiver-signals" .}}
+  {{else if eq .DetailTab "activity"}}
+    {{template "receiver-activity" .}}
+  {{else}}
+    {{template "receiver-overview" .}}
+  {{end}}
+{{end}}
+
+{{define "receiver-overview"}}
+  <section class="panel overview-card signal-configuration">
+    <h2>Notification configuration</h2>
+    {{if .ShowSettings}}
+      {{$webhook := eq .Detail.Kind "webhook"}}
+      {{with .ReceiverEdit.Settings}}
+        <dl class="signal-configuration-list">
+          {{if $webhook}}
+            <div>
+              <dt>Connection</dt>
+              <dd>
+                {{or .Method "POST"}} · {{len .Headers}} {{if eq (len .Headers) 1}}header{{else}}headers{{end}}
+              </dd>
+            </div>
+            <div>
+              <dt>Response validation</dt>
+              <dd>
+                HTTP {{or .Response.Codes "2xx"}}{{if .Response.Text}} · Text{{else if .Response.JSON}} · JSON{{end}}
+              </dd>
+            </div>
+            <div>
+              <dt>Webhook signing</dt>
+              <dd>
+                {{if .SigningKey}}HMAC-SHA256{{else}}Disabled{{end}}
+              </dd>
+            </div>
+          {{else}}
+            <div>
+              <dt>SMTP port</dt>
+              <dd>
+                {{.Port}}
+              </dd>
+            </div>
+            <div>
+              <dt>Transport security</dt>
+              <dd>
+                {{if eq .TLS "implicit"}}Implicit TLS{{else if eq .TLS "plaintext"}}Plaintext{{else}}STARTTLS{{end}}
+              </dd>
+            </div>
+          {{end}}
+          <div>
+            <dt>{{if $webhook}}Title{{else}}Subject{{end}} template</dt>
+            <dd>
+              {{if .Title}}Custom{{else}}Default{{end}}
+            </dd>
+          </div>
+          <div>
+            <dt>Body template</dt>
+            <dd>
+              {{if .Body}}Custom{{else}}Default{{end}}
+            </dd>
+          </div>
+        </dl>
+      {{end}}
+    {{else}}
+      <p class="muted">You need edit access to view delivery settings.</p>
+    {{end}}
+  </section>
+{{end}}
+
+{{define "receiver-signals"}}
+  <section class="panel" aria-label="Linked signals">
+    {{if .LinkedSignals}}
+      <div data-management-table="receiver-signals">
+        {{template "table-search" "signals"}}
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Signal</th>
+                <th>Status</th>
+                <th>Notifications</th>
+              </tr>
+            </thead>
+            <tbody>
+              {{range .LinkedSignals}}
+                <tr data-table-search-value="{{.Title}} {{.GroupName}} {{.Status.Label}}"
+                    data-clickable-row>
+                  <td>
+                    <a class="signal-name"
+                       data-row-link
+                       href="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/{{.PathIdentifier}}">{{.Title}}</a>
+                    {{if $.Global}}<small class="signal-group">{{.GroupName}}</small>{{end}}
+                  </td>
+                  <td><span class="status status-{{.Status}}"><i class="dot {{.Status}}"></i>{{.Status.Label}}</span></td>
+                  <td>{{range .ReceiverBadges}}{{if eq .ID $.Detail.ID}}{{if .Disabled}}Muted{{else}}Enabled{{end}}{{end}}{{end}}</td>
+                </tr>
+              {{end}}
+              <tr data-table-no-results hidden>
+                <td class="empty" colspan="3">No matching signals.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        {{template "pagination" "receiver-signals"}}
+      </div>
+    {{else}}
+      <p class="empty">No signals use this receiver.</p>
+    {{end}}
+  </section>
+{{end}}
+
+{{define "receiver-activity"}}
+  <section class="panel" aria-label="Delivery activity">
+    {{if .Older}}<a class="row-link" href="?tab=activity">Latest deliveries</a>{{end}}
+    {{if .Timeline.Entries}}
+      <div class="table-scroll">
+        <table class="history-table receiver-activity">
+          <thead>
+            <tr>
+              <th class="history-time">Updated</th>
+              <th class="history-signal">Signal</th>
+              <th>Event</th>
+              <th>Delivery</th>
+              <th>Attempts</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{range .Timeline.Entries}}
+              <tr>
+                <td class="history-time"><time>{{.At.UTC.Format "15:04:05"}}<small>{{.At.UTC.Format "Jan 2, 2006"}} · UTC</small></time></td>
+                <td>
+                  <a class="signal-name"
+                     href="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/{{.SignalSlug}}?tab=activity">{{.Title}}</a>
+                  {{if $.Global}}<small class="signal-group">{{.GroupName}}</small>{{end}}
+                </td>
+                <td>{{.TriggerLabel}}</td>
+                <td>
+                  <span class="history-event delivery-{{.Status}}"><i class="dot"></i>{{.Label}}</span>
+                  {{if .Reason}}
+                    <p>{{.Reason}}</p>
+                  {{end}}
+                  {{with .NextAttempt}}<small>Next attempt {{fmtTime .}}</small>{{end}}
+                </td>
+                <td>
+                  {{if .Attempts}}
+                    <details>
+                      <summary>{{.AttemptCount}}</summary>
+                      {{range .Attempts}}
+                        <p>#{{.Number}} · {{fmtTime .At}} · {{.Outcome}} · {{.DurationMS}} ms</p>
+                        {{if .Error}}
+                          <p>{{.Error}}</p>
+                        {{end}}
+                      {{end}}
+                    </details>
+                  {{else}}
+                    {{.AttemptCount}}
+                  {{end}}
+                </td>
+              </tr>
+            {{end}}
+          </tbody>
+        </table>
+      </div>
+      {{with .Timeline.Next}}<a class="row-link" href="?tab=activity&amp;before={{.}}">Older deliveries</a>{{end}}
+    {{else}}
+      <p class="empty">No deliveries recorded.</p>
+    {{end}}
+  </section>
+{{end}}

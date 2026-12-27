@@ -74,6 +74,16 @@ func TestOperationalHistory(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, page.Entries, 1)
 
+		filter := signal.HistoryQuery{Kind: signal.HistoryNotifications, ReceiverID: r.ID}
+		byReceiver, err := s.History(ctx, filter)
+		require.NoError(t, err)
+		require.Equal(t, page.Entries, byReceiver.Entries)
+
+		filter.ReceiverID = "another-receiver"
+		unrelated, err := s.History(ctx, filter)
+		require.NoError(t, err)
+		assert.Empty(t, unrelated.Entries)
+
 		d := page.Entries[0]
 
 		assert.Equal(t, signal.DeliveryExhausted, d.Status)

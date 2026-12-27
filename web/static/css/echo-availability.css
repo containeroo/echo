@@ -152,12 +152,6 @@
   outline-offset: -2px;
 }
 @media (max-width: 480px) {
-  .nav-inner nav {
-    column-gap: 1rem;
-  }
-  .admin-menu summary > .ui-icon:first-child {
-    display: none;
-  }
   .page-password > .editor {
     padding: 1rem;
   }
