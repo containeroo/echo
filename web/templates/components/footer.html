@@ -1,19 +1,21 @@
 {{define "footer"}}
   <footer>
-    <span>Echo {{if and .Version (eq (slice .Version 0 1) "v")}}
-      <a href="https://github.com/containeroo/echo/releases/tag/{{.Version}}"
-         target="_blank"
-         rel="noopener noreferrer"
-         title="View release notes">{{.Version}}</a>
-    {{else}} {{.Version}} {{end}}
-  </span>
-  <a class="footer-github"
-     href="https://github.com/containeroo/echo"
-     target="_blank"
-     rel="noopener noreferrer"
-     aria-label="View Echo on GitHub"
-     title="View Echo on GitHub">
-    {{template "icon-github"}}
-  </a>
-</footer>
+    <span>
+      Echo
+      {{if and .Version (eq (slice .Version 0 1) "v")}}
+        <a href="https://github.com/containeroo/echo/releases/tag/{{.Version}}"
+           target="_blank"
+           rel="noopener noreferrer"
+           title="View release notes">{{.Version}}</a>
+      {{else}}
+        {{.Version}}
+      {{end}}
+    </span>
+    <a class="footer-github"
+       href="https://github.com/containeroo/echo"
+       target="_blank"
+       rel="noopener noreferrer"
+       aria-label="View Echo on GitHub"
+       title="View Echo on GitHub">{{template "icon-github"}}</a>
+  </footer>
 {{end}}

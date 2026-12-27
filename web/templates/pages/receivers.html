@@ -4,7 +4,8 @@
     {{if .CanWrite}}
       <div class="page-heading-actions">
         {{if .Global}}
-          <a class="secondary-action" href="{{.Prefix}}{{.ScopePath}}/secrets">{{template "ui-key-round"}} Manage secrets</a>
+          <a class="secondary-action"
+             href="{{.Prefix}}{{.ScopePath}}/secrets">{{template "ui-key-round"}} Manage secrets</a>
         {{end}}
         <button class="primary-action"
                 type="button"

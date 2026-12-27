@@ -67,6 +67,8 @@
             </tr>
           </thead>
           <tbody>
+            {{$columns := 8}}
+            {{if $.GroupID}}{{$columns = 7}}{{end}}
             {{range .Signals}}
               <tr data-clickable-row
                   data-status="{{.Status}}"
@@ -104,11 +106,27 @@
                 {{end}}
                 <td data-label="Status">
                   <span class="status status-{{.Status}}"><i class="dot {{.Status}}"></i>{{.Status.Label}}</span>
-                  {{if .Late}}<small class="execution-late">Late · within grace</small>{{end}}
-                  {{if .RuntimeDegraded}}<small class="execution-warning">Degraded runtime</small>{{end}}{{if .SlowCount}}<small class="execution-warning">{{.SlowCount}} slow</small>{{end}}{{if .RunningCount}}<small class="execution-running">{{.RunningCount}} running{{if .RunningSince}} · <time data-run-elapsed
-                                                                                                                                                                                                                                                                                                        datetime="{{.RunningSince.UTC.Format "2006-01-02T15:04:05Z07:00"}}">{{elapsedRuntime .RunningSince .ObservedAt}}</time>{{end}}</small>{{end}}
-                  {{if .FailureReason}}<small class="execution-reason"
-                                              title="{{.FailureReason}}">{{.FailureReason}}</small>{{end}}
+                  {{if .Late}}
+                    <small class="execution-late">Late · within grace</small>
+                  {{end}}
+                  {{if .RuntimeDegraded}}
+                    <small class="execution-warning">Degraded runtime</small>
+                  {{end}}
+                  {{if .SlowCount}}
+                    <small class="execution-warning">{{.SlowCount}} slow</small>
+                  {{end}}
+                  {{if .RunningCount}}
+                    <small class="execution-running">
+                      {{.RunningCount}} running
+                      {{if .RunningSince}}
+                        · <time data-run-elapsed
+                                datetime="{{.RunningSince.UTC.Format "2006-01-02T15:04:05Z07:00"}}">{{elapsedRuntime .RunningSince .ObservedAt}}</time>
+                      {{end}}
+                    </small>
+                  {{end}}
+                  {{if .FailureReason}}
+                    <small class="execution-reason" title="{{.FailureReason}}">{{.FailureReason}}</small>
+                  {{end}}
                 </td>
                 <td data-label="Last ping" class="numeric">
                   {{if .LastPing}}
@@ -118,7 +136,9 @@
                   {{else}}
                     <span class="muted">Never</span>
                   {{end}}
-                  {{with .LastRuntime}}<small class="muted execution-runtime">Runtime: {{.}}</small>{{end}}
+                  {{with .LastRuntime}}
+                    <small class="muted execution-runtime">Runtime: {{.}}</small>
+                  {{end}}
                 </td>
             <td data-label="Schedule"
                 class="schedule-cell"
@@ -126,7 +146,9 @@
                 data-schedule="{{.Cron}}"
                 {{if .Cron}}
                 data-timezone="{{or .Timezone "UTC"}}"{{end}}
-                {{if eq .Status "paused"}}data-paused{{else if .NextExpected}}
+                {{if eq .Status "paused"}}
+                data-paused
+                {{else if .NextExpected}}
                 data-expected="{{.NextExpected.UTC.Format "2006-01-02T15:04:05Z07:00"}}"
                 data-deadline="{{(.NextExpected.Add .GracePeriod).UTC.Format "2006-01-02T15:04:05Z07:00"}}"
                 {{end}}>
@@ -161,7 +183,9 @@
                             aria-label="{{.Name}} · {{$state}}"
                             data-tooltip="{{.Name}} · {{$state}}"
                             data-receiver-enabled="{{not .Disabled}}"
-                            tabindex="0">{{template "receiver-image" (receiverImageURL .Icon .ID $.Prefix (receiverFallback .Kind))}}</span>
+                            tabindex="0">
+                        {{template "receiver-image" (receiverImageURL .Icon .ID $.Prefix (receiverFallback .Kind))}}
+                      </span>
                     {{end}}
                   {{else}}
                     <span class="muted" aria-label="No receivers">—</span>
@@ -190,34 +214,34 @@
               </tr>
             {{else}}
               <tr>
-            <td colspan="{{if $.GroupID}}7{{else}}8{{end}}" class="empty">
-                <div class="empty-icon">{{template "ui-activity"}}</div>
-                <strong>No signals yet</strong>
-                <p>{{if $.GroupID}}Create a signal to monitor your first job.{{else}}Choose a group to get started.{{end}}</p>
-                {{if $.CanWrite}}
-                  <a class="primary-action"
-                     href="{{$.Prefix}}{{$.ScopePath}}/signals/new">{{template "ui-plus"}} New signal</a>
-                {{else if $.Admin}}
-                  {{if not $.GroupID}}
-                    <a class="secondary-action"
-                       href="{{$.Prefix}}/admin/groups">{{template "ui-users"}} Manage groups</a>
+                <td colspan="{{$columns}}" class="empty">
+                  <div class="empty-icon">{{template "ui-activity"}}</div>
+                  <strong>No signals yet</strong>
+                  <p>{{if $.GroupID}}Create a signal to monitor your first job.{{else}}Choose a group to get started.{{end}}</p>
+                  {{if $.CanWrite}}
+                    <a class="primary-action"
+                       href="{{$.Prefix}}{{$.ScopePath}}/signals/new">{{template "ui-plus"}} New signal</a>
+                  {{else if $.Admin}}
+                    {{if not $.GroupID}}
+                      <a class="secondary-action"
+                         href="{{$.Prefix}}/admin/groups">{{template "ui-users"}} Manage groups</a>
+                    {{end}}
                   {{end}}
-                {{end}}
-              </td>
+                </td>
               </tr>
             {{end}}
             <tr data-no-results hidden>
-<td colspan="{{if $.GroupID}}7{{else}}8{{end}}" class="empty">
-    <strong>No matching signals</strong>
-    <p>Try another search or status.</p>
-    <button class="secondary-action" type="button" data-clear-filters>Clear filters</button>
-  </td>
-  </tr>
-  </tbody>
-  </table>
-  </div>
-  {{template "pagination" "signals"}}
-  </section>
+              <td colspan="{{$columns}}" class="empty">
+                <strong>No matching signals</strong>
+                <p>Try another search or status.</p>
+                <button class="secondary-action" type="button" data-clear-filters>Clear filters</button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      {{template "pagination" "signals"}}
+    </section>
   </div>
   {{with .SignalEditor}}{{template "signal-editor" .}}{{end}}
 {{end}}

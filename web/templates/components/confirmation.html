@@ -3,6 +3,8 @@
     <button type="button" class="secondary-action" data-close-dialog autofocus>Cancel</button>
     <button type="submit" class="danger-action">{{template "ui-trash"}} {{.}}</button>
   </div>
-{{end}} {{define "cancel-dialog" -}}
+{{end}}
+
+{{define "cancel-dialog" -}}
   <button type="button" class="secondary-action" data-close-dialog>Cancel</button>
 {{- end}}

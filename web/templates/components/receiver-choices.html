@@ -4,9 +4,9 @@
     {{range .Receivers}}
       <div class="receiver-choice-row">
         <label class="check">
-          <span class="receiver-display-icon"
-                aria-hidden="true">{{template "receiver-image" (receiverImageURL .Icon .ID $.Prefix
-          (receiverFallback .Kind))}}</span>
+          <span class="receiver-display-icon" aria-hidden="true">
+            {{template "receiver-image" (receiverImageURL .Icon .ID $.Prefix (receiverFallback .Kind))}}
+          </span>
           <span class="receiver-label"
                 {{if .Description}}title="{{.Description}}"
                 {{end}}>{{.Name}}</span>
