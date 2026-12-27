@@ -3,7 +3,7 @@ module github.com/containeroo/echo
 go 1.27.0
 
 require (
-	github.com/containeroo/appkit v0.16.0
+	github.com/containeroo/appkit v0.17.0
 	github.com/containeroo/httpkit v0.5.1
 	github.com/containeroo/notifykit v0.15.0
 	github.com/containeroo/resolver v0.6.1
