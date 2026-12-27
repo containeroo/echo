@@ -10,7 +10,7 @@ require (
 	github.com/containeroo/themekit v0.2.0
 	github.com/containeroo/tinyflags v0.19.0
 	github.com/containeroo/tmplfuncs v0.0.2
-	github.com/jackc/pgx/v5 v5.14.0
+	github.com/jackc/pgx/v5 v5.14.1
 	github.com/prometheus/client_golang v1.25.0
 	github.com/prometheus/client_model v0.6.3
 	github.com/prometheus/common v0.75.0
