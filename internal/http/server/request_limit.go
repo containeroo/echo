@@ -38,7 +38,22 @@ func newRequestLimiter(rate, concurrency int) *requestLimiter {
 	return l
 }
 
-// admitRate consumes a token from a one-second burst bucket.
+// refill replenishes the token bucket while the caller holds mu.
+func (l *requestLimiter) refill(now time.Time) {
+	// Requests may acquire the lock out of timestamp order.
+	if !now.After(l.last) {
+		return
+	}
+
+	elapsed := now.Sub(l.last).Seconds()
+	tokens := elapsed * l.rate
+
+	// Allow bursts of up to one second's worth of requests.
+	l.tokens = min(l.rate, l.tokens+tokens)
+	l.last = now
+}
+
+// admitRate consumes a token from the bucket.
 func (l *requestLimiter) admitRate(now time.Time) bool {
 	if l.rate == 0 {
 		return true
@@ -47,15 +62,12 @@ func (l *requestLimiter) admitRate(now time.Time) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
-	// Requests may reach the lock in a different order than their timestamps.
-	if now.After(l.last) {
-		l.tokens = min(l.rate, l.tokens+now.Sub(l.last).Seconds()*l.rate)
-		l.last = now
-	}
+	l.refill(now)
 
 	if l.tokens < 1 {
 		return false
 	}
+
 	l.tokens--
 
 	return true
@@ -68,6 +80,7 @@ func (l *requestLimiter) wrap(next http.Handler) http.Handler {
 	}
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Acquire a concurrency slot without waiting for capacity.
 		if l.active != nil {
 			select {
 			case l.active <- struct{}{}:
@@ -79,6 +92,7 @@ func (l *requestLimiter) wrap(next http.Handler) http.Handler {
 			}
 		}
 
+		// Check concurrency first so capacity rejections do not consume tokens.
 		if l.rate != 0 && !l.admitRate(time.Now()) {
 			w.Header().Set("Retry-After", ingestionRetryAfter)
 			http.Error(w, "Request rate limit exceeded", http.StatusTooManyRequests)

@@ -33,12 +33,12 @@ Use [echoctl](https://github.com/containeroo/echoctl) to monitor commands, send 
 
 Echo acknowledges each ping after PostgreSQL commits it. The benchmark checks HTTP acknowledgements against commit counters and stored history.
 
-| Deployment                             | Duration | Committed pings/sec |    p50 |    p95 |    p99 |
-| :------------------------------------- | -------: | ------------------: | -----: | -----: | -----: |
-| Single process                         |    1 min |              52,733 |  16 ms |  38 ms |  44 ms |
-| Single process                         |   15 min |              51,380 |  18 ms |  36 ms |  42 ms |
-| Four ingestion replicas, six processes |    1 min |             113,763 |   9 ms |  15 ms |  24 ms |
-| Four ingestion replicas, six processes |   15 min |              99,097 |  10 ms |  16 ms |  26 ms |
+| Deployment                             | Duration | Committed pings/sec |   p50 |   p95 |   p99 |
+| :------------------------------------- | -------: | ------------------: | ----: | ----: | ----: |
+| Single process                         |    1 min |              52,733 | 16 ms | 38 ms | 44 ms |
+| Single process                         |   15 min |              51,380 | 18 ms | 36 ms | 42 ms |
+| Four ingestion replicas, six processes |    1 min |             113,763 |  9 ms | 15 ms | 24 ms |
+| Four ingestion replicas, six processes |   15 min |              99,097 | 10 ms | 16 ms | 26 ms |
 
 Over the final five minutes of the 15-minute runs, the single process averaged **50,983 pings/sec** and the distributed deployment averaged **93,537 pings/sec**. All four runs used the production ring with 16 pings per row. No requests failed and no signal exceeded its retention limit. See [Performance](docs/content/reference/performance.md) for the benchmark methodology.
 
