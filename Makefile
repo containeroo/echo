@@ -5,6 +5,11 @@
 # renovate: datasource=github-releases depName=golangci/golangci-lint
 GOLANGCI_LINT_VERSION ?= v2.16.0
 
+# renovate: datasource=pypi depName=djlint versioning=pep440
+DJLINT_VERSION ?= 1.54.11
+DJLINT_VENV := bin/.djlint/$(DJLINT_VERSION)
+DJLINT_BIN := $(DJLINT_VENV)/bin/djlint
+
 # renovate: datasource=github-releases depName=gi8lino/dev-tools
 DEV_TOOLS_VERSION ?= v0.9.0
 
@@ -15,7 +20,8 @@ KUMBUKA_CLI_ASSET ?= kumbuka-cli_{version}_{os}_{arch}.tar.gz
 
 NPM ?= npm
 NPX ?= npx
-DJLINT ?= djlint
+PYTHON ?= python3
+DJLINT ?= $(if $(shell test -x "$(DJLINT_BIN)" && echo yes),$(DJLINT_BIN),djlint)
 WEB_NODE_DEPS := web/node_modules/.echo-installed
 PLAYWRIGHT_NODE_DEPS := test/e2e/node_modules/.echo-installed
 FRONTEND_BUNDLE := web/static/js/app.js web/static/js/scalar.js web/static/js/api-reference.js
@@ -378,11 +384,11 @@ fmt-web: ## Format CSS and TypeScript source.
 	$(NPX) prettier --write "web/static/css/*.css" "web/src/**/*.ts" "test/e2e/**/*.ts"
 
 .PHONY: fmt-templates
-fmt-templates: ## Format Go HTML templates.
+fmt-templates: djlint ## Format Go HTML templates.
 	$(DJLINT) web/templates --reformat --warn
 
 .PHONY: check-templates
-check-templates: ## Check Go HTML template formatting.
+check-templates: djlint ## Check Go HTML template formatting.
 	$(DJLINT) web/templates --check
 
 .PHONY: modernize
@@ -414,6 +420,15 @@ download: dev-tools ## Download project dependencies.
 
 .PHONY: dev-tools
 dev-tools: $(DEV_PORT) $(OPEN_BROWSER) $(DEV_TAG) $(MAKE_HELP) $(GO_INSTALL_TOOL) ## Download pinned development tools.
+
+.PHONY: djlint
+djlint: ## Install the pinned template formatter with Python 3.11 or newer.
+ifeq ($(origin DJLINT),file)
+	@if [ "$$($(DJLINT) --version 2>/dev/null)" != "djlint, version $(DJLINT_VERSION)" ]; then \
+		$(PYTHON) -m venv "$(DJLINT_VENV)" && \
+		"$(DJLINT_VENV)/bin/python" -m pip install --disable-pip-version-check "djlint==$(DJLINT_VERSION)"; \
+	fi
+endif
 
 .PHONY: golangci-lint
 golangci-lint: $(GO_INSTALL_TOOL) ## Download golangci-lint locally if necessary.
