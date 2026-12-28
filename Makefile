@@ -6,7 +6,7 @@
 GOLANGCI_LINT_VERSION ?= v2.16.0
 
 # renovate: datasource=pypi depName=djlint versioning=pep440
-DJLINT_VERSION ?= 1.54.20
+DJLINT_VERSION ?= 1.54.21
 DJLINT_VENV := bin/.djlint/$(DJLINT_VERSION)
 DJLINT_BIN := $(DJLINT_VENV)/bin/djlint
 
