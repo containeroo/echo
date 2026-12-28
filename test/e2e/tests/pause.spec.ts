@@ -21,6 +21,8 @@ test("pause a signal until the next ping and resume manually", async ({
   await expect(dialog).toBeHidden();
   await pause.click();
   await dialog.getByRole("button", { name: "Pause" }).click();
+  await expect(resume).toBeVisible();
+  await page.waitForLoadState("domcontentloaded");
   await resume.focus();
   await expect(page.getByRole("tooltip")).toContainText("remaining");
   await resume.click();

@@ -98,6 +98,7 @@ test("navigate group and editable receiver rows", async ({
   const settings = group.getByRole("link", {
     name: "Settings for Infrastructure",
   });
+  await page.waitForLoadState("domcontentloaded");
   await settings.focus();
   await expect(page.getByText("Group settings", { exact: true })).toBeVisible();
   await page.keyboard.press("Escape");

@@ -41,7 +41,14 @@ export function initTableTooltips(
     tooltip.setAttribute("aria-hidden", String(!schedule && !timed));
     if (schedule || timed) trigger.setAttribute("aria-describedby", tooltip.id);
     tooltip.hidden = false;
-    const rect = trigger.getBoundingClientRect();
+    position();
+  }
+
+  // Reposition a visible tooltip when focus or scrolling moves its trigger.
+  function position(): void {
+    if (!active) return;
+    if (!active.isConnected) return hide();
+    const rect = active.getBoundingClientRect();
     const width = tooltip.offsetWidth;
     const height = tooltip.offsetHeight;
     const margin = 8;
@@ -91,7 +98,17 @@ export function initTableTooltips(
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") hide();
   });
-  window.addEventListener("resize", hide);
-  window.addEventListener("scroll", hide, true);
+  window.addEventListener("resize", position);
+  window.addEventListener("scroll", position, true);
+
+  // Focus may already be inside the container when the deferred script runs.
+  const focused = document.activeElement;
+  if (
+    focused instanceof HTMLElement &&
+    container.contains(focused) &&
+    focused.matches("[data-tooltip], [data-schedule]") &&
+    focused.getAttribute("aria-expanded") !== "true"
+  )
+    show(focused);
   return hide;
 }
