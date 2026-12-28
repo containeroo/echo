@@ -1,3 +1,4 @@
+import { positionPopover } from "../lib/popover";
 import { clearFieldError } from "../components/field-errors";
 import { required } from "../lib/dom";
 
@@ -10,19 +11,6 @@ function wallTime(iso: string): string {
 function boundary(input: HTMLInputElement, original: string): string {
   const iso = new Date(input.valueAsNumber).toISOString();
   return original && wallTime(original) === wallTime(iso) ? original : iso;
-}
-
-// Keep the picker next to its trigger, including in a narrow or scrolled viewport.
-function position(picker: HTMLElement, trigger: HTMLElement): void {
-  const rect = trigger.getBoundingClientRect();
-  const left = Math.min(rect.left, innerWidth - picker.offsetWidth - 8);
-  const below = rect.bottom + 6;
-  const top =
-    below + picker.offsetHeight <= innerHeight - 8
-      ? below
-      : rect.top - picker.offsetHeight - 6;
-  picker.style.left = Math.max(8, left) + "px";
-  picker.style.top = Math.max(8, top) + "px";
 }
 
 // Draft dates are separate from the active filters until Apply is pressed.
@@ -42,7 +30,7 @@ export function initHistoryRange(
   const choices = picker.querySelectorAll<HTMLButtonElement>("[data-period]");
 
   function place(): void {
-    if (picker.matches(":popover-open")) position(picker, trigger);
+    if (picker.matches(":popover-open")) positionPopover(picker, trigger);
   }
 
   picker.addEventListener("toggle", () => {

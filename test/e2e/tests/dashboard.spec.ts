@@ -23,10 +23,18 @@ test("filter and edit signal metadata", async ({
   dashboard: _dashboard,
 }) => {
   const rows = page.locator("#signal-status tbody tr[data-status]");
-  await page
+  const backup = rows.filter({
+    has: page.getByRole("link", { name: "Database backup", exact: true }),
+  });
+  const labels = backup.getByRole("button", {
+    name: /labels? for Database backup$/,
+  });
+  const initialCount = Number(await labels.textContent());
+  await labels.click();
+  await backup
     .getByRole("button", { name: "environment=production", exact: true })
-    .first()
     .click();
+  await expect(backup.locator(".label-popover")).toBeHidden();
   await expect(rows.filter({ visible: true })).toHaveCount(2);
   await page.locator('[data-filter="missing"]').click();
   await expect(rows.filter({ visible: true })).toHaveCount(1);
@@ -63,9 +71,8 @@ test("filter and edit signal metadata", async ({
     page.getByText("Updated backup description", { exact: true }),
   ).toBeVisible();
   await page.getByRole("link", { name: "Infrastructure / Signals" }).click();
-  const backup = rows.filter({
-    has: page.getByRole("link", { name: "Database backup", exact: true }),
-  });
+  await expect(labels).toHaveText(String(initialCount + 1));
+  await labels.click();
   await expect(
     backup.getByRole("button", { name: "team=platform", exact: true }),
   ).toBeVisible();
@@ -75,6 +82,7 @@ test("filter and edit signal metadata", async ({
   await expect(
     backup.getByRole("link", { name: "Database backup", exact: true }),
   ).toHaveAttribute("title", "Updated backup description");
+  await page.keyboard.press("Escape");
   await page.locator("#signal-search").fill("Updated backup description");
   await expect(rows.filter({ visible: true })).toHaveCount(1);
   await expect(backup).toBeVisible();

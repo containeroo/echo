@@ -368,6 +368,27 @@ func TestNewPagesConfig(t *testing.T) {
 	})
 }
 
+func TestDashboardLabels(t *testing.T) {
+	t.Parallel()
+	p, err := NewPages(testPagesConfig(t, "/echo", slog.Default(), ""))
+	require.NoError(t, err)
+	data := dashboardData{
+		Page: "dashboard", Prefix: "/echo", Theme: p.catalog[0],
+		Groups: []group.Group{{ID: "infra", Slug: "infrastructure", Name: "Infrastructure", Role: group.Manager}},
+		Signals: []signal.Record{
+			{ID: "backup", Title: "PostgreSQL backup", GroupID: "infra", Managed: true, Status: signal.Active, Labels: signal.Labels{"environment": "production", "service": "postgres"}},
+			{ID: "other", Title: "Watchdog", GroupID: "infra", Status: signal.Waiting},
+		},
+	}
+	var body bytes.Buffer
+	require.NoError(t, p.templates["dashboard"].ExecuteTemplate(&body, "base", &data))
+	root := parseRenderedHTML(t, body.String())
+	requireElement(t, root, "button", map[string]string{"popovertarget": "labels-backup", "aria-label": "2 labels for PostgreSQL backup"})
+	requireElement(t, root, "div", map[string]string{"id": "labels-backup", "popover": "auto"})
+	requireElement(t, root, "button", map[string]string{"data-label-key": "environment", "data-label-value": "production"})
+	assert.NotContains(t, body.String(), "labels-other")
+}
+
 func TestGroupBrowserLinks(t *testing.T) {
 	t.Parallel()
 	p, err := NewPages(testPagesConfig(t, "/echo", slog.Default(), ""))

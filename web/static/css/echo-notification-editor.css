@@ -157,10 +157,6 @@
   text-align: left;
   white-space: normal;
 }
-.signal-label:is(:hover, :focus-visible, [aria-pressed="true"]) {
-  color: var(--echo-accent);
-  border-color: var(--echo-accent);
-}
 #signal-label-filter {
   min-width: 8rem;
   max-width: min(15rem, 100%);

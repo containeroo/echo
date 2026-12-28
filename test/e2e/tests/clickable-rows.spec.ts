@@ -13,12 +13,23 @@ test("navigate signal rows without intercepting controls or text selection", asy
   const schedule = row.locator('td[data-label="Schedule"]');
 
   await expect(row).toHaveCSS("cursor", "pointer");
-  await row.getByRole("button", { name: "environment=production" }).click();
+  const labels = row.getByRole("button", {
+    name: /labels? for Database backup$/,
+  });
+  const production = row.getByRole("button", {
+    name: "environment=production",
+  });
+  await labels.press("Enter");
+  await expect(production).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(production).toBeHidden();
+  await labels.click();
+  await production.click();
   await expect(page).toHaveURL(dashboardURL);
-  await expect(
-    row.getByRole("button", { name: "environment=production" }),
-  ).toHaveAttribute("aria-pressed", "true");
-  await row.getByRole("button", { name: "environment=production" }).click();
+  await labels.click();
+  await expect(production).toHaveAttribute("aria-pressed", "true");
+  await production.click();
+  await expect(page.locator("#signal-label-filter")).toHaveValue("");
 
   await row.getByRole("button", { name: "Slack · Enabled" }).click();
   await expect(
@@ -164,6 +175,12 @@ test("navigate a signal row after live refresh", async ({
   );
   await page.clock.fastForward(10_000);
   await expect(page.locator("[data-before-refresh]")).toHaveCount(0);
+  await row
+    .getByRole("button", { name: /labels? for Database backup$/ })
+    .click();
+  await page.clock.fastForward(10_000);
+  await expect(row.locator(".label-popover")).toBeVisible();
+  await page.keyboard.press("Escape");
   await row.locator('td[data-label="Schedule"]').click();
   await expect(page).toHaveURL(
     "/groups/infrastructure/signals/database-backup",

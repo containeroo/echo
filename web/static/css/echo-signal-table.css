@@ -170,3 +170,58 @@
     column-gap: 0.5rem;
   }
 }
+
+.label-count {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 2rem;
+  padding-inline: 0.25rem;
+  color: var(--echo-muted);
+  font-size: var(--font-size-0-8rem);
+  font-variant-numeric: tabular-nums;
+}
+.label-count:is(:hover, :focus-visible, :has(+ :popover-open)) {
+  color: var(--echo-accent);
+}
+.label-popover {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: min(21rem, calc(100vw - 1rem));
+  max-height: min(22rem, 45dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0.25rem;
+  border: var(--border-default);
+  border-radius: var(--echo-radius);
+  background: var(--echo-panel);
+  color: var(--echo-text);
+  cursor: default;
+}
+.label-popover button {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.5rem;
+  border-radius: var(--form-radius);
+  text-align: left;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  font-size: var(--font-size-0-8rem);
+}
+.label-popover button span {
+  white-space: pre-wrap;
+}
+.label-popover button span:first-child {
+  color: var(--echo-muted);
+}
+.label-popover button:is(:hover, :focus-visible) {
+  background: var(--echo-hover);
+}
+.label-popover button[aria-pressed="true"] {
+  background: var(--echo-accent-soft);
+  color: var(--echo-accent);
+}

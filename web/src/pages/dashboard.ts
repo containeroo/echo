@@ -1,3 +1,4 @@
+import { positionPopover } from "../lib/popover";
 import { scheduleTooltip } from "./schedule-tooltip";
 import { required, optional, target } from "../lib/dom";
 import { createPagination } from "../components/pagination";
@@ -55,7 +56,10 @@ export function initDashboard(): void {
     for (const chip of signalTable.querySelectorAll<HTMLElement>(
       "[data-label-key]",
     )) {
-      labels.set(labelID(chip), chip.textContent ?? "");
+      labels.set(
+        labelID(chip),
+        `${chip.dataset.labelKey}=${chip.dataset.labelValue}`,
+      );
     }
     if (selectedLabel && !labels.has(selectedLabel)) {
       const previous = labelFilter.selectedOptions[0];
@@ -171,6 +175,20 @@ export function initDashboard(): void {
     }
   }
 
+  // Delegate popover placement so newly refreshed rows work immediately.
+  function placeLabels(): void {
+    const panel = signalTable?.querySelector<HTMLElement>(
+      ".label-popover:popover-open",
+    );
+    const trigger = panel?.previousElementSibling;
+    if (panel && trigger instanceof HTMLButtonElement)
+      positionPopover(panel, trigger);
+  }
+
+  signalTable.addEventListener("toggle", placeLabels, true);
+  window.addEventListener("resize", placeLabels);
+  window.addEventListener("scroll", placeLabels, true);
+
   signalSearch?.addEventListener("input", resetFilters);
   labelFilter?.addEventListener("change", () => {
     selectedLabel = labelFilter.value;
@@ -179,6 +197,8 @@ export function initDashboard(): void {
   signalTable.addEventListener("click", (event) => {
     const chip = target(event)?.closest<HTMLElement>("[data-label-key]");
     if (!chip || !labelFilter) return;
+    const panel = chip.closest<HTMLElement>(".label-popover");
+    panel?.hidePopover();
     const id = labelID(chip);
     selectedLabel = selectedLabel === id ? "" : id;
     labelFilter.value = selectedLabel;
@@ -215,6 +235,7 @@ export function initDashboard(): void {
     return (
       document.hidden ||
       table.contains(document.activeElement) ||
+      table.querySelector(".label-popover:popover-open") !== null ||
       (labelFilter !== null && document.activeElement === labelFilter) ||
       document.querySelector("dialog[open]") !== null ||
       receiverControlsBusy()

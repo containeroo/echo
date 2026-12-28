@@ -88,18 +88,30 @@
                             data-tooltip="Bearer token required"
                             aria-label="Bearer token required">{{template "ui-lock"}}</span>
                     {{end}}
+                    {{if .Labels}}
+                      <button type="button"
+                              class="label-count"
+                              popovertarget="labels-{{.ID}}"
+                              aria-label="{{len .Labels}} {{if eq (len .Labels) 1}}label{{else}}labels{{end}} for {{.Title}}">{{template "ui-tag"}}{{len .Labels}}</button>
+                      <div id="labels-{{.ID}}"
+                           class="label-popover"
+                           popover="auto"
+                           role="group"
+                           aria-label="Labels for {{.Title}}"
+                           data-row-ignore>
+                        {{range $key, $value := .Labels}}
+                          <button type="button"
+                                  data-label-key="{{$key}}"
+                                  data-label-value="{{$value}}"
+                                  aria-label="{{$key}}={{$value}}"
+                                  aria-pressed="false">
+                            <span>{{$key}}</span>
+                            <span>{{if $value}}{{$value}}{{else}}<em>Empty</em>{{end}}</span>
+                          </button>
+                        {{end}}
+                      </div>
+                    {{end}}
                   </div>
-                  {{if .Labels}}
-                    <div class="signal-labels" aria-label="Signal labels">
-                      {{range $key, $value := .Labels}}
-                        <button type="button"
-                                class="signal-label"
-                                data-label-key="{{$key}}"
-                                data-label-value="{{$value}}"
-                                title="Filter by {{$key}}={{$value}}">{{$key}}={{$value}}</button>
-                      {{end}}
-                    </div>
-                  {{end}}
                 </td>
                 {{if not $.GroupID}}
                   <td data-label="Group">
