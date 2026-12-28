@@ -31,18 +31,12 @@
             {{template "ui-chevron"}}
           </summary>
           <div class="menu-popover">
-            <span class="menu-caption">Switch group</span>
             <a href="{{.Prefix}}/"
                {{if not .GroupID}}aria-current="page"{{end}}>{{template "ui-users"}}<span>All groups</span>
             </a>
             {{range .Groups}}
               <a href="{{$.Prefix}}/groups/{{.PathIdentifier}}/signals"
                  {{if eq $.GroupID .ID}}aria-current="page"{{end}}>{{template "group-icon" (groupIcon . $.Prefix)}}<span>{{.Name}}</span>
-              </a>
-            {{end}}
-            {{if .Admin}}
-              <a class="menu-separated"
-                 href="{{.Prefix}}/admin/groups">{{template "ui-users"}}<span>Manage groups</span>
               </a>
             {{end}}
           </div>

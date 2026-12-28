@@ -81,7 +81,17 @@ test("navigate group and editable receiver rows", async ({
   page,
   dashboard: _dashboard,
 }) => {
-  await page.goto("/admin/groups");
+  await page.locator(".group-menu summary").click();
+  await expect(page.locator('.group-menu a[href="/admin/groups"]')).toHaveCount(
+    0,
+  );
+  await page.locator(".group-menu summary").click();
+  await page.locator(".admin-menu summary").click();
+  await page
+    .locator(".admin-menu")
+    .getByRole("link", { name: "Groups", exact: true })
+    .click();
+  await expect(page).toHaveURL("/admin/groups");
   const group = page.getByRole("row").filter({
     has: page.getByRole("link", { name: "Infrastructure", exact: true }),
   });
