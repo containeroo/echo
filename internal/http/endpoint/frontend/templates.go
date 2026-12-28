@@ -53,54 +53,32 @@ func parseTemplates(assets fs.FS, funcs template.FuncMap) (map[string]*template.
 	return pages, nil
 }
 
-// pageNavigation maps a view to its workspace tab and administrative context.
-func pageNavigation(view pageView) (activeNav, workspaceContext string) {
+// pageNavigation selects the sidebar link for the current resource and scope.
+func pageNavigation(view pageView) string {
 	data := view.layout()
 	switch data.Page {
 	case "dashboard", "signal-detail", "ping-token":
-		return "signals", ""
-	case "receivers":
-		return scopedPageNavigation(data.Global, "receivers", "Instance / Global receivers")
-	case "secrets":
-		return scopedPageNavigation(data.Global, "secrets", "Instance / Global secrets")
-	case "history":
-		return "history", ""
-	case "api-tokens":
-		return tokenPageNavigation(view)
+		return "signals"
+	case "receivers", "secrets":
+		if data.Global {
+			return "global-" + data.Page
+		}
+		return data.Page
 	case "group-settings":
-		return "settings", ""
-	case "groups":
-		return "", "Instance / Groups"
-	case "users":
-		return "", "Instance / Users"
-	case "system":
-		return "", "Instance / System"
-	case "maintenance":
-		return "", "Instance / Maintenance"
+		return "settings"
+	case "api-tokens":
+		if data.GroupID != "" {
+			return "settings"
+		}
+		if tokens, ok := view.(*tokenData); ok && tokens.TokenKind == apitoken.AllKinds {
+			return "instance-tokens"
+		}
+		return "personal-tokens"
+	case "history", "groups", "users", "system", "maintenance", "password":
+		return data.Page
 	default:
-		return "", ""
+		return ""
 	}
-}
-
-// scopedPageNavigation distinguishes group resources from instance administration.
-func scopedPageNavigation(global bool, tab, workspaceContext string) (string, string) {
-	if global {
-		return "", workspaceContext
-	}
-	return tab, ""
-}
-
-// tokenPageNavigation distinguishes group, instance and personal token management.
-func tokenPageNavigation(view pageView) (string, string) {
-	if view.layout().GroupID != "" {
-		return "settings", ""
-	}
-
-	if tokens, ok := view.(*tokenData); ok && tokens.TokenKind == apitoken.AllKinds {
-		return "", "Instance / API tokens"
-	}
-
-	return "", "Account / API tokens"
 }
 
 // hasPageContent reports whether the page defines a nonempty content block.

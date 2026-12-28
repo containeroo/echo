@@ -137,7 +137,7 @@ test("documentation screenshots", async ({ page, stack, browser }) => {
   const configuration = page.getByRole("region", {
     name: "Signal configuration",
   });
-  const viewConfiguration = configuration.getByRole("link", {
+  const viewConfiguration = page.getByRole("link", {
     name: "View configuration",
     exact: true,
   });
@@ -227,9 +227,7 @@ test("documentation screenshots", async ({ page, stack, browser }) => {
   await capture(page, "signal-activity");
 
   await openSignal(page, "Certificate renewal");
-  await expect(page.locator(".signal-detail-title .status")).toHaveText(
-    "Paused",
-  );
+  await expect(page.locator(".overview-status")).toHaveText("Paused");
   await expect(
     page.getByRole("button", { name: "Resume monitoring" }),
   ).toBeVisible();

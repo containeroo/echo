@@ -83,10 +83,8 @@ type layoutData struct {
 	Title string
 	// Page selects one named template view in the renderer.
 	Page string
-	// ActiveNav identifies the selected workspace navigation item.
+	// ActiveNav identifies the selected sidebar link.
 	ActiveNav string
-	// WorkspaceContext describes the current administrative scope.
-	WorkspaceContext string
 	// Profile contains the authenticated account presentation fields.
 	Profile accounts.Profile
 	// User is the authenticated account username.

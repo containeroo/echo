@@ -3,6 +3,7 @@ package frontend
 import (
 	"bytes"
 	"html/template"
+	"log/slog"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -188,55 +189,48 @@ func TestPageNavigation(t *testing.T) {
 
 	t.Run("group receivers", func(t *testing.T) {
 		t.Parallel()
-		nav, context := pageNavigation(&layoutData{Page: "receivers", GroupID: "group"})
+		nav := pageNavigation(&layoutData{Page: "receivers", GroupID: "group"})
 		assert.Equal(t, "receivers", nav)
-		assert.Empty(t, context)
 	})
 
 	t.Run("global receivers", func(t *testing.T) {
 		t.Parallel()
-		nav, context := pageNavigation(&layoutData{Page: "receivers", Global: true})
-		assert.Empty(t, nav)
-		assert.Equal(t, "Instance / Global receivers", context)
+		nav := pageNavigation(&layoutData{Page: "receivers", Global: true})
+		assert.Equal(t, "global-receivers", nav)
 	})
 
 	t.Run("group secrets", func(t *testing.T) {
 		t.Parallel()
-		nav, context := pageNavigation(&layoutData{Page: "secrets", GroupID: "group"})
+		nav := pageNavigation(&layoutData{Page: "secrets", GroupID: "group"})
 		assert.Equal(t, "secrets", nav)
-		assert.Empty(t, context)
 	})
 
 	t.Run("global secrets", func(t *testing.T) {
 		t.Parallel()
-		nav, context := pageNavigation(&layoutData{Page: "secrets", Global: true})
-		assert.Empty(t, nav)
-		assert.Equal(t, "Instance / Global secrets", context)
+		nav := pageNavigation(&layoutData{Page: "secrets", Global: true})
+		assert.Equal(t, "global-secrets", nav)
 	})
 
 	t.Run("group tokens", func(t *testing.T) {
 		t.Parallel()
-		nav, context := pageNavigation(&tokenData{
+		nav := pageNavigation(&tokenData{
 			Page:      "api-tokens",
 			GroupID:   "group",
 			TokenKind: apitoken.Group,
 		})
 		assert.Equal(t, "settings", nav)
-		assert.Empty(t, context)
 	})
 
 	t.Run("instance tokens", func(t *testing.T) {
 		t.Parallel()
-		nav, context := pageNavigation(&tokenData{Page: "api-tokens", TokenKind: apitoken.AllKinds})
-		assert.Empty(t, nav)
-		assert.Equal(t, "Instance / API tokens", context)
+		nav := pageNavigation(&tokenData{Page: "api-tokens", TokenKind: apitoken.AllKinds})
+		assert.Equal(t, "instance-tokens", nav)
 	})
 
 	t.Run("personal tokens", func(t *testing.T) {
 		t.Parallel()
-		nav, context := pageNavigation(&tokenData{Page: "api-tokens", TokenKind: apitoken.Personal})
-		assert.Empty(t, nav)
-		assert.Equal(t, "Account / API tokens", context)
+		nav := pageNavigation(&tokenData{Page: "api-tokens", TokenKind: apitoken.Personal})
+		assert.Equal(t, "personal-tokens", nav)
 	})
 }
 
@@ -265,4 +259,30 @@ func TestFooter(t *testing.T) {
 		assert.Contains(t, out.String(), "dev")
 		assert.NotContains(t, out.String(), "/releases/tag/")
 	})
+}
+
+func TestAdministrationNavigation(t *testing.T) {
+	t.Parallel()
+	p, err := NewPages(testPagesConfig(t, "/echo", slog.Default(), ""))
+	require.NoError(t, err)
+	data := layoutData{User: "operator", Prefix: "/echo", ActiveNav: "groups"}
+	var body bytes.Buffer
+	header := p.templates["groups"]
+	require.NoError(t, header.ExecuteTemplate(&body, "header", data))
+	assert.NotContains(t, body.String(), "/admin/")
+	assert.NotContains(t, body.String(), "/maintenance")
+	assert.Contains(t, body.String(), "/echo/account/api-tokens")
+
+	data.Admin = true
+	body.Reset()
+	require.NoError(t, header.ExecuteTemplate(&body, "header", data))
+	root := parseRenderedHTML(t, body.String())
+	nav := requireElement(t, root, "nav", map[string]string{"aria-label": "Administration"})
+	requireElement(t, nav, "a", map[string]string{"href": "/echo/admin/groups", "aria-current": "page"})
+	assert.NotContains(t, body.String(), "/admin/system")
+
+	data.SystemDashboard = true
+	body.Reset()
+	require.NoError(t, header.ExecuteTemplate(&body, "header", data))
+	assert.Contains(t, body.String(), "/echo/admin/system")
 }

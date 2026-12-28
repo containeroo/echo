@@ -225,7 +225,7 @@ func (p *Pages) render(r *http.Request, w http.ResponseWriter, status int, view 
 
 	p.prepareSignalEditor(r, view)
 
-	data.ActiveNav, data.WorkspaceContext = pageNavigation(view)
+	data.ActiveNav = pageNavigation(view)
 
 	var body bytes.Buffer // render before writing headers so template errors can still return HTTP 500
 	page, ok := p.templates[data.Page]

@@ -2,11 +2,11 @@
 
 Echo supports three ownership models for opaque bearer credentials:
 
-| Owner    | Management location         | Access                                                                                       |
-| -------- | --------------------------- | -------------------------------------------------------------------------------------------- |
-| Personal | Account → API tokens        | Selected groups or all accessible groups; current account status and memberships still apply |
-| Group    | Group settings → API tokens | One group; created and revoked by group managers or instance administrators                  |
-| Instance | Administration → API tokens | All groups and global resources; created by instance administrators                          |
+| Owner    | Management location                  | Access                                                                                       |
+| -------- | ------------------------------------ | -------------------------------------------------------------------------------------------- |
+| Personal | Account → API tokens                 | Selected groups or all accessible groups; current account status and memberships still apply |
+| Group    | Group settings → API tokens          | One group; created and revoked by group managers or instance administrators                  |
+| Instance | Administration → Instance API tokens | All groups and global resources; created by instance administrators                          |
 
 Each token can be read-only or read/write and can expire after one day, seven days, 30 days, 90 days, one year, or never. The default UI permission is read-only with a 90-day expiration. Personal tokens cannot access instance administration. Group tokens have at most member-level resource permissions and survive the creator leaving the group. Deleting a group or account deletes tokens owned by it. Administrators can see and revoke all token metadata in the instance administration page.
 

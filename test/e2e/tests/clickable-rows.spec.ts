@@ -86,9 +86,8 @@ test("navigate group and editable receiver rows", async ({
     0,
   );
   await page.locator(".group-menu summary").click();
-  await page.locator(".admin-menu summary").click();
   await page
-    .locator(".admin-menu")
+    .getByRole("navigation", { name: "Administration" })
     .getByRole("link", { name: "Groups", exact: true })
     .click();
   await expect(page).toHaveURL("/admin/groups");

@@ -65,34 +65,35 @@
               </a>
             {{end}}
           </nav>
-          {{if .WorkspaceContext}}
-            <span class="workspace-context">{{.WorkspaceContext}}</span>
+          {{if .Admin}}
+            <nav class="admin-nav" aria-label="Administration">
+              <span class="nav-heading" aria-hidden="true">Administration</span>
+              <a href="{{.Prefix}}/admin/groups"
+                 {{if eq .ActiveNav "groups"}}aria-current="page"{{end}}>{{template "ui-layers"}}<span>Groups</span>
+              </a>
+              <a href="{{.Prefix}}/admin/receivers"
+                 {{if eq .ActiveNav "global-receivers"}}aria-current="page"{{end}}>{{template "ui-global-bell"}}<span>Global receivers</span>
+              </a>
+              <a href="{{.Prefix}}/admin/secrets"
+                 {{if eq .ActiveNav "global-secrets"}}aria-current="page"{{end}}>{{template "ui-global-key"}}<span>Global secrets</span>
+              </a>
+              <a href="{{.Prefix}}/admin/users"
+                 {{if eq .ActiveNav "users"}}aria-current="page"{{end}}>{{template "ui-users"}}<span>Users</span>
+              </a>
+              <a href="{{.Prefix}}/admin/api-tokens"
+                 {{if eq .ActiveNav "instance-tokens"}}aria-current="page"{{end}}>{{template "ui-key"}}<span>Instance API tokens</span>
+              </a>
+              {{if .SystemDashboard}}
+                <a href="{{.Prefix}}/admin/system"
+                   {{if eq .ActiveNav "system"}}aria-current="page"{{end}}>{{template "ui-server"}}<span>System</span>
+                </a>
+              {{end}}
+              <a href="{{.Prefix}}/maintenance"
+                 {{if eq .ActiveNav "maintenance"}}aria-current="page"{{end}}>{{template "ui-wrench"}}<span>Maintenance</span>
+              </a>
+            </nav>
           {{end}}
         </div>
-        {{if .Admin}}
-          <details class="nav-menu admin-menu" data-menu>
-            <summary>
-              {{template "icon-shield"}}
-              <span>Administration</span>
-              {{template "ui-chevron"}}
-            </summary>
-            <div class="menu-popover">
-              <a href="{{.Prefix}}/admin/groups">{{template "ui-users"}}<span>Groups</span>
-              </a>
-              <a href="{{.Prefix}}/admin/receivers">{{template "ui-bell"}}<span>Global receivers</span>
-              </a>
-              <a href="{{.Prefix}}/admin/secrets">{{template "ui-key-round"}}<span>Global secrets</span>
-              </a>
-              <a href="{{.Prefix}}/admin/users">{{template "ui-users"}}<span>Users</span>
-              </a>
-              <a href="{{.Prefix}}/admin/api-tokens">{{template "ui-key"}}<span>API tokens</span>
-              </a>
-              {{if .SystemDashboard}}<a href="{{.Prefix}}/admin/system">{{template "ui-wrench"}}<span>System</span></a>{{end}}
-              <a href="{{.Prefix}}/maintenance">{{template "ui-wrench"}}<span>Maintenance</span>
-              </a>
-            </div>
-          </details>
-        {{end}}
         <details class="nav-menu account-menu" data-menu>
           <summary aria-label="Account menu for {{.Profile.Label .User}}">
             <span class="avatar" aria-hidden="true">{{template "ui-user"}}</span>
@@ -101,9 +102,11 @@
           </summary>
           <div class="menu-popover">
             <span class="menu-caption">Signed in as {{.User}}</span>
-            <a href="{{.Prefix}}/preferences">{{template "ui-palette"}}<span>Preferences</span>
+            <a href="{{.Prefix}}/preferences"
+               {{if eq .ActiveNav "password"}}aria-current="page"{{end}}>{{template "ui-palette"}}<span>Preferences</span>
             </a>
-            <a href="{{.Prefix}}/account/api-tokens">{{template "ui-key"}}<span>API tokens</span>
+            <a href="{{.Prefix}}/account/api-tokens"
+               {{if eq .ActiveNav "personal-tokens"}}aria-current="page"{{end}}>{{template "ui-key"}}<span>API tokens</span>
             </a>
             <form action="{{.Prefix}}/logout" method="post">
               <button type="submit">

@@ -67,3 +67,38 @@ test("administration pages fit a narrow viewport", async ({
     expect(overflow, path).toBeLessThanOrEqual(1);
   }
 });
+
+test("administration links stay separate from the account popup", async ({
+  page,
+  dashboard: _dashboard,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 600 });
+  await page.goto("/groups/infrastructure/signals");
+  const administration = page.getByRole("navigation", {
+    name: "Administration",
+  });
+  const account = page.locator(".account-menu summary");
+  const tokens = administration.getByRole("link", {
+    name: "Instance API tokens",
+  });
+  await expect(tokens).toHaveAttribute("href", "/admin/api-tokens");
+  await expect(account).toBeInViewport();
+  await administration
+    .getByRole("link", { name: "Groups", exact: true })
+    .click();
+  await expect(administration.locator('[aria-current="page"]')).toHaveText(
+    "Groups",
+  );
+  await page.getByRole("button", { name: "Collapse navigation" }).click();
+  await expect(tokens).toHaveAttribute("title", "Instance API tokens");
+  await account.press("Enter");
+  const personal = page.locator(".account-menu").getByRole("link", {
+    name: "API tokens",
+    exact: true,
+  });
+  await expect(personal).toHaveAttribute("href", "/account/api-tokens");
+  await expect(personal).toBeInViewport();
+  await page.keyboard.press("Escape");
+  await expect(personal).toBeHidden();
+  await expect(account).toBeFocused();
+});
