@@ -66,6 +66,10 @@ type Group struct {
 	Role Role
 	// Managed reports whether deployment YAML owns group configuration.
 	Managed bool
+	// Icon is the selected symbol ID or custom image marker.
+	Icon string `json:"-"`
+	// IconColor overrides the symbol color.
+	IconColor string `json:"-"`
 }
 
 // Membership describes one user assigned to a group.
@@ -111,6 +115,10 @@ type Repository interface {
 	Groups(context.Context, string) ([]Group, error)
 	// Group reads one visible group.
 	Group(context.Context, string, string) (Group, error)
+	// SaveGroup creates or updates the name and optional icon atomically.
+	SaveGroup(context.Context, string, string, string, *Icon) (string, error)
+	// GroupIcon reads the uploaded image for an authorized browser account.
+	GroupIcon(context.Context, string) ([]byte, string, error)
 	// CreateGroup creates a group and returns its immutable identifier.
 	CreateGroup(context.Context, string, string) (string, error)
 	// GroupByPath resolves a visible group by slug or UUID.

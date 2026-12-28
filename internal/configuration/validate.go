@@ -85,6 +85,9 @@ func validateGroups(values []Group) (map[string]bool, error) {
 		if err := validateRevision(g.Revision); err != nil {
 			return nil, fmt.Errorf("%s: %w", g.Origin, err)
 		}
+		if g.Spec.Icon == icon.Custom || !group.ValidColor(g.Spec.IconColor) || (!group.BuiltinIcon(g.Spec.Icon) && g.Spec.IconColor != "") {
+			return nil, fmt.Errorf("%s: use a built-in group icon and an optional #RRGGBB color", g.Origin)
+		}
 		name := g.Spec.Name
 		if !validGroupDefinition(g) || names[name] || groups[g.Name] {
 			return nil, fmt.Errorf("%s: invalid or duplicate group", g.Origin)

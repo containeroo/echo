@@ -5,21 +5,18 @@
        href="{{.Prefix}}{{.ScopePath}}/settings/api-tokens">{{template "ui-key"}} API tokens</a>
   </div>
   <section class="panel editor">
-    <h2>Group name</h2>
+    <h2>Group name and icon</h2>
     {{if .GroupManaged}}
-      <p>{{.GroupName}}</p>
+      <p class="group-link">{{template "group-icon" (groupIcon .CurrentGroup .Prefix)}}{{.GroupName}}</p>
       <p class="muted">{{template "ui-lock"}} Managed by configuration</p>
     {{else}}
       <form method="post"
             action="{{.Prefix}}{{.ScopePath}}/settings"
             class="group-form"
+            data-kind="group"
             data-unsaved-form>
         <input type="hidden" name="operation" value="rename">
-        <label>
-          Name
-          <input name="name" maxlength="128" required value="{{.GroupName}}">
-        </label>
-        <button class="primary-action" type="submit">Save</button>
+        {{template "group-identity" .}}
       </form>
     {{end}}
   </section>

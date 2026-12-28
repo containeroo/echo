@@ -23,8 +23,7 @@
   flex: none;
   white-space: nowrap;
 }
-.input-action svg,
-.scope-tag svg {
+.input-action svg {
   width: 1rem;
   height: 1rem;
   flex: none;
@@ -83,22 +82,14 @@
 .receiver-name {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
   gap: var(--space-0-5);
-  min-width: 0;
+  min-width: 10rem;
 }
 .receiver-label {
   font-size: var(--font-size-0-875rem);
   font-weight: var(--weight-550);
   overflow-wrap: anywhere;
   min-width: 0;
-}
-.scope-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-0-25);
-  color: var(--echo-muted);
-  white-space: nowrap;
 }
 .receiver-description,
 .receiver-managed {
@@ -113,6 +104,19 @@
   align-items: center;
   gap: var(--space-0-35);
   flex-wrap: wrap;
+}
+.table-actions.icon-actions {
+  flex-wrap: nowrap;
+}
+.icon-actions .row-link {
+  flex: 0 0 2rem;
+  padding: 0;
+}
+.icon-actions .row-link[aria-disabled="true"] {
+  cursor: not-allowed;
+  color: var(--echo-muted);
+  background: transparent;
+  opacity: 0.55;
 }
 .table-actions button {
   background: transparent;

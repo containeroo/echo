@@ -79,7 +79,11 @@ metadata:
   name: hq
 spec:
   title: Headquarters
+  icon: building
+  icon-color: "#5264bd"
 ```
+
+Choose `folder`, `server`, `database`, `cloud`, `network`, `storage`, `shield`, `users`, `building`, `code`, `container` or `house`. Set `icon-color` to a quoted RGB hex color. Groups that previously used a receiver logo display a folder until you select a group symbol. Omit both fields for the theme’s default folder. Uploaded images are available only for groups managed in the Web UI.
 
 Group memberships and API tokens remain independently managed in the Web UI. Existing groups are not silently adopted by display title.
 

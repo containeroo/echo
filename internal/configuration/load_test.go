@@ -415,3 +415,17 @@ spec:
 		require.Error(t, err)
 	})
 }
+
+func TestGroupIcon(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	writeResource(t, dir, "group.yaml", groupYAML+"  icon: server\n  icon-color: \"#abc123\"\n")
+	cfg, err := loadTestConfiguration(t, dir, nil)
+	require.NoError(t, err)
+	require.Len(t, cfg.Groups, 1)
+	assert.Equal(t, "server", cfg.Groups[0].Spec.Icon)
+	assert.Equal(t, "#abc123", cfg.Groups[0].Spec.IconColor)
+	writeResource(t, dir, "group.yaml", groupYAML+"  icon: slack\n  icon-color: \"#abc123\"\n")
+	_, err = loadTestConfiguration(t, dir, nil)
+	require.Error(t, err)
+}

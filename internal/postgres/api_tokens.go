@@ -86,7 +86,9 @@ SELECT
         WHEN t.owner_type = 'group' OR u.is_admin OR m.role IN ('manager', 'member') THEN 'member'
         ELSE 'viewer'
     END AS role,
-    g.config_key IS NOT NULL AS managed
+    g.config_key IS NOT NULL AS managed,
+    g.icon,
+    g.icon_color
 FROM api_tokens t
 CROSS JOIN groups g
 LEFT JOIN local_users u ON u.id = t.user_id
@@ -116,7 +118,7 @@ func tokenGroupRole(ctx context.Context, db organizationQuery, id string) (group
 	var g group.Group
 	err := db.QueryRow(ctx, tokenGroupSQL+`
     AND g.id = $2
-`, apitoken.FromContext(ctx).TokenID, id).Scan(&g.ID, &g.Name, &g.Slug, &g.Role, &g.Managed)
+`, apitoken.FromContext(ctx).TokenID, id).Scan(&g.ID, &g.Name, &g.Slug, &g.Role, &g.Managed, &g.Icon, &g.IconColor)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", nil
 	}

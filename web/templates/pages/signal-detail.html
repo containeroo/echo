@@ -4,7 +4,7 @@
     <div class="page-heading signal-detail-heading">
       <div>
         <p class="eyebrow">
-          <a href="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals">{{.GroupName}} / Signals</a>
+          <a href="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals">{{template "group-icon" (groupIcon $.CurrentGroup $.Prefix)}}{{.GroupName}} / Signals</a>
         </p>
         <div class="signal-detail-title" data-signal-live="title">
           <h1>{{.Title}}</h1>

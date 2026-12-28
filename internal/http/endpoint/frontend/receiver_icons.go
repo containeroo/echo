@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/containeroo/echo/internal/group"
 	"github.com/containeroo/echo/internal/icon"
 	"github.com/containeroo/echo/internal/signal"
 )
@@ -34,21 +35,32 @@ func (p *Pages) CatalogIcon(w http.ResponseWriter, r *http.Request) {
 	writeIcon(w, data, icon.SVGType)
 }
 
+// GroupIcon serves a group image after checking the current browser account.
+func GroupIcon(repo group.Repository, p *Pages) http.HandlerFunc {
+	if repo == nil {
+		return http.NotFound
+	}
+	return uploadedIcon(repo.GroupIcon, p)
+}
+
 // ReceiverIcon serves one authorized receiver-owned image without loading its settings.
 func ReceiverIcon(reader ReceiverIconReader, p *Pages) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		if reader == nil {
-			http.NotFound(w, r)
-			return
-		}
+	if reader == nil {
+		return http.NotFound
+	}
+	return uploadedIcon(reader.ReceiverIcon, p)
+}
 
-		data, contentType, err := reader.ReceiverIcon(r.Context(), r.PathValue("id"))
-		if errors.Is(err, signal.ErrUnknown) {
+// uploadedIcon isolates uploaded artwork and hides inaccessible resources.
+func uploadedIcon(read func(context.Context, string) ([]byte, string, error), p *Pages) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		data, contentType, err := read(r.Context(), r.PathValue("id"))
+		if errors.Is(err, signal.ErrUnknown) || errors.Is(err, group.ErrNotFound) {
 			http.NotFound(w, r)
 			return
 		}
 		if err != nil {
-			p.failure(r, w, err, "Unable to load receiver icon.")
+			p.failure(r, w, err, "Unable to load icon.")
 			return
 		}
 

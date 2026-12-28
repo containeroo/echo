@@ -101,8 +101,8 @@ function initTemplateFields(form: HTMLFormElement): void {
     setField(form, "body", text(preset.body));
     if (text(preset.icon)) {
       setField(form, "icon", text(preset.icon));
-      required(form, "[data-receiver-icon]", HTMLElement).dispatchEvent(
-        new Event("receiver-icon-sync"),
+      required(form, "[data-icon-picker]", HTMLElement).dispatchEvent(
+        new Event("icon-sync"),
       );
     }
     const metadata = readPresetMetadata(preset);

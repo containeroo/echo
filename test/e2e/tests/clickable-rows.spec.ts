@@ -85,7 +85,14 @@ test("navigate group and editable receiver rows", async ({
   const group = page.getByRole("row").filter({
     has: page.getByRole("link", { name: "Infrastructure", exact: true }),
   });
-  await group.getByRole("button", { name: "Delete" }).click();
+  const settings = group.getByRole("link", {
+    name: "Settings for Infrastructure",
+  });
+  await settings.focus();
+  await expect(page.getByText("Group settings", { exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByText("Group settings", { exact: true })).toBeHidden();
+  await group.getByRole("button", { name: "Delete Infrastructure" }).click();
   await expect(
     page.getByRole("dialog", { name: "Delete Infrastructure?" }),
   ).toBeVisible();
@@ -106,14 +113,20 @@ test("navigate group and editable receiver rows", async ({
   ).toBeVisible();
   await page.keyboard.press("Escape");
   await receiver.getByText("Webhook", { exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Slack", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Slack", exact: true }),
+  ).toBeVisible();
   await expect(page.locator("#receiver-editor")).toBeHidden();
   const detail = page.url();
   const tabs = page.getByRole("navigation", { name: "Receiver details" });
   await tabs.getByRole("link", { name: "Signals" }).click();
-  await expect(page.getByRole("region", { name: "Linked signals" })).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Linked signals" }),
+  ).toBeVisible();
   await tabs.getByRole("link", { name: "Activity" }).click();
-  await expect(page.getByRole("region", { name: "Delivery activity" })).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Delivery activity" }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "View configuration" }).click();
   await expect(page.locator("#receiver-editor")).toBeVisible();
   await page.keyboard.press("Escape");

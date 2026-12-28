@@ -173,6 +173,21 @@ body:has(.sidebar.collapsed) {
 .sidebar summary > svg:last-child {
   margin-left: auto;
 }
+.group-image {
+  object-fit: contain;
+}
+.group-link,
+.eyebrow a:has(.ui-icon) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-0-5);
+}
+.group-link .ui-icon,
+.eyebrow .ui-icon {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+}
 .group-menu summary {
   border: var(--border-default);
   color: var(--echo-text);

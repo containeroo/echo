@@ -56,6 +56,11 @@ WHERE id = $1
 		return err
 	}
 
+	image := groupImage{ID: v.Spec.Icon, Color: v.Spec.IconColor}
+	if err := saveGroupIcon(ctx, r.tx, id, image); err != nil {
+		return err
+	}
+
 	r.groups[v.Name] = id
 
 	return r.mark(ctx, markSQL, "group", id, v.Identity, created, digest)

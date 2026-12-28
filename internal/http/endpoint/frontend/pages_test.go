@@ -521,3 +521,35 @@ func TestElapsedRuntime(t *testing.T) {
 	assert.Equal(t, "0s", elapsedRuntime(&start, start.Add(-time.Second)))
 	assert.Equal(t, "1m1s", elapsedRuntime(&start, start.Add(time.Minute+600*time.Millisecond)))
 }
+
+func TestResourceIndicators(t *testing.T) {
+	t.Parallel()
+	p, err := NewPages(testPagesConfig(t, "/echo", slog.Default(), ""))
+	require.NoError(t, err)
+	var body bytes.Buffer
+	dashboard := dashboardData{
+		Page: "dashboard", Theme: p.catalog[0], GroupID: "hq",
+		Signals: []signal.Record{{
+			ID: "watchdog", Title: "prometheus-watchdog", Status: signal.Active, GroupID: "hq",
+			Managed: true, Secure: true, Description: "Prometheus heartbeat",
+		}},
+	}
+	require.NoError(t, p.templates["dashboard"].ExecuteTemplate(&body, "base", &dashboard))
+	root := parseRenderedHTML(t, body.String())
+	requireElement(t, root, "a", map[string]string{"title": "Prometheus heartbeat"})
+	requireElement(t, root, "span", map[string]string{"data-tooltip": "Managed by configuration", "tabindex": "0"})
+	requireElement(t, root, "span", map[string]string{"data-tooltip": "Bearer token required"})
+	assert.NotContains(t, body.String(), `data-tooltip="Global config"`)
+
+	body.Reset()
+	receivers := receiversData{
+		layoutData: layoutData{Page: "receivers", GroupID: "hq", Theme: p.catalog[0]},
+		Receivers: []signal.ReceiverMetadata{{
+			ID: "slack", Name: "Slack", Icon: "slack", Kind: signal.ReceiverWebhook, Managed: true,
+		}},
+	}
+	require.NoError(t, p.templates["receivers"].ExecuteTemplate(&body, "base", &receivers))
+	root = parseRenderedHTML(t, body.String())
+	requireElement(t, root, "span", map[string]string{"data-tooltip": "Managed by configuration", "role": "img"})
+	requireElement(t, root, "span", map[string]string{"data-tooltip": "Global config", "tabindex": "0"})
+}

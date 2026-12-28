@@ -60,7 +60,12 @@ a.signal-name:not([data-row-link]):is(:hover, :focus-visible),
   color: var(--echo-accent);
   text-decoration: underline;
 }
-.secure-indicator {
+.resource-indicator {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1rem;
+  min-height: 1.5rem;
   color: var(--echo-muted);
   flex: none;
 }

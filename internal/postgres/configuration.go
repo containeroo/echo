@@ -29,7 +29,7 @@ func (s *Store) ReconcileConfiguration(ctx context.Context, cfg configuration.Co
 	if err := cfg.Validate(); err != nil {
 		return ConfigurationResult{}, err
 	}
-	if err := s.validateConfiguredReceiverPreferences(cfg); err != nil {
+	if err := s.validateConfiguredPreferences(cfg); err != nil {
 		return ConfigurationResult{}, err
 	}
 
@@ -48,8 +48,14 @@ func (s *Store) ReconcileConfiguration(ctx context.Context, cfg configuration.Co
 	return result, nil
 }
 
-// validateConfiguredReceiverPreferences retains repository-level icon and notification checks.
-func (s *Store) validateConfiguredReceiverPreferences(cfg configuration.Configuration) error {
+// validateConfiguredPreferences retains repository-level icon and notification checks.
+func (s *Store) validateConfiguredPreferences(cfg configuration.Configuration) error {
+	for _, g := range cfg.Groups {
+		// Previously configured service logos remain valid and render as folders.
+		if id := g.Spec.Icon; !group.BuiltinIcon(id) && (s.icons == nil || !s.icons.Contains(id)) {
+			return fmt.Errorf("%s: unknown group icon %q", g.Origin, id)
+		}
+	}
 	for _, receiver := range cfg.Receivers {
 		if err := signal.ValidateReceiverPreferences(receiver.Spec.Record(), s.icons); err != nil {
 			return fmt.Errorf("%s: invalid receiver preferences", receiver.Origin)

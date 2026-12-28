@@ -35,7 +35,7 @@ func Groups(repo group.Repository, p *Pages) http.HandlerFunc {
 
 // mutateGroups handles submitted instance group operations.
 func mutateGroups(w http.ResponseWriter, r *http.Request, repo group.Repository, p *Pages, actor string) {
-	if err := parseForm(w, r, maxFormBodySize); err != nil {
+	if err := parseForm(w, r, maxIconFormBodySize); err != nil {
 		p.formProblem(r, w, http.StatusBadRequest, "Invalid group form.", nil)
 		return
 	}
@@ -43,7 +43,7 @@ func mutateGroups(w http.ResponseWriter, r *http.Request, repo group.Repository,
 	var err error
 	switch r.PostForm.Get("operation") {
 	case "create":
-		_, err = repo.CreateGroup(r.Context(), actor, r.PostForm.Get("name"))
+		err = saveGroup(r, repo, actor, "")
 	case "delete":
 		if r.PostForm.Get("confirm") != "yes" {
 			err = group.ErrInvalid
@@ -84,7 +84,7 @@ func GroupSettings(repo group.Repository, p *Pages) http.HandlerFunc {
 
 // mutateGroupSettings handles submitted group settings operations.
 func mutateGroupSettings(w http.ResponseWriter, r *http.Request, repo group.Repository, p *Pages, scope group.Scope) {
-	if err := parseForm(w, r, maxFormBodySize); err != nil {
+	if err := parseForm(w, r, maxIconFormBodySize); err != nil {
 		p.formProblem(r, w, http.StatusBadRequest, "Invalid group form.", nil)
 		return
 	}
@@ -93,7 +93,7 @@ func mutateGroupSettings(w http.ResponseWriter, r *http.Request, repo group.Repo
 	destination := scopePath(r) + "/settings"
 	switch r.PostForm.Get("operation") {
 	case "rename":
-		err = repo.RenameGroup(r.Context(), scope.Actor, scope.GroupID, r.PostForm.Get("name"))
+		err = saveGroup(r, repo, scope.Actor, scope.GroupID)
 	case "membership":
 		err = repo.SetMembership(r.Context(), scope.Actor, scope.GroupID, r.PostForm.Get("username"), group.Role(r.PostForm.Get("role")))
 	default:
@@ -101,6 +101,21 @@ func mutateGroupSettings(w http.ResponseWriter, r *http.Request, repo group.Repo
 	}
 
 	finishGroupMutation(p, w, r, err, destination)
+}
+
+// saveGroup preserves artwork when a name-only form omits the picker.
+func saveGroup(r *http.Request, repo group.Repository, actor, id string) error {
+	form := r.PostForm
+	var artwork *group.Icon
+	if form.Has("icon") {
+		data, err := decodeIconForm(form.Get("icon_data"))
+		if err != nil {
+			return err
+		}
+		artwork = &group.Icon{ID: form.Get("icon"), Color: form.Get("icon_color"), Data: data}
+	}
+	_, err := repo.SaveGroup(r.Context(), actor, id, form.Get("name"), artwork)
+	return err
 }
 
 // DeleteSignal removes a signal after explicit user confirmation.

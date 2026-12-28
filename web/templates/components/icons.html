@@ -872,3 +872,43 @@
     <path d="M6 4l13 8-13 8Z" />
   </svg>
 {{- end}}
+
+{{define "ui-config-file" -}}
+  <svg class="ui-icon"
+       width="16"
+       height="16"
+       viewBox="0 0 24 24"
+       fill="none"
+       stroke="currentColor"
+       stroke-width="1.7"
+       stroke-linecap="round"
+       stroke-linejoin="round"
+       aria-hidden="true">
+    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" />
+    <path d="M14 2v6h6M10 12l-3 3 3 3m4-6 3 3-3 3" />
+  </svg>
+{{- end}}
+
+{{define "ui-globe" -}}
+  <svg class="ui-icon"
+       width="16"
+       height="16"
+       viewBox="0 0 24 24"
+       fill="none"
+       stroke="currentColor"
+       stroke-width="1.7"
+       stroke-linecap="round"
+       aria-hidden="true">
+    <circle cx="12" cy="12" r="10" />
+    <ellipse cx="12" cy="12" rx="4" ry="10" />
+    <path d="M2 12h20" />
+  </svg>
+{{- end}}
+
+{{define "managed-indicator"}}
+  <span class="resource-indicator"
+        role="img"
+        tabindex="0"
+        aria-label="Managed by configuration"
+        data-tooltip="Managed by configuration">{{template "ui-config-file"}}</span>
+{{end}}

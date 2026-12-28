@@ -14,6 +14,16 @@ import (
 	themes "github.com/containeroo/themekit"
 )
 
+// groupArtwork shows an upload or a built-in group symbol.
+type groupArtwork struct {
+	// ID selects the built-in symbol.
+	ID string
+	// URL identifies a private upload.
+	URL string
+	// Color is an optional SVG stroke color.
+	Color string
+}
+
 // copyURL supplies the visible address and accessible action for a copy button.
 type copyURL struct {
 	// Label names the clipboard action and fallback dialog.
@@ -47,6 +57,8 @@ type layoutData struct {
 	GroupID string
 	// GroupSlug is the selected group browser identifier.
 	GroupSlug string
+	// CurrentGroup supplies the active group artwork.
+	CurrentGroup group.Group
 	// GroupName is the selected group's display label.
 	GroupName string
 	// GroupManaged reports whether the selected group is provisioned by YAML.

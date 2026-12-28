@@ -94,13 +94,13 @@ func loadReceiverEdit(repo receiverEditorQueries, p *Pages, w http.ResponseWrite
 	return false
 }
 
-// maxReceiverFormBodySize accommodates encoded image uploads and receiver configuration.
-const maxReceiverFormBodySize = 5 * 1024 * 1024
+// maxIconFormBodySize accommodates encoded image uploads and receiver configuration.
+const maxIconFormBodySize = 5 * 1024 * 1024
 
 // SaveReceiver validates submitted receiver settings and saves the receiver.
 func SaveReceiver(repo signal.ReceiverMutations, p *Pages) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if err := parseForm(w, r, maxReceiverFormBodySize); err != nil {
+		if err := parseForm(w, r, maxIconFormBodySize); err != nil {
 			p.formProblem(r, w, http.StatusBadRequest, "Unable to read the submitted form.", nil)
 			return
 		}

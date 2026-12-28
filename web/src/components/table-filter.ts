@@ -1,4 +1,5 @@
 import { required } from "../lib/dom";
+import { initTableTooltips } from "./table-tooltip";
 import { createPagination } from "./pagination";
 
 // Initialize search and pagination for explicitly marked management tables.
@@ -13,6 +14,8 @@ export function initManagementTables(): void {
 // Filter only public metadata explicitly provided by the server-rendered rows.
 function initManagementTable(root: HTMLElement): void {
   const table = required(root, "table", HTMLTableElement);
+  if (table.querySelector("[data-tooltip]"))
+    initTableTooltips(table, (item) => item.dataset.tooltip ?? "");
   const toolbar = required(root, "[data-table-search-toolbar]", HTMLElement);
   const search = required(toolbar, "[data-table-search]", HTMLInputElement);
   const count = required(toolbar, "[data-table-count]", HTMLElement);

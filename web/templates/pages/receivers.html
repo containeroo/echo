@@ -38,9 +38,13 @@
                     <a class="receiver-label signal-name"
                        data-row-link
                        href="{{$.Prefix}}{{$.ScopePath}}/receivers/{{.ID}}">{{.Name}}</a>
-                    {{if .Managed}}<span class="receiver-tag scope-tag">{{template "ui-lock"}} Managed by configuration</span>{{end}}
+                    {{if .Managed}}{{template "managed-indicator"}}{{end}}
                     {{if and (not .GroupID) (not $.Global)}}
-                      <span class="receiver-tag scope-tag">{{template "ui-lock"}} Global</span>
+                      <span class="resource-indicator"
+                            role="img"
+                            tabindex="0"
+                            aria-label="Global config"
+                            data-tooltip="Global config">{{template "ui-globe"}}</span>
                     {{end}}
                   </div>
                   {{if and .Description (ne .Description .Name)}}
@@ -75,7 +79,7 @@
                             aria-label="Send test to {{.Name}}"
                             title="Send a test using saved settings">{{template "ui-send"}} Test</button>
                   {{else}}
-                    <span class="receiver-managed muted">{{if not .GroupID}}Managed by administrator{{else}}Read only{{end}}</span>
+                    {{if not .GroupID}}<span class="sr-only">Managed by administrator</span>{{else}}<span class="receiver-managed muted">Read only</span>{{end}}
                   {{end}}
                 </td>
               </tr>

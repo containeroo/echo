@@ -1,0 +1,113 @@
+{{define "icon-picker"}}
+  {{$group := or (eq .Page "groups") (eq .Page "group-settings")}}
+  {{$selectedIcon := ""}}
+  {{if $group}}
+    {{$selectedIcon = (groupIcon .CurrentGroup .Prefix).ID}}
+  {{else}}
+    {{with .ReceiverEdit}}{{$selectedIcon = .Icon}}{{end}}
+  {{end}}
+  <div class="receiver-icon-field" data-icon-picker>
+    <input type="hidden" name="icon" value="{{$selectedIcon}}" data-icon-value />
+    <input type="hidden" name="icon_data" data-icon-data />
+    <button type="button"
+            class="secondary-action receiver-icon-trigger"
+            data-icon-toggle
+            aria-label="{{if $group}}Choose group icon{{else}}Choose service logo{{end}}"
+            aria-expanded="false">
+      <span class="receiver-icon-preview" aria-hidden="true" data-icon-preview>
+        {{if $group}}
+          {{template "group-icon" (groupIcon .CurrentGroup .Prefix)}}
+        {{else if .ReceiverEdit}}
+          {{template "receiver-image" (receiverImageURL .ReceiverEdit.Icon .ReceiverEdit.ID $.Prefix (receiverFallback .ReceiverEdit.Kind))}}
+        {{else}}
+          {{template "receiver-image" (receiverImageURL "webhook" "" $.Prefix "")}}
+        {{end}}
+      </span>
+      <span class="sr-only" data-icon-label>
+        {{if $group}}{{$selectedIcon}}{{else if $selectedIcon}}
+          {{receiverIconLabel $selectedIcon}}
+        {{else}}
+          Default icon
+        {{end}}
+      </span>
+      <span class="logo-change">Change</span>
+    </button>
+    <div class="receiver-icon-picker" data-icon-panel hidden>
+      {{if $group}}
+        {{template "group-icon-choices" $selectedIcon}}
+      {{else}}
+        <label class="search-field">
+          {{template "ui-search"}}
+          <input type="search"
+                 placeholder="Search icons…"
+                 aria-label="Search receiver logos"
+                 autocomplete="off"
+                 data-icon-search />
+        </label>
+        <div class="receiver-icon-grid" data-icon-grid>
+          <button type="button"
+                  data-icon-choice=""
+                  aria-pressed="{{not $selectedIcon}}">
+            <span data-icon-image>{{template "receiver-image" (receiverImageURL "webhook" "" $.Prefix "")}}</span>
+            Default
+          </button>
+          {{range receiverIcons}}
+            <button type="button"
+                    data-icon-choice="{{.ID}}"
+                    data-icon-name="{{.Name}}"
+                    aria-pressed="{{eq $selectedIcon .ID}}">
+              <span data-icon-image>{{template "receiver-image" (receiverImageURL .ID "" $.Prefix "")}}</span>
+              <span>{{.Name}}</span>
+            </button>
+          {{end}}
+        </div>
+        <p class="muted" data-icon-empty hidden>No matching icons.</p>
+      {{end}}
+      <div class="receiver-icon-upload">
+        <label>
+          Upload custom icon
+          <input type="file"
+                 accept=".svg,.png,.jpg,.jpeg,.webp,image/svg+xml,image/png,image/jpeg,image/webp"
+                 data-icon-upload
+                 aria-label="Upload custom icon" />
+        </label>
+        <small>SVG, PNG, JPEG or WebP · Max. 1 MiB (SVG 256 KiB)</small>
+        <p data-icon-upload-status role="status" class="muted"></p>
+      </div>
+    </div>
+    {{if not $group}}
+      <template data-icon-default-webhook>
+        {{template "receiver-image" (receiverImageURL "webhook" "" $.Prefix "")}}
+      </template>
+      <template data-icon-default-email>
+        {{template "receiver-image" (receiverImageURL "mail" "" $.Prefix "")}}
+      </template>
+    {{end}}
+  </div>
+{{end}}
+
+{{define "group-identity"}}
+  <div class="group-identity">
+    {{template "icon-picker" .}}
+    <label>
+      Name
+      <input name="name"
+             maxlength="128"
+             required
+             value="{{.GroupName}}"
+             placeholder="Infrastructure"
+             {{if not .GroupID}}autofocus{{end}} />
+    </label>
+    <div class="icon-color"
+         data-icon-color
+         {{if eq .CurrentGroup.Icon "custom"}}hidden{{end}}>
+      <label>
+        <input type="color" value="{{or .CurrentGroup.IconColor "#6366f1"}}" />
+        Icon color
+      </label>
+      <input type="hidden" name="icon_color" value="{{.CurrentGroup.IconColor}}" />
+      <button type="button" class="row-link" data-reset-color>Use theme color</button>
+    </div>
+    {{if eq .Page "group-settings"}}<button class="primary-action" type="submit">Save</button>{{end}}
+  </div>
+{{end}}

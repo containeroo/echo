@@ -227,9 +227,7 @@ test("documentation screenshots", async ({ page, stack, browser }) => {
   await capture(page, "signal-activity");
 
   await openSignal(page, "Certificate renewal");
-  await expect(page.locator(".overview-status")).toHaveText(
-    "Paused",
-  );
+  await expect(page.locator(".overview-status")).toHaveText("Paused");
   await expect(
     page.getByRole("button", { name: "Resume monitoring" }),
   ).toBeVisible();
@@ -247,7 +245,9 @@ test("documentation screenshots", async ({ page, stack, browser }) => {
 
   await page.goto(`/groups/${group.slug}/receivers`);
   await page.getByRole("link", { name: "Slack", exact: true }).click();
-  await expect(page.getByRole("navigation", { name: "Receiver details" })).toBeVisible();
+  await expect(
+    page.getByRole("navigation", { name: "Receiver details" }),
+  ).toBeVisible();
   await capture(page, "receiver-overview");
   await page.getByRole("link", { name: "Edit receiver", exact: true }).click();
   const editor = page.locator("#receiver-editor form[data-kind=webhook]");

@@ -20,7 +20,9 @@ function pauseTooltip(button: HTMLElement): string {
 // Update live signal details without replacing configuration controls or activity filters.
 export function initSignalDetail(): void {
   if (!document.querySelector("[data-signal-detail]")) return;
-  const actions = document.querySelector<HTMLElement>(".signal-heading-actions");
+  const actions = document.querySelector<HTMLElement>(
+    ".signal-heading-actions",
+  );
   if (actions) initTableTooltips(actions, pauseTooltip);
   initAvailability();
   initDurationChart(document);
@@ -131,7 +133,8 @@ export function initSignalDetail(): void {
 
 // Preserve expanded statistics, focus and horizontal table position during refresh.
 function replaceLiveSection(current: HTMLElement, next: HTMLElement): void {
-  if (current.matches(".signal-heading-actions") && current.isEqualNode(next)) return;
+  if (current.matches(".signal-heading-actions") && current.isEqualNode(next))
+    return;
   if (current.querySelector(".availability-tip:not([hidden])")) return;
   const active = document.activeElement;
   const details = current.querySelector<HTMLDetailsElement>(

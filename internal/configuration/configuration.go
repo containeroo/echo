@@ -49,6 +49,10 @@ type Group struct {
 type GroupSpec struct {
 	// Name is the group's display label.
 	Name string
+	// Icon selects a built-in group symbol.
+	Icon string `json:",omitempty"`
+	// IconColor sets the group symbol's RGB color.
+	IconColor string `json:",omitempty"`
 }
 
 // Secret defines a named deployment credential binding.

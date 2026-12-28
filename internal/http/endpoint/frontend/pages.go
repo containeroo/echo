@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -128,8 +129,20 @@ func NewPages(cfg PagesConfig) (*Pages, error) {
 		"availabilityPercent":  func(value float64) string { return fmt.Sprintf("%.2f%%", value) },
 		"contains":             slices.Contains[[]string, string],
 		"join":                 strings.Join,
-		"receiverIcons":        cfg.Icons.Icons,
-		"receiverIconLabel":    func(id string) string { return receiverIconLabel(cfg.Icons, id) },
+		"groupIcons":           group.IconNames,
+		"groupSymbol":          func(id string) groupArtwork { return groupArtwork{ID: id} },
+		"groupIcon": func(g group.Group, prefix string) groupArtwork {
+			if g.Icon == icon.Custom && g.ID != "" {
+				return groupArtwork{ID: icon.Custom, URL: prefix + "/group-icons/" + url.PathEscape(g.ID)}
+			}
+			id := g.Icon
+			if id == "" || !group.BuiltinIcon(id) {
+				id = "folder"
+			}
+			return groupArtwork{ID: id, Color: g.IconColor}
+		},
+		"receiverIcons":     cfg.Icons.Icons,
+		"receiverIconLabel": func(id string) string { return receiverIconLabel(cfg.Icons, id) },
 		"receiverImageURL": func(id, receiver, prefix, fallback string) string {
 			return receiverImageURL(cfg.Icons, id, receiver, prefix, fallback)
 		},
@@ -186,6 +199,7 @@ func pagePublicURL(publicURL, prefix string) string {
 	if prefix != "" && !strings.HasSuffix(base, prefix) {
 		base += prefix
 	}
+
 	return base
 }
 
@@ -348,6 +362,7 @@ func (p *Pages) navigation(r *http.Request, data *layoutData) {
 		if g.ID != scope.GroupID {
 			continue
 		}
+		data.CurrentGroup = g
 		data.GroupName = g.Name
 		data.GroupManaged = g.Managed
 		data.CanWrite = g.Role.Allows(group.Member)

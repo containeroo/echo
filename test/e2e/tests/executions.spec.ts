@@ -210,13 +210,13 @@ WHERE ping_alias = 'database-backup';
   await reportMeasuredRun(page, stack, ping, 75);
   await reportMeasuredRun(page, stack, ping, 90);
   await page.reload();
-  await expect(page.locator(".overview-status")).toHaveText(
-    "Active",
-  );
+  await expect(page.locator(".overview-status")).toHaveText("Active");
   await expect(
     page
       .locator(".signal-overview .overview-card")
-      .filter({ has: page.getByRole("heading", { name: "Status", exact: true }) })
+      .filter({
+        has: page.getByRole("heading", { name: "Status", exact: true }),
+      })
       .getByText("Degraded runtime", { exact: true }),
   ).toBeVisible();
   await page
@@ -244,9 +244,7 @@ WHERE ping_alias = 'database-backup';
   await expect(page.getByText("Degraded runtime", { exact: true })).toHaveCount(
     0,
   );
-  await expect(page.locator(".overview-status")).toHaveText(
-    "Active",
-  );
+  await expect(page.locator(".overview-status")).toHaveText("Active");
 });
 
 // Reset through the real browser action, keeping the previously measured chart intact.
@@ -283,9 +281,7 @@ test("reset a degraded runtime baseline without deleting history", async ({
   await expect(page.getByText("Degraded runtime", { exact: true })).toHaveCount(
     0,
   );
-  await expect(page.locator(".overview-status")).toHaveText(
-    "Active",
-  );
+  await expect(page.locator(".overview-status")).toHaveText("Active");
   await expect(anomalies).toHaveCount(3);
   await expect(
     chart.getByText("Runtime baseline", { exact: true }),

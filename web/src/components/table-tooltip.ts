@@ -30,7 +30,8 @@ export function initTableTooltips(
     const schedule = trigger.hasAttribute("data-schedule");
     tooltip.className = schedule ? "schedule-tooltip" : "receiver-tooltip";
     const timed = trigger.hasAttribute("data-pause-until");
-    tooltip.textContent = schedule || timed ? describe(trigger) : (trigger.dataset.tooltip ?? "");
+    tooltip.textContent =
+      schedule || timed ? describe(trigger) : (trigger.dataset.tooltip ?? "");
     if (timed) {
       timer = window.setInterval(() => {
         if (!trigger.isConnected) return hide();

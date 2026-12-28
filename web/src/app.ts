@@ -1,3 +1,4 @@
+import { initIconPickers } from "./components/icon-picker";
 import { initSidebar } from "./components/sidebar";
 import { initThemePreview } from "./pages/preferences";
 import { initIntegrationTabs } from "./components/integration-tabs";
@@ -24,6 +25,7 @@ initSidebar();
 initIntegrationTabs();
 initPasswordVisibility();
 initReceivers();
+initIconPickers();
 initForms();
 initSignalForm();
 initReceiverSecurity();

@@ -79,10 +79,13 @@
                     <a class="signal-name"
                        data-row-link
                        href="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/{{.PathIdentifier}}"
-                       title="{{.Description}}{{if .Managed}} · Managed by configuration{{end}}">{{.Title}}</a>
+                       title="{{.Description}}">{{.Title}}</a>
+                    {{if .Managed}}{{template "managed-indicator"}}{{end}}
                     {{if .Secure}}
-                      <span class="secure-indicator"
-                            title="Bearer token required"
+                      <span class="resource-indicator"
+                            role="img"
+                            tabindex="0"
+                            data-tooltip="Bearer token required"
                             aria-label="Bearer token required">{{template "ui-lock"}}</span>
                     {{end}}
                   </div>

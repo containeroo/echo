@@ -23,24 +23,37 @@
             {{range .ManagedGroups}}
               <tr data-clickable-row data-table-search-value="{{.Name}} {{.Slug}}">
                 <td>
-                  <a class="signal-name"
-                     data-row-link
-                     href="{{$.Prefix}}/groups/{{.PathIdentifier}}/signals">{{.Name}}</a>
-                  {{if .Managed}}
-                    <span class="muted">{{template "ui-lock"}} Managed by configuration</span>
-                  {{end}}
+                  <div class="signal-title">
+                    <a class="signal-name group-link"
+                       data-row-link
+                       href="{{$.Prefix}}/groups/{{.PathIdentifier}}/signals">{{template "group-icon" (groupIcon . $.Prefix)}}{{.Name}}</a>
+                    {{if .Managed}}{{template "managed-indicator"}}{{end}}
+                  </div>
                 </td>
                 <td class="action-column">
-                  <div class="table-actions">
+                  <div class="table-actions icon-actions">
                     <a class="row-link"
-                       href="{{$.Prefix}}/groups/{{.PathIdentifier}}/signals">{{template "icon-arrow-up"}} Open</a>
+                       href="{{$.Prefix}}/groups/{{.PathIdentifier}}/signals"
+                       aria-label="Open {{.Name}}"
+                       data-tooltip="Open group">{{template "icon-arrow-up"}}</a>
                     <a class="row-link"
-                       href="{{$.Prefix}}/groups/{{.PathIdentifier}}/settings">{{template "ui-settings"}} Settings</a>
-                    {{if not .Managed}}
+                       href="{{$.Prefix}}/groups/{{.PathIdentifier}}/settings"
+                       aria-label="Settings for {{.Name}}"
+                       data-tooltip="Group settings">{{template "ui-settings"}}</a>
+                    {{if .Managed}}
+                      <button type="button"
+                              class="row-link"
+                              aria-disabled="true"
+                              aria-label="Delete {{.Name}}"
+                              aria-description="Managed by configuration"
+                              data-tooltip="Managed by configuration">{{template "ui-trash"}}</button>
+                    {{else}}
                       <button type="button"
                               class="row-link danger-link"
                               data-open-dialog="delete-group-{{.ID}}"
-                              aria-haspopup="dialog">{{template "ui-trash"}} Delete</button>
+                              aria-label="Delete {{.Name}}"
+                              data-tooltip="Delete group"
+                              aria-haspopup="dialog">{{template "ui-trash"}}</button>
                     {{end}}
                   </div>
                 </td>
@@ -66,16 +79,12 @@
           id="create-group"
           aria-labelledby="create-group-heading">
     <h2 id="create-group-heading">Create group</h2>
-    <form method="post" action="{{.Prefix}}/admin/groups" data-unsaved-form>
+    <form method="post"
+          action="{{.Prefix}}/admin/groups"
+          data-kind="group"
+          data-unsaved-form>
       <input type="hidden" name="operation" value="create" />
-      <label>
-        Name
-        <input name="name"
-               maxlength="128"
-               placeholder="Infrastructure"
-               required
-               autofocus />
-      </label>
+      {{template "group-identity" .}}
       <div class="dialog-actions">
         {{template "cancel-dialog" .}}
         <button class="primary-action" type="submit">{{template "ui-plus"}} Create group</button>

@@ -26,7 +26,7 @@
       <div id="sidebar-links">
         <details class="nav-menu group-menu" data-menu>
           <summary>
-            {{template "ui-users"}}
+            {{if .GroupID}}{{template "group-icon" (groupIcon .CurrentGroup .Prefix)}}{{else}}{{template "ui-users"}}{{end}}
             <span class="group-label">{{if .GroupID}}{{.GroupName}}{{else}}All groups{{end}}</span>
             {{template "ui-chevron"}}
           </summary>
@@ -37,7 +37,7 @@
             </a>
             {{range .Groups}}
               <a href="{{$.Prefix}}/groups/{{.PathIdentifier}}/signals"
-                 {{if eq $.GroupID .ID}}aria-current="page"{{end}}>{{template "ui-users"}}<span>{{.Name}}</span>
+                 {{if eq $.GroupID .ID}}aria-current="page"{{end}}>{{template "group-icon" (groupIcon . $.Prefix)}}<span>{{.Name}}</span>
               </a>
             {{end}}
             {{if .Admin}}

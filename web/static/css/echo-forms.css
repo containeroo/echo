@@ -96,8 +96,79 @@ dialog form p {
   gap: var(--space-0-65);
   align-items: end;
 }
-.group-form label {
-  min-width: min(10rem, 100%);
+.group-identity {
+  display: grid;
+  grid-template-columns: 4rem minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-0-75);
+  min-width: 0;
+}
+.group-form .group-identity {
+  width: min(100%, 32rem);
+}
+@media (min-width: 40rem) {
+  .group-form .group-identity {
+    grid-template-columns: 4rem minmax(0, 1fr) auto;
+  }
+  .group-identity > button {
+    grid-area: 1 / 3;
+    align-self: end;
+  }
+}
+.group-identity > button {
+  justify-self: start;
+}
+.group-identity .receiver-icon-field {
+  display: contents;
+}
+.group-identity .receiver-icon-trigger {
+  grid-area: 1 / 1;
+  width: 4rem;
+  height: 4rem;
+  flex-direction: column;
+  padding: 0;
+  gap: 0;
+}
+.group-identity > label {
+  grid-area: 1 / 2;
+  min-width: 0;
+}
+.group-identity .receiver-icon-picker,
+.group-identity .icon-color {
+  grid-column: 1 / -1;
+  min-width: 0;
+  margin: 0;
+}
+.group-identity .receiver-icon-picker {
+  grid-row: 2;
+}
+.group-identity .icon-color:not([hidden]),
+.group-identity .icon-color label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-0-5);
+  flex-wrap: wrap;
+}
+.group-identity .icon-color input[type="color"] {
+  width: 2rem;
+  height: 2rem;
+  padding: 0.125rem;
+  cursor: pointer;
+}
+.group-identity .receiver-icon-preview :is(svg, img),
+.group-identity [data-icon-image] svg {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+.group-identity .group-icon-grid {
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(max(5rem, 22%), 100%), 1fr)
+  );
+  max-height: none;
+}
+.group-icon-grid button {
+  text-transform: capitalize;
 }
 .signal-editor-form {
   display: grid;

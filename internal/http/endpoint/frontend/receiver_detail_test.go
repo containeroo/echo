@@ -80,11 +80,11 @@ func TestReceiverDetail(t *testing.T) {
 	})
 
 	t.Run("signals include only current assignments", func(t *testing.T) {
-		linked := signal.Record{Slug: "backup", ReceiverBadges: []signal.ReceiverBadge{{ID: "ops", Disabled: true}}}
-		linked.Title = "Database backup"
-		linked.Receivers = []string{"ops"}
-		unlinked := signal.Record{}
-		unlinked.Title = "Unrelated job"
+		linked := signal.Record{Slug: "backup", ReceiverBadges: []signal.ReceiverBadge{{ID: "ops", Disabled: true}},
+			Title:     "Database backup",
+			Receivers: []string{"ops"}}
+		unlinked := signal.Record{
+			Title: "Unrelated job"}
 		f := &detailReceiverFixture{records: []signal.Record{linked, unlinked}}
 		html := render(t, f, "signals")
 		assert.Contains(t, html, "Database backup")

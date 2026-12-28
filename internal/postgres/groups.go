@@ -218,7 +218,10 @@ func (s *Store) findGroup(ctx context.Context, actor, id string, byPath bool) (g
 // readGroups shares the visibility predicate between list and single-record queries.
 func (s *Store) readGroups(ctx context.Context, actor, id string, byPath bool) ([]group.Group, error) {
 	query := `
-SELECT g.id, g.name, g.slug, CASE WHEN u.is_admin THEN 'manager' ELSE m.role END, g.config_key IS NOT NULL
+SELECT
+    g.id, g.name, g.slug,
+    CASE WHEN u.is_admin THEN 'manager' ELSE m.role END,
+    g.config_key IS NOT NULL, g.icon, g.icon_color
 FROM groups g
 CROSS JOIN local_users u
 LEFT JOIN group_members m ON m.group_id = g.id AND m.user_id = u.id
@@ -250,25 +253,52 @@ ORDER BY g.name, g.id
 
 // CreateGroup creates a group and returns its immutable identifier.
 func (s *Store) CreateGroup(ctx context.Context, actor, name string) (string, error) {
+	return s.SaveGroup(ctx, actor, "", name, nil)
+}
+
+// SaveGroup commits the group name and icon under the same permission and ownership checks.
+func (s *Store) SaveGroup(ctx context.Context, actor, id, name string, artwork *group.Icon) (string, error) {
 	name = strings.TrimSpace(name)
 	if !group.ValidName(name) {
 		return "", group.ErrInvalid
 	}
 
-	var id string
-	err := s.organizationWrite(ctx, actor, func(tx pgx.Tx) error {
-		if err := requireAdministrator(ctx, tx, actor); err != nil {
-			return err
-		}
-		var err error
-		id, err = persistGroup(ctx, tx, "", name)
-		return groupNameError(err)
-	})
+	image, err := prepareGroupIcon(artwork)
 	if err != nil {
 		return "", err
 	}
 
-	return id, nil
+	var saved string
+	err = s.organizationWrite(ctx, actor, func(tx pgx.Tx) error {
+		if err := authorizeGroupSave(ctx, tx, actor, id); err != nil {
+			return err
+		}
+
+		var err error
+		saved, err = persistGroup(ctx, tx, id, name)
+		if err != nil {
+			return groupNameError(err)
+		}
+		if artwork == nil {
+			return nil
+		}
+		return saveGroupIcon(ctx, tx, saved, image)
+	})
+	if err != nil {
+		return "", err
+	}
+	return saved, nil
+}
+
+// authorizeGroupSave requires instance administration for creation and group management for changes.
+func authorizeGroupSave(ctx context.Context, tx pgx.Tx, actor, id string) error {
+	if id == "" {
+		return requireAdministrator(ctx, tx, actor)
+	}
+	if err := requireGroup(ctx, tx, actor, id, group.Manager); err != nil {
+		return err
+	}
+	return unmanagedGroup(ctx, tx, id)
 }
 
 // persistGroup creates or renames a group under the caller's organization lock.
@@ -312,21 +342,11 @@ func availableGroupSlug(ctx context.Context, tx pgx.Tx, name string) (string, er
 
 // RenameGroup changes a group display name without changing its identifier.
 func (s *Store) RenameGroup(ctx context.Context, actor, id, name string) error {
-	name = strings.TrimSpace(name)
-	if !group.ValidName(name) {
+	if id == "" {
 		return group.ErrInvalid
 	}
-
-	return s.organizationWrite(ctx, actor, func(tx pgx.Tx) error {
-		if err := requireGroup(ctx, tx, actor, id, group.Manager); err != nil {
-			return err
-		}
-		if err := unmanagedGroup(ctx, tx, id); err != nil {
-			return err
-		}
-		_, err := persistGroup(ctx, tx, id, name)
-		return groupNameError(err)
-	})
+	_, err := s.SaveGroup(ctx, actor, id, name, nil)
+	return err
 }
 
 // DeleteGroup removes the group's signals, receivers, history and memberships.

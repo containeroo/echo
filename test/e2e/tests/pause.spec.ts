@@ -27,30 +27,20 @@ test("pause a signal until the next ping and resume manually", async ({
   await pause.click();
   await page.getByLabel("Pause duration").selectOption("manual");
   await page.getByRole("button", { name: "Pause", exact: true }).click();
-  await expect(page.locator(".overview-status")).toHaveText(
-    "Paused",
-  );
+  await expect(page.locator(".overview-status")).toHaveText("Paused");
   expect((await page.request.post(`${ping}/fail`)).status()).toBe(200);
   await page.reload();
-  await expect(page.locator(".overview-status")).toHaveText(
-    "Paused",
-  );
+  await expect(page.locator(".overview-status")).toHaveText("Paused");
   await page.getByRole("button", { name: "Resume monitoring" }).click();
-  await expect(page.locator(".overview-status")).toHaveText(
-    "Active",
-  );
+  await expect(page.locator(".overview-status")).toHaveText("Active");
   await pause.click();
   await page.getByLabel("Pause duration").selectOption("ping");
   await page.getByRole("button", { name: "Pause", exact: true }).click();
-  await expect(page.locator(".overview-status")).toHaveText(
-    "Paused",
-  );
+  await expect(page.locator(".overview-status")).toHaveText("Paused");
   expect((await page.request.post(ping)).status()).toBe(200);
   // Execution tests cover automatic refresh; verify persisted resume state directly.
   await page.reload();
-  await expect(page.locator(".overview-status")).toHaveText(
-    "Active",
-  );
+  await expect(page.locator(".overview-status")).toHaveText("Active");
   await page
     .getByRole("navigation", { name: "Signal details" })
     .getByRole("link", { name: "Activity", exact: true })

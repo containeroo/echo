@@ -46,6 +46,10 @@ type document struct {
 type groupDocument struct {
 	// Title overrides the default display title.
 	Title string `yaml:"title"`
+	// Icon selects a built-in group symbol.
+	Icon string `yaml:"icon"`
+	// IconColor sets the group symbol color.
+	IconColor string `yaml:"icon-color"`
 }
 
 // metadata describes identity, scope and explicit adoption in the YAML envelope.
@@ -422,7 +426,7 @@ func decodeGroupSpec(node yaml.Node, name string) (GroupSpec, error) {
 	if err := decodeSpec(node, &input); err != nil {
 		return GroupSpec{}, err
 	}
-	return GroupSpec{Name: displayTitle(node, input.Title, name)}, nil
+	return GroupSpec{Name: displayTitle(node, input.Title, name), Icon: input.Icon, IconColor: input.IconColor}, nil
 }
 
 // validRevisionNode rejects coercion of fractional, boolean or string YAML values into integer revisions.

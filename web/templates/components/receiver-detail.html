@@ -4,7 +4,7 @@
     <div class="page-heading signal-detail-heading">
       <div>
         <p class="eyebrow">
-          <a href="{{$base}}">{{if $.Global}}Global receivers{{else}}{{$.GroupName}} / Receivers{{end}}</a>
+          <a href="{{$base}}">{{if $.Global}}Global receivers{{else}}{{template "group-icon" (groupIcon $.CurrentGroup $.Prefix)}}{{$.GroupName}} / Receivers{{end}}</a>
         </p>
         <div class="signal-detail-title">
           <span class="receiver-display-icon">{{template "receiver-image" (receiverImageURL .Icon .ID $.Prefix (receiverFallback .Kind))}}</span>

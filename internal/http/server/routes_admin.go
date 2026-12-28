@@ -13,6 +13,7 @@ import (
 func registerProtectedRoutes(mux routeRegistrar, config Config) {
 	access := newBrowserAccess(config)
 
+	mux.Handle("GET /group-icons/{id}", access.allGroups(frontendendpoint.GroupIcon(config.Groups, config.Pages)))
 	mux.Handle("GET /receiver-icons/{id}", access.allGroups(frontendendpoint.ReceiverIcon(config.ReceiverIcons, config.Pages)))
 
 	if config.Tokens != nil {
