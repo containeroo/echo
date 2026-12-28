@@ -5,9 +5,7 @@ test("system snapshot is manually refreshed and adapts to the viewport", async (
   dashboard: _dashboard,
 }) => {
   await page.goto("/admin/system");
-  await expect(
-    page.getByText("No snapshot yet.", { exact: true }),
-  ).toBeVisible();
+  await expect(page.getByText("No snapshot yet.", { exact: true })).toBeVisible();
   await expect(page.locator(".system-metrics")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Refresh", exact: true }).click();
@@ -54,7 +52,7 @@ test("system snapshot is manually refreshed and adapts to the viewport", async (
     ).toBeVisible();
     await expect(
       instance.locator('dt[title="process_resident_memory_bytes"] + dd'),
-    ).toHaveText(/^\s*[\d.]+ (B|KiB|MiB|GiB|TiB|PiB|EiB)\s*$/);
+    ).toHaveText(/^[\d.]+ (B|KiB|MiB|GiB|TiB|PiB|EiB)$/);
     await expect(
       instance.locator('dt[title="process_start_time_seconds"] + dd'),
     ).toHaveText(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} UTC/);

@@ -137,7 +137,7 @@ test("documentation screenshots", async ({ page, stack, browser }) => {
   const configuration = page.getByRole("region", {
     name: "Signal configuration",
   });
-  const viewConfiguration = page.getByRole("link", {
+  const viewConfiguration = configuration.getByRole("link", {
     name: "View configuration",
     exact: true,
   });
@@ -227,7 +227,9 @@ test("documentation screenshots", async ({ page, stack, browser }) => {
   await capture(page, "signal-activity");
 
   await openSignal(page, "Certificate renewal");
-  await expect(page.locator(".overview-status")).toHaveText("Paused");
+  await expect(page.locator(".signal-detail-title .status")).toHaveText(
+    "Paused",
+  );
   await expect(
     page.getByRole("button", { name: "Resume monitoring" }),
   ).toBeVisible();
@@ -244,12 +246,7 @@ test("documentation screenshots", async ({ page, stack, browser }) => {
   if (!group) throw new Error("Missing Infrastructure group");
 
   await page.goto(`/groups/${group.slug}/receivers`);
-  await page.getByRole("link", { name: "Slack", exact: true }).click();
-  await expect(
-    page.getByRole("navigation", { name: "Receiver details" }),
-  ).toBeVisible();
-  await capture(page, "receiver-overview");
-  await page.getByRole("link", { name: "Edit receiver", exact: true }).click();
+  await page.getByRole("link", { name: "Edit receiver Slack" }).click();
   const editor = page.locator("#receiver-editor form[data-kind=webhook]");
   await expect(editor).toBeVisible();
   await capture(page, "receiver-configuration");
@@ -299,9 +296,7 @@ test("documentation screenshots", async ({ page, stack, browser }) => {
   await capture(page, "maintenance");
 
   await page.goto("/admin/system");
-  await expect(
-    page.getByText("No snapshot yet.", { exact: true }),
-  ).toBeVisible();
+  await expect(page.getByText("No snapshot yet.", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Refresh", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Instances (1)" }),
