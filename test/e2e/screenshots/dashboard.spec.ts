@@ -131,6 +131,7 @@ async function captureSharing(page: Page, browser: Browser): Promise<void> {
 // Capture real user workflows using one disposable, seeded application.
 test("documentation screenshots", async ({ page, stack, browser }) => {
   await seedScreenshots(page, stack);
+  await expect(page.locator('[data-count="active"]')).toHaveText(/^[0-9]+$/);
   await capture(page, "dashboard");
 
   await openSignal(page, "Database backup");
@@ -145,6 +146,8 @@ test("documentation screenshots", async ({ page, stack, browser }) => {
   await expect(
     configuration.getByRole("button", { name: "Copy ping URL", exact: true }),
   ).toContainText("/ping/database-backup");
+  await expect(page.locator(".signal-metadata")).toBeVisible();
+  await expect(page.locator(".signal-overview .panel")).toHaveCount(0);
   await capture(page, "signal-overview");
 
   // Inspect the read-only configuration modal over the overview.
@@ -244,6 +247,7 @@ test("documentation screenshots", async ({ page, stack, browser }) => {
   if (!group) throw new Error("Missing Infrastructure group");
 
   await page.goto(`/groups/${group.slug}/receivers`);
+  await capture(page, "receivers");
   await page.getByRole("link", { name: "Edit receiver Slack" }).click();
   const editor = page.locator("#receiver-editor form[data-kind=webhook]");
   await expect(editor).toBeVisible();

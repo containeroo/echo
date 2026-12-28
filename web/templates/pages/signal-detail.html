@@ -1,158 +1,170 @@
 {{define "content"}}
   {{$tab := or .DetailTab "overview"}}
-  {{with .HistorySignal}}
-    <div class="page-heading signal-detail-heading">
-      <div>
-        <p class="eyebrow">
-          <a href="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals">{{template "group-icon" (groupIcon $.CurrentGroup $.Prefix)}}{{.GroupName}} / Signals</a>
-        </p>
-        <div class="signal-detail-title" data-signal-live="title">
-          <h1>{{.Title}}</h1>
+  <div class="signal-header">
+    {{with .HistorySignal}}
+      <div class="page-heading signal-detail-heading">
+        <div>
+          <p class="eyebrow">
+            <a href="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals">{{template "group-icon" (groupIcon $.CurrentGroup $.Prefix)}}{{.GroupName}} / Signals</a>
+          </p>
+          <div class="signal-detail-title" data-signal-live="title">
+            <h1>{{.Title}}</h1>
+            {{if .Labels}}
+              {{template "signal-label-count" .}}
+              <div class="label-popover"
+                   id="labels-{{.ID}}"
+                   popover="auto"
+                   role="group"
+                   aria-label="Labels for {{.Title}}">
+                {{range $key, $value := .Labels}}
+                  <div><span>{{$key}}</span><span>{{if $value}}{{$value}}{{else}}<em>Empty</em>{{end}}</span></div>
+                {{end}}
+              </div>
+            {{end}}
+            {{if .SlowCount}}
+              <small class="execution-warning">{{.SlowCount}} slow</small>
+            {{end}}
+            {{if .RunningCount}}
+              <span class="execution-running">
+                {{.RunningCount}} running
+                {{if .RunningSince}}
+                  · <time data-run-elapsed
+                          datetime="{{.RunningSince.UTC.Format "2006-01-02T15:04:05Z07:00"}}">{{elapsedRuntime .RunningSince .ObservedAt}}</time>
+                {{end}}
+              </span>
+            {{end}}
+          </div>
+          {{if .Description}}
+            <p class="muted">{{.Description}}</p>
+          {{end}}
+        </div>
+        <div class="signal-heading-actions" data-signal-live="controls">
+          {{if .CanEdit}}
+            {{if eq .Status "paused"}}
+              <form method="post"
+                    action="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/{{.PathIdentifier}}/resume">
+                <button type="submit"
+                        class="secondary-action"
+                        aria-label="Resume monitoring"
+                        data-tooltip="Resume monitoring{{if eq .PauseMode "ping"}} · Paused until the next ping{{else if not .PauseUntil}} · Paused until resumed{{end}}"
+                        {{if .PauseUntil}}data-pause-until="{{.PauseUntil.UnixMilli}}"{{end}}>{{template "icon-resume"}}</button>
+              </form>
+            {{else}}
+              <button type="button"
+                      class="secondary-action"
+                      aria-label="Pause monitoring"
+                      aria-haspopup="dialog"
+                      data-tooltip="Pause monitoring"
+                      data-open-dialog="pause-signal">{{template "icon-pause"}}</button>
+              <dialog class="compact-dialog"
+                      id="pause-signal"
+                      aria-labelledby="pause-heading">
+                <h2 id="pause-heading">Pause monitoring</h2>
+                <p class="muted">Echo keeps recording reports while alerts are paused.</p>
+                <form method="post"
+                      action="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/{{.PathIdentifier}}/pause">
+                  <label>
+                    Pause duration
+                    <select name="pause" autofocus>
+                      <option value="1h">For 1 hour</option>
+                      <option value="24h">For 24 hours</option>
+                      <option value="ping">Until next ping</option>
+                      <option value="manual">Until resumed</option>
+                    </select>
+                  </label>
+                  <div class="dialog-actions">
+                    <button type="button" class="secondary-action" data-close-dialog>Cancel</button>
+                    <button type="submit" class="primary-action">Pause</button>
+                  </div>
+                </form>
+              </dialog>
+            {{end}}
+          {{else}}
+            {{$paused := eq .Status "paused"}}
+            {{$reason := "You don't have permission to pause this signal."}}
+            {{if $paused}}{{$reason = "You don't have permission to resume this signal."}}{{end}}
+            <button type="button"
+                    class="secondary-action"
+                    aria-label="{{if $paused}}Resume{{else}}Pause{{end}} monitoring"
+                    aria-disabled="true"
+                    aria-description="{{$reason}}"
+                    data-tooltip="{{$reason}}"
+                    {{if .PauseUntil}}data-pause-until="{{.PauseUntil.UnixMilli}}"{{end}}>
+              {{if $paused}}{{template "icon-resume"}}{{else}}{{template "icon-pause"}}{{end}}
+            </button>
+          {{end}}
+          <a class="secondary-action"
+             aria-label="View configuration"
+             data-tooltip="View configuration"
+             data-signal-editor-link
+             href="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/{{.PathIdentifier}}/view{{$.EditorQuery}}">{{template "icon-eye"}}</a>
+          {{if and .CanEdit (not .Managed)}}
+            <a class="secondary-action"
+               aria-label="Edit signal"
+               data-tooltip="Edit signal"
+               data-signal-editor-link
+               href="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/{{.PathIdentifier}}/edit{{$.EditorQuery}}">{{template "ui-edit"}}</a>
+          {{else}}
+            {{$reason := "You don't have permission to edit this signal."}}
+            {{if .Managed}}{{$reason = "Managed by configuration"}}{{end}}
+            <button type="button"
+                    class="secondary-action"
+                    aria-label="Edit signal"
+                    aria-disabled="true"
+                    aria-description="{{$reason}}"
+                    data-tooltip="{{$reason}}">{{template "ui-edit"}}</button>
+          {{end}}
+        </div>
+      </div>
+      <div class="signal-overview" data-signal-live="health">
+        <section class="overview-card">
+          <h2 class="sr-only">Status</h2>
+          <strong class="overview-status"><i class="dot {{.Status}}"></i>{{.Status.Label}}</strong>
           {{if .Late}}
             <span class="execution-late">Late · within grace</span>
           {{end}}
-          {{if .SlowCount}}
-            <small class="execution-warning">{{.SlowCount}} slow</small>
+          {{if .FailureReason}}<span class="execution-reason">{{.FailureReason}}</span>{{end}}
+          {{if .RuntimeDegraded}}
+            <span class="execution-warning">Degraded runtime</span>
           {{end}}
-          {{if .RunningCount}}
-            <span class="execution-running">
-              {{.RunningCount}} running
-              {{if .RunningSince}}
-                · <time data-run-elapsed
-                        datetime="{{.RunningSince.UTC.Format "2006-01-02T15:04:05Z07:00"}}">{{elapsedRuntime .RunningSince .ObservedAt}}</time>
-              {{end}}
-            </span>
-          {{end}}
-        </div>
-        <div data-signal-live="reason">
           {{if eq .Status "paused"}}
-            <p class="muted">Monitoring paused {{if .PauseUntil}}until {{fmtTime .PauseUntil}}{{else if eq .PauseMode "ping"}}until the next accepted ping{{else}}until manually resumed{{end}}. Reports are retained; alerts are suspended.</p>
-          {{else if .FailureReason}}
-            <p class="execution-reason">{{.FailureReason}}</p>
+            <small>{{if .PauseUntil}}Resumes {{fmtTime .PauseUntil}}{{else if eq .PauseMode "ping"}}Until the next accepted ping{{else}}Until manually resumed{{end}}</small>
+          {{else if eq .Status "waiting"}}<small>{{if .LastPing}}Awaiting next ping{{else}}Awaiting first ping{{end}}</small>
+          {{else if and (eq .Status "active") (not .RuntimeDegraded) (not .Late)}}
+            <small>{{if .Cron}}<span class="cron-expression">{{.Cron}}</span> · {{or .Timezone "UTC"}}{{else}}Every {{compactDuration .ExpectedEvery}}{{end}}</small>
           {{end}}
-        </div>
-        {{if .Description}}
-          <p class="muted">{{.Description}}</p>
-        {{end}}
-        {{if .Labels}}
-          <div class="signal-labels" aria-label="Signal labels">
-            {{range $key, $value := .Labels}}
-              <span class="signal-label">{{$key}}={{$value}}</span>
+        </section>
+        <section class="overview-card">
+          <h2>Last ping</h2>
+          {{with .LastPing}}<time class="overview-time"
+                                  tabindex="0"
+                                  datetime="{{.UTC.Format "2006-01-02T15:04:05Z07:00"}}"
+                                  data-tooltip="{{fmtTime .}}"
+                                  aria-description="{{fmtTime .}}">{{pingOffset (.Sub $.HistorySignal.ObservedAt)}}</time>{{else}}
+            <strong>Never</strong>
+          {{end}}
+        </section>
+        <section class="overview-card">
+          <h2>Next expected ping</h2>
+          {{if eq .Status "paused"}}<strong>Paused</strong><small>Reports are retained. Alerts are suspended.</small>{{else}}{{with .NextExpected}}
+            <time class="overview-time"
+                  tabindex="0"
+                  datetime="{{.UTC.Format "2006-01-02T15:04:05Z07:00"}}"
+                  data-tooltip="{{fmtTime .}}"
+                  aria-description="{{fmtTime .}}">{{pingOffset (.Sub $.HistorySignal.ObservedAt)}}</time>
+            {{$deadline := .Add $.HistorySignal.GracePeriod}}
+            {{if and (eq $.HistorySignal.Status "missing") (not ($.HistorySignal.ObservedAt.Before $deadline))}}
+              <small class="overview-overdue" title="{{fmtTime $deadline}}">Overdue · grace expired {{$deadline.UTC.Format "15:04:05"}} UTC ({{$deadline.UTC.Format "Jan 2"}})</small>
+            {{else if eq $.HistorySignal.Status "missing"}}
+              <small class="overview-overdue">Signal missing</small>
             {{end}}
-          </div>
-        {{end}}
+            {{else}}
+            <strong>—</strong>
+            {{end}}{{end}}
+        </section>
       </div>
-      <div class="signal-heading-actions" data-signal-live="controls">
-        {{if .CanEdit}}
-          {{if eq .Status "paused"}}
-            <form method="post"
-                  action="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/{{.PathIdentifier}}/resume">
-              <button type="submit"
-                      class="secondary-action"
-                      aria-label="Resume monitoring"
-                      data-tooltip="Resume monitoring{{if eq .PauseMode "ping"}} · Paused until the next ping{{else if not .PauseUntil}} · Paused until resumed{{end}}"
-                      {{if .PauseUntil}}data-pause-until="{{.PauseUntil.UnixMilli}}"{{end}}>{{template "icon-resume"}}</button>
-            </form>
-          {{else}}
-            <button type="button"
-                    class="secondary-action"
-                    aria-label="Pause monitoring"
-                    aria-haspopup="dialog"
-                    data-tooltip="Pause monitoring"
-                    data-open-dialog="pause-signal">{{template "icon-pause"}}</button>
-            <dialog class="compact-dialog"
-                    id="pause-signal"
-                    aria-labelledby="pause-heading">
-              <h2 id="pause-heading">Pause monitoring</h2>
-              <p class="muted">Echo keeps recording reports while alerts are paused.</p>
-              <form method="post"
-                    action="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/{{.PathIdentifier}}/pause">
-                <label>
-                  Pause duration
-                  <select name="pause" autofocus>
-                    <option value="1h">For 1 hour</option>
-                    <option value="24h">For 24 hours</option>
-                    <option value="ping">Until next ping</option>
-                    <option value="manual">Until resumed</option>
-                  </select>
-                </label>
-                <div class="dialog-actions">
-                  <button type="button" class="secondary-action" data-close-dialog>Cancel</button>
-                  <button type="submit" class="primary-action">Pause</button>
-                </div>
-              </form>
-            </dialog>
-          {{end}}
-        {{else}}
-          {{$paused := eq .Status "paused"}}
-          {{$reason := "You don't have permission to pause this signal."}}
-          {{if $paused}}{{$reason = "You don't have permission to resume this signal."}}{{end}}
-          <button type="button"
-                  class="secondary-action"
-                  aria-label="{{if $paused}}Resume{{else}}Pause{{end}} monitoring"
-                  aria-disabled="true"
-                  aria-description="{{$reason}}"
-                  data-tooltip="{{$reason}}"
-                  {{if .PauseUntil}}data-pause-until="{{.PauseUntil.UnixMilli}}"{{end}}>
-            {{if $paused}}{{template "icon-resume"}}{{else}}{{template "icon-pause"}}{{end}}
-          </button>
-        {{end}}
-        <a class="secondary-action"
-           aria-label="View configuration"
-           data-tooltip="View configuration"
-           data-signal-editor-link
-           href="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/{{.PathIdentifier}}/view{{$.EditorQuery}}">{{template "icon-eye"}}</a>
-        {{if and .CanEdit (not .Managed)}}
-          <a class="secondary-action"
-             aria-label="Edit signal"
-             data-tooltip="Edit signal"
-             data-signal-editor-link
-             href="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/{{.PathIdentifier}}/edit{{$.EditorQuery}}">{{template "ui-edit"}}</a>
-        {{else}}
-          {{$reason := "You don't have permission to edit this signal."}}
-          {{if .Managed}}{{$reason = "Managed by configuration"}}{{end}}
-          <button type="button"
-                  class="secondary-action"
-                  aria-label="Edit signal"
-                  aria-disabled="true"
-                  aria-description="{{$reason}}"
-                  data-tooltip="{{$reason}}">{{template "ui-edit"}}</button>
-        {{end}}
-      </div>
-    </div>
-    <div class="signal-overview" data-signal-live="health">
-      <section class="panel overview-card">
-        <h2>Status</h2>
-        <strong class="overview-status"><i class="dot {{.Status}}"></i>{{.Status.Label}}</strong>
-        {{if .RuntimeDegraded}}
-          <span class="execution-warning">Degraded runtime</span>
-        {{end}}
-      </section>
-      <section class="panel overview-card">
-        <h2>Last ping</h2>
-        {{with .LastPing}}{{template "overview-time" .}}{{else}}
-          <strong>Never</strong>
-        {{end}}
-      </section>
-      <section class="panel overview-card">
-        <h2>Next expected ping</h2>
-        {{if eq .Status "paused"}}<strong>Paused</strong>{{else}}{{with .NextExpected}}
-          {{template "overview-time" .}}
-          {{$deadline := .Add $.HistorySignal.GracePeriod}}
-          {{if and (eq $.HistorySignal.Status "missing") (not ($.HistorySignal.ObservedAt.Before $deadline))}}
-            <small class="overview-overdue" title="{{fmtTime $deadline}}">Overdue · grace expired {{$deadline.UTC.Format "15:04:05"}} UTC ({{$deadline.UTC.Format "Jan 2"}})</small>
-          {{else if eq $.HistorySignal.Status "missing"}}
-            <small class="overview-overdue">Signal missing</small>
-          {{end}}
-          {{else}}
-          <strong>—</strong>
-          {{end}}{{end}}
-        {{if .Cron}}
-          <small class="muted"><span class="cron-expression">{{.Cron}}</span> · {{or .Timezone "UTC"}}</small>
-        {{end}}
-      </section>
-    </div>
-  {{end}}
+    {{end}}
+  </div>
   <nav class="signal-detail-tabs"
        aria-label="Signal details"
        data-signal-detail>
@@ -171,151 +183,208 @@
                                      role="status">Live · 10s</span>{{end}}
   </nav>
   {{if eq $tab "overview"}}
-    {{with .HistorySignal}}
-      <section class="panel overview-card signal-configuration"
-               aria-label="Signal configuration">
-        <div class="signal-section-heading">
-          <h2>Ping URL</h2>
-          <div class="ping-header-actions">
+    <div class="signal-summary">
+      {{if .Availability.Days}}
+        <section class="overview-card availability-chart"
+                 data-signal-live="availability">
+          <div class="signal-section-heading">
+            <h2>Availability · Last 30 days</h2>
+            {{if .Availability.Measured}}
+              <strong>{{printf "%.2f" .Availability.Percent}}%</strong>
+            {{end}}
+          </div>
+          {{if .Availability.Measured}}
+            <div class="availability-bars"
+                 role="list"
+                 aria-label="Availability over rolling 24-hour intervals">
+              {{range $index, $day := .Availability.Days}}
+                <div role="listitem">
+                  <a class="availability-day {{.Class}}"
+                     data-availability-day
+                     href="?tab=activity&amp;kind=all&amp;start={{.Window.StartText}}&amp;end={{.Window.EndText}}"
+                     aria-label="View activity for {{.Description}}"
+                     aria-describedby="availability-{{$index}}"></a>
+                  <div class="availability-tip"
+                       id="availability-{{$index}}"
+                       role="tooltip"
+                       hidden>
+                    <div class="availability-period">{{.From.UTC.Format "Jan 2, 15:04"}} – {{.Until.UTC.Format "Jan 2, 15:04"}} UTC</div>
+                    {{if .Percent}}
+                      <div class="availability-score {{.Class}}">Availability <strong>{{availabilityPercent .Percent}}</strong></div>
+                      <div>Downtime <strong>{{availabilityDuration .DownSeconds}}</strong></div>
+                      {{if .LongestSeconds}}
+                        <div>Longest outage <strong>{{availabilityDuration .LongestSeconds}}</strong></div>
+                      {{end}}
+                      <div>Measured coverage <strong>{{availabilityDuration .CoverageSeconds}}</strong></div>
+                    {{else}}
+                      <div class="availability-score">No monitoring coverage</div>
+                    {{end}}
+                    {{if .PausedSeconds}}
+                      <div>Paused <strong>{{availabilityDuration .PausedSeconds}}</strong></div>
+                    {{end}}
+                    <div class="availability-counts">Pings received <strong data-count="pings">…</strong></div>
+                    <div>Failed reports <strong data-count="failures">…</strong></div>
+                    <div>Missed deadlines <strong data-count="deadlines">…</strong></div>
+                    <small>View activity →</small>
+                  </div>
+                </div>
+              {{end}}
+            </div>
+            <div class="availability-legend muted">
+              <span>30 days ago</span>
+              <span>Today</span>
+            </div>
+            <div class="availability-footer">
+              <div class="availability-key muted">
+                <span><i class="availability-day active"></i>Available</span>
+                <span><i class="availability-day missing"></i>Downtime</span>
+                <span><i class="availability-day unknown"></i>No coverage</span>
+              </div>
+              <small>{{.Availability.Incidents}} missing transition{{if ne .Availability.Incidents 1}}s{{end}}</small>
+            </div>
+            <small>Measured since {{fmtTime .Availability.From}} · Each bar covers up to 24 hours.</small>
+          {{else}}<small>{{if and (eq .HistorySignal.Status "waiting") (not .HistorySignal.LastPing)}}Coverage starts with the first ping.{{else}}No measured coverage yet.{{end}}</small>{{end}}
+        </section>
+      {{end}}
+      {{with .HistorySignal}}
+        <section class="overview-card signal-configuration"
+                 aria-label="Signal configuration">
+          <div class="signal-section-heading">
+            <h2>Ping URL</h2>
             <small class="ping-auth">{{if .Secure}}{{template "ui-lock"}} Bearer token required{{else}}Public · no token required{{end}}</small>
+          </div>
+          <div class="ping-url-row">
+            {{template "copy-url" (copyURL "Copy ping URL" (print $.PingBase .PingPath))}}
             <button type="button"
                     class="ping-examples"
                     data-open-dialog="ping-integrations"
                     aria-haspopup="dialog"
                     aria-label="Integration examples">{{template "ui-terminal"}}</button>
           </div>
-        </div>
-        {{template "copy-url" (copyURL "Copy ping URL" (print $.PingBase .PingPath))}}
-        <dialog id="ping-integrations"
-                class="compact-dialog ping-integrations-dialog"
-                aria-labelledby="ping-integrations-heading">
-          <div class="ping-integrations-heading">
-            <div class="ping-integrations-title">
-              <h2 id="ping-integrations-heading">Ping integration examples</h2>
-              <p class="muted">Send a success ping after your job completes.</p>
-            </div>
-            <button type="button"
-                    data-close-dialog
-                    aria-label="Close integration examples"
-                    class="secondary-action">{{template "ui-close"}}</button>
-          </div>
-          {{if .Secure}}
-            <p class="muted">Supply the signal token through the <code>ECHO_PING_TOKEN</code> environment variable.</p>
-          {{end}}
-          {{$examples := pingSnippets (print $.PingBase .PingPath) .Secure}}
-          <div class="signal-detail-tabs ping-integration-tabs"
-               role="tablist"
-               aria-label="Integration type">
-            {{range $index, $example := $examples}}
+          <dialog id="ping-integrations"
+                  class="compact-dialog ping-integrations-dialog"
+                  aria-labelledby="ping-integrations-heading">
+            <div class="ping-integrations-heading">
+              <div class="ping-integrations-title">
+                <h2 id="ping-integrations-heading">Ping integration examples</h2>
+                <p class="muted">Send a success ping after your job completes.</p>
+              </div>
               <button type="button"
-                      role="tab"
-                      id="ping-integration-tab-{{$index}}"
-                      aria-controls="ping-integration-panel-{{$index}}"
-                      aria-selected="{{if eq $index 0}}true{{else}}false{{end}}"
-                      tabindex="{{if eq $index 0}}0{{else}}-1{{end}}">{{if eq $index 3}}systemd{{else if eq $index 4}}Kubernetes{{else}}{{$example.Label}}{{end}}</button>
+                      data-close-dialog
+                      aria-label="Close integration examples"
+                      class="secondary-action">{{template "ui-close"}}</button>
+            </div>
+            {{if .Secure}}
+              <p class="muted">Supply the signal token through the <code>ECHO_PING_TOKEN</code> environment variable.</p>
             {{end}}
-          </div>
-          {{range $index, $example := $examples}}
-            <div role="tabpanel"
-                 id="ping-integration-panel-{{$index}}"
-                 aria-labelledby="ping-integration-tab-{{$index}}"
-                 {{if ne $index 0}}hidden{{end}}>
-              <div class="ping-integration-code">
-                <div class="ping-integration-toolbar">
-                  <strong>{{if eq $index 3}}ExecStartPost{{else if eq $index 4}}Container command{{else}}{{$example.Label}}{{end}}</strong>
-                  <button type="button"
-                          class="secondary-action"
-                          data-copy="{{$example.URL}}"
-                          data-copy-label="Copy"
-                          data-copy-title="Copy {{$example.Label}} example"
-                          aria-label="Copy {{$example.Label}} example">{{template "ui-copy"}} <span class="copy-feedback" aria-live="polite">Copy</span></button>
+            {{$examples := pingSnippets (print $.PingBase .PingPath) .Secure}}
+            <div class="signal-detail-tabs ping-integration-tabs"
+                 role="tablist"
+                 aria-label="Integration type">
+              {{range $index, $example := $examples}}
+                <button type="button"
+                        role="tab"
+                        id="ping-integration-tab-{{$index}}"
+                        aria-controls="ping-integration-panel-{{$index}}"
+                        aria-selected="{{if eq $index 0}}true{{else}}false{{end}}"
+                        tabindex="{{if eq $index 0}}0{{else}}-1{{end}}">{{if eq $index 3}}systemd{{else if eq $index 4}}Kubernetes{{else}}{{$example.Label}}{{end}}</button>
+              {{end}}
+            </div>
+            {{range $index, $example := $examples}}
+              <div role="tabpanel"
+                   id="ping-integration-panel-{{$index}}"
+                   aria-labelledby="ping-integration-tab-{{$index}}"
+                   {{if ne $index 0}}hidden{{end}}>
+                <div class="ping-integration-code">
+                  <div class="ping-integration-toolbar">
+                    <strong>{{if eq $index 3}}ExecStartPost{{else if eq $index 4}}Container command{{else}}{{$example.Label}}{{end}}</strong>
+                    <button type="button"
+                            class="secondary-action"
+                            data-copy="{{$example.URL}}"
+                            data-copy-label="Copy"
+                            data-copy-title="Copy {{$example.Label}} example"
+                            aria-label="Copy {{$example.Label}} example">{{template "ui-copy"}} <span class="copy-feedback" aria-live="polite">Copy</span></button>
+                  </div>
+                  <pre><code>{{$example.URL}}</code></pre>
                 </div>
-                <pre><code>{{$example.URL}}</code></pre>
-              </div>
-              {{if eq $index 3}}
-                <p class="muted">Requires curl and /bin/sh. Use ExecStartPost with Type=oneshot.</p>
-              {{end}}
-              {{if eq $index 4}}
-                <p class="muted">Requires curl and /bin/sh. Adapt the container command to report success after your job completes.</p>
-              {{end}}
-            </div>
-          {{end}}
-          <div class="dialog-actions">
-            <button type="button" class="secondary-action" data-close-dialog>Close</button>
-          </div>
-        </dialog>
-        {{if .PingAlias}}
-          <details class="permanent-ping">
-            <summary>Permanent ping URL</summary>
-            {{template "copy-url" (copyURL "Copy permanent ping URL" (print $.PingBase "/ping/" .ID))}}
-          </details>
-        {{end}}
-      </section>
-    {{end}}
-    {{if .Availability.Days}}
-      <section class="panel overview-card availability-chart"
-               data-signal-live="availability">
-        <div class="signal-section-heading">
-          <h2>Availability · Last 30 days</h2>
-          {{if .Availability.Measured}}
-            <strong>{{printf "%.2f" .Availability.Percent}}%</strong>
-          {{end}}
-        </div>
-        <div class="availability-bars"
-             role="list"
-             aria-label="Availability over rolling 24-hour intervals">
-          {{range $index, $day := .Availability.Days}}
-            <div role="listitem">
-              <a class="availability-day {{.Class}}"
-                 data-availability-day
-                 href="?tab=activity&amp;kind=all&amp;start={{.Window.StartText}}&amp;end={{.Window.EndText}}"
-                 aria-label="View activity for {{.Description}}"
-                 aria-describedby="availability-{{$index}}"></a>
-              <div class="availability-tip"
-                   id="availability-{{$index}}"
-                   role="tooltip"
-                   hidden>
-                <div class="availability-period">{{.From.UTC.Format "Jan 2, 15:04"}} – {{.Until.UTC.Format "Jan 2, 15:04"}} UTC</div>
-                {{if .Percent}}
-                  <div class="availability-score {{.Class}}">Availability <strong>{{availabilityPercent .Percent}}</strong></div>
-                  <div>Downtime <strong>{{availabilityDuration .DownSeconds}}</strong></div>
-                  {{if .LongestSeconds}}
-                    <div>Longest outage <strong>{{availabilityDuration .LongestSeconds}}</strong></div>
-                  {{end}}
-                  <div>Measured coverage <strong>{{availabilityDuration .CoverageSeconds}}</strong></div>
-                {{else}}
-                  <div class="availability-score">No monitoring coverage</div>
+                {{if eq $index 3}}
+                  <p class="muted">Requires curl and /bin/sh. Use ExecStartPost with Type=oneshot.</p>
                 {{end}}
-                {{if .PausedSeconds}}
-                  <div>Paused <strong>{{availabilityDuration .PausedSeconds}}</strong></div>
+                {{if eq $index 4}}
+                  <p class="muted">Requires curl and /bin/sh. Adapt the container command to report success after your job completes.</p>
                 {{end}}
-                <div class="availability-counts">Pings received <strong data-count="pings">…</strong></div>
-                <div>Failed reports <strong data-count="failures">…</strong></div>
-                <div>Missed deadlines <strong data-count="deadlines">…</strong></div>
-                <small>View activity →</small>
               </div>
-            </div>
-          {{end}}
-        </div>
-        <div class="availability-legend muted">
-          <span>30 days ago</span>
-          <span>Today</span>
-        </div>
-        {{if .Availability.Measured}}
-          <div class="availability-footer">
-            <div class="availability-key muted">
-              <span><i class="availability-day active"></i>Available</span>
-              <span><i class="availability-day missing"></i>Downtime</span>
-              <span><i class="availability-day unknown"></i>No coverage</span>
-            </div>
-            {{if .Availability.Measured}}
-              <small>{{.Availability.Incidents}} missing transition{{if ne .Availability.Incidents 1}}s{{end}}</small>
             {{end}}
-          </div>
-          <small>{{if .Availability.Measured}}Measured since {{fmtTime .Availability.From}} · {{end}}Each bar covers up to 24 hours.</small>
-        {{else}}<small>No measured coverage yet.</small>{{end}}
-      </section>
-    {{end}}
+            <div class="dialog-actions">
+              <button type="button" class="secondary-action" data-close-dialog>Close</button>
+            </div>
+          </dialog>
+          {{if .PingAlias}}
+            <details class="permanent-ping">
+              <summary>Permanent ping URL</summary>
+              {{template "copy-url" (copyURL "Copy permanent ping URL" (print $.PingBase "/ping/" .ID))}}
+            </details>
+          {{end}}
+        </section>
+      {{end}}
+      {{with .HistorySignal}}
+        <div class="signal-metadata" data-signal-live="metadata">
+          <section>
+            <h2>Schedule</h2>
+            <dl class="signal-configuration-list">
+              {{if .Cron}}
+                <div>
+                  <dt>Cron expression</dt>
+                  <dd class="cron-expression">
+                    {{.Cron}}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Timezone</dt>
+                  <dd>
+                    {{or .Timezone "UTC"}}
+                  </dd>
+                </div>
+              {{else}}
+                <div>
+                  <dt>Interval</dt>
+                  <dd>
+                    {{compactDuration .ExpectedEvery}}
+                  </dd>
+                </div>
+              {{end}}
+              <div>
+                <dt>Grace period</dt>
+                <dd>
+                  {{compactDuration .GracePeriod}}
+                </dd>
+              </div>
+            </dl>
+          </section>
+          <section>
+            <h2>Receivers</h2>
+            {{if .ReceiverBadges}}
+              <dl class="signal-configuration-list overview-receivers">
+                {{range .ReceiverBadges}}
+                  <div>
+                    <dt>
+                      <a class="receiver-name"
+                         href="{{$.Prefix}}{{$.ScopePath}}/receivers/{{.ID}}">
+                        <span class="receiver-display-icon" aria-hidden="true">{{template "receiver-image" (receiverImageURL .Icon .ID $.Prefix (receiverFallback .Kind))}}</span>{{.Name}}</a>
+                    </dt>
+                    <dd>
+                      {{if .Disabled}}Muted{{else if .SkipMissing}}Restored only{{else if .SkipRestored}}Missing only{{else}}Missing and restored{{end}}
+                    </dd>
+                  </div>
+                {{end}}
+              </dl>
+            {{else}}
+              <p class="muted">No receivers assigned.</p>
+            {{end}}
+          </section>
+        </div>
+      {{end}}
+    </div>
   {{else if eq $tab "executions"}}
     {{template "execution-history" .}}
   {{else if eq $tab "metrics"}}
@@ -327,16 +396,8 @@
   {{end}}
   {{with .SignalEditor}}{{template "signal-editor" .}}{{end}}
 {{end}}
-{{define "overview-time"}}
-  <time class="overview-time"
-        datetime="{{.UTC.Format "2006-01-02T15:04:05Z07:00"}}"
-        title="{{fmtTime .}}">
-    <strong>{{.UTC.Format "15:04:05"}}</strong>
-    <small>{{.UTC.Format "Jan 2, 2006"}} · UTC</small>
-  </time>
-{{end}}
 {{define "execution-history"}}
-  <section class="panel overview-card execution-history"
+  <section class="overview-card execution-history"
            aria-label="Execution history">
     <div class="signal-section-heading">
       <h2>Execution history</h2>
@@ -604,7 +665,7 @@
 {{define "signal-metrics"}}
   {{range .MetricCharts}}
     {{$chart := .}}
-    <section class="panel overview-card metric-chart">
+    <section class="overview-card metric-chart">
       <h2>{{.Name}}</h2>
       {{with .Latest}}
         <strong>{{.Value}} {{$chart.Unit}}</strong>

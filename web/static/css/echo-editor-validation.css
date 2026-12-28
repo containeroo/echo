@@ -57,8 +57,9 @@
   display: grid;
   gap: var(--space-1);
 }
-.sharing-panel {
-  padding: var(--space-1-25);
+.sharing-panel + .sharing-panel {
+  border-top: var(--border-default);
+  padding-top: var(--space-1-25);
 }
 .sharing-panel :is(h2, p) {
   margin: 0;

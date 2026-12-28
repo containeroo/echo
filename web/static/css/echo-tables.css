@@ -9,18 +9,23 @@ table {
 }
 th,
 td {
-  padding: var(--space-0-8) var(--space-1);
+  padding: var(--space-0-75);
   vertical-align: middle;
 }
+tr > :first-child {
+  padding-inline-start: 0;
+}
+tr > :last-child {
+  padding-inline-end: 0;
+}
 thead th {
-  font-size: var(--font-size-0-75rem);
+  font-size: var(--font-size-0-8rem);
   color: var(--echo-muted);
-  background: var(--echo-hover);
-  font-weight: var(--weight-600);
+  font-weight: 500;
   white-space: nowrap;
 }
-tbody tr + tr {
-  border-top: var(--border-default);
+tr {
+  border-bottom: var(--border-default);
 }
 tbody tr:hover {
   background: var(--echo-hover);
@@ -38,18 +43,18 @@ tbody tr:hover {
 }
 .signal-title {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: var(--space-0-35);
 }
 .signal-name {
-  font-weight: var(--weight-650);
+  font-weight: var(--weight-550);
   color: var(--echo-text);
   overflow-wrap: anywhere;
 }
 /* Primary row links stay neutral; the row itself provides hover feedback. */
 a[data-row-link] {
   color: var(--echo-text);
-  font-weight: var(--weight-620);
+  font-weight: var(--weight-550);
   text-decoration: none;
 }
 a[data-row-link]:hover {
@@ -180,4 +185,57 @@ main button.primary-action[type="submit"] {
 .small-action {
   font-size: var(--font-size-0-78rem);
   padding: var(--space-0-35) var(--space-0-55);
+}
+
+/* Keep the name and actions together above each record's values. */
+@media (max-width: 700px) {
+  :is(.signal-table, [data-management-table] table),
+  :is(.signal-table, [data-management-table]) tbody {
+    display: block;
+  }
+  :is(.signal-table, [data-management-table]) thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  :is(tr[data-status], tr[data-table-search-value]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-0-5);
+    padding-block: var(--space-0-75);
+  }
+  .signal-table td:first-child,
+  :is(tr[data-status], tr[data-table-search-value]) > :is(th, td) {
+    min-width: 0;
+    max-width: none;
+    padding: 0;
+    overflow-wrap: anywhere;
+  }
+  :is(tr[data-status], tr[data-table-search-value])
+    > :last-child:not([data-label]),
+  tr[data-status] > .row-actions {
+    grid-area: 1 / 2;
+    text-align: right;
+  }
+  :is(tr[data-status], tr[data-table-search-value])
+    > [data-label]:not(:first-child, .row-actions) {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-0-25) var(--space-1);
+    text-align: right;
+    justify-items: end;
+  }
+  :is(tr[data-status], tr[data-table-search-value]) > td[data-label] > * {
+    grid-column: 2;
+  }
+  :is(tr[data-status], tr[data-table-search-value])
+    > td[data-label]:not(:first-child, .row-actions)::before {
+    content: attr(data-label);
+    color: var(--echo-muted);
+    font-size: var(--font-size-0-8rem);
+  }
 }

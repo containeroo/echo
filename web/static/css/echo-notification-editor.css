@@ -136,31 +136,6 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.signal-labels {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-0-25);
-  margin-top: var(--space-0-35);
-  max-width: 28rem;
-}
-.signal-label {
-  display: inline-block;
-  background: var(--echo-hover);
-  color: var(--echo-muted);
-  border: var(--border-default);
-  border-radius: 4px;
-  font-size: var(--font-size-0-8rem);
-  font-weight: var(--weight-400);
-  padding: var(--space-0-15) var(--space-0-35);
-  max-width: 100%;
-  overflow-wrap: anywhere;
-  text-align: left;
-  white-space: normal;
-}
-#signal-label-filter {
-  min-width: 8rem;
-  max-width: min(15rem, 100%);
-}
 @media (min-width: 481px) {
   .pair-field-label {
     position: absolute;
@@ -192,10 +167,6 @@
   }
   .preview-controls > label:first-child {
     flex-basis: 100%;
-  }
-  #signal-label-filter {
-    flex: 1 1 10rem;
-    max-width: 100%;
   }
 }
 

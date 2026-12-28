@@ -48,7 +48,7 @@ export function initUI(): void {
       label.textContent = "Copied";
       button.dataset.copied = "true";
       setTimeout(() => {
-        label.textContent = button.dataset.copyLabel || "Copy";
+        label.textContent = button.dataset.copyLabel ?? "Copy";
         delete button.dataset.copied;
       }, COPY_FEEDBACK_DURATION_MS);
     } catch {

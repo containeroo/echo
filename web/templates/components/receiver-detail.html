@@ -55,16 +55,16 @@
       </div>
     </div>
     <div class="signal-overview">
-      <section class="panel overview-card">
+      <section class="overview-card">
         <h2>Receiver type</h2>
         <strong>{{if eq .Kind "webhook"}}Webhook{{else}}Email{{end}}</strong>
         <small>{{if .GroupID}}{{$.GroupName}}{{else}}Global{{end}}</small>
       </section>
-      <section class="panel overview-card">
+      <section class="overview-card">
         <h2>Notify on</h2>
         <strong>{{if .SkipMissing}}Restored{{else if .SkipRestored}}Missing{{else}}Missing and restored{{end}}</strong>
       </section>
-      <section class="panel overview-card">
+      <section class="overview-card">
         <h2>Last delivery</h2>
         {{with $.LastDelivery}}
           <strong class="delivery-{{.Status}}">{{.Label}}</strong>
@@ -94,7 +94,7 @@
 {{end}}
 
 {{define "receiver-overview"}}
-  <section class="panel overview-card signal-configuration">
+  <section class="overview-card signal-configuration">
     <h2>Notification configuration</h2>
     {{if .ShowSettings}}
       {{$webhook := eq .Detail.Kind "webhook"}}
@@ -154,7 +154,7 @@
 {{end}}
 
 {{define "receiver-signals"}}
-  <section class="panel" aria-label="Linked signals">
+  <section aria-label="Linked signals">
     {{if .LinkedSignals}}
       <div data-management-table="receiver-signals">
         {{template "table-search" "signals"}}
@@ -196,7 +196,7 @@
 {{end}}
 
 {{define "receiver-activity"}}
-  <section class="panel" aria-label="Delivery activity">
+  <section aria-label="Delivery activity">
     {{if .Older}}<a class="row-link" href="?tab=activity">Latest deliveries</a>{{end}}
     {{if .Timeline.Entries}}
       <div class="table-scroll">

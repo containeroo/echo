@@ -1,15 +1,11 @@
 .system-card {
-  --system-padding: clamp(1rem, 2.5vw, 1.5rem);
   min-width: 0;
 }
 .system-heading {
   flex-wrap: wrap;
-  padding: var(--system-padding);
+  padding-block: var(--space-0-75);
 }
 .system-heading-title {
-  display: flex;
-  align-items: center;
-  gap: var(--space-0-85);
   min-width: 0;
 }
 .system-heading-title h2 {
@@ -18,27 +14,13 @@
 .system-heading-title p {
   font-size: var(--font-size-0-85rem);
 }
-.system-icon {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 2.65rem;
-  height: 2.65rem;
-  border-radius: 0.65rem;
-  color: var(--echo-accent);
-  background: color-mix(in srgb, currentColor 10%, var(--echo-panel));
-}
-.system-icon .ui-icon {
-  width: 1.4rem;
-  height: 1.4rem;
-}
 .system-heading form {
   margin-left: auto;
 }
 .system-body {
   display: grid;
   gap: var(--space-1-25);
-  padding: var(--system-padding);
+  padding-block: var(--space-0-75);
 }
 .system-collected,
 .system-warning {
@@ -100,8 +82,7 @@
 }
 .system-instance {
   min-width: 0;
-  border: var(--border-default);
-  border-radius: var(--echo-radius);
+  border-bottom: var(--border-default);
 }
 .system-instance-summary {
   display: flex;
@@ -109,10 +90,8 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-0-65) var(--space-1);
-  padding: var(--space-0-85) var(--space-1);
+  padding-block: var(--space-0-75);
   list-style: none;
-  border-radius: var(--echo-radius);
-  background: var(--echo-hover);
 }
 .system-instance-summary::-webkit-details-marker {
   display: none;
@@ -122,8 +101,6 @@ summary.system-instance-summary:hover {
 }
 .system-instance[open] .system-instance-summary {
   border-bottom: var(--border-default);
-  border-bottom-left-radius: 0;
-  border-bottom-right-radius: 0;
 }
 .system-instance-identity,
 .system-instance-meta,
@@ -172,7 +149,7 @@ summary.system-instance-summary:hover {
   overflow-wrap: anywhere;
 }
 .system-instance-body {
-  padding: var(--space-1);
+  padding-block: var(--space-1);
 }
 .system-instance-body h3 {
   font-size: 0.9rem;
@@ -218,41 +195,32 @@ summary.system-instance-summary:hover {
   gap: var(--space-0-65);
 }
 .system-metric {
-  position: relative;
   display: grid;
-  align-content: center;
-  gap: var(--space-0-2);
+  align-content: start;
+  gap: var(--space-0-25);
   min-width: 0;
-  min-height: 5.3rem;
-  padding: var(--space-0-85) var(--space-0-85) var(--space-0-85) 4.25rem;
-  border: var(--border-default);
-  border-radius: var(--echo-radius);
+  padding-block: var(--space-0-75);
+  border-top: var(--border-default);
 }
 .system-metric dt {
   color: var(--echo-muted);
   font-size: var(--font-size-0-82rem);
   overflow-wrap: anywhere;
 }
-.system-metric .system-icon {
-  position: absolute;
-  top: 50%;
-  left: 0.85rem;
-  transform: translateY(-50%);
-}
 .system-metric dd {
-  font-size: 1.65rem;
-  font-weight: var(--weight-650);
+  font-size: 1.25rem;
+  font-weight: var(--weight-550);
   line-height: 1.15;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
-.system-metric-warning .system-icon {
+.system-metric-warning dd {
   color: var(--echo-warning);
 }
-.system-metric-danger .system-icon {
+.system-metric-danger dd {
   color: var(--echo-danger);
 }
-.system-metric-success .system-icon {
+.system-metric-success dd {
   color: var(--echo-success);
 }
 .system-unit {
@@ -271,6 +239,7 @@ summary.system-instance-summary:hover {
 @media (max-width: 540px) {
   .system-metrics {
     grid-template-columns: minmax(0, 1fr);
+    gap: 0;
   }
   .system-heading form {
     margin-left: 0;

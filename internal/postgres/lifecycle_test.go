@@ -356,14 +356,16 @@ func TestReceiverNotificationFiltering(t *testing.T) {
 				Kind: signal.ReceiverWebhook,
 			},
 			{
-				ID:   missing.ID,
-				Name: "Missing only",
-				Kind: signal.ReceiverWebhook,
+				ID:           missing.ID,
+				SkipRestored: true,
+				Name:         "Missing only",
+				Kind:         signal.ReceiverWebhook,
 			},
 			{
-				ID:   restored.ID,
-				Name: "Restored only",
-				Kind: signal.ReceiverEmail,
+				ID:          restored.ID,
+				SkipMissing: true,
+				Name:        "Restored only",
+				Kind:        signal.ReceiverEmail,
 			},
 		}, records[0].ReceiverBadges)
 		require.NoError(t, s.Ping(ctx, m.ID, ""))

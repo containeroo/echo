@@ -41,7 +41,7 @@
       </div>
     </section>
   {{else}}
-    <section class="panel">
+    <section class="resource-section">
       <header class="panel-heading">
         <p class="muted">{{if eq .TokenKind "user"}}Personal tokens inherit your current permissions.{{else if eq .TokenKind "group"}}Group tokens are limited to this group.{{else}}Instance tokens can access all groups and global resources.{{end}}</p>
       </header>
@@ -81,7 +81,7 @@
                     {{end}}
                   </td>
                   {{if eq $.TokenKind "all"}}
-                    <td>
+                    <td data-label="Owner">
                       {{if eq .Kind "user"}}
                         User · {{.Username}}
                       {{else if eq .Kind "group"}}
@@ -91,9 +91,9 @@
                       {{end}}
                     </td>
                   {{end}}
-                  <td>{{if .ReadOnly}}Read only{{else}}Read / Write{{end}}</td>
-                  <td>{{if .LastUsedAt}}{{fmtTime .LastUsedAt}}{{else}}Never{{end}}</td>
-                  <td>
+                  <td data-label="Permission">{{if .ReadOnly}}Read only{{else}}Read / Write{{end}}</td>
+                  <td data-label="Last used">{{if .LastUsedAt}}{{fmtTime .LastUsedAt}}{{else}}Never{{end}}</td>
+                  <td data-label="Expires">
                     {{if .ExpiresAt}}
                       {{fmtTime .ExpiresAt}}
                       {{if .Expired}}

@@ -1,10 +1,19 @@
-.signal-table td,
-.signal-table th {
-  padding-block: var(--space-0-55);
+.label-filter:has(select[hidden]) {
+  display: none;
+}
+.label-filter {
+  display: flex;
+  align-items: center;
+  gap: var(--space-0-25);
+  min-width: 0;
+  max-width: 100%;
+}
+#signal-label-filter {
+  min-width: 0;
+  max-width: 15rem;
+  text-overflow: ellipsis;
 }
 .signal-table .status {
-  padding: 0;
-  background: none;
   font-size: var(--font-size-0-8rem);
 }
 .signal-table .numeric,
@@ -77,17 +86,15 @@
   opacity: 0.6;
   pointer-events: none;
 }
-@media (max-width: 780px) {
-  .signal-table td,
-  .signal-table th {
-    padding-block: 0;
+@media (700px < width <= 900px) {
+  .signal-table :is(td, th):not(:last-child) {
+    padding-inline-end: var(--space-0-5);
   }
-  .signal-table .numeric,
-  .signal-table .schedule-cell {
-    white-space: normal;
+  .signal-table :is(td, th):not(:first-child) {
+    padding-inline-start: var(--space-0-25);
   }
-  .signal-table .row-actions::before {
-    display: none !important;
+  .signal-table td:first-child {
+    min-width: 8rem;
   }
 }
 
@@ -97,7 +104,7 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: var(--space-0-5) var(--space-1);
-  padding: var(--space-0-5) var(--space-1);
+  padding-block: var(--space-0-5);
   font-size: var(--font-size-0-8rem);
   min-height: 2.75rem;
 }
@@ -160,14 +167,13 @@
   padding: var(--space-0-35) var(--space-0-65);
   font-size: var(--font-size-0-8rem);
 }
-.managed-search {
-  min-height: 0;
-  padding-block: var(--space-0-55);
-}
 @media (max-width: 480px) {
-  .pagination-footer {
-    padding-inline: 0.65rem;
-    column-gap: 0.5rem;
+  .label-filter {
+    flex: 1 1 100%;
+  }
+  #signal-label-filter {
+    flex: 1;
+    max-width: none;
   }
 }
 
@@ -200,7 +206,7 @@
   color: var(--echo-text);
   cursor: default;
 }
-.label-popover button {
+.label-popover > :is(button, div) {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
   gap: 0.75rem;
@@ -212,10 +218,10 @@
   white-space: normal;
   font-size: var(--font-size-0-8rem);
 }
-.label-popover button span {
+.label-popover span {
   white-space: pre-wrap;
 }
-.label-popover button span:first-child {
+.label-popover span:first-child {
   color: var(--echo-muted);
 }
 .label-popover button:is(:hover, :focus-visible) {

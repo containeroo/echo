@@ -355,7 +355,7 @@ For secured signals, add the signal bearer header to both requests. Do not place
 
 Add an optional description (up to 2048 characters) and up to 32 key/value labels to a signal. Labels are case-sensitive; keys use 1–64 ASCII letters, digits, underscores, hyphens or dots. Values are strings of up to 256 characters without control characters; empty values are allowed. Keys must be unique. Labels and descriptions are not secrets or access-control rules. Group ownership still determines access.
 
-Select the tag icon beside a signal name to see its labels. The number shows how many labels the signal has. Select a label to filter by that exact key and value. Select it again to clear the filter. You can also choose a label from **All labels**. Search includes descriptions and labels, and combines with the status and label filters across all accessible signals.
+Select the tag icon beside a signal name to see its labels. The number shows how many labels the signal has. On the dashboard, select a label to filter by that exact key and value. You can also choose a label from **All labels**. Select **Clear label filter** (×) to keep your search and status selection while removing the label. Search includes descriptions and labels, and combines with the status and label filters across all accessible signals.
 
 The dashboard displays 25 matching signals per page by default; search, labels and status counts cover all accessible signals. Choose 10, 25, 50 or 100 rows in the compact pagination footer. The browser remembers the page-size preference across resource tables. The All groups view includes a linked Group column. Receiver assignments appear as compact icons; hover or focus an icon to see the receiver name. Receiver names remain searchable. The signal editor shows selectable receiver rows with names and global ownership labels. Use the copy action to copy a signal’s ping URL, or select its name to view the full URL and activity.
 
@@ -397,8 +397,12 @@ The signal history records pings and lifecycle transitions independently of rece
 
 ## Signal overview and history
 
-Select a signal name to open its detail page. The overview shows current status, last ping, next expected ping, schedule, grace period, receiver assignments and up to 30 days of measured availability. Click the full ping URL to copy it; if a custom alias is configured, expand **Permanent ping URL** to copy the immutable address. Receiver names link to their entries on the group Receivers page. The daily bars are rolling 24-hour intervals: green means no recorded downtime in the measured portion, red means downtime, and gray means no coverage. Time before monitoring starts or outside retained history is excluded rather than counted as uptime.
+Select a signal name to open its detail page. Every tab shows the current status, last ping and next expected ping. Hover over a relative time or focus it with the keyboard to see the exact UTC timestamp.
+
+The overview shows the schedule, grace period, receivers and up to 30 days of availability. Before the first ping, the ping URL appears first. Click the full ping URL to copy it. If a custom alias is configured, expand **Permanent ping URL** to copy the immutable address. Select a receiver to inspect its configuration. Each receiver shows which notifications it receives or whether it is muted for this signal.
+
+Each daily bar covers a rolling 24-hour interval. Green means no recorded downtime in the measured portion, red means downtime, and gray means no coverage. Time before monitoring starts or outside retained history is excluded rather than counted as uptime.
 
 The timeline includes monitoring starts, successful reports, explicit failures, missing transitions with reasons, recovery duration and notification delivery details. Repeated failure reports do not create duplicate missing transitions or notifications. See [History and availability](history.md) for timeline filters, pagination and retries, and [Maintenance](../administration/maintenance.md) for retention.
 
-![Signal overview showing health, schedule, maximum runtime, ping URLs and availability](/assets/signal-overview.png)
+![Signal overview showing health, schedule, receivers, ping URLs and availability](/assets/signal-overview.png)

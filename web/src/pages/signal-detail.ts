@@ -1,3 +1,4 @@
+import { initLabelPopovers } from "../components/label-popovers";
 import { initTableTooltips } from "../components/table-tooltip";
 import { initAvailability } from "./availability";
 import { clearFieldError } from "../components/field-errors";
@@ -20,10 +21,11 @@ function pauseTooltip(button: HTMLElement): string {
 // Update live signal details without replacing configuration controls or activity filters.
 export function initSignalDetail(): void {
   if (!document.querySelector("[data-signal-detail]")) return;
-  const actions = document.querySelector<HTMLElement>(
-    ".signal-heading-actions",
-  );
-  if (actions) initTableTooltips(actions, pauseTooltip);
+  const header = document.querySelector<HTMLElement>(".signal-header");
+  if (header) {
+    initTableTooltips(header, pauseTooltip);
+    initLabelPopovers(header);
+  }
   initAvailability();
   initDurationChart(document);
   initExecutionDiagnostics();
@@ -135,7 +137,12 @@ export function initSignalDetail(): void {
 function replaceLiveSection(current: HTMLElement, next: HTMLElement): void {
   if (current.matches(".signal-heading-actions") && current.isEqualNode(next))
     return;
-  if (current.querySelector(".availability-tip:not([hidden])")) return;
+  if (
+    current.querySelector(
+      ".availability-tip:not([hidden]), .label-popover:popover-open",
+    )
+  )
+    return;
   const active = document.activeElement;
   const details = current.querySelector<HTMLDetailsElement>(
     "[data-execution-details]",

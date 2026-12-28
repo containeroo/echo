@@ -2,17 +2,14 @@
   <div class="page-heading management-page-heading">
     <h1>{{.Title}}</h1>
   </div>
-  <section class="panel system-card">
+  <section class="resource-section system-card">
     <header class="panel-heading system-heading">
       <div class="system-heading-title">
-        <span class="system-icon">{{template "ui-layers"}}</span>
-        <div>
-          <h2>Operational snapshot</h2>
-          <p class="muted">
-            Refresh to collect instance and database metrics. Each server caches
-            results for 10 seconds.
-          </p>
-        </div>
+        <h2>Operational snapshot</h2>
+        <p class="muted">
+          Refresh to collect instance and database metrics. Each server caches
+          results for 10 seconds.
+        </p>
       </div>
       <form method="post" action="{{.Prefix}}/admin/system">
         <button type="submit" class="primary-action">{{template "ui-refresh"}} Refresh</button>
@@ -121,28 +118,26 @@
 {{define "system-database"}}
   <dl class="system-metrics">
     <div class="system-metric">
-      <dt><span class="system-icon">{{template "ui-activity"}}</span> Signals</dt>
+      <dt>Signals</dt>
       <dd>
         {{.Signals}}
       </dd>
     </div>
     <div class="system-metric{{if gt .Alerting 0}} system-metric-warning{{end}}">
-      <dt><span class="system-icon">{{template "ui-bell"}}</span> Alerting</dt>
+      <dt>Alerting</dt>
       <dd>
         {{.Alerting}}
       </dd>
     </div>
     <div class="system-metric">
-      <dt>
-        <span class="system-icon">{{template "ui-send"}}</span> Pending deliveries
-      </dt>
+      <dt>Pending deliveries</dt>
       <dd>
         {{.Pending}}
       </dd>
     </div>
     <div class="system-metric">
       <dt>
-        <span class="system-icon">{{template "ui-refresh"}}</span> In-flight
+        In-flight
         deliveries
       </dt>
       <dd>
@@ -150,25 +145,19 @@
       </dd>
     </div>
     <div class="system-metric{{if gt .ExpiredLeases 0}} system-metric-danger{{end}}">
-      <dt>
-        <span class="system-icon">{{template "ui-clock"}}</span> Expired leases
-      </dt>
+      <dt>Expired leases</dt>
       <dd>
         {{.ExpiredLeases}}
       </dd>
     </div>
     <div class="system-metric">
-      <dt>
-        <span class="system-icon">{{template "ui-calendar"}}</span> Scheduler lag
-      </dt>
+      <dt>Scheduler lag</dt>
       <dd title="{{.SchedulerLagSeconds}} seconds">
         {{if .SchedulerLagSeconds}}{{printf "%.2f" .SchedulerLagSeconds}}{{else}}0{{end}} <span class="system-unit">s</span>
       </dd>
     </div>
     <div class="system-metric">
-      <dt>
-        <span class="system-icon">{{template "ui-hourglass"}}</span> Queue age
-      </dt>
+      <dt>Queue age</dt>
       <dd title="{{.QueueAgeSeconds}} seconds">
         {{if .QueueAgeSeconds}}
           {{printf "%.2f" .QueueAgeSeconds}}
@@ -179,17 +168,13 @@
       </dd>
     </div>
     <div class="system-metric system-metric-success">
-      <dt>
-        <span class="system-icon">{{template "ui-check-circle"}}</span> Delivered
-      </dt>
+      <dt>Delivered</dt>
       <dd>
         {{.Delivered}}
       </dd>
     </div>
     <div class="system-metric{{if gt .Exhausted 0}} system-metric-danger{{end}}">
-      <dt>
-        <span class="system-icon">{{template "ui-x-circle"}}</span> Exhausted
-      </dt>
+      <dt>Exhausted</dt>
       <dd>
         {{.Exhausted}}
       </dd>

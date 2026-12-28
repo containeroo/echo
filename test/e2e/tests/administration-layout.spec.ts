@@ -1,6 +1,6 @@
 import { test, expect } from "../fixtures/echo";
 
-test("administration pages align titles and first panels", async ({
+test("administration pages align titles and first sections", async ({
   page,
   dashboard: _dashboard,
 }) => {
@@ -17,7 +17,7 @@ test("administration pages align titles and first panels", async ({
   ]) {
     await page.goto(`/admin/${path}`);
     const heading = page.locator("main .management-page-heading h1");
-    const panel = page.locator("main > .panel").first();
+    const panel = page.locator("main > .resource-section").first();
     await expect(heading).toBeVisible();
     await expect(panel).toBeVisible();
     const titleBox = await heading.boundingBox();
@@ -101,4 +101,49 @@ test("administration links stay separate from the account popup", async ({
   await page.keyboard.press("Escape");
   await expect(personal).toBeHidden();
   await expect(account).toBeFocused();
+});
+
+test("align username and initial password inputs", async ({
+  page,
+  dashboard: _dashboard,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/admin/users");
+  const username = page.locator("#administrator-username");
+  const password = page.locator("#administrator-password");
+  await expect(username).toBeVisible();
+  await expect(password).toBeVisible();
+  const left = await username.boundingBox();
+  const right = await password.boundingBox();
+  if (!left || !right) throw new Error("Missing local user inputs");
+  expect(Math.abs(left.y - right.y)).toBeLessThanOrEqual(1);
+  expect(Math.abs(left.height - right.height)).toBeLessThanOrEqual(1);
+});
+
+test("keep maintenance results beside storage on wide screens", async ({
+  page,
+  dashboard: _dashboard,
+}) => {
+  await page.goto("/maintenance");
+  const storage = page.getByRole("heading", { name: "Storage", exact: true });
+  const pass = page.getByRole("heading", { name: "Last maintenance pass" });
+  await expect(storage).toBeVisible();
+  await expect(pass).toBeVisible();
+  for (const width of [1440, 768, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    const left = await storage.boundingBox();
+    const right = await pass.boundingBox();
+    if (!left || !right) throw new Error("Missing maintenance sections");
+    if (width === 1440) {
+      expect(Math.abs(left.y - right.y)).toBeLessThanOrEqual(1);
+      expect(right.x).toBeGreaterThan(left.x + left.width);
+    } else {
+      expect(right.y).toBeGreaterThan(left.y + left.height);
+    }
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width);
+  }
+  await page.getByText("History limits per signal", { exact: true }).click();
+  await expect(page.getByText("Closed pauses", { exact: true })).toBeVisible();
 });

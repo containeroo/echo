@@ -1,6 +1,5 @@
 .history-activity,
-.history-attempt,
-.overview-card {
+.history-attempt {
   display: grid;
   gap: var(--space-0-35);
 }
@@ -38,7 +37,7 @@
 }
 .history-table td,
 .history-table th {
-  padding: var(--space-0-55) var(--space-0-85);
+  padding-block: var(--space-0-55);
 }
 .history-table td {
   vertical-align: top;
@@ -148,7 +147,6 @@
 }
 .history-filters {
   min-height: 0;
-  padding: var(--space-0-6) var(--space-0-8);
   gap: var(--space-0-5);
 }
 .history-filters .search-field {

@@ -4,7 +4,7 @@
     <a class="secondary-action"
        href="{{.Prefix}}{{.ScopePath}}/settings/api-tokens">{{template "ui-key"}} API tokens</a>
   </div>
-  <section class="panel editor">
+  <section class="resource-section editor">
     <h2>Group name and icon</h2>
     {{if .GroupManaged}}
       <p class="group-link">{{template "group-icon" (groupIcon .CurrentGroup .Prefix)}}{{.GroupName}}</p>
@@ -20,7 +20,7 @@
       </form>
     {{end}}
   </section>
-  <section class="panel editor">
+  <section class="resource-section editor">
     <div class="section-toolbar">
       <h2>Members</h2>
       <button class="secondary-action"
@@ -47,7 +47,7 @@
                     <div class="muted">{{.Username}}</div>
                   {{else}}{{.Username}}{{end}}
                 </td>
-                <td>
+                <td data-label="Role">
                   <form method="post"
                         action="{{$.Prefix}}{{$.ScopePath}}/settings"
                         class="group-form"

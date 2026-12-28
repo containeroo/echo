@@ -181,6 +181,16 @@ func renderTestPage(t *testing.T, name string) {
 	require.Contains(t, body.String(), "</html>")
 }
 
+func TestPingOffset(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, "Now", pingOffset(300*time.Millisecond))
+	assert.Equal(t, "12s ago", pingOffset(-12*time.Second))
+	assert.Equal(t, "In 1h10m", pingOffset(time.Hour+10*time.Minute+9*time.Second))
+	assert.Equal(t, "2d 3h ago", pingOffset(-51*time.Hour))
+	assert.Equal(t, "In 1d", pingOffset(24*time.Hour))
+}
+
 func TestSignalDetailOverview(t *testing.T) {
 	t.Parallel()
 
@@ -207,6 +217,7 @@ func TestSignalDetailOverview(t *testing.T) {
 			GroupID:       "hq",
 			GroupName:     "HQ",
 			Title:         "Backup",
+			Labels:        signal.Labels{"service": "postgres"},
 			PingAlias:     "backup",
 			Secure:        true,
 			CanEdit:       true,
@@ -218,10 +229,11 @@ func TestSignalDetailOverview(t *testing.T) {
 			GracePeriod:   2 * time.Second,
 			ReceiverBadges: []signal.ReceiverBadge{
 				{
-					ID:   "receiver-id",
-					Name: "Slack",
-					Icon: "slack",
-					Kind: signal.ReceiverWebhook,
+					ID:           "receiver-id",
+					Name:         "Slack",
+					SkipRestored: true,
+					Icon:         "slack",
+					Kind:         signal.ReceiverWebhook,
 				},
 			},
 		},
@@ -259,6 +271,12 @@ func TestSignalDetailOverview(t *testing.T) {
 	require.Contains(t, body.String(), `data-copy="https://echo.example.com/echo/ping/backup"`)
 	require.Contains(t, body.String(), `data-copy="https://echo.example.com/echo/ping/signal-id"`)
 	require.Contains(t, body.String(), `href="/echo/groups/hq/signals/backup/view"`)
+	assert.Contains(t, body.String(), "12s ago")
+	assert.Contains(t, body.String(), `data-tooltip="2026-12-06 13:38:42 UTC"`)
+	assert.Contains(t, body.String(), `href="/echo/groups/hq/receivers/receiver-id"`)
+	assert.Contains(t, body.String(), "Missing only")
+	assert.Contains(t, body.String(), `aria-label="1 label for Backup"`)
+	assert.Contains(t, body.String(), "Grace period")
 	require.Contains(t, body.String(), "Overdue · grace expired 13:38:54")
 	require.Contains(t, body.String(), "25.00% downtime")
 	require.Contains(t, body.String(), `href="?tab=activity&amp;kind=all&amp;start=2026-12-06T12%3a38%3a54Z&amp;end=2026-12-06T13%3a38%3a54Z"`)
@@ -268,6 +286,22 @@ func TestSignalDetailOverview(t *testing.T) {
 	require.NotContains(t, body.String(), `aria-label="Execution history"`)
 	require.NotContains(t, body.String(), `data-history-filters`)
 	require.Contains(t, body.String(), `aria-label="Signal configuration"`)
+
+	t.Run("waiting for the first ping", func(t *testing.T) {
+		view := data
+		record := *data.HistorySignal
+		record.Status = signal.Waiting
+		record.LastPing = nil
+		record.NextExpected = nil
+		record.ReceiverBadges = nil
+		view.HistorySignal = &record
+		view.Availability.From = nil
+		var page bytes.Buffer
+		require.NoError(t, p.templates["signal-detail"].ExecuteTemplate(&page, "base", view))
+		assert.Contains(t, page.String(), "Awaiting first ping")
+		assert.Contains(t, page.String(), "No receivers assigned.")
+		assert.NotContains(t, page.String(), `class="availability-bars"`)
+	})
 
 	t.Run("managed signals allow pausing but prevent editing", func(t *testing.T) {
 		view := data
@@ -462,6 +496,15 @@ func TestSignalDetailTab(t *testing.T) {
 	})
 }
 
+func TestMaintenanceDuration(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, "1m", maintenanceDuration(time.Minute))
+	assert.Equal(t, "1 day", maintenanceDuration(24*time.Hour))
+	assert.Equal(t, "30 days", maintenanceDuration(30*24*time.Hour))
+	assert.Equal(t, "25h30m", maintenanceDuration(25*time.Hour+30*time.Minute))
+}
+
 func TestCompactDuration(t *testing.T) {
 	t.Parallel()
 
@@ -564,7 +607,7 @@ func TestResourceIndicators(t *testing.T) {
 
 	body.Reset()
 	receivers := receiversData{
-		layoutData: layoutData{Page: "receivers", GroupID: "hq", Theme: p.catalog[0]},
+		Page: "receivers", GroupID: "hq", Theme: p.catalog[0],
 		Receivers: []signal.ReceiverMetadata{{
 			ID: "slack", Name: "Slack", Icon: "slack", Kind: signal.ReceiverWebhook, Managed: true,
 		}},

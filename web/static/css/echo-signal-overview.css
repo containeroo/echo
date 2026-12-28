@@ -1,6 +1,9 @@
-/* Signal detail cards use grid gaps, not global stacked-panel margins. */
 .signal-detail-heading {
   margin-bottom: var(--space-0-85);
+}
+.signal-detail-heading > div:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .signal-detail-title {
   display: flex;
@@ -11,57 +14,87 @@
 .signal-overview {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-auto-rows: 1fr;
-  gap: var(--space-0-65);
-  margin-bottom: var(--space-0-65);
-  align-items: stretch;
-}
-.signal-overview > .panel {
-  margin: 0;
+  gap: var(--space-1);
+  padding-block: var(--space-1);
+  border-block: var(--border-default);
+  margin-bottom: var(--space-0-5);
 }
 .overview-card {
-  padding: var(--space-0-75) var(--space-0-9);
-  align-content: start;
+  display: grid;
   min-width: 0;
+  align-content: start;
   overflow-wrap: anywhere;
-  gap: var(--space-0-3);
+  gap: var(--space-0-5);
 }
-.overview-card h2 {
-  font-size: var(--font-size-0-8rem);
-  font-weight: var(--weight-550);
-  color: var(--echo-muted);
+.overview-card h2,
+.signal-metadata h2,
+.sharing-panel h2 {
+  font-size: var(--font-size-0-95rem);
+  font-weight: var(--weight-620);
   margin: 0;
 }
-.overview-card > strong,
-.overview-time strong {
-  font-size: var(--font-size-1-15rem);
-  font-weight: var(--weight-620);
+.signal-overview .overview-card {
+  gap: var(--space-0-25);
+}
+.signal-overview h2,
+.overview-card small {
+  color: var(--echo-muted);
+  font-size: var(--font-size-0-8rem);
+  font-weight: var(--weight-400);
+}
+.signal-overview strong,
+.overview-time {
+  font-size: 1rem;
+  font-weight: var(--weight-550);
   line-height: 1.35;
   font-variant-numeric: tabular-nums;
 }
-.overview-card small {
-  color: var(--echo-muted);
-  font-size: var(--font-size-0-75rem);
+.overview-time {
+  justify-self: start;
+  cursor: help;
 }
 .overview-status {
   display: flex;
   align-items: center;
   gap: var(--space-0-5);
 }
-.overview-time {
-  display: grid;
-  gap: 0.1rem;
+.signal-overview .execution-reason,
+.signal-overview .execution-late {
+  font-size: var(--font-size-0-8rem);
 }
 .overview-card .overview-overdue {
   color: var(--echo-danger);
 }
-.overview-receivers {
+.signal-summary {
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-0-3) var(--space-0-65);
+  flex-direction: column;
+}
+.signal-summary > .overview-card {
+  padding-bottom: var(--space-1-25);
+  margin-bottom: var(--space-1-25);
+  border-bottom: var(--border-default);
+}
+.availability-chart:not(:has(.availability-bars)) {
+  order: 1;
+}
+.signal-metadata {
+  order: 2;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-1-25);
+  overflow-wrap: anywhere;
+}
+.signal-metadata section + section {
+  border-inline-start: var(--border-default);
+  padding-inline-start: var(--space-1-25);
+}
+.signal-metadata h2 {
+  margin-bottom: var(--space-0-5);
 }
 .overview-receivers .receiver-name {
+  min-width: 0;
+  font-weight: var(--weight-400);
+  text-decoration: none;
   gap: var(--space-0-25);
   color: var(--echo-text);
 }
@@ -95,8 +128,30 @@
 .duration-chart-actions:empty {
   display: none;
 }
-.signal-section-heading h2 {
-  font-size: var(--font-size-0-95rem);
-  font-weight: var(--weight-620);
-  color: var(--echo-text);
+@media (max-width: 720px) {
+  .signal-metadata {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .signal-metadata section + section {
+    border-inline-start: 0;
+    padding-inline-start: 0;
+    border-top: var(--border-default);
+    padding-top: var(--space-1);
+  }
+}
+@media (max-width: 600px) {
+  .signal-overview {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-0-75);
+  }
+  .signal-overview .overview-card {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    column-gap: var(--space-0-5);
+  }
+  .signal-overview .overview-overdue {
+    flex-basis: 100%;
+  }
 }

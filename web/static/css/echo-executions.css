@@ -271,9 +271,6 @@
   margin-left: auto;
   font-size: var(--font-size-0-75rem);
 }
-.signal-configuration {
-  margin-bottom: var(--space-0-65);
-}
 .signal-configuration-list {
   margin: 0;
   display: grid;
@@ -293,10 +290,7 @@
 .signal-configuration-list dd {
   margin: 0;
   text-align: right;
-  font-weight: var(--weight-550);
-}
-.signal-configuration-list .overview-receivers {
-  justify-content: flex-end;
+  font-weight: var(--weight-400);
 }
 .execution-content {
   min-width: 0;

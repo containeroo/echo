@@ -47,6 +47,25 @@ test("signal overview and activity", async ({
     "Last ping",
     "Next expected ping",
   ]);
+  const labels = page.getByRole("button", {
+    name: /labels? for Database backup$/,
+  });
+  await labels.press("Enter");
+  const panel = page.getByRole("group", { name: "Labels for Database backup" });
+  await expect(panel).toContainText("environment");
+  await expect(panel).toContainText("production");
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+  const ping = overview.locator("time").first();
+  await ping.focus();
+  await expect(page.locator(".receiver-tooltip:visible")).toContainText("UTC");
+  await page.keyboard.press("Escape");
+  const metadata = page.locator(".signal-metadata");
+  await expect(metadata.getByText("Grace period")).toBeVisible();
+  await expect(metadata.getByRole("link", { name: "Slack" })).toHaveCSS(
+    "font-weight",
+    "400",
+  );
   const actions = page.locator(".signal-heading-actions");
   await expect(
     page.getByRole("region", { name: "Execution history" }),
@@ -58,10 +77,16 @@ test("signal overview and activity", async ({
 
   const copy = page.getByRole("button", { name: "Copy ping URL", exact: true });
   const preferred = `${stack.ingestionOrigin}/ping/database-backup`;
-  await expect(copy).toContainText(preferred);
+  const feedback = copy.locator(".copy-feedback");
+  const icon = copy.locator("svg");
+  await expect(copy).toHaveText(preferred);
+  await expect(icon).toBeVisible();
   await copy.focus();
   await copy.press("Enter");
-  await expect(copy.locator(".copy-feedback")).toHaveText("Copied");
+  await expect(feedback).toHaveText("Copied");
+  await expect(icon).toBeHidden();
+  await expect(feedback).toBeEmpty();
+  await expect(icon).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
     preferred,
   );

@@ -68,52 +68,6 @@ footer a:focus-visible {
   nav {
     column-gap: 1.1rem;
   }
-  .overview {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .signal-table {
-    display: block;
-  }
-  .signal-table thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    clip-path: inset(50%);
-    overflow: hidden;
-  }
-  .signal-table tbody {
-    display: block;
-  }
-  .signal-table tr[data-status] {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    padding: 0.8rem 1rem;
-    gap: 0.6rem;
-  }
-  .signal-table td {
-    display: block;
-    padding: 0;
-    min-width: 0 !important;
-    max-width: none !important;
-    overflow-wrap: anywhere;
-  }
-  .signal-table td:first-child,
-  .signal-table .row-actions {
-    grid-column: 1 / -1;
-  }
-  .signal-table td[data-label]:not(:first-child)::before {
-    content: attr(data-label);
-    display: block;
-    font-size: var(--font-size-0-8rem);
-    color: var(--echo-muted);
-    margin-bottom: 0.1rem;
-  }
-  .signal-table td.empty {
-    padding: 2rem 1rem;
-  }
-  .signal-table .row-actions {
-    text-align: left;
-  }
 }
 @media (max-width: 480px) {
   main {

@@ -1,4 +1,4 @@
-import { positionPopover } from "../lib/popover";
+import { initLabelPopovers } from "../components/label-popovers";
 import { scheduleTooltip } from "./schedule-tooltip";
 import { required, optional, target } from "../lib/dom";
 import { createPagination } from "../components/pagination";
@@ -29,6 +29,11 @@ export function initDashboard(): void {
     document,
     "#signal-label-filter",
     HTMLSelectElement,
+  );
+  const clearLabel = required(
+    document,
+    "#clear-label-filter",
+    HTMLButtonElement,
   );
   let signalFilter = "all";
   let selectedLabel = "";
@@ -78,6 +83,7 @@ export function initDashboard(): void {
   // Update summary counts and apply the selected status and search without a reload.
   function filterSignals(reset = false): void {
     if (!signalTable || !signalSearch) return;
+    clearLabel.hidden = !selectedLabel;
     const rows = [
       ...signalTable.querySelectorAll<HTMLTableRowElement>(
         "tbody tr[data-status]",
@@ -175,24 +181,21 @@ export function initDashboard(): void {
     }
   }
 
-  // Delegate popover placement so newly refreshed rows work immediately.
-  function placeLabels(): void {
-    const panel = signalTable?.querySelector<HTMLElement>(
-      ".label-popover:popover-open",
-    );
-    const trigger = panel?.previousElementSibling;
-    if (panel && trigger instanceof HTMLButtonElement)
-      positionPopover(panel, trigger);
+  initLabelPopovers(signalTable);
+
+  // Keep the other filters when changing the selected label.
+  function selectLabel(value: string): void {
+    if (!labelFilter) return;
+    selectedLabel = value;
+    labelFilter.value = value;
+    resetFilters();
   }
 
-  signalTable.addEventListener("toggle", placeLabels, true);
-  window.addEventListener("resize", placeLabels);
-  window.addEventListener("scroll", placeLabels, true);
-
   signalSearch?.addEventListener("input", resetFilters);
-  labelFilter?.addEventListener("change", () => {
-    selectedLabel = labelFilter.value;
-    resetFilters();
+  labelFilter?.addEventListener("change", () => selectLabel(labelFilter.value));
+  clearLabel.addEventListener("click", () => {
+    selectLabel("");
+    labelFilter?.focus();
   });
   signalTable.addEventListener("click", (event) => {
     const chip = target(event)?.closest<HTMLElement>("[data-label-key]");
@@ -200,9 +203,7 @@ export function initDashboard(): void {
     const panel = chip.closest<HTMLElement>(".label-popover");
     panel?.hidePopover();
     const id = labelID(chip);
-    selectedLabel = selectedLabel === id ? "" : id;
-    labelFilter.value = selectedLabel;
-    resetFilters();
+    selectLabel(selectedLabel === id ? "" : id);
   });
   for (const button of document.querySelectorAll<HTMLElement>(
     "[data-filter]",
@@ -234,6 +235,7 @@ export function initDashboard(): void {
   function refreshBlocked(table: HTMLTableElement): boolean {
     return (
       document.hidden ||
+      document.activeElement === clearLabel ||
       table.contains(document.activeElement) ||
       table.querySelector(".label-popover:popover-open") !== null ||
       (labelFilter !== null && document.activeElement === labelFilter) ||

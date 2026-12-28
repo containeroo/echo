@@ -1,6 +1,6 @@
 {{define "signal-sharing"}}
   {{with .Sharing}}
-    <section class="panel sharing-panel">
+    <section class="sharing-panel">
       <h2>Signal visibility</h2>
       <form data-enhanced-form
             method="post"
@@ -46,7 +46,7 @@
       </form>
     </section>
     {{if .Page}}
-      <section class="panel sharing-panel">
+      <section class="sharing-panel">
         <h2>Status pages</h2>
         <div class="sharing-link">
           <a href="{{.Page}}" target="_blank" rel="noreferrer">Signal page</a>
@@ -59,7 +59,7 @@
           </div>
         {{end}}
       </section>
-      <section class="panel sharing-panel">
+      <section class="sharing-panel">
         <h2>Badges</h2>
         {{range .Badges}}
           <div class="sharing-link">

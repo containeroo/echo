@@ -413,7 +413,9 @@ SELECT
             'name', r.name,
             'kind', r.kind,
             'icon', r.icon,
-            'disabled', NOT sr.enabled
+            'disabled', NOT sr.enabled,
+            'skip_missing', r.skip_missing,
+            'skip_restored', r.skip_restored
         ) ORDER BY r.name, r.id)
         FROM signal_receivers sr
         JOIN receivers r ON r.id = sr.receiver_id

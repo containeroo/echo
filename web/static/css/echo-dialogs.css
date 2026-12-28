@@ -114,20 +114,3 @@ main form [role="alert"]:empty {
   border-radius: var(--radius-0-4rem);
   margin-bottom: var(--space-1);
 }
-.maintenance-card {
-  max-width: 54rem;
-}
-.maintenance-body,
-.run-results {
-  padding: var(--space-1) var(--space-1-25);
-  display: grid;
-  gap: var(--space-1);
-}
-.maintenance-body dt,
-.run-results dt {
-  color: var(--echo-muted);
-  font-size: var(--font-size-0-8rem);
-}
-.run-results {
-  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
-}

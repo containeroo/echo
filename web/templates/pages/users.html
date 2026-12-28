@@ -2,7 +2,7 @@
   <div class="page-heading management-page-heading">
     <h1 id="administrators-heading">Users</h1>
   </div>
-  <section class="panel" aria-labelledby="administrators-heading">
+  <section class="resource-section" aria-labelledby="administrators-heading">
     <header class="panel-heading">
       <div class="admin-heading">
         <span class="muted">
@@ -45,7 +45,7 @@
                       <div class="muted">{{.Username}}</div>
                     {{end}}
                   </th>
-                  <td>
+                  <td data-label="Status">
                     <span class="status {{if .Enabled}}status-active{{else}}status-waiting{{end}}">
                       {{if .Enabled}}
                         Active
@@ -54,7 +54,7 @@
                       {{end}}
                     </span>
                   </td>
-                  <td>
+                  <td data-label="Account">
                     {{if .Founder}}
                       Initial administrator
                     {{else if .Admin}}
@@ -66,7 +66,7 @@
                       <span class="cell-note">Current account</span>
                     {{end}}
                   </td>
-                  <td>
+                  <td data-label="Authentication">
                     {{if .HasExternalIdentity}}
                       <span class="cell-line">External identity</span>
                     {{end}}
@@ -119,7 +119,7 @@
     {{end}}
   </section>
   {{if ne .Mode "local"}}
-    <section class="panel" aria-labelledby="identities-heading">
+    <section class="resource-section" aria-labelledby="identities-heading">
       <header class="panel-heading">
         <h2 id="identities-heading">
           {{if eq .Mode "oidc"}}
@@ -145,7 +145,8 @@
                 {{range .Links}}
                   <tr data-table-search-value="{{.Username}} {{.Subject}}">
                     <th scope="row" class="wrap-cell">{{.Username}}</th>
-                    <td class="wrap-cell">{{.Subject}}</td>
+                    <td data-label="{{if eq .Mode "oidc"}}OIDC subject{{else}}Proxy username{{end}}"
+                        class="wrap-cell">{{.Subject}}</td>
                     <td class="action-column">
                       <form method="post" action="{{$.Prefix}}/admin/users" class="row-form">
                         <input type="hidden" name="username" value="{{.Username}}" />
@@ -168,7 +169,7 @@
         <p class="empty muted">No linked identities.</p>
       {{end}}
     </section>
-    <section class="panel" aria-labelledby="pending-heading">
+    <section class="resource-section" aria-labelledby="pending-heading">
       <header class="panel-heading">
         <h2 id="pending-heading">Pending sign-ins</h2>
         <p class="muted section-description">
@@ -192,7 +193,7 @@
                 {{range $subject := .Pending}}
                   <tr data-table-search-value="{{$subject}}">
                     <th scope="row" class="wrap-cell">{{$subject}}</th>
-                    <td>
+                    <td data-label="New account">
                       <form method="post"
                             action="{{$.Prefix}}/admin/users"
                             class="inline-form"
@@ -207,7 +208,7 @@
                         <button type="submit" class="primary-action">Approve sign-in</button>
                       </form>
                     </td>
-                    <td>
+                    <td data-label="Existing account">
                       <form method="post"
                             action="{{$.Prefix}}/admin/users"
                             class="inline-form"
@@ -243,7 +244,8 @@
     </section>
   {{end}}
   {{if .LocalLoginEnabled}}
-    <section class="panel editor" aria-labelledby="add-administrator-heading">
+    <section class="resource-section editor"
+             aria-labelledby="add-administrator-heading">
       <h2 id="add-administrator-heading">Add local user</h2>
       <form method="post"
             action="{{.Prefix}}/admin/users"

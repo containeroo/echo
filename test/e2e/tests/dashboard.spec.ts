@@ -18,6 +18,32 @@ test("filter signals by status and search", async ({
   await expect(rows.filter({ visible: true })).toHaveCount(6);
 });
 
+test("clear only the label filter with the keyboard", async ({
+  page,
+  dashboard: _dashboard,
+}) => {
+  const filter = page.getByRole("combobox", { name: "Filter by label" });
+  const clear = page.getByRole("button", { name: "Clear label filter" });
+  const search = page.locator("#signal-search");
+  const missing = page.locator('[data-filter="missing"]');
+  await expect(clear).toBeHidden();
+  await missing.click();
+  await search.fill("Nightly");
+  await filter.selectOption({ label: "environment=production" });
+  await filter.focus();
+  await page.keyboard.press("Tab");
+  await expect(clear).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(clear).toBeHidden();
+  await expect(filter).toBeFocused();
+  await expect(filter).toHaveValue("");
+  await expect(search).toHaveValue("Nightly");
+  await expect(missing).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    page.getByRole("link", { name: "Nightly snapshots" }),
+  ).toBeVisible();
+});
+
 test("filter and edit signal metadata", async ({
   page,
   dashboard: _dashboard,
@@ -35,6 +61,9 @@ test("filter and edit signal metadata", async ({
     .getByRole("button", { name: "environment=production", exact: true })
     .click();
   await expect(backup.locator(".label-popover")).toBeHidden();
+  await expect(
+    page.getByRole("button", { name: "Clear label filter" }),
+  ).toBeVisible();
   await expect(rows.filter({ visible: true })).toHaveCount(2);
   await page.locator('[data-filter="missing"]').click();
   await expect(rows.filter({ visible: true })).toHaveCount(1);

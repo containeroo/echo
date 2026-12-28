@@ -125,6 +125,8 @@ func NewPages(cfg PagesConfig) (*Pages, error) {
 		"fmtTime":              formatTime,
 		"elapsedRuntime":       elapsedRuntime,
 		"compactDuration":      compactDuration,
+		"maintenanceDuration":  maintenanceDuration,
+		"pingOffset":           pingOffset,
 		"availabilityDuration": availabilityDuration,
 		"availabilityPercent":  func(value float64) string { return fmt.Sprintf("%.2f%%", value) },
 		"contains":             slices.Contains[[]string, string],
@@ -308,6 +310,45 @@ func elapsedRuntime(start *time.Time, observed time.Time) string {
 	}
 
 	return max(0, observed.Sub(*start)).Round(time.Second).String()
+}
+
+// pingOffset expresses a ping time relative to the server's health snapshot.
+func pingOffset(delta time.Duration) string {
+	if delta > -time.Second && delta < time.Second {
+		return "Now"
+	}
+
+	elapsed := delta.Abs()
+	const day = 24 * time.Hour
+	var value string
+	switch {
+	case elapsed >= day:
+		value = fmt.Sprintf("%dd", elapsed/day)
+		if hours := elapsed % day / time.Hour; hours > 0 {
+			value += fmt.Sprintf(" %dh", hours)
+		}
+	case elapsed >= time.Hour:
+		value = compactDuration(elapsed.Truncate(time.Minute))
+	default:
+		value = compactDuration(elapsed.Truncate(time.Second))
+	}
+	if delta < 0 {
+		return value + " ago"
+	}
+
+	return "In " + value
+}
+
+// maintenanceDuration shows whole days without rounding shorter retention periods.
+func maintenanceDuration(value time.Duration) string {
+	const day = 24 * time.Hour
+	if value == day {
+		return "1 day"
+	}
+	if value > day && value%day == 0 {
+		return fmt.Sprintf("%d days", value/day)
+	}
+	return compactDuration(value)
 }
 
 // compactDuration omits trailing zero units without rounding the duration.

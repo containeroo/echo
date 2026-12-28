@@ -38,6 +38,10 @@ type ReceiverBadge struct {
 	ID string `json:"id"`
 	// Disabled indicates that notifications are muted on this signal.
 	Disabled bool `json:"disabled"`
+	// SkipMissing suppresses failure and runtime warnings.
+	SkipMissing bool `json:"skip_missing"`
+	// SkipRestored suppresses recovery notifications.
+	SkipRestored bool `json:"skip_restored"`
 	// Name is the receiver display label.
 	Name string `json:"name"`
 	// Kind selects the receiver's delivery adapter.

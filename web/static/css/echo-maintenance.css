@@ -1,0 +1,92 @@
+.maintenance-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 2rem;
+  margin-top: var(--space-1);
+}
+.maintenance-state {
+  color: var(--echo-muted);
+  text-transform: capitalize;
+}
+.maintenance-metrics,
+.maintenance-values {
+  display: grid;
+  gap: var(--space-0-5);
+  padding-block: var(--space-0-75);
+  font-variant-numeric: tabular-nums;
+}
+.maintenance-metrics {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-1);
+  border-bottom: var(--border-default);
+}
+.maintenance-columns .maintenance-metrics {
+  grid-template-columns: 1fr 1fr 1.3fr;
+}
+.maintenance-metrics dt,
+.maintenance-values dt {
+  color: var(--echo-muted);
+  font-size: var(--font-size-0-8rem);
+}
+.maintenance-metrics dd {
+  margin-top: var(--space-0-25);
+  font-weight: var(--weight-550);
+}
+.maintenance-values > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-1);
+}
+.maintenance-values dd {
+  text-align: right;
+}
+.maintenance-empty,
+.maintenance-columns details {
+  padding-block: var(--space-0-5);
+}
+.maintenance-columns details {
+  border-top: var(--border-default);
+}
+.maintenance-columns summary {
+  color: var(--echo-accent);
+}
+.maintenance-columns details p {
+  margin-top: var(--space-0-5);
+}
+.storage-table :is(th, td):not(:first-child) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.storage-table th {
+  white-space: normal;
+}
+@media (max-width: 1120px) {
+  .maintenance-columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+  }
+  .maintenance-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 600px) {
+  .maintenance-metrics,
+  .maintenance-columns .maintenance-metrics {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-0-5);
+  }
+  .maintenance-metrics > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    column-gap: var(--space-0-5);
+  }
+  .maintenance-metrics dd {
+    margin-top: 0;
+  }
+  .storage-table :is(th, td) {
+    padding-block: var(--space-0-5);
+  }
+}

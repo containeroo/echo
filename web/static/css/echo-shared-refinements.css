@@ -44,69 +44,6 @@ h2 {
   box-shadow: 0 1px 2px
     color-mix(in srgb, var(--echo-shadow-color) 3%, transparent);
 }
-.overview {
-  gap: var(--space-0-65);
-}
-.stat {
-  padding: var(--space-0-9) 1.1rem;
-  gap: var(--space-0-45);
-  position: relative;
-  color: var(--echo-text);
-}
-.stat[aria-pressed="true"] {
-  border-color: var(--echo-accent);
-  box-shadow: none;
-  background: var(--echo-accent-soft);
-}
-.stat strong {
-  font-size: 1.8rem;
-  letter-spacing: -0.035em;
-}
-.stat[data-filter="active"] strong {
-  color: var(--echo-success);
-}
-.stat[data-filter="missing"] strong {
-  color: var(--echo-danger);
-}
-.list-toolbar {
-  min-height: 3.65rem;
-}
-.search-field input[type="search"] {
-  border-color: var(--echo-border);
-  background: var(--echo-hover);
-}
-.table-scroll {
-  border-radius: inherit;
-}
-thead th {
-  font-size: var(--font-size-0-75rem);
-  letter-spacing: 0.015em;
-}
-th,
-td {
-  padding: 0.72rem var(--space-1-25);
-}
-.signal-table td:first-child {
-  min-width: 13rem;
-}
-.signal-title {
-  align-items: center;
-}
-.signal-name {
-  font-weight: var(--weight-620);
-}
-.status {
-  padding: 0.22rem var(--space-0-55);
-  border-radius: 999px;
-  font-size: var(--font-size-0-8rem);
-  background: var(--echo-hover);
-}
-.status-active {
-  background: color-mix(in srgb, var(--echo-success) 10%, var(--echo-panel));
-}
-.status-missing {
-  background: color-mix(in srgb, var(--echo-danger) 10%, var(--echo-panel));
-}
 .receiver-tag {
   border-radius: var(--radius-0-35rem);
 }
@@ -305,11 +242,9 @@ dialog {
   gap: var(--space-0-6);
   padding-top: var(--space-0-6);
 }
-.page-users > h1 + section header,
 .page-password section header {
   padding: var(--space-1) var(--space-1-25);
 }
-.page-users section,
 .page-password section {
   border-color: var(--echo-border);
   background: var(--echo-panel);
@@ -317,22 +252,6 @@ dialog {
 @media (max-width: 780px) {
   main {
     padding-top: 1.3rem;
-  }
-  .signal-table tr[data-status] {
-    gap: 0.75rem;
-    padding: 0.9rem 1rem;
-  }
-  .signal-table .row-actions {
-    display: flex;
-    justify-content: flex-end;
-    border-top: 1px solid var(--echo-border);
-    padding-top: 0.35rem;
-  }
-  .stat {
-    padding: 0.75rem 0.85rem;
-  }
-  .stat strong {
-    font-size: 1.55rem;
   }
 }
 @media (max-width: 480px) {

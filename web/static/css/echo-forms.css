@@ -55,7 +55,7 @@ textarea {
   font-variant-numeric: slashed-zero;
   font-size: var(--font-size-0-82rem);
 }
-.editor {
+.panel.editor {
   padding: var(--space-1-25);
 }
 .editor > h2 + p {
@@ -184,6 +184,7 @@ dialog form p {
   padding-top: var(--space-1);
 }
 .form-grid {
+  align-items: start;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-0-8);

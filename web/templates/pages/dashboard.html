@@ -14,7 +14,7 @@
   <div id="signal-overview">
     <div class="overview" aria-label="Filter signals by status">
       <button class="stat" type="button" data-filter="all" aria-pressed="true">
-        <span>Total signals</span>
+        <span>Total<span class="stat-suffix"> signals</span></span>
         <strong data-count="total">{{len .Signals}}</strong>
       </button>
       <button class="stat" type="button" data-filter="active" aria-pressed="false">
@@ -34,7 +34,7 @@
         <strong data-count="paused">—</strong>
       </button>
     </div>
-    <section class="panel">
+    <section class="resource-section">
       <div class="list-toolbar">
         <label class="search-field">
           {{template "ui-search"}}
@@ -44,9 +44,17 @@
                  aria-label="Search signals by name, description, label, group or receiver"
                  autocomplete="off">
         </label>
-        <select id="signal-label-filter" aria-label="Filter by label" hidden>
-          <option value="">All labels</option>
-        </select>
+        <div class="label-filter">
+          <select id="signal-label-filter" aria-label="Filter by label" hidden>
+            <option value="">All labels</option>
+          </select>
+          <button type="button"
+                  class="row-link"
+                  id="clear-label-filter"
+                  aria-label="Clear label filter"
+                  title="Clear label filter"
+                  hidden>{{template "ui-close"}}</button>
+        </div>
         <span class="results-count muted" data-results></span>
         <span class="live-label" data-live><i></i> Live · 10s</span>
       </div>
@@ -89,10 +97,7 @@
                             aria-label="Bearer token required">{{template "ui-lock"}}</span>
                     {{end}}
                     {{if .Labels}}
-                      <button type="button"
-                              class="label-count"
-                              popovertarget="labels-{{.ID}}"
-                              aria-label="{{len .Labels}} {{if eq (len .Labels) 1}}label{{else}}labels{{end}} for {{.Title}}">{{template "ui-tag"}}{{len .Labels}}</button>
+                      {{template "signal-label-count" .}}
                       <div id="labels-{{.ID}}"
                            class="label-popover"
                            popover="auto"

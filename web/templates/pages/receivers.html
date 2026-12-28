@@ -14,7 +14,7 @@
       </div>
     {{end}}
   </div>
-  <section class="panel" aria-label="Notification receivers">
+  <section class="resource-section" aria-label="Notification receivers">
     <div data-management-table="receivers">
       {{template "table-search" "receivers"}}
       <div class="table-scroll">
@@ -51,10 +51,10 @@
                     <p class="muted receiver-description">{{.Description}}</p>
                   {{end}}
                 </td>
-                <td>
+                <td data-label="Type">
                   <span class="receiver-type">{{if eq .Kind "webhook"}}Webhook{{else}}Email{{end}}</span>
                 </td>
-                <td>
+                <td data-label="Notify on">
                   <div class="receiver-event-summary">
                     {{if not .SkipMissing}}
                       <span>Missing</span>

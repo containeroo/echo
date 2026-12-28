@@ -1,0 +1,6 @@
+{{define "signal-label-count"}}
+  <button type="button"
+          class="label-count"
+          popovertarget="labels-{{.ID}}"
+          aria-label="{{len .Labels}} {{if eq (len .Labels) 1}}label{{else}}labels{{end}} for {{.Title}}">{{template "ui-tag"}}{{len .Labels}}</button>
+{{end}}
