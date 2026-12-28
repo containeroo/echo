@@ -97,9 +97,6 @@ footer {
   color: var(--echo-muted);
   font-size: var(--font-size-0-75rem);
 }
-.menu-separated {
-  border-top: 1px solid var(--echo-border) !important;
-}
 body:has(.sidebar) {
   --sidebar-width: 14rem;
   padding-left: var(--sidebar-width);

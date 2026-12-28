@@ -77,6 +77,8 @@ func TestGroupActions(t *testing.T) {
 	}
 	var body bytes.Buffer
 	require.NoError(t, p.templates["groups"].ExecuteTemplate(&body, "base", data))
+	assert.Equal(t, 1, bytes.Count(body.Bytes(), []byte(`href="/echo/admin/groups"`)))
+	assert.NotContains(t, body.String(), "Switch group")
 	root := parseRenderedHTML(t, body.String())
 	requireElement(t, root, "span", map[string]string{"data-tooltip": "Managed by configuration", "tabindex": "0"})
 	requireElement(t, root, "a", map[string]string{"aria-label": "Open Infrastructure", "href": "/echo/groups/infrastructure/signals"})
