@@ -331,3 +331,10 @@ th[aria-sort="ascending"] .sort-column::after {
   max-height: 12rem;
   overflow: auto;
 }
+
+:is(.table-actions, .action-column) > * + .danger-link,
+.action-column > .row-form + .row-form:has(.danger-link) {
+  margin-inline-start: var(--space-0-5);
+  border-inline-start: var(--border-default);
+  padding-inline-start: var(--space-0-75);
+}

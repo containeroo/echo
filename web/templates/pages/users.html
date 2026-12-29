@@ -152,7 +152,10 @@
                         <input type="hidden" name="username" value="{{.Username}}" />
                         <input type="hidden" name="subject" value="{{.Subject}}" />
                         <input type="hidden" name="operation" value="unlink" />
-                        <button type="submit" class="row-link">Unlink</button>
+                        <button type="submit"
+                                class="row-link danger-link"
+                                data-tooltip="Unlink"
+                                aria-label="Unlink">{{template "ui-close"}}</button>
                       </form>
                     </td>
                   </tr>
