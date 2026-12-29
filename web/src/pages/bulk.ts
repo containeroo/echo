@@ -171,7 +171,9 @@ export function initBulk(table: HTMLTableElement) {
     event.preventDefault();
     if (busy || submit.disabled) return;
     busy = submit.disabled = cancel.disabled = true;
-    for (const field of form.querySelectorAll("input,select"))
+    for (const field of form.querySelectorAll<
+      HTMLInputElement | HTMLSelectElement
+    >("input,select"))
       field.disabled = true;
 
     const failures: string[] = [];
