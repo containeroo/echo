@@ -24,7 +24,7 @@
               <tr data-clickable-row data-table-search-value="{{.Name}} {{.Slug}}">
                 <td>
                   <div class="signal-title">
-                    <a class="signal-name group-link"
+                    <a class="resource-name group-link"
                        data-row-link
                        href="{{$.Prefix}}/groups/{{.PathIdentifier}}/signals">{{template "group-icon" (groupIcon . $.Prefix)}}{{.Name}}</a>
                     {{if .Managed}}{{template "managed-indicator"}}{{end}}

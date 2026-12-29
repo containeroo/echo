@@ -91,7 +91,6 @@
   overflow-wrap: anywhere;
   min-width: 0;
 }
-.receiver-description,
 .receiver-managed {
   font-size: var(--font-size-0-8rem);
 }

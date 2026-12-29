@@ -26,9 +26,9 @@ test("show cron timezone on demand and suggest grace without setting it", async 
   await snapshots.click();
   const metadata = page.locator(".signal-metadata");
   await expect(metadata.locator(".cron-expression")).toHaveText("0 2 * * *");
-  await expect(
-    metadata.locator('dt:text-is("Timezone") + dd'),
-  ).toHaveText("UTC");
+  await expect(metadata.locator('dt:text-is("Timezone") + dd')).toHaveText(
+    "UTC",
+  );
   await page
     .getByRole("link", { name: "View configuration", exact: true })
     .click();

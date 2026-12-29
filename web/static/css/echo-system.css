@@ -8,9 +8,6 @@
 .system-heading-title {
   min-width: 0;
 }
-.system-heading-title h2 {
-  font-size: 1.2rem;
-}
 .system-heading-title p {
   font-size: var(--font-size-0-85rem);
 }
@@ -204,7 +201,7 @@ summary.system-instance-summary:hover {
 }
 .system-metric dt {
   color: var(--echo-muted);
-  font-size: var(--font-size-0-82rem);
+  font-size: var(--font-size-0-8rem);
   overflow-wrap: anywhere;
 }
 .system-metric dd {

@@ -48,24 +48,18 @@ tbody tr:hover {
 }
 .resource-name {
   min-width: 0;
-  font-size: var(--font-size-0-875rem);
-}
-.resource-name,
-.signal-name {
-  font-weight: var(--weight-550);
+  font: var(--weight-550) var(--font-size-0-875rem)/1.5 var(--font-sans);
   color: var(--echo-text);
   overflow-wrap: anywhere;
 }
-/* Primary row links stay neutral; the row itself provides hover feedback. */
-a[data-row-link] {
-  color: var(--echo-text);
-  font-weight: var(--weight-550);
-  text-decoration: none;
+tbody :is(td, th):first-child > .muted {
+  font-size: var(--font-size-0-8rem);
+  font-weight: var(--weight-400);
 }
 a[data-row-link]:hover {
   text-decoration: underline;
 }
-a.signal-name:not([data-row-link]):is(:hover, :focus-visible),
+a.resource-name:not([data-row-link]):is(:hover, :focus-visible),
 .table-group:is(:hover, :focus-visible) {
   color: var(--echo-accent);
   text-decoration: underline;

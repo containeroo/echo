@@ -184,7 +184,7 @@
                 <tr data-table-search-value="{{.Title}} {{.GroupName}} {{.Status.Label}}"
                     data-clickable-row>
                   <td>
-                    <a class="signal-name"
+                    <a class="resource-name"
                        data-row-link
                        href="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/{{.PathIdentifier}}">{{.Title}}</a>
                     {{if $.Global}}<small class="signal-group">{{.GroupName}}</small>{{end}}
@@ -227,7 +227,7 @@
               <tr>
                 <td class="history-time"><time>{{.At.UTC.Format "15:04:05"}}<small>{{.At.UTC.Format "Jan 2, 2006"}} · UTC</small></time></td>
                 <td>
-                  <a class="signal-name"
+                  <a class="resource-name"
                      href="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/{{.SignalSlug}}?tab=activity">{{.Title}}</a>
                   {{if $.Global}}<small class="signal-group">{{.GroupName}}</small>{{end}}
                 </td>

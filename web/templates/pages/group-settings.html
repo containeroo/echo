@@ -43,9 +43,10 @@
             {{range .Members}}
               <tr data-table-search-value="{{.DisplayName}} {{.Username}} {{.Role}}">
                 <td>
-                  {{if .DisplayName}}{{.DisplayName}}
+                  <span class="resource-name">{{or .DisplayName .Username}}</span>
+                  {{if .DisplayName}}
                     <div class="muted">{{.Username}}</div>
-                  {{else}}{{.Username}}{{end}}
+                  {{end}}
                 </td>
                 <td data-label="Role">
                   <form method="post"

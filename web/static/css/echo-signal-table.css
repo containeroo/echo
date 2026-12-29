@@ -13,9 +13,6 @@
   max-width: 15rem;
   text-overflow: ellipsis;
 }
-.signal-table .status {
-  font-size: var(--font-size-0-8rem);
-}
 .signal-table .numeric,
 .signal-table .schedule-cell {
   white-space: nowrap;

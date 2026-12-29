@@ -65,7 +65,7 @@
               {{range .APITokens}}
                 <tr data-table-search-value="{{.Name}} {{.Description}} {{.CreatedBy}} {{.Username}} {{.GroupName}} {{.Kind}} {{if .ReadOnly}}Read only{{else}}Read write{{end}} {{if .Expired}}Expired{{end}}">
                   <td>
-                    <strong>{{.Name}}</strong>
+                    <span class="resource-name">{{.Name}}</span>
                     {{if .Description}}
                       <div class="muted">{{.Description}}</div>
                     {{end}}

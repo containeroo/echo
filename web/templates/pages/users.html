@@ -39,7 +39,7 @@
             <tbody>
               {{range .Users}}
                 <tr data-table-search-value="{{.Profile.Label .Username}} {{.Username}} {{.Profile.Email}} {{if .Enabled}}Active{{else}}Disabled{{end}} {{if .Admin}}Administrator{{else}}User{{end}} {{if .HasExternalIdentity}}External identity{{end}} {{if .HasLocalCredentials}}Local password{{end}}">
-                  <th scope="row" class="wrap-cell">
+                  <th scope="row" class="resource-name">
                     {{.Profile.Label .Username}}
                     {{if ne (.Profile.Label .Username) .Username}}
                       <div class="muted">{{.Username}}</div>
@@ -144,7 +144,7 @@
               <tbody>
                 {{range .Links}}
                   <tr data-table-search-value="{{.Username}} {{.Subject}}">
-                    <th scope="row" class="wrap-cell">{{.Username}}</th>
+                    <th scope="row" class="resource-name">{{.Username}}</th>
                     <td data-label="{{if eq $.Mode "oidc"}}OIDC subject{{else}}Proxy username{{end}}"
                         class="wrap-cell">{{.Subject}}</td>
                     <td class="action-column">
@@ -192,7 +192,7 @@
               <tbody>
                 {{range $subject := .Pending}}
                   <tr data-table-search-value="{{$subject}}">
-                    <th scope="row" class="wrap-cell">{{$subject}}</th>
+                    <th scope="row" class="resource-name">{{$subject}}</th>
                     <td data-label="New account">
                       <form method="post"
                             action="{{$.Prefix}}/admin/users"

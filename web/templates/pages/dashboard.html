@@ -84,7 +84,7 @@
                   data-search="{{.Title}} {{.GroupName}} {{range .ReceiverBadges}}{{.Name}} {{end}} {{.Description}} {{range $key, $value := .Labels}}{{$key}}={{$value}} {{end}}">
                 <td data-label="Signal">
                   <div class="signal-title">
-                    <a class="signal-name"
+                    <a class="resource-name"
                        data-row-link
                        href="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/{{.PathIdentifier}}"
                        title="{{.Description}}">{{.Title}}</a>

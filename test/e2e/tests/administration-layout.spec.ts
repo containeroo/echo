@@ -147,3 +147,26 @@ test("keep maintenance results beside storage on wide screens", async ({
   await page.getByText("History limits per signal", { exact: true }).click();
   await expect(page.getByText("Closed pauses", { exact: true })).toBeVisible();
 });
+
+test("use the same typography for resource names across tables", async ({
+  page,
+  dashboard: _dashboard,
+}) => {
+  for (const path of [
+    "/groups/infrastructure/signals",
+    "/groups/infrastructure/receivers",
+    "/admin/groups",
+    "/admin/users",
+  ]) {
+    await page.goto(path);
+    const name = page.locator("tbody .resource-name").first();
+    await expect(name).toBeVisible();
+    const family = await page
+      .locator("body")
+      .evaluate((body) => getComputedStyle(body).fontFamily);
+    await expect(name).toHaveCSS("font-family", family);
+    await expect(name).toHaveCSS("font-size", "14px");
+    await expect(name).toHaveCSS("font-weight", "550");
+    await expect(name).toHaveCSS("line-height", "21px");
+  }
+});

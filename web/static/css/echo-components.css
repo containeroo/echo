@@ -99,6 +99,7 @@ main > section + section {
 }
 .status {
   display: inline-flex;
+  font-size: var(--font-size-0-8rem);
   align-items: center;
   gap: var(--space-0-45);
   white-space: nowrap;

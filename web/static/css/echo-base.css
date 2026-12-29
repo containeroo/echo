@@ -16,7 +16,8 @@ body {
   flex-direction: column;
   background: var(--echo-bg);
   color: var(--echo-text);
-  font: 400 14px/1.55 var(--font-sans);
+  font: var(--weight-400) var(--font-size-0-875rem)/1.5 var(--font-sans);
+  -webkit-font-smoothing: antialiased;
 }
 button,
 input,

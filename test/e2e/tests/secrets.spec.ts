@@ -101,10 +101,14 @@ test("copy secret references and inspect scoped receiver usage", async ({
     expect(await page.content()).not.toContain("private-fixture-value");
 
     await page.goto(`${browserPath}/receivers`);
-    const receiverName = page.getByRole("link", { name: receiver, exact: true });
+    const receiverName = page.getByRole("link", {
+      name: receiver,
+      exact: true,
+    });
     await expect(receiverName).toBeVisible();
-    expect(await receiverName.evaluate((name) => getComputedStyle(name).font))
-      .toBe(secretFont);
+    expect(
+      await receiverName.evaluate((name) => getComputedStyle(name).font),
+    ).toBe(secretFont);
   }
 });
 
