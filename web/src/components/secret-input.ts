@@ -1,13 +1,16 @@
-import { object } from "../lib/api";
-import { markPristine } from "./unsaved";
 import { optional, target } from "../lib/dom";
 
-// Limit the number of visible masking dots.
-const MAX_MASKED_CHARACTERS = 12;
+import { secretCatalog, type Entry } from "./secret-catalog";
+import { secretCreation } from "./secret-creation";
+import { element, raw, references, secretRenderer } from "./secret-references";
+import {
+  placeCaret,
+  selectionOffsets,
+  type OffsetRange,
+} from "./secret-selection";
+import { pickerOptions, selectOption, positionPanel } from "./secret-picker";
 // Bound the secret editor undo history.
 const MAX_UNDO_SNAPSHOTS = 100;
-// Reserve space between the control and its popover.
-const POPOVER_GAP_PX = 8;
 
 // Initialize secret reference editors and autocomplete.
 export function initSecretInputs(): void {
@@ -15,19 +18,7 @@ export function initSecretInputs(): void {
   const catalog = optional(document, "#secret-catalog", HTMLTemplateElement);
   const icon = optional(document, "#secret-key-icon", HTMLTemplateElement);
   if (!catalog || !icon) return;
-  let entries = Array.from(
-    catalog.content.querySelectorAll<HTMLElement>("[data-secret-name]"),
-    (item) => ({
-      name: item.dataset.secretName ?? "",
-      source: sourceLabel(item.dataset.secretSource ?? ""),
-      used: item.dataset.secretUsed ?? "0",
-    }),
-  );
-  let byName = new Map(entries.map((entry) => [entry.name, entry]));
-  type Entry = (typeof entries)[number];
-  type OffsetRange = [number, number];
   type Snapshot = { value: string; offset: number };
-  type Reference = { start: number; end: number; text: string; name: string };
   type Mode = "picker" | "auto" | "details";
   const editors = new WeakMap<HTMLInputElement, SecretInput>();
   let sequence = 0;
@@ -37,16 +28,12 @@ export function initSecretInputs(): void {
     "#receiver-secret-create",
     HTMLDialogElement,
   );
-  const createForm = createDialog?.querySelector<HTMLFormElement>(
-    "[data-inline-secret]",
-  );
-  let creatingFor: SecretInput | undefined;
-  let catalogRequest: AbortController | undefined;
 
+  const secrets = secretCatalog(catalog, refreshEditors);
+  const { chip, render, keyIcon } = secretRenderer(icon, secrets);
+  const openCreation = secretCreation(createDialog, secrets);
   // Refresh safe picker metadata without replacing the receiver form or its selection.
-  function updateCatalog(next: Entry[]): void {
-    entries = next;
-    byName = new Map(entries.map((entry) => [entry.name, entry]));
+  function refreshEditors() {
     for (const input of document.querySelectorAll<HTMLInputElement>(
       "input[data-secret-input]",
     )) {
@@ -59,282 +46,11 @@ export function initSecretInputs(): void {
         if (!ref) continue;
         const updated = chip(ref);
         node.title = updated.title;
-        node.classList.toggle("secret-chip-unknown", !byName.has(ref.name));
+        node.classList.toggle("secret-chip-unknown", !secrets.find(ref.name));
       }
     }
     if (active && active.mode !== "details") active.filter(active.search.value);
   }
-
-  // Read metadata from the same authorized scope as the receiver.
-  async function refreshCatalog(): Promise<void> {
-    if (
-      !catalog?.dataset.manageUrl ||
-      !document.querySelector("#receiver-editor[open]")
-    )
-      return;
-    catalogRequest?.abort();
-    const request = new AbortController();
-    catalogRequest = request;
-    try {
-      const response = await fetch(catalog.dataset.manageUrl, {
-        headers: { Accept: "application/json" },
-        cache: "no-store",
-        redirect: "error",
-        signal: request.signal,
-      });
-      if (!response.ok) return;
-      const result: unknown = await response.json();
-      if (catalogRequest !== request || !Array.isArray(result)) return;
-      const next: Entry[] = [];
-      for (const value of result) {
-        const item = object(value);
-        if (
-          typeof item?.name !== "string" ||
-          typeof item.used_by !== "number" ||
-          typeof item.source !== "string"
-        )
-          return;
-        next.push({
-          name: item.name,
-          source: sourceLabel(item.source),
-          used: String(item.used_by),
-        });
-      }
-      updateCatalog(next);
-    } catch {
-      // Keep the current catalog on temporary failures; the next focus retries.
-    }
-  }
-
-  function sourceLabel(source: string): string {
-    return (
-      (
-        {
-          encrypted: "Encrypted value",
-          env: "Environment variable",
-          file: "Mounted file",
-        } as Record<string, string>
-      )[source] ?? "Unknown source"
-    );
-  }
-
-  // Preserve the original insertion range while the nested creation dialog is open.
-  function openCreation(editor: SecretInput): void {
-    if (!createDialog || !createForm || createDialog.open) return;
-    creatingFor = editor;
-    const name = createForm.elements.namedItem("name");
-    createForm.reset();
-    createForm.dispatchEvent(new Event("editor-discard"));
-    const alert = createForm.querySelector("[data-secret-create-error]");
-    if (alert) alert.textContent = "";
-    if (name instanceof HTMLInputElement && editor.mode === "auto")
-      name.value = editor.search.value;
-    markPristine(createForm);
-    editor.close();
-    createDialog.showModal();
-    if (name instanceof HTMLInputElement) name.focus();
-  }
-
-  if (createForm && createDialog) {
-    const form = createForm;
-    const dialog = createDialog;
-    const submit = form.querySelector<HTMLButtonElement>(
-      'button[type="submit"]',
-    );
-    const alert = form.querySelector<HTMLElement>("[data-secret-create-error]");
-    form.addEventListener("submit", async (event) => {
-      event.preventDefault();
-      if (
-        !creatingFor ||
-        !submit ||
-        !alert ||
-        form.getAttribute("aria-busy") === "true"
-      )
-        return;
-      const fields = new FormData(form);
-      const name = String(fields.get("name") ?? "");
-      const source = String(fields.get("source") ?? "encrypted");
-      form.setAttribute("aria-busy", "true");
-      submit.disabled = true;
-      form.inert = true;
-      alert.textContent = "";
-      try {
-        const response = await fetch(form.action, {
-          method: "POST",
-          headers: { Accept: "application/json" },
-          redirect: "error",
-          body: new URLSearchParams(
-            Array.from(fields, ([key, value]) => [key, String(value)]),
-          ),
-        });
-        if (response.status !== 204) {
-          const problem = response.headers
-            .get("content-type")
-            ?.includes("application/json")
-            ? object(await response.json())
-            : undefined;
-          alert.textContent =
-            typeof problem?.error === "string"
-              ? problem.error
-              : "Unable to create secret.";
-          return;
-        }
-        catalogRequest?.abort();
-        catalogRequest = undefined;
-        updateCatalog(
-          [
-            ...entries.filter((entry) => entry.name !== name),
-            { name, source: sourceLabel(source), used: "0" },
-          ].sort((a, b) => a.name.localeCompare(b.name)),
-        );
-        const editor = creatingFor;
-        creatingFor = undefined;
-        form.reset();
-        markPristine(form);
-        dialog.close();
-        editor.insert(name);
-        void refreshCatalog();
-      } catch {
-        alert.textContent =
-          "Could not reach Echo. Check whether the secret was created before retrying.";
-      } finally {
-        form.inert = false;
-        form.removeAttribute("aria-busy");
-        submit.disabled = false;
-      }
-    });
-    dialog.addEventListener("close", () => {
-      // Do not reset a newly reopened dialog from an earlier queued close event.
-      if (dialog.open) return;
-      form.reset();
-      form.dispatchEvent(new Event("editor-discard"));
-      markPristine(form);
-      if (creatingFor) creatingFor.focus();
-      creatingFor = undefined;
-    });
-  }
-  if (createDialog) {
-    window.addEventListener("focus", () => void refreshCatalog());
-    document.addEventListener("visibilitychange", () => {
-      if (!document.hidden) void refreshCatalog();
-    });
-  }
-
-  function element<K extends keyof HTMLElementTagNameMap>(
-    tag: K,
-    className: string,
-    text?: string,
-  ): HTMLElementTagNameMap[K] {
-    const node = document.createElement(tag);
-    if (className) node.className = className;
-    if (text !== undefined) node.textContent = text;
-    return node;
-  }
-
-  function keyIcon() {
-    return icon?.content.cloneNode(true) ?? document.createDocumentFragment();
-  }
-
-  // Only the raw reference contributes to the submitted value, never chip labels or controls.
-  function raw(node: Node): string {
-    if (node instanceof Text) return node.data;
-    if (node instanceof HTMLElement && node.dataset.reference !== undefined)
-      return node.dataset.reference;
-    return Array.from(node.childNodes, raw).join("");
-  }
-
-  function references(value: string): Reference[] {
-    return Array.from(value.matchAll(/\$\{([^{}]*)\}/g), (match) => ({
-      start: match.index,
-      end: match.index + match[0].length,
-      text: match[0],
-      name: match[1] ?? "",
-    }));
-  }
-
-  function chip(ref: Reference) {
-    const entry = byName.get(ref.name);
-    const node = element(
-      "span",
-      `secret-chip${entry ? "" : " secret-chip-unknown"}`,
-    );
-    node.dataset.reference = ref.text;
-    node.contentEditable = "false";
-    node.title = entry
-      ? `${entry.name} · ${entry.source} · ${entry.used} receivers`
-      : `Unknown secret: ${ref.name}`;
-    node.append(
-      keyIcon(),
-      element("span", "secret-chip-name", ref.name || "Invalid reference"),
-    );
-    return node;
-  }
-
-  // Render text and atomic chips; literal password text is never rendered in the preview.
-  function render(node: HTMLElement, value: string, masked = false) {
-    const fragment = document.createDocumentFragment();
-    let offset = 0;
-    const literal = (text: string) =>
-      document.createTextNode(
-        masked && text
-          ? "•".repeat(Math.min(text.length, MAX_MASKED_CHARACTERS))
-          : text,
-      );
-    for (const ref of references(value)) {
-      fragment.append(literal(value.slice(offset, ref.start)), chip(ref));
-      offset = ref.end;
-    }
-    fragment.append(literal(value.slice(offset)));
-    node.replaceChildren(fragment);
-  }
-
-  function selectionOffsets(
-    surface: HTMLElement,
-    fallback: OffsetRange,
-  ): OffsetRange {
-    const selection = window.getSelection();
-    if (
-      !selection?.rangeCount ||
-      !surface.contains(selection.anchorNode) ||
-      !surface.contains(selection.focusNode)
-    )
-      return fallback;
-    const range = selection.getRangeAt(0);
-    const offset = (node: Node, index: number) => {
-      const prefix = document.createRange();
-      prefix.selectNodeContents(surface);
-      prefix.setEnd(node, index);
-      return raw(prefix.cloneContents()).length; // count the reference syntax, not the visible chip text
-    };
-    return [
-      offset(range.startContainer, range.startOffset),
-      offset(range.endContainer, range.endOffset),
-    ];
-  }
-
-  function placeCaret(surface: HTMLElement, offset: number) {
-    const range = document.createRange();
-    for (const node of surface.childNodes) {
-      const length = raw(node).length;
-      if (offset <= length) {
-        if (node.nodeType === Node.TEXT_NODE) range.setStart(node, offset);
-        else if (offset === 0)
-          range.setStartBefore(node); // chips are atomic: the caret cannot enter their contents
-        else range.setStartAfter(node);
-        range.collapse(true);
-        const selection = window.getSelection();
-        selection?.removeAllRanges();
-        selection?.addRange(range);
-        return;
-      }
-      offset -= length;
-    }
-    range.selectNodeContents(surface);
-    range.collapse(false);
-    window.getSelection()?.removeAllRanges();
-    window.getSelection()?.addRange(range);
-  }
-
   class SecretInput {
     readonly input: HTMLInputElement;
     readonly masked: boolean;
@@ -585,53 +301,21 @@ export function initSecretInputs(): void {
     }
 
     filter(query: string) {
-      this.matches = entries.filter((entry) =>
-        entry.name.includes(query.toLowerCase()),
+      const { matches, options } = pickerOptions(
+        this,
+        secrets.entries,
+        query,
+        keyIcon,
       );
-      this.list.replaceChildren();
-      this.options = this.matches.map((entry, index) => {
-        const option = element("div", "secret-input-option");
-        option.id = `${this.id}-option-${index}`;
-        option.setAttribute("role", "option");
-        option.append(
-          keyIcon(),
-          element("span", "secret-option-name", entry.name),
-          element("small", "muted", entry.source),
-        );
-        option.addEventListener("pointerdown", (event) =>
-          event.preventDefault(),
-        );
-        option.addEventListener("click", () => this.insert(entry.name));
-        this.list.append(option);
-        return option;
-      });
-      this.empty.hidden = this.options.length > 0;
-      this.empty.textContent = entries.length
-        ? "No matching secrets."
-        : "No secrets yet. Create one to reuse it here.";
+      this.matches = matches;
+      this.options = options;
       this.select(this.options.length ? 0 : -1);
       this.positionPanel();
     }
 
-    // Keep the popover inside the modal viewport, flipping above the input when needed.
     positionPanel() {
-      if (this.panel.hidden) return;
-      this.panel.classList.remove("is-above");
-      const modal = this.shell.closest("dialog")?.getBoundingClientRect();
-      const control = this.control.getBoundingClientRect();
-      const bottom = Math.min(
-        window.innerHeight,
-        modal?.bottom ?? window.innerHeight,
-      );
-      const top = Math.max(0, modal?.top ?? 0);
-      if (
-        bottom - control.bottom < this.panel.offsetHeight + POPOVER_GAP_PX &&
-        control.top - top > bottom - control.bottom
-      ) {
-        this.panel.classList.add("is-above");
-      }
+      positionPanel(this.panel, this.shell, this.control);
     }
-
     // Inspect a chip's metadata without reading the actual credential.
     showDetails(node: Element) {
       const ref = references(this.input.value).find(
@@ -642,7 +326,7 @@ export function initSecretInputs(): void {
       this.search.hidden = true;
       this.list.hidden = true;
       this.empty.hidden = true;
-      const entry = byName.get(ref.name);
+      const entry = secrets.find(ref.name);
       const title = element("strong", "", ref.name || "Invalid reference");
       const description = element(
         "p",
@@ -677,27 +361,14 @@ export function initSecretInputs(): void {
 
     select(index: number) {
       this.selected = index;
-      for (const [i, option] of this.options.entries())
-        option.setAttribute("aria-selected", String(i === index));
-      const target = this.options[index];
       const focused =
         this.mode === "picker"
           ? this.search
           : this.masked
             ? this.input
             : this.surface;
-      if (target) {
-        focused.setAttribute("aria-activedescendant", target.id);
-        // Keep keyboard selection in the list viewport without scrolling the dialog.
-        const top = target.offsetTop - this.list.offsetTop;
-        if (top < this.list.scrollTop) this.list.scrollTop = top;
-        else if (
-          top + target.offsetHeight >
-          this.list.scrollTop + this.list.clientHeight
-        )
-          this.list.scrollTop =
-            top + target.offsetHeight - this.list.clientHeight;
-      } else focused.removeAttribute("aria-activedescendant");
+
+      selectOption(this.options, this.list, index, focused);
     }
 
     insert(name: string) {
