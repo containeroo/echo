@@ -225,33 +225,6 @@ func pingAliasFromForm(form url.Values) (string, error) {
 	return alias, nil
 }
 
-// labelsFromForm collects complete, unique label rows without silently replacing keys.
-func labelsFromForm(form url.Values) (signal.Labels, error) {
-	keys, values := form["label_key"], form["label_value"]
-	if len(keys) != len(values) {
-		return nil, signal.InvalidField("label_key", "Incomplete label row.")
-	}
-
-	labels := make(signal.Labels, len(keys))
-	for i, key := range keys {
-		key = strings.TrimSpace(key)
-		if key == "" && values[i] == "" {
-			continue
-		}
-
-		if key == "" {
-			return nil, signal.InvalidField("label_key", "Enter a label key.")
-		}
-
-		if _, exists := labels[key]; exists {
-			return nil, signal.InvalidField("label_key", "Label keys must be unique.")
-		}
-		labels[key] = values[i]
-	}
-
-	return labels, nil
-}
-
 // scheduleFromForm parses interval or cron inputs into a signal schedule.
 func scheduleFromForm(form url.Values) (signal.Schedule, error) {
 	var schedule signal.Schedule

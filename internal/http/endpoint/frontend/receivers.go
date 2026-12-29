@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"net/textproto"
 	"net/url"
 	"strconv"
 	"strings"
@@ -234,33 +233,6 @@ func emailSettings(cfg signal.ReceiverSettings, form url.Values) (signal.Receive
 	return cfg, nil
 }
 
-// headerFields normalizes webhook headers and rejects incomplete or duplicate entries.
-func headerFields(names, values []string) (map[string]string, error) {
-	if len(names) != len(values) {
-		return nil, signal.InvalidField("header_name", "Incomplete webhook header row.")
-	}
-
-	headers := make(map[string]string, len(names))
-	for i, raw := range names {
-		name := textproto.CanonicalMIMEHeaderKey(strings.TrimSpace(raw))
-		value := values[i]
-		if name == "" && value == "" {
-			continue
-		}
-		if name == "" {
-			return nil, signal.InvalidField("header_name", fmt.Sprintf("Enter a name for header row %d.", i+1))
-		}
-
-		if _, exists := headers[name]; exists {
-			return nil, signal.InvalidField("header_name", fmt.Sprintf("Header %q appears more than once.", name))
-		}
-
-		headers[name] = value
-	}
-
-	return headers, nil
-}
-
 // TestReceiver sends a saved receiver's test notification and reports only safe delivery results.
 func TestReceiver(test func(context.Context, string, signal.EventKind) error, p *Pages) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -318,33 +290,6 @@ func testReceiverMessage(err error) string {
 	}
 
 	return fmt.Sprintf("Response validation failed (HTTP %d): %s.", delivery.StatusCode, delivery.ErrorCode)
-}
-
-// variableFields preserves case-sensitive names and rejects incomplete or duplicate rows.
-func variableFields(names, values []string) (map[string]string, error) {
-	if len(names) != len(values) {
-		return nil, signal.InvalidField("var_name", "Incomplete template variable row.")
-	}
-
-	vars := make(map[string]string, len(names))
-	for i, raw := range names {
-		name := strings.TrimSpace(raw)
-		if name == "" && values[i] == "" {
-			continue
-		}
-
-		if name == "" {
-			return nil, signal.InvalidField("var_name", "Enter a variable name.")
-		}
-
-		if _, exists := vars[name]; exists {
-			return nil, signal.InvalidField("var_name", "Duplicate template variable name.")
-		}
-
-		vars[name] = values[i]
-	}
-
-	return vars, nil
 }
 
 // responseFields parses and validates the configured response matcher.
