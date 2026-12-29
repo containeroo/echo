@@ -18,15 +18,15 @@ test("remember page size and paginate management tables", async ({
 
   await page.goto("/admin/groups");
   const groups = page.locator('[data-management-table="groups"]');
-  const rows = groups.locator("tbody tr[data-table-search-value]");
+  const rows = groups.locator("tbody tr[data-resource-row]");
   const size = groups.getByRole("combobox", { name: "Rows per page" });
   const next = groups.getByRole("button", { name: "Next page" });
   const previous = groups.getByRole("button", { name: "Previous page" });
-  await expect(rows.filter({ visible: true })).toHaveCount(25);
+  await expect(rows).toHaveCount(25);
   await expect(size).toHaveValue("25");
   await expect(previous).toBeDisabled();
   await size.selectOption("10");
-  await expect(rows.filter({ visible: true })).toHaveCount(10);
+  await expect(rows).toHaveCount(10);
   await next.click();
   await expect(groups.locator("[data-pagination-page]")).toHaveText("2 / 3");
   await page.reload();
@@ -34,10 +34,8 @@ test("remember page size and paginate management tables", async ({
 
   const search = groups.getByRole("searchbox", { name: "Search groups" });
   await search.fill("Pagination group 25");
-  await expect(rows.filter({ visible: true })).toHaveCount(1);
-  await expect(rows.filter({ visible: true })).toContainText(
-    "Pagination group 25",
-  );
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText("Pagination group 25");
   await expect(groups.locator("[data-pagination]")).toBeHidden();
   await search.fill("no such group");
   await expect(
@@ -56,7 +54,11 @@ test("remember page size and paginate management tables", async ({
   await page.goto("/admin/groups");
   await expect(size).toHaveValue("10");
   await size.selectOption("100");
-  await expect(rows.filter({ visible: true })).toHaveCount(await rows.count());
+  await expect(rows).toHaveCount(
+    Number(
+      await groups.locator("[data-pagination]").getAttribute("data-total"),
+    ),
+  );
   await expect(next).toBeDisabled();
   await expect(size).toBeVisible();
 });

@@ -161,10 +161,10 @@ test("paginate signals and filter across pages", async ({
     expect(response.status()).toBe(201);
   }
   await page.goto("/");
-  await expect(rows).toHaveCount(31);
+  await expect(rows).toHaveCount(25);
   await expect(rows.filter({ visible: true })).toHaveCount(25);
   await page.getByRole("button", { name: "Next page", exact: true }).click();
-  await expect(rows.filter({ visible: true })).toHaveCount(6);
+  await expect(rows).toHaveCount(6);
   await expect(page.locator("[data-pagination-page]")).toHaveText("2 / 2");
   await page.locator("#signal-search").fill("Pagination example");
   await expect(rows.filter({ visible: true })).toHaveCount(25);

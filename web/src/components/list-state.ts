@@ -45,6 +45,8 @@ export function initListReturn() {
             "receivers-q",
             "receivers-sort",
             "receivers-desc",
+            "page",
+            "receivers-page",
           ].includes(name)
         )
           filters.set(name, value);

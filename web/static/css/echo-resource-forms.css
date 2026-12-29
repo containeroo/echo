@@ -32,13 +32,17 @@
 .form-intro {
   min-width: 0;
 }
-.admin-heading {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
+.authentication-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  max-width: 54rem;
   gap: var(--space-1);
-  flex-wrap: wrap;
-  width: 100%;
+  padding-top: var(--space-1);
+}
+.authentication-facts dt {
+  font-size: var(--font-size-0-8rem);
+  color: var(--echo-muted);
+  margin-bottom: var(--space-0-25);
 }
 .inline-form {
   display: flex;
@@ -318,7 +322,7 @@
   height: 1rem;
   flex: none;
 }
-.panel-heading:not(:has(> .admin-heading)):has(> p) {
+.panel-heading:has(> p) {
   display: block;
 }
 .panel-heading .section-description {

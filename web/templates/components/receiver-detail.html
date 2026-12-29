@@ -171,7 +171,7 @@
 
 {{define "receiver-signals"}}
   <section aria-label="Linked signals">
-    {{if .LinkedSignals}}
+    {{if or .LinkedSignals (.List "receiver-signals").Total}}
       <div data-management-table="receiver-signals">
         {{template "table-search" "signals"}}
         <div class="table-scroll">
@@ -185,8 +185,7 @@
             </thead>
             <tbody>
               {{range .LinkedSignals}}
-                <tr data-table-search-value="{{.Title}} {{.GroupName}} {{.Status.Label}}"
-                    data-clickable-row>
+                <tr data-resource-row data-clickable-row>
                   <td>
                     <a class="resource-name"
                        data-row-link
@@ -203,7 +202,7 @@
             </tbody>
           </table>
         </div>
-        {{template "pagination" "receiver-signals"}}
+        {{template "pagination" (.List "receiver-signals")}}
       </div>
     {{else}}
       <p class="empty">No signals use this receiver.</p>

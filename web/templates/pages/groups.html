@@ -21,7 +21,7 @@
           </thead>
           <tbody>
             {{range .ManagedGroups}}
-              <tr data-clickable-row data-table-search-value="{{.Name}} {{.Slug}}">
+              <tr data-clickable-row data-resource-row>
                 <td>
                   <div class="signal-title">
                     <a class="resource-name group-link"
@@ -58,7 +58,7 @@
                   </div>
                 </td>
               </tr>
-            {{else}}
+            {{else}}{{if not ($.List "groups").Total}}
               <tr>
                 <td colspan="2" class="empty">
                   <strong>No groups yet</strong>
@@ -69,14 +69,14 @@
                           data-open-dialog="create-group">Create first group</button>
                 </td>
               </tr>
-            {{end}}
+              {{end}}{{end}}
             <tr data-table-no-results hidden>
               <td colspan="2" class="empty">No matching groups.</td>
             </tr>
           </tbody>
         </table>
       </div>
-      {{template "pagination" "groups"}}
+      {{template "pagination" (.List "groups")}}
     </div>
   </section>
   <dialog class="compact-dialog"

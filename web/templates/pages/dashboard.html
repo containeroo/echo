@@ -15,23 +15,23 @@
     <div class="overview" aria-label="Filter signals by status">
       <button class="stat" type="button" data-filter="all" aria-pressed="true">
         <span>Total<span class="stat-suffix"> signals</span></span>
-        <strong data-count="total">{{len .Signals}}</strong>
+        <strong data-count="total">{{index .Counts "total"}}</strong>
       </button>
       <button class="stat" type="button" data-filter="active" aria-pressed="false">
         <span><i class="dot active"></i> Active</span>
-        <strong data-count="active">—</strong>
+        <strong data-count="active">{{index .Counts "active"}}</strong>
       </button>
       <button class="stat" type="button" data-filter="missing" aria-pressed="false">
         <span><i class="dot missing"></i> Missing</span>
-        <strong data-count="missing">—</strong>
+        <strong data-count="missing">{{index .Counts "missing"}}</strong>
       </button>
       <button class="stat" type="button" data-filter="waiting" aria-pressed="false">
         <span><i class="dot waiting"></i> Waiting</span>
-        <strong data-count="waiting">—</strong>
+        <strong data-count="waiting">{{index .Counts "waiting"}}</strong>
       </button>
       <button class="stat" type="button" data-filter="paused" aria-pressed="false">
         <span><i class="dot paused"></i> Paused</span>
-        <strong data-count="paused">—</strong>
+        <strong data-count="paused">{{index .Counts "paused"}}</strong>
       </button>
     </div>
     <section class="resource-section">
@@ -47,6 +47,9 @@
         <div class="label-filter">
           <select id="signal-label-filter" aria-label="Filter by label" hidden>
             <option value="">All labels</option>
+            {{range $value, $label := .LabelOptions}}
+              <option value="{{$value}}">{{$label}}</option>
+            {{end}}
           </select>
           <button type="button"
                   class="row-link"
@@ -143,10 +146,7 @@
             {{$columns := 8}}
             {{if $.GroupID}}{{$columns = 7}}{{end}}
             {{range .Signals}}
-              <tr data-clickable-row
-                  data-status="{{.Status}}"
-                  data-signal="{{.ID}}"
-                  data-search="{{.Title}} {{.GroupName}} {{range .ReceiverBadges}}{{.Name}} {{end}} {{.Description}} {{range $key, $value := .Labels}}{{$key}}={{$value}} {{end}}">
+              <tr data-clickable-row data-status="{{.Status}}" data-signal="{{.ID}}">
                 <td data-label="Signal">
                   <div class="signal-title">
                     {{if and $.GroupID $.CanWrite .CanEdit}}<input type="checkbox"
@@ -231,7 +231,6 @@
                   {{end}}
                 </td>
                 <td data-label="Schedule"
-                    data-sort-value="{{if .Cron}}cron {{.Cron}}{{else}}interval {{.ExpectedEvery.Nanoseconds}}{{end}}"
                     class="schedule-cell"
                     tabindex="0"
                     data-schedule="{{.Cron}}"
@@ -249,9 +248,7 @@
                     <span>Every <span data-compact-duration>{{.ExpectedEvery}}</span></span>
                   {{end}}
                 </td>
-                <td data-label="Grace"
-                    data-sort-value="{{.GracePeriod.Nanoseconds}}"
-                    class="numeric">
+                <td data-label="Grace" class="numeric">
                   <span data-compact-duration>{{.GracePeriod}}</span>
                 </td>
                 <td data-label="Receivers">
@@ -305,7 +302,7 @@
                   </div>
                 </td>
               </tr>
-            {{else}}
+            {{else}}{{if not ($.List "signals").Total}}
               <tr>
                 <td colspan="{{$columns}}" class="empty">
                   <div class="empty-icon">{{template "ui-activity"}}</div>
@@ -322,7 +319,7 @@
                   {{end}}
                 </td>
               </tr>
-            {{end}}
+              {{end}}{{end}}
             <tr data-no-results hidden>
               <td colspan="{{$columns}}" class="empty">
                 <strong>No matching signals</strong>
@@ -333,7 +330,7 @@
           </tbody>
         </table>
       </div>
-      {{template "pagination" "signals"}}
+      {{template "pagination" (.List "signals")}}
     </section>
   </div>
   {{with .SignalEditor}}{{template "signal-editor" .}}{{end}}

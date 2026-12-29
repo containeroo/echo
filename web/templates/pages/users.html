@@ -1,28 +1,15 @@
 {{define "content"}}
   <div class="page-heading management-page-heading">
     <h1 id="administrators-heading">Users</h1>
+    {{if .LocalLoginEnabled}}
+      <button class="primary-action"
+              type="button"
+              data-open-dialog="create-user"
+              aria-haspopup="dialog">{{template "ui-plus"}} New user</button>
+    {{end}}
   </div>
   <section class="resource-section" aria-labelledby="administrators-heading">
-    <header class="panel-heading">
-      <div class="admin-heading">
-        <span class="muted">
-          Local login: {{if .LocalLoginEnabled}}Enabled{{else}}Disabled{{end}}
-          {{if ne .Mode "local"}}
-            · Automatic registration: {{if .RegistrationEnabled}}Enabled{{else}}Disabled{{end}}
-          {{end}}
-        </span>
-        <span class="receiver-tag">
-          {{if eq .Mode "oidc"}}
-            OIDC authentication
-          {{else if eq .Mode "proxy"}}
-            Trusted proxy authentication
-          {{else}}
-            Local authentication
-          {{end}}
-        </span>
-      </div>
-    </header>
-    {{if .Users}}
+    {{if or .Users (.List "users").Total}}
       <div data-management-table="users">
         {{template "table-search" "users"}}
         <div class="table-scroll">
@@ -38,19 +25,22 @@
             </thead>
             <tbody>
               {{range .Users}}
-                <tr data-table-search-value="{{.Profile.Label .Username}} {{.Username}} {{.Profile.Email}} {{if .Enabled}}Active{{else}}Disabled{{end}} {{if .Admin}}Administrator{{else}}User{{end}} {{if .HasExternalIdentity}}External identity{{end}} {{if .HasLocalCredentials}}Local password{{end}}">
+                <tr data-resource-row>
                   <th scope="row" class="resource-name">
                     {{.Profile.Label .Username}}
                     {{if ne (.Profile.Label .Username) .Username}}
                       <div class="muted">{{.Username}}</div>
                     {{end}}
+                    {{if eq .Username $.User}}
+                      <span class="cell-note">Current account</span>
+                    {{end}}
                   </th>
                   <td data-label="Status">
                     <span class="status {{if .Enabled}}status-active{{else}}status-waiting{{end}}">
                       {{if .Enabled}}
-                        Active
+                        <i class="dot active"></i>Active
                       {{else}}
-                        Disabled
+                        <i class="dot waiting"></i>Disabled
                       {{end}}
                     </span>
                   </td>
@@ -62,9 +52,7 @@
                     {{else}}
                       User
                     {{end}}
-                    {{if eq .Username $.User}}
-                      <span class="cell-note">Current account</span>
-                    {{end}}
+
                   </td>
                   <td data-label="Authentication">
                     {{if .HasExternalIdentity}}
@@ -112,11 +100,38 @@
             </tbody>
           </table>
         </div>
-        {{template "pagination" "users"}}
+        {{template "pagination" (.List "users")}}
       </div>
     {{else}}
       <p class="empty muted">No user accounts.</p>
     {{end}}
+  </section>
+  <section class="resource-section" aria-labelledby="auth-heading">
+    <header class="panel-heading">
+      <h2 id="auth-heading">Authentication</h2>
+    </header>
+    <dl class="authentication-facts">
+      <div>
+        <dt>Sign-in method</dt>
+        <dd>
+          {{if eq .Mode "oidc"}}OIDC{{else if eq .Mode "proxy"}}Trusted proxy{{else}}Local password{{end}}
+        </dd>
+      </div>
+      <div>
+        <dt>Local login</dt>
+        <dd>
+          {{if .LocalLoginEnabled}}<span class="status status-active"><i class="dot active"></i>Enabled</span>{{else}}Disabled{{end}}
+        </dd>
+      </div>
+      {{if ne .Mode "local"}}
+        <div>
+          <dt>Automatic registration</dt>
+          <dd>
+            {{if .RegistrationEnabled}}Enabled{{else}}Disabled{{end}}
+          </dd>
+        </div>
+      {{end}}
+    </dl>
   </section>
   {{if ne .Mode "local"}}
     <section class="resource-section" aria-labelledby="identities-heading">
@@ -129,7 +144,7 @@
             identities{{end}}
         </h2>
       </header>
-      {{if .Links}}
+      {{if or .Links (.List "identities").Total}}
         <div data-management-table="identities">
           {{template "table-search" "linked identities"}}
           <div class="table-scroll">
@@ -143,7 +158,7 @@
               </thead>
               <tbody>
                 {{range .Links}}
-                  <tr data-table-search-value="{{.Username}} {{.Subject}}">
+                  <tr data-resource-row>
                     <th scope="row" class="resource-name">{{.Username}}</th>
                     <td data-label="{{if eq $.Mode "oidc"}}OIDC subject{{else}}Proxy username{{end}}"
                         class="wrap-cell">{{.Subject}}</td>
@@ -166,7 +181,7 @@
               </tbody>
             </table>
           </div>
-          {{template "pagination" "identities"}}
+          {{template "pagination" (.List "identities")}}
         </div>
       {{else}}
         <p class="empty muted">No linked identities.</p>
@@ -180,7 +195,7 @@
           enabled account.
         </p>
       </header>
-      {{if .Pending}}
+      {{if or .Pending (.List "pending").Total}}
         <div data-management-table="pending">
           {{template "table-search" "pending sign-ins"}}
           <div class="table-scroll">
@@ -194,7 +209,7 @@
               </thead>
               <tbody>
                 {{range $subject := .Pending}}
-                  <tr data-table-search-value="{{$subject}}">
+                  <tr data-resource-row>
                     <th scope="row" class="resource-name">{{$subject}}</th>
                     <td data-label="New account">
                       <form method="post"
@@ -222,10 +237,8 @@
                                 required
                                 aria-label="Existing account for {{$subject}}">
                           <option value="">Choose an account</option>
-                          {{range $.Users}}
-                            {{if .Enabled}}
-                              <option value="{{.Username}}">{{.Username}}</option>
-                            {{end}}
+                          {{range $.AccountNames}}
+                            <option value="{{.}}">{{.}}</option>
                           {{end}}
                         </select>
                         <button type="submit" class="secondary-action">Link account</button>
@@ -239,7 +252,7 @@
               </tbody>
             </table>
           </div>
-          {{template "pagination" "pending"}}
+          {{template "pagination" (.List "pending")}}
         </div>
       {{else}}
         <p class="empty muted">No sign-ins awaiting approval.</p>
@@ -247,18 +260,20 @@
     </section>
   {{end}}
   {{if .LocalLoginEnabled}}
-    <section class="resource-section editor"
-             aria-labelledby="add-administrator-heading">
-      <h2 id="add-administrator-heading">Add local user</h2>
-      <form method="post"
-            action="{{.Prefix}}/admin/users"
-            class="form-grid"
-            data-unsaved-form>
+    <dialog class="compact-dialog"
+            id="create-user"
+            aria-labelledby="create-user-heading">
+      <div class="move-dialog-heading">
+        <h2 id="create-user-heading">New local user</h2>
+        <button type="button" aria-label="Close" data-close-dialog>{{template "ui-close"}}</button>
+      </div>
+      <form method="post" action="{{.Prefix}}/admin/users" data-unsaved-form>
         <input type="hidden" name="operation" value="create" />
         <label for="administrator-username">
           Username
           <input id="administrator-username"
                  name="username"
+                 autofocus
                  required
                  maxlength="64"
                  autocomplete="off" />
@@ -278,10 +293,11 @@
           <small>12–72 characters. Accented letters and emoji may reduce the maximum
           length.</small>
         </div>
-        <div class="form-footer full-width">
-          <button type="submit" class="primary-action">{{template "ui-plus"}} Create user</button>
+        <div class="dialog-actions">
+          {{template "cancel-dialog"}}
+          <button type="submit" class="primary-action">Create user</button>
         </div>
       </form>
-    </section>
+    </dialog>
   {{end}}
 {{end}}

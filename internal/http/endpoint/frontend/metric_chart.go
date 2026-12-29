@@ -11,6 +11,10 @@ import (
 
 // metricChart projects one series into the execution chart viewport.
 type metricChart struct {
+	// Reported contains the page of observations beneath the complete chart.
+	Reported []signal.MetricSample
+	// Pager tracks the observation table independently of other metrics.
+	Pager listPage
 	signal.MetricSeries
 	// Line contains the SVG points in chronological order.
 	Line string

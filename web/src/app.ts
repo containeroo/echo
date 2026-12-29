@@ -1,3 +1,4 @@
+import { initPagination } from "./components/pagination";
 import { initRelativeTimes } from "./components/relative-time";
 import { initListShortcuts } from "./components/shortcuts";
 import { initQuickSearch } from "./components/quick-search";
@@ -43,6 +44,7 @@ initSecrets();
 initSecretInputs();
 initDashboard();
 initManagementTables();
+initPagination();
 initClickableRows();
 initSchedules();
 initSignalMove();

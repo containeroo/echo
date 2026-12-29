@@ -63,7 +63,7 @@
             </thead>
             <tbody>
               {{range .APITokens}}
-                <tr data-table-search-value="{{.Name}} {{.Description}} {{.CreatedBy}} {{.Username}} {{.GroupName}} {{.Kind}} {{if .ReadOnly}}Read only{{else}}Read write{{end}} {{if .Expired}}Expired{{end}}">
+                <tr data-resource-row>
                   <td>
                     <span class="resource-name">{{.Name}}</span>
                     {{if .Description}}
@@ -115,18 +115,18 @@
                             aria-label="Revoke">{{template "ui-trash"}}</button>
                   </td>
                 </tr>
-              {{else}}
+              {{else}}{{if not ($.List "api-tokens").Total}}
                 <tr>
                   <td colspan="{{if eq .TokenKind "all"}}6{{else}}5{{end}}" class="empty">No API tokens yet.</td>
                 </tr>
-              {{end}}
+                {{end}}{{end}}
               <tr data-table-no-results hidden>
                 <td colspan="{{if eq .TokenKind "all"}}6{{else}}5{{end}}" class="empty">No matching API tokens.</td>
               </tr>
             </tbody>
           </table>
         </div>
-        {{template "pagination" "api-tokens"}}
+        {{template "pagination" (.List "api-tokens")}}
       </div>
     </section>
     <dialog id="new-api-token"

@@ -41,7 +41,7 @@
           </thead>
           <tbody>
             {{range .Members}}
-              <tr data-table-search-value="{{.DisplayName}} {{.Username}} {{.Role}}">
+              <tr data-resource-row>
                 <td>
                   <span class="resource-name">{{or .DisplayName .Username}}</span>
                   {{if .DisplayName}}
@@ -78,18 +78,18 @@
                   </form>
                 </td>
               </tr>
-            {{else}}
+            {{else}}{{if not ($.List "members").Total}}
               <tr>
                 <td colspan="3" class="empty">No explicit memberships yet.</td>
               </tr>
-            {{end}}
+              {{end}}{{end}}
             <tr data-table-no-results hidden>
               <td colspan="3" class="empty">No matching members.</td>
             </tr>
           </tbody>
         </table>
       </div>
-      {{template "pagination" "members"}}
+      {{template "pagination" (.List "members")}}
     </div>
   </section>
   <dialog class="compact-dialog"

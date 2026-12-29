@@ -291,6 +291,17 @@ test("documentation screenshots", async ({ page, stack, browser }) => {
   await expect(details).toHaveAttribute("open", "");
   await capture(page, "history");
 
+  await page.goto("/admin/users");
+  await expect(
+    page.getByRole("heading", { name: "Authentication", exact: true }),
+  ).toBeVisible();
+  await capture(page, "users");
+  await page.getByRole("button", { name: "New user" }).click();
+  await expect(
+    page.getByRole("dialog", { name: "New local user" }),
+  ).toBeVisible();
+  await capture(page, "new-user");
+  await page.keyboard.press("Escape");
   await page.goto("/maintenance");
   await expect(
     page.getByRole("heading", { name: "Housekeeping schedule" }),

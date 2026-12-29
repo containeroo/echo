@@ -57,21 +57,34 @@ export function initQuickSearch() {
             ? "Showing the first 50 results. Narrow your search."
             : "";
   };
-  const open = async () => {
+  let timer: number | undefined;
+  const open = () => {
     if (document.querySelector("dialog[open]")) return;
     input.value = "";
+    dialog.showModal();
+    input.focus();
+    void load();
+  };
+  async function load() {
+    controller?.abort();
     results = [...pages];
     loading = true;
     failed = false;
-    dialog.showModal();
-    input.focus();
+
     render();
     controller = new AbortController();
     const signal = controller.signal;
     await Promise.all(
       [...sources].map(async ([url, kind]) => {
         try {
-          const response = await fetch(url, {
+          const source = new URL(url);
+          const query = input.value.trim();
+          if (query)
+            source.searchParams.set(
+              kind === "Signals" ? "q" : "receivers-q",
+              query,
+            );
+          const response = await fetch(source, {
             signal,
             redirect: "error",
             cache: "no-store",
@@ -108,14 +121,20 @@ export function initQuickSearch() {
       loading = false;
       render();
     }
-  };
+  }
   opener.hidden = false;
   opener.addEventListener("click", open);
   dialog.addEventListener("close", () => {
+    window.clearTimeout(timer);
     controller?.abort();
     list.replaceChildren();
   });
-  input.addEventListener("input", render);
+  input.addEventListener("input", () => {
+    controller?.abort();
+    window.clearTimeout(timer);
+    render();
+    timer = window.setTimeout(load, 180);
+  });
   dialog.addEventListener("keydown", (event) => {
     const links = [...list.querySelectorAll("a")];
     if (event.key === "Enter" && event.target === input) {

@@ -6,7 +6,7 @@ import { tableSort } from "../components/table-sort";
 import { initLabelPopovers } from "../components/label-popovers";
 import { scheduleTooltip } from "./schedule-tooltip";
 import { required, optional, target } from "../lib/dom";
-import { createPagination } from "../components/pagination";
+
 import { initTableTooltips } from "../components/table-tooltip";
 import { initReceiverControls } from "../components/receiver-controls";
 
@@ -45,21 +45,25 @@ export function initDashboard(): void {
     ? status
     : "all";
   let selectedLabel = state.read("label");
-  const sort = tableSort(signalTable, resetFilters);
-  const pagination = createPagination(
-    required(document, '[data-pagination="signals"]', HTMLElement),
-  );
-
-  // Reset pagination when a user changes the result set.
-  function resetFilters(): void {
+  tableSort(signalTable, () => resetFilters());
+  let timer: number | undefined;
+  let request: AbortController | undefined;
+  document.addEventListener("echo:request-page", () => reload());
+  function reload(delay = 0) {
+    request?.abort();
+    window.clearTimeout(timer);
+    timer = window.setTimeout(() => void refreshDashboard(true), delay);
+  }
+  function resetFilters(delay = 0) {
     state.save({
       q: signalSearch?.value ?? "",
       label: selectedLabel,
       status: signalFilter === "all" ? "" : signalFilter,
+      page: "",
     });
-    filterSignals(true);
+    showFilters();
+    reload(delay);
   }
-
   // Encode the exact key/value pair without collisions when values contain separators.
   function labelID(chip: HTMLElement): string {
     return JSON.stringify([
@@ -68,107 +72,40 @@ export function initDashboard(): void {
     ]);
   }
 
-  // Rebuild available labels from authorized rows, preserving the selected filter.
-  function updateLabelOptions(): void {
+  function showFilters() {
     if (!signalTable || !labelFilter) return;
-    const labels = new Map<string, string>();
+    clearLabel.hidden = !selectedLabel;
+    labelFilter.value = selectedLabel;
+    labelFilter.hidden = labelFilter.options.length <= 1;
     for (const chip of signalTable.querySelectorAll<HTMLElement>(
       "[data-label-key]",
-    )) {
-      labels.set(
-        labelID(chip),
-        `${chip.dataset.labelKey}=${chip.dataset.labelValue}`,
+    ))
+      chip.setAttribute(
+        "aria-pressed",
+        String(labelID(chip) === selectedLabel),
       );
-    }
-    if (selectedLabel && !labels.has(selectedLabel)) {
-      const previous = labelFilter.selectedOptions[0];
-      if (previous?.value === selectedLabel)
-        labels.set(selectedLabel, previous.textContent ?? "Selected label");
-      else {
-        try {
-          const pair: unknown = JSON.parse(selectedLabel);
-          if (
-            Array.isArray(pair) &&
-            pair.length === 2 &&
-            pair.every((value) => typeof value === "string")
-          )
-            labels.set(selectedLabel, pair.join("="));
-          else selectedLabel = "";
-        } catch {
-          selectedLabel = "";
-        }
-      }
-    }
-    const options = [...labels].sort((a, b) => a[1].localeCompare(b[1]));
-    labelFilter.replaceChildren(
-      new Option("All labels", ""),
-      ...options.map(([value, label]) => new Option(label, value)),
-    );
-    labelFilter.value = selectedLabel;
-    labelFilter.hidden = options.length === 0;
-  }
-
-  // Update summary counts and apply the selected status and search without a reload.
-  function filterSignals(reset = false): void {
-    if (!signalTable || !signalSearch) return;
-    clearLabel.hidden = !selectedLabel;
-    const rows = [
-      ...signalTable.querySelectorAll<HTMLTableRowElement>(
-        "tbody tr[data-status]",
-      ),
-    ];
-    const counts = { active: 0, missing: 0, waiting: 0, paused: 0 };
-    const matches: HTMLTableRowElement[] = [];
-    const search = signalSearch.value.trim().toLowerCase();
-    for (const row of rows) {
-      const status = row.dataset.status;
-      if (
-        status === "active" ||
-        status === "missing" ||
-        status === "waiting" ||
-        status === "paused"
-      )
-        counts[status]++; // summary counts cover all rows, regardless of search and pagination
-      row.hidden =
-        !(signalFilter === "all" || row.dataset.status === signalFilter) ||
-        !(row.dataset.search ?? "").toLowerCase().includes(search) ||
-        (Boolean(selectedLabel) &&
-          ![...row.querySelectorAll<HTMLElement>("[data-label-key]")].some(
-            (chip) => labelID(chip) === selectedLabel,
-          ));
-      for (const chip of row.querySelectorAll<HTMLElement>(
-        "[data-label-key]",
-      )) {
-        chip.setAttribute(
-          "aria-pressed",
-          String(labelID(chip) === selectedLabel),
-        );
-      }
-      if (!row.hidden) matches.push(row);
-    }
-    for (const [name, count] of Object.entries({
-      total: rows.length,
-      ...counts,
-    })) {
-      required(document, `[data-count="${name}"]`, HTMLElement).textContent =
-        String(count);
-    }
-    sort.order(matches);
-    pagination.update(matches, reset);
-    required(signalTable, "[data-no-results]", HTMLElement).hidden =
-      !rows.length || matches.length > 0;
-    required(document, "[data-results]", HTMLElement).textContent =
-      `${matches.length} of ${rows.length}`;
     for (const button of document.querySelectorAll<HTMLElement>(
       "[data-filter]",
-    )) {
+    ))
       button.setAttribute(
         "aria-pressed",
         String(button.dataset.filter === signalFilter),
       );
-    }
   }
-
+  function showPage() {
+    const footer = required(
+      document,
+      '[data-pagination="signals"]',
+      HTMLElement,
+    );
+    const { total, matches } = footer.dataset;
+    required(document, "[data-results]", HTMLElement).textContent =
+      matches + " of " + total;
+    required(document, "[data-no-results]", HTMLElement).hidden =
+      total === "0" || matches !== "0";
+    showFilters();
+    footer.dispatchEvent(new Event("echo:page", { bubbles: true }));
+  }
   // Remove redundant trailing zero duration units without rounding nonzero values.
   function compactDurations(): void {
     for (const element of document.querySelectorAll<HTMLElement>(
@@ -191,7 +128,7 @@ export function initDashboard(): void {
     resetFilters();
   }
 
-  signalSearch?.addEventListener("input", resetFilters);
+  signalSearch?.addEventListener("input", () => resetFilters(180));
   labelFilter?.addEventListener("change", () => selectLabel(labelFilter.value));
   clearLabel.addEventListener("click", () => {
     selectLabel("");
@@ -220,13 +157,12 @@ export function initDashboard(): void {
       signalSearch.value = "";
       selectedLabel = "";
       if (labelFilter) labelFilter.value = "";
-      updateLabelOptions();
+
       resetFilters();
       signalSearch.focus();
     }
   });
-  updateLabelOptions();
-  filterSignals();
+  showPage();
 
   compactDurations();
 
@@ -246,16 +182,21 @@ export function initDashboard(): void {
 
   let lastUpdate = new Date();
   // Refresh only table bodies, preserving search, filters, and the focused control.
-  async function refreshDashboard() {
-    const live = document.querySelector("[data-live]");
-    if (!live) return;
+  async function refreshDashboard(explicit = false) {
+    const table = signalTable;
+    if (!table || (!explicit && (request || refreshBlocked(table)))) return;
+    const controller = new AbortController();
+    request = controller;
+    const live = required(document, "[data-live]", HTMLElement);
+    const revision = assignmentRevision;
+    const url = location.href;
+    table.setAttribute("aria-busy", "true");
     try {
-      const table = signalTable;
-      if (!table || refreshBlocked(table)) return;
-      signalTable?.setAttribute("aria-busy", "true");
-      const revision = assignmentRevision;
-      const response = await fetch(location.href, {
-        signal: AbortSignal.timeout(2 * DASHBOARD_REFRESH_INTERVAL_MS),
+      const response = await fetch(url, {
+        signal: AbortSignal.any([
+          controller.signal,
+          AbortSignal.timeout(2 * DASHBOARD_REFRESH_INTERVAL_MS),
+        ]),
         redirect: "error",
         cache: "no-store",
       });
@@ -264,15 +205,53 @@ export function initDashboard(): void {
         await response.text(),
         "text/html",
       );
-      const body = page.querySelector(`#${table.id} tbody`);
-      if (!body) throw new Error("Unexpected response");
-      // Never replace a newer assignment state with HTML fetched before the mutation.
-      if (revision !== assignmentRevision || refreshBlocked(table)) return;
+      if (
+        controller.signal.aborted ||
+        url !== location.href ||
+        (!explicit && refreshBlocked(table))
+      )
+        return;
+      if (revision !== assignmentRevision) {
+        if (explicit) reload();
+        return;
+      }
+      const body = required(
+        page,
+        "#signal-status tbody",
+        HTMLTableSectionElement,
+      );
+      const selector = '[data-pagination="signals"]';
+      const footer = required(page, selector, HTMLElement);
+      const labels = required(page, "#signal-label-filter", HTMLSelectElement);
       hideTableTooltip();
       table.tBodies.item(0)?.replaceWith(body);
+      const oldFooter = required(document, selector, HTMLElement);
+      const focused = oldFooter.contains(document.activeElement)
+        ? document.activeElement
+        : null;
+      oldFooter.replaceWith(footer);
+      if (focused instanceof HTMLElement && !footer.hidden) {
+        const match = footer.querySelector<HTMLElement>(
+          focused.hasAttribute("data-pagination-prev")
+            ? "[data-pagination-prev]"
+            : focused.hasAttribute("data-pagination-next")
+              ? "[data-pagination-next]"
+              : "select",
+        );
+        (match?.matches(":disabled")
+          ? footer.querySelector("select")
+          : match
+        )?.focus({ preventScroll: true });
+      }
+      labelFilter?.replaceChildren(...labels.children);
+      for (const count of page.querySelectorAll<HTMLElement>("[data-count]"))
+        required(
+          document,
+          '[data-count="' + count.dataset.count + '"]',
+          HTMLElement,
+        ).textContent = count.textContent;
       updateColumns();
-      updateLabelOptions();
-      filterSignals();
+      showPage();
       updateRelativeTimes();
       compactDurations();
       live.innerHTML = "<i></i> Live · 10s";
@@ -280,14 +259,16 @@ export function initDashboard(): void {
       live.removeAttribute("title");
       live.classList.remove("stale");
     } catch {
+      if (controller.signal.aborted) return;
       live.textContent = "Refresh unavailable";
-      live.setAttribute("title", "Last updated " + lastUpdate.toLocaleString());
+      live.title = "Last updated " + lastUpdate.toLocaleString();
       live.classList.add("stale");
     } finally {
-      signalTable?.removeAttribute("aria-busy");
-      // Schedule only after completion so dashboard requests cannot overlap.
-      setTimeout(refreshDashboard, DASHBOARD_REFRESH_INTERVAL_MS);
+      if (request === controller) {
+        request = undefined;
+        table.removeAttribute("aria-busy");
+      }
     }
   }
-  setTimeout(refreshDashboard, DASHBOARD_REFRESH_INTERVAL_MS);
+  setInterval(() => void refreshDashboard(), DASHBOARD_REFRESH_INTERVAL_MS);
 }

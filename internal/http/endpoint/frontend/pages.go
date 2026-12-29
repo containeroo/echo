@@ -137,10 +137,12 @@ func NewPages(cfg PagesConfig) (*Pages, error) {
 			if g.Icon == icon.Custom && g.ID != "" {
 				return groupArtwork{ID: icon.Custom, URL: prefix + "/group-icons/" + url.PathEscape(g.ID)}
 			}
+
 			id := g.Icon
 			if id == "" || !group.BuiltinIcon(id) {
 				id = "folder"
 			}
+
 			return groupArtwork{ID: id, Color: g.IconColor}
 		},
 		"receiverIcons":     cfg.Icons.Icons,
@@ -228,6 +230,7 @@ func (p *Pages) render(r *http.Request, w http.ResponseWriter, status int, view 
 	p.prepareSignalEditor(r, view)
 
 	data.ActiveNav = pageNavigation(view)
+	paginate(r, view)
 
 	var body bytes.Buffer // render before writing headers so template errors can still return HTTP 500
 	page, ok := p.templates[data.Page]
@@ -236,6 +239,7 @@ func (p *Pages) render(r *http.Request, w http.ResponseWriter, status int, view 
 		http.Error(w, "Internal server error", http.StatusInternalServerError)
 		return
 	}
+
 	if err := page.ExecuteTemplate(&body, "base", view); err != nil {
 		p.logger.ErrorContext(r.Context(), "render HTML failed",
 			"event", "render_html_failed",
@@ -287,6 +291,7 @@ func parseForm(w http.ResponseWriter, r *http.Request, limit int64) error {
 // formatTime presents UTC timestamps with an unambiguous timezone.
 func formatTime(value any) string {
 	var timestamp time.Time
+
 	switch v := value.(type) {
 	case time.Time:
 		timestamp = v
@@ -345,9 +350,11 @@ func maintenanceDuration(value time.Duration) string {
 	if value == day {
 		return "1 day"
 	}
+
 	if value > day && value%day == 0 {
 		return fmt.Sprintf("%d days", value/day)
 	}
+
 	return compactDuration(value)
 }
 
@@ -356,19 +363,23 @@ func compactDuration(value time.Duration) string {
 	if value == 0 {
 		return "0s"
 	}
+
 	// Duration.String includes zero minutes and seconds for whole hours.
 	if value%time.Hour == 0 {
 		return strings.TrimSuffix(value.String(), "0m0s")
 	}
+
 	if value%time.Minute == 0 {
 		return strings.TrimSuffix(value.String(), "0s")
 	}
+
 	return value.String()
 }
 
 // navigation populates group links and current permissions from persisted account state.
 func (p *Pages) navigation(r *http.Request, data *layoutData) {
 	scope := group.FromContext(r.Context())
+
 	data.GroupID = scope.GroupID
 	data.GroupSlug = scope.GroupSlug
 	data.Global = scope.Global
@@ -376,6 +387,7 @@ func (p *Pages) navigation(r *http.Request, data *layoutData) {
 	if data.User == "" {
 		return
 	}
+
 	var err error
 	data.Admin, err = p.groups.IsAdministrator(r.Context(), data.User)
 	if err != nil {
@@ -385,6 +397,7 @@ func (p *Pages) navigation(r *http.Request, data *layoutData) {
 		)
 		return
 	}
+
 	data.Groups, err = p.groups.Groups(r.Context(), data.User)
 	if err != nil {
 		p.logger.ErrorContext(r.Context(), "load navigation groups",
@@ -418,9 +431,11 @@ func scopePath(r *http.Request) string {
 	if scope.Global {
 		return "/admin"
 	}
+
 	if scope.GroupSlug != "" {
 		return "/groups/" + scope.GroupSlug
 	}
+
 	return ""
 }
 
@@ -429,5 +444,6 @@ func signalListPath(r *http.Request) string {
 	if group.FromContext(r.Context()).GroupID != "" {
 		return scopePath(r) + "/signals"
 	}
+
 	return "/"
 }

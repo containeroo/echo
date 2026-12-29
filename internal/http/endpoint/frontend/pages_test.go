@@ -628,8 +628,8 @@ func TestUsersLinkedIdentities(t *testing.T) {
 	render := func(t *testing.T, mode auth.Mode, label string) {
 		t.Helper()
 		data := usersData{
-			layoutData: layoutData{Page: "users", Theme: p.catalog[0], Mode: mode},
-			Links:      []accounts.IdentityLink{{Username: "operator", Subject: "external-operator"}},
+			Page: "users", Theme: p.catalog[0], Mode: mode,
+			Links: []accounts.IdentityLink{{Username: "operator", Subject: "external-operator"}},
 		}
 		var body bytes.Buffer
 		require.NoError(t, p.templates["users"].ExecuteTemplate(&body, "base", &data))
@@ -644,8 +644,8 @@ func TestManagedSecretIndicator(t *testing.T) {
 	p, err := NewPages(testPagesConfig(t, "/echo", slog.Default(), ""))
 	require.NoError(t, err)
 	data := secretsData{
-		layoutData: layoutData{Page: "secrets", Theme: p.catalog[0], Global: true, Admin: true},
-		Secrets:    []secret.Entry{{Name: "slack-token", Source: "env", Managed: true}},
+		Page: "secrets", Theme: p.catalog[0], Global: true, Admin: true,
+		Secrets: []secret.Entry{{Name: "slack-token", Source: "env", Managed: true}},
 	}
 	var body bytes.Buffer
 	require.NoError(t, p.templates["secrets"].ExecuteTemplate(&body, "base", &data))

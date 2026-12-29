@@ -1,105 +1,125 @@
+import { listState } from "./list-state";
 import { readPreference, writePreference } from "../lib/preferences";
-import { required } from "../lib/dom";
+import { target } from "../lib/dom";
 
-// Define the supported page sizes and default for all resource tables.
-const MIN_PAGE_SIZE = 10;
-const PAGE_SIZES = [MIN_PAGE_SIZE, 25, 50, 100];
-const DEFAULT_PAGE_SIZE = 25;
-const PAGE_SIZE_KEY = "echo:table-page-size";
-const PAGE_SIZE_EVENT = "echo:table-page-size-changed";
+const focusKey = "echo:table-focus";
 
-// Return a supported page size, rejecting invalid stored values.
-function preferredPageSize(): number {
-  const size = Number(readPreference("localStorage", PAGE_SIZE_KEY));
-  return PAGE_SIZES.includes(size) ? size : DEFAULT_PAGE_SIZE;
-}
-
-// Read the last page for this particular table and route in the current tab.
-function savedPage(key: string, size: number): number {
-  const [storedSize, storedPage] = (
-    readPreference("sessionStorage", key) ?? ""
-  ).split(":");
-  if (Number(storedSize) !== size) return 1;
-  const page = Number(storedPage);
-  return Number.isSafeInteger(page) && page > 0 ? page : 1;
-}
-
-// Manage pagination for a complete, already-filtered collection of rows.
-export function createPagination(footer: HTMLElement) {
-  const select = required(footer, "[data-pagination-size]", HTMLSelectElement);
-  const previous = required(
-    footer,
-    "[data-pagination-prev]",
-    HTMLButtonElement,
-  );
-  const next = required(footer, "[data-pagination-next]", HTMLButtonElement);
-  const range = required(footer, "[data-pagination-range]", HTMLElement);
-  const position = required(footer, "[data-pagination-page]", HTMLElement);
-  const key = `echo:table-page:${location.pathname}:${footer.dataset.pagination}`;
-  let pageSize = preferredPageSize();
-  let currentPage = savedPage(key, pageSize);
-  let matches: HTMLTableRowElement[] = [];
-
-  // Clamp the page, update its controls and show only the matching page of rows.
-  function render(): void {
-    const pages = Math.max(1, Math.ceil(matches.length / pageSize));
-    currentPage = Math.min(Math.max(currentPage, 1), pages);
-    const start = (currentPage - 1) * pageSize;
-    const end = Math.min(start + pageSize, matches.length);
-    for (const [index, row] of matches.entries()) {
-      row.hidden = index < start || index >= end;
-    }
-    footer.dispatchEvent(new Event("echo:page", { bubbles: true }));
-    footer.hidden = matches.length <= MIN_PAGE_SIZE;
-    previous.disabled = currentPage === 1;
-    next.disabled = currentPage === pages;
-    select.value = String(pageSize);
-    range.textContent = `${matches.length ? start + 1 : 0}–${end} of ${matches.length}`;
-    position.textContent = `${currentPage} / ${pages}`;
-    writePreference("sessionStorage", key, `${pageSize}:${currentPage}`);
-  }
-
-  // Apply a shared page-size preference, resetting every table to its first page.
-  function changeSize(size: number): void {
-    if (!PAGE_SIZES.includes(size) || size === pageSize) return;
-    pageSize = size;
-    currentPage = 1;
-    render();
-  }
-
-  select.addEventListener("change", () => {
-    const size = Number(select.value);
-    if (!PAGE_SIZES.includes(size)) return;
-    writePreference("localStorage", PAGE_SIZE_KEY, String(size));
-    changeSize(size);
-    // Storage events notify other tabs, not other tables in this document.
-    window.dispatchEvent(
-      new CustomEvent<number>(PAGE_SIZE_EVENT, { detail: size }),
+// Restore the search position or paging control across a server navigation.
+export function navigateList(control?: HTMLElement) {
+  if (control) {
+    const root = control.closest<HTMLElement>(
+      "[data-management-table],[data-pagination]",
     );
-  });
-  window.addEventListener(PAGE_SIZE_EVENT, (event) => {
-    if (event instanceof CustomEvent && typeof event.detail === "number")
-      changeSize(event.detail);
-  });
-  window.addEventListener("storage", (event) => {
-    if (event.key === PAGE_SIZE_KEY || event.key === null)
-      changeSize(preferredPageSize());
-  });
-  previous.addEventListener("click", () => {
-    currentPage--;
-    render();
-  });
-  next.addEventListener("click", () => {
-    currentPage++;
-    render();
-  });
+    const name = root?.dataset.managementTable ?? root?.dataset.pagination;
+    const action = Object.keys(control.dataset).find(
+      (k) => k.startsWith("pagination") || k === "tableSearch",
+    );
+    if (name && action)
+      writePreference(
+        "sessionStorage",
+        focusKey,
+        JSON.stringify([
+          location.href,
+          name,
+          action,
+          control instanceof HTMLInputElement ? control.selectionStart : null,
+        ]),
+      );
+  }
+  location.reload();
+}
 
-  return {
-    // Replace the filtered collection, optionally restarting at the first page.
-    update(rows: HTMLTableRowElement[], reset = false): void {
-      matches = rows;
-      if (reset) currentPage = 1;
-      render();
-    },
-  };
+// Delegate controls so refreshed execution tables retain their pagination.
+export function initPagination() {
+  const previous = readPreference("sessionStorage", focusKey);
+  if (previous) {
+    writePreference("sessionStorage", focusKey, "");
+    try {
+      const [url, name, action, caret] = JSON.parse(previous);
+      if (url === location.href) {
+        for (const control of document.querySelectorAll<HTMLElement>(
+          "[data-table-search],[data-pagination-prev],[data-pagination-next],[data-pagination-size],[data-pagination-jump]",
+        )) {
+          const root = control.closest<HTMLElement>(
+            "[data-management-table],[data-pagination]",
+          );
+          if (
+            (root?.dataset.managementTable ?? root?.dataset.pagination) !==
+              name ||
+            !Object.hasOwn(control.dataset, action)
+          )
+            continue;
+          control.closest("details")?.setAttribute("open", "");
+          if (control.matches(":disabled"))
+            root?.querySelector<HTMLElement>("[data-pagination-size]")?.focus();
+          else control.focus();
+          if (
+            control instanceof HTMLInputElement &&
+            control.type === "search" &&
+            typeof caret === "number"
+          )
+            control.setSelectionRange(caret, caret);
+        }
+      }
+    } catch {
+      /* Discard invalid tab state. */
+    }
+  }
+  function change(control: HTMLElement, offset: number, targetPage?: number) {
+    const footer = control.closest<HTMLElement>("[data-pagination]");
+    const name = footer?.dataset.pagination;
+    if (!name) return;
+    const page = targetPage ?? Number(footer.dataset.page) + offset;
+    listState(name).save({ page: page > 1 ? String(page) : "" });
+    if (name === "signals")
+      footer.dispatchEvent(new Event("echo:request-page", { bubbles: true }));
+    else navigateList(control);
+  }
+  document.addEventListener("click", (event) => {
+    const control = target(event)?.closest<HTMLButtonElement>(
+      "[data-pagination-prev],[data-pagination-next]",
+    );
+    if (control)
+      change(control, control.hasAttribute("data-pagination-prev") ? -1 : 1);
+  });
+  document.addEventListener("keydown", (event) => {
+    const input = event.target;
+    if (
+      event.key === "Enter" &&
+      input instanceof HTMLInputElement &&
+      input.hasAttribute("data-pagination-jump")
+    ) {
+      event.preventDefault();
+      input.blur();
+    }
+  });
+  document.addEventListener("change", (event) => {
+    const select = event.target;
+    if (
+      select instanceof HTMLInputElement &&
+      select.hasAttribute("data-pagination-jump")
+    ) {
+      if (!select.value || !select.checkValidity()) {
+        select.value = select.defaultValue;
+        return;
+      }
+      if (select.value !== select.defaultValue)
+        change(select, 0, select.valueAsNumber);
+      return;
+    }
+    if (
+      !(select instanceof HTMLSelectElement) ||
+      !select.hasAttribute("data-pagination-size")
+    )
+      return;
+    document.cookie =
+      "echo-page-size=" +
+      encodeURIComponent(select.value) +
+      "; Path=/; Max-Age=31536000; SameSite=Lax";
+    for (const footer of document.querySelectorAll<HTMLElement>(
+      "[data-pagination]",
+    ))
+      listState(footer.dataset.pagination!).save({ page: "" });
+    change(select, 0, 1);
+  });
 }

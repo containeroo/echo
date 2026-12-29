@@ -29,9 +29,7 @@
           </thead>
           <tbody>
             {{range .Receivers}}
-              <tr data-table-search-value="{{.Name}} {{.Description}} {{.Kind}} {{if not .GroupID}}Global{{end}}"
-                  id="receiver-{{.ID}}"
-                  data-clickable-row>
+              <tr data-resource-row id="receiver-{{.ID}}" data-clickable-row>
                 <td>
                   <div class="receiver-name">
                     <span class="receiver-display-icon" aria-hidden="true">{{template "receiver-image" (receiverImageURL .Icon .ID $.Prefix (receiverFallback .Kind))}}</span>
@@ -84,7 +82,7 @@
                   {{end}}
                 </td>
               </tr>
-            {{else}}
+            {{else}}{{if not ($.List "receivers").Total}}
               <tr>
                 <td colspan="4" class="empty">
                   <strong>No receivers yet</strong>
@@ -93,14 +91,14 @@
                                       href="{{$.Prefix}}{{$.ScopePath}}/receivers/new">Create first receiver</a>{{end}}
                 </td>
               </tr>
-            {{end}}
+              {{end}}{{end}}
             <tr data-table-no-results hidden>
               <td colspan="4" class="empty">No matching receivers.</td>
             </tr>
           </tbody>
         </table>
       </div>
-      {{template "pagination" "receivers"}}
+      {{template "pagination" (.List "receivers")}}
     </div>
   </section>
 {{end}}

@@ -536,6 +536,7 @@
             </tbody>
           </table>
         </div>
+        {{template "pagination" (.List "executions")}}
         <p class="muted">Showing up to 100 executions, running first. Statistics cover retained execution completions in the selected window. Ordinary pings appear in Activity.</p>
       {{else}}
         <div class="execution-empty">
@@ -704,7 +705,7 @@
                 </tr>
               </thead>
               <tbody>
-                {{range .Samples}}
+                {{range .Reported}}
                   <tr>
                     <td>{{.At.UTC.Format "2006-01-02 15:04:05.000"}}</td>
                     <td>{{.Value}}</td>
@@ -713,6 +714,7 @@
               </tbody>
             </table>
           </div>
+          {{template "pagination" .Pager}}
         </details>
       {{end}}
     </section>

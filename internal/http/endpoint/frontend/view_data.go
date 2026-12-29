@@ -34,7 +34,10 @@ type copyURL struct {
 
 // newCopyURL binds a descriptive action to a complete URL.
 func newCopyURL(label, url string) copyURL {
-	return copyURL{Label: label, URL: url}
+	return copyURL{
+		Label: label,
+		URL:   url,
+	}
 }
 
 // pageView gives the renderer access to shared layout fields without unrelated page data.
@@ -45,6 +48,8 @@ type pageView interface {
 
 // layoutData contains the shared page shell, scope, navigation and appearance.
 type layoutData struct {
+	// Lists stores pagination metadata keyed by table name.
+	Lists map[string]listPage
 	// SystemDashboard indicates whether operational inspection is enabled.
 	SystemDashboard bool
 	// PingBase is the absolute or prefix-relative base URL for public pings.
@@ -119,6 +124,10 @@ func (d layoutData) GroupPath(id string) string {
 
 // dashboardData contains data for the signal dashboard.
 type dashboardData struct {
+	// Counts covers the whole authorized dashboard.
+	Counts map[string]int
+	// LabelOptions pools labels across pages.
+	LabelOptions map[string]string
 	layoutData
 	// Signals lists the signal records displayed by a page.
 	Signals []signal.Record
@@ -247,6 +256,8 @@ type groupSettingsData struct {
 
 // usersData contains data for the account administration.
 type usersData struct {
+	// AccountNames keeps identity mapping choices independent of user pagination.
+	AccountNames []string
 	layoutData
 	// Users lists administrator accounts on the administration page.
 	Users []accounts.LocalUser

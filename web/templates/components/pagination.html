@@ -1,27 +1,42 @@
 {{define "pagination"}}
   <div class="list-pagination pagination-footer"
-       data-pagination="{{.}}"
-       hidden>
+       data-pagination="{{.Name}}"
+       data-total="{{.Total}}"
+       data-matches="{{.Matches}}"
+       data-page="{{.Number}}"
+       data-size="{{.Size}}"
+       {{if le .Matches 10}}hidden{{end}}>
     <span class="muted pagination-range"
           data-pagination-range
-          aria-live="polite"></span>
+          aria-live="polite">{{.First}}–{{.Last}} of {{.Matches}}</span>
+    <noscript>
+      {{if .Previous}}<a href="{{.Previous}}">Previous page</a>{{end}}
+      {{if .Next}}<a href="{{.Next}}">Next page</a>{{end}}
+    </noscript>
     <div class="pagination-controls">
       <select data-pagination-size aria-label="Rows per page" title="Rows per page">
-        <option value="10">10</option>
-        <option value="25" selected>25</option>
-        <option value="50">50</option>
-        <option value="100">100</option>
+        <option value="10" {{if eq .Size 10}}selected{{end}}>10</option>
+        <option value="25" {{if eq .Size 25}}selected{{end}}>25</option>
+        <option value="50" {{if eq .Size 50}}selected{{end}}>50</option>
+        <option value="100" {{if eq .Size 100}}selected{{end}}>100</option>
       </select>
       <span class="pagination-divider" aria-hidden="true"></span>
       <button type="button"
               class="pagination-arrow"
               data-pagination-prev
+              {{if le .Number 1}}disabled{{end}}
               aria-label="Previous page"
               title="Previous page">{{template "ui-chevron-left"}}</button>
-      <span class="pagination-page" data-pagination-page aria-live="polite"></span>
+      <span class="pagination-page" data-pagination-page aria-live="polite">{{if gt .Pages 5}}<input type="number"
+                                                                                                     min="1"
+                                                                                                     max="{{.Pages}}"
+                                                                                                     value="{{.Number}}"
+                                                                                                     aria-label="Go to page"
+                                                                                                     data-pagination-jump>{{else}}{{.Number}}{{end}} / {{.Pages}}</span>
       <button type="button"
               class="pagination-arrow"
               data-pagination-next
+              {{if ge .Number .Pages}}disabled{{end}}
               aria-label="Next page"
               title="Next page">{{template "ui-chevron-right"}}</button>
     </div>

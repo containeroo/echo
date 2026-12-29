@@ -103,12 +103,17 @@ test("administration links stay separate from the account popup", async ({
   await expect(account).toBeFocused();
 });
 
-test("align username and initial password inputs", async ({
+test("open the local user form from the users list", async ({
   page,
   dashboard: _dashboard,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/admin/users");
+  await expect(page.locator('[data-pagination="users"]')).toHaveCount(1);
+  await expect(
+    page.getByRole("heading", { name: "Authentication" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "New user" }).click();
   const username = page.locator("#administrator-username");
   const password = page.locator("#administrator-password");
   await expect(username).toBeVisible();
@@ -116,7 +121,10 @@ test("align username and initial password inputs", async ({
   const left = await username.boundingBox();
   const right = await password.boundingBox();
   if (!left || !right) throw new Error("Missing local user inputs");
-  expect(Math.abs(left.y - right.y)).toBeLessThanOrEqual(1);
+  expect(right.y).toBeGreaterThan(left.y + left.height);
+  expect(Math.abs(left.x - right.x)).toBeLessThanOrEqual(1);
+  await page.keyboard.press("Escape");
+  await expect(username).toBeHidden();
   expect(Math.abs(left.height - right.height)).toBeLessThanOrEqual(1);
 });
 
