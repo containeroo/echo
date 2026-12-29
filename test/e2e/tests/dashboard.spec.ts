@@ -40,7 +40,7 @@ test("clear only the label filter with the keyboard", async ({
   await expect(search).toHaveValue("Nightly");
   await expect(missing).toHaveAttribute("aria-pressed", "true");
   await expect(
-    page.getByRole("link", { name: "Nightly snapshots" }),
+    page.getByRole("link", { name: "Nightly snapshots", exact: true }),
   ).toBeVisible();
 });
 

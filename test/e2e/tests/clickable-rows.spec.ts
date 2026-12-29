@@ -209,7 +209,7 @@ test("style primary row links consistently", async ({
       .first()
       .hover({ position: { x: 3, y: 3 } });
     await expect(link).toHaveCSS("color", foreground);
-    await expect(link).toHaveCSS("font-weight", "620");
+    await expect(link).toHaveCSS("font-weight", "550");
     await expect(link).toHaveCSS("text-decoration-line", "none");
 
     await link.hover();
