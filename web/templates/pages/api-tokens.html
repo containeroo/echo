@@ -4,13 +4,15 @@
     <div class="page-heading-actions">
       <a class="secondary-action" href="{{.Prefix}}/api/docs">{{template "icon-file"}} API documentation</a>
       <button type="button"
-              class="ping-examples"
+              class="secondary-action"
+              data-tooltip="Integration examples"
               data-open-dialog="api-token-integrations"
               aria-haspopup="dialog"
               aria-label="Integration examples">{{template "ui-terminal"}}</button>
       {{if not .NewAPIToken}}
         <button class="primary-action"
                 type="button"
+                aria-haspopup="dialog"
                 data-open-dialog="new-api-token">{{template "ui-plus"}} New token</button>
       {{end}}
     </div>
@@ -42,9 +44,6 @@
     </section>
   {{else}}
     <section class="resource-section">
-      <header class="panel-heading">
-        <p class="muted">{{if eq .TokenKind "user"}}Personal tokens inherit your current permissions.{{else if eq .TokenKind "group"}}Group tokens are limited to this group.{{else}}Instance tokens can access all groups and global resources.{{end}}</p>
-      </header>
       <div data-management-table="api-tokens">
         {{template "table-search" "API tokens"}}
         <div class="table-scroll">
@@ -58,7 +57,7 @@
                 <th data-sort="permission">Permission</th>
                 <th data-sort="last_used">Last used</th>
                 <th data-sort="expires">Expires</th>
-                <th>Actions</th>
+                <th class="action-column">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -107,12 +106,14 @@
                       Never
                     {{end}}
                   </td>
-                  <td>
-                    <button class="row-link danger-link"
-                            type="button"
-                            data-open-dialog="revoke-{{.ID}}"
-                            data-tooltip="Revoke"
-                            aria-label="Revoke">{{template "ui-trash"}}</button>
+                  <td class="action-column">
+                    <div class="table-actions icon-actions">
+                      <button class="row-link danger-link"
+                              type="button"
+                              data-open-dialog="revoke-{{.ID}}"
+                              data-tooltip="Revoke"
+                              aria-label="Revoke">{{template "ui-trash"}}</button>
+                    </div>
                   </td>
                 </tr>
               {{else}}{{if not ($.List "api-tokens").Total}}
@@ -129,6 +130,7 @@
         {{template "pagination" (.List "api-tokens")}}
       </div>
     </section>
+    <p class="muted resource-help">{{if eq .TokenKind "user"}}Personal tokens inherit your current permissions.{{else if eq .TokenKind "group"}}Group tokens are limited to this group.{{else}}Instance tokens can access all groups and global resources.{{end}}</p>
     <dialog id="new-api-token"
             class="compact-dialog"
             aria-labelledby="new-api-token-heading">

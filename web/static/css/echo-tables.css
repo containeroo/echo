@@ -1,3 +1,6 @@
+.resource-help {
+  margin-top: var(--space-1);
+}
 .table-scroll {
   overflow-x: auto;
 }

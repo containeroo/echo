@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -57,6 +58,9 @@ func assertTokenDocumentation(t *testing.T, kind apitoken.Kind, token string) {
 		TokenKind:   kind,
 		NewAPIToken: token,
 	}
+	if token == "" {
+		data.APITokens = []apitoken.Entry{{ID: "automation", Name: "Automation", Kind: kind}}
+	}
 	renderErr := pages.templates["api-tokens"].ExecuteTemplate(&body, "base", data)
 	require.NoError(t, renderErr)
 
@@ -66,6 +70,14 @@ func assertTokenDocumentation(t *testing.T, kind apitoken.Kind, token string) {
 
 	assert.Contains(t, body.String(), "https://echo.example.org/hb/api/v1/groups")
 	assert.Contains(t, body.String(), "$ECHO_API_TOKEN")
+	if token == "" {
+		requireElement(t, root, "th", map[string]string{"class": "action-column"})
+		requireElement(t, root, "td", map[string]string{"class": "action-column"})
+		_, afterTable, found := strings.Cut(body.String(), "</table>")
+		require.True(t, found)
+		assert.Contains(t, afterTable, `class="muted resource-help"`)
+	}
+
 	if kind == apitoken.AllKinds {
 		assert.Contains(t, body.String(), `<th data-sort="owner">Owner</th>`)
 		assert.Contains(t, body.String(), "New instance API token")
