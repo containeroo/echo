@@ -136,23 +136,7 @@ func signalFromForm(id string, form url.Values) (signal.SaveRequest, string, err
 		return signal.SaveRequest{}, "", err
 	}
 
-	secure := form.Get("secure") == "on"
-
-	token, err := pingTokenFromForm(form, secure)
-	if err != nil {
-		return signal.SaveRequest{}, "", err
-	}
-
-	var digest []byte
-	if token != "" {
-		digest = security.Digest(token)
-	}
-
-	autoAlias := automaticPingAlias(id, form)
-	var alias string
-	if !autoAlias {
-		alias, err = pingAliasFromForm(form)
-	}
+	ping, err := pingAccessFromForm(id, form)
 	if err != nil {
 		return signal.SaveRequest{}, "", err
 	}
@@ -169,8 +153,8 @@ func signalFromForm(id string, form url.Values) (signal.SaveRequest, string, err
 
 	return signal.SaveRequest{
 		ID:                id,
-		PingAlias:         alias,
-		AutoPingAlias:     autoAlias,
+		PingAlias:         ping.alias,
+		AutoPingAlias:     ping.automatic,
 		Title:             form.Get("title"),
 		Description:       form.Get("description"),
 		Labels:            labels,
@@ -183,9 +167,9 @@ func signalFromForm(id string, form url.Values) (signal.SaveRequest, string, err
 		StartImmediately:  form.Get("start") == "now",
 		Receivers:         form["receiver"],
 		DisabledReceivers: mutedFromForm(form),
-		Secure:            secure,
-		PingTokenHash:     digest,
-	}, token, nil
+		Secure:            ping.secure,
+		PingTokenHash:     ping.digest,
+	}, ping.token, nil
 }
 
 // mutedFromForm ignores mute controls for receivers that are no longer assigned.
@@ -197,6 +181,40 @@ func mutedFromForm(form url.Values) []string {
 		}
 	}
 	return muted
+}
+
+// pingAccess separates the token returned to the editor from its stored digest.
+type pingAccess struct {
+	alias     string // Explicit alias, empty for automatic selection.
+	automatic bool   // Let Echo choose an available alias.
+	secure    bool   // Require authentication for incoming pings.
+	token     string // Plaintext shown once after saving.
+	digest    []byte // Only the digest goes into the save request.
+}
+
+// pingAccessFromForm validates credentials before resolving the alias.
+func pingAccessFromForm(id string, form url.Values) (pingAccess, error) {
+	access := pingAccess{secure: form.Get("secure") == "on", automatic: automaticPingAlias(id, form)}
+	token, err := pingTokenFromForm(form, access.secure)
+	if err != nil {
+		return pingAccess{}, err
+	}
+
+	if token != "" {
+		access.token = token
+		access.digest = security.Digest(token)
+	}
+
+	if access.automatic {
+		return access, nil
+	}
+
+	access.alias, err = pingAliasFromForm(form)
+	if err != nil {
+		return pingAccess{}, err
+	}
+
+	return access, nil
 }
 
 // automaticPingAlias distinguishes untouched suggestions from manually edited aliases.
