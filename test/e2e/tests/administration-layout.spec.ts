@@ -133,6 +133,7 @@ test("keep maintenance results beside storage on wide screens", async ({
   dashboard: _dashboard,
 }) => {
   await page.goto("/maintenance");
+  await expect(page.locator("main .resource-heading")).toHaveCount(4);
   const storage = page.getByRole("heading", { name: "Storage", exact: true });
   const pass = page.getByRole("heading", { name: "Last maintenance pass" });
   await expect(storage).toBeVisible();

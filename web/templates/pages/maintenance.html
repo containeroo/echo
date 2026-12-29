@@ -7,7 +7,7 @@
   </div>
   {{with .Maintenance}}
     <section class="resource-section">
-      <header class="panel-heading">
+      <header class="resource-heading section-toolbar">
         <h2>Housekeeping schedule</h2>
         <span class="maintenance-state">{{.State}}{{if or .PendingGeneral .PendingPings}} · Cleanup pending{{end}}</span>
       </header>
@@ -41,7 +41,7 @@
   {{end}}
   <div class="maintenance-columns">
     <section class="resource-section" id="storage">
-      <header class="panel-heading">
+      <header class="resource-heading">
         <h2>Storage</h2>
       </header>
       {{with .Storage}}
@@ -104,7 +104,7 @@
     {{with .Maintenance}}
       <div>
         <section class="resource-section">
-          <header class="panel-heading">
+          <header class="resource-heading">
             <h2>Last maintenance pass</h2>
           </header>
           {{if .Started}}
@@ -152,7 +152,7 @@
         </section>
 
         <section class="resource-section">
-          <header class="panel-heading">
+          <header class="resource-heading">
             <h2>Retention</h2>
           </header>
           <dl class="maintenance-values">

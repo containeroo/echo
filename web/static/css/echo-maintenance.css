@@ -2,7 +2,11 @@
   display: grid;
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   gap: 2rem;
-  margin-top: var(--space-1);
+}
+.resource-section + .maintenance-columns {
+  margin-top: var(--space-1-5);
+  border-top: var(--border-default);
+  padding-top: var(--space-1-5);
 }
 .maintenance-state {
   color: var(--echo-muted);
@@ -12,16 +16,15 @@
 .maintenance-values {
   display: grid;
   gap: var(--space-0-5);
-  padding-block: var(--space-0-75);
   font-variant-numeric: tabular-nums;
 }
 .maintenance-metrics {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--space-1);
-  border-bottom: var(--border-default);
 }
 .maintenance-columns .maintenance-metrics {
   grid-template-columns: 1fr 1fr 1.3fr;
+  margin-bottom: var(--space-1);
 }
 .maintenance-metrics dt,
 .maintenance-values dt {
@@ -41,11 +44,11 @@
 .maintenance-values dd {
   text-align: right;
 }
-.maintenance-empty,
-.maintenance-columns details {
-  padding-block: var(--space-0-5);
+.maintenance-values + details {
+  margin-top: var(--space-1);
 }
 .maintenance-columns details {
+  padding-block: var(--space-0-5);
   border-top: var(--border-default);
 }
 .maintenance-columns summary {
@@ -64,7 +67,7 @@
 @media (max-width: 1120px) {
   .maintenance-columns {
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-1);
+    gap: var(--space-1-5);
   }
   .maintenance-metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
