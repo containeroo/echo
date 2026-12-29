@@ -13,6 +13,7 @@ import (
 	"github.com/containeroo/echo/internal/accounts"
 	"github.com/containeroo/echo/internal/group"
 	"github.com/containeroo/echo/internal/maintenance"
+	"github.com/containeroo/echo/internal/secret"
 	"github.com/containeroo/echo/internal/signal"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -636,4 +637,21 @@ func TestUsersLinkedIdentities(t *testing.T) {
 	}
 	t.Run("OIDC", func(t *testing.T) { render(t, auth.ModeOIDC, "OIDC subject") })
 	t.Run("proxy", func(t *testing.T) { render(t, auth.ModeProxy, "Proxy username") })
+}
+
+func TestManagedSecretIndicator(t *testing.T) {
+	t.Parallel()
+	p, err := NewPages(testPagesConfig(t, "/echo", slog.Default(), ""))
+	require.NoError(t, err)
+	data := secretsData{
+		layoutData: layoutData{Page: "secrets", Theme: p.catalog[0], Global: true, Admin: true},
+		Secrets:    []secret.Entry{{Name: "slack-token", Source: "env", Managed: true}},
+	}
+	var body bytes.Buffer
+	require.NoError(t, p.templates["secrets"].ExecuteTemplate(&body, "base", &data))
+	root := parseRenderedHTML(t, body.String())
+	requireElement(t, root, "span", map[string]string{
+		"role": "img", "tabindex": "0", "aria-label": "Managed by configuration", "data-tooltip": "Managed by configuration",
+	})
+	assert.NotContains(t, body.String(), "data-open-dialog=\"edit-secret-slack-token\"")
 }
