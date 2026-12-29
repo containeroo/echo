@@ -1,19 +1,14 @@
 {{define "content"}}
   <div class="page-heading management-page-heading">
     <h1>{{.Title}}</h1>
+    <form method="post" action="{{.Prefix}}/admin/system">
+      <button type="submit" class="primary-action">{{template "ui-refresh"}} Refresh</button>
+    </form>
   </div>
   <section class="resource-section system-card">
-    <header class="panel-heading system-heading">
-      <div class="system-heading-title">
-        <h2>Operational snapshot</h2>
-        <p class="muted">
-          Refresh to collect instance and database metrics. Each server caches
-          results for 10 seconds.
-        </p>
-      </div>
-      <form method="post" action="{{.Prefix}}/admin/system">
-        <button type="submit" class="primary-action">{{template "ui-refresh"}} Refresh</button>
-      </form>
+    <header class="resource-heading">
+      <h2>Operational snapshot</h2>
+      <p class="muted section-description">Each server caches instance and database metrics for 10 seconds.</p>
     </header>
     <div class="system-body">
       {{with .Snapshot}}

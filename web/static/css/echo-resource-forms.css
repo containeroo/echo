@@ -320,9 +320,6 @@
   height: 1rem;
   flex: none;
 }
-.panel-heading:has(> p) {
-  display: block;
-}
 .resource-heading .section-description {
   margin-bottom: 0;
 }

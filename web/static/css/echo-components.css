@@ -20,18 +20,6 @@ main > section + section {
   border-top: var(--border-default);
   padding-top: var(--space-1-5);
 }
-.panel-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-  padding-block: var(--space-0-75);
-  border-bottom: var(--border-default);
-}
-.panel-heading p {
-  margin-top: var(--space-0-3);
-}
 .overview {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));

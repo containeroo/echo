@@ -1,35 +1,18 @@
 .system-card {
   min-width: 0;
 }
-.system-heading {
-  flex-wrap: wrap;
-  padding-block: var(--space-0-75);
-}
-.system-heading-title {
-  min-width: 0;
-}
-.system-heading-title p {
-  font-size: var(--font-size-0-85rem);
-}
-.system-heading form {
-  margin-left: auto;
-}
 .system-body {
   display: grid;
-  gap: var(--space-1-25);
-  padding-block: var(--space-0-75);
+  gap: var(--space-1-5);
 }
 .system-collected,
 .system-warning {
   display: flex;
   align-items: center;
   gap: var(--space-0-65);
-  padding: var(--space-0-7) var(--space-0-85);
-  border-radius: var(--echo-radius);
   overflow-wrap: anywhere;
 }
 .system-collected {
-  background: color-mix(in srgb, var(--echo-accent) 7%, var(--echo-panel));
   color: var(--echo-muted);
   font-size: var(--font-size-0-85rem);
 }
@@ -42,6 +25,8 @@
   flex: none;
 }
 .system-warning {
+  padding: var(--space-0-7) var(--space-0-85);
+  border-radius: var(--echo-radius);
   background: color-mix(in srgb, var(--echo-warning) 9%, var(--echo-panel));
   color: var(--echo-warning);
 }
@@ -50,10 +35,10 @@
 }
 .system-section {
   display: grid;
-  gap: var(--space-0-85);
+  gap: var(--space-1);
   min-width: 0;
   border-top: var(--border-default);
-  padding-top: var(--space-1-25);
+  padding-top: var(--space-1-5);
 }
 .system-section > h2 {
   display: flex;
@@ -79,7 +64,9 @@
 }
 .system-instance {
   min-width: 0;
-  border-bottom: var(--border-default);
+}
+.system-instance + .system-instance {
+  border-top: var(--border-default);
 }
 .system-instance-summary {
   display: flex;
@@ -237,13 +224,6 @@ summary.system-instance-summary:hover {
   .system-metrics {
     grid-template-columns: minmax(0, 1fr);
     gap: 0;
-  }
-  .system-heading form {
-    margin-left: 0;
-  }
-  .system-heading form,
-  .system-heading .primary-action {
-    width: 100%;
   }
   .system-samples > div {
     grid-template-columns: minmax(0, 1fr);

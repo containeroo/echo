@@ -10,7 +10,10 @@ test("system snapshot is manually refreshed and adapts to the viewport", async (
   ).toBeVisible();
   await expect(page.locator(".system-metrics")).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await page
+    .locator(".management-page-heading")
+    .getByRole("button", { name: "Refresh", exact: true })
+    .click();
   await expect(
     page.getByRole("heading", { name: "Instances (1)" }),
   ).toBeVisible();
