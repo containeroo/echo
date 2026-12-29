@@ -311,3 +311,78 @@ test("mute and resume receiver notifications from the dashboard", async ({
     backup.getByRole("button", { name: "Slack · Enabled" }),
   ).toBeVisible();
 });
+
+test("restore sorted filters, column choices and a saved view", async ({
+  page,
+  dashboard: _dashboard,
+}) => {
+  const search = page.locator("#signal-search");
+  await page.keyboard.press("/");
+  await expect(search).toBeFocused();
+  await search.fill("Nightly");
+  const column = page
+    .locator("#signal-status thead th")
+    .filter({ hasText: "Last ping" });
+  await column.getByRole("button").click();
+  await expect(column).toHaveAttribute("aria-sort", "ascending");
+  const view = page.getByRole("button", { name: "Table view" });
+  await view.click();
+  const dialog = page.locator("#table-view");
+  await dialog.getByLabel("Table density").selectOption("compact");
+  await dialog.getByLabel("Grace").uncheck();
+  await dialog.locator("#view-name").fill("Snapshots");
+  await dialog.getByRole("button", { name: "Save view" }).click();
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await search.press("Escape");
+  await expect(search).toHaveValue("");
+  await view.click();
+  await dialog.getByRole("link", { name: "Snapshots" }).click();
+  await expect(search).toHaveValue("Nightly");
+  await expect(column).toHaveAttribute("aria-sort", "ascending");
+  await expect(page.locator("body")).toHaveClass(/compact-tables/);
+  await expect(
+    page.locator("#signal-status tr[data-status]:visible td[data-label=Grace]"),
+  ).toBeHidden();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("combobox", { name: "Sort by" }).selectOption("-Signal");
+  await expect(page).toHaveURL(/sort=Signal.*desc=1/);
+});
+
+test("quick search finds a signal by name", async ({
+  page,
+  dashboard: _dashboard,
+}) => {
+  await page.keyboard.press("Control+k");
+  const dialog = page.getByRole("dialog", { name: "Quick search" });
+  await dialog.getByRole("searchbox").fill("Database backup");
+  await expect(
+    dialog.getByRole("link", { name: /Database backup/ }),
+  ).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/signals\/database-backup$/);
+});
+
+test("review a group selection, pause and resume it", async ({
+  page,
+  dashboard: _dashboard,
+}) => {
+  await expect(page.locator("[data-select-mode]")).toHaveCount(0);
+  await page.goto("/groups/infrastructure/signals");
+  const select = page.locator("[data-select-mode]");
+  const row = page
+    .locator("tr[data-status]")
+    .filter({ hasText: "Database backup" });
+  const review = page.locator("#bulk-review");
+  await select.click();
+  await row.getByRole("checkbox", { name: "Select Database backup" }).check();
+  await page.locator('[data-action="pause"]').click();
+  await expect(review.locator("li")).toHaveText("Database backup");
+  await review.getByLabel("Pause duration").selectOption("manual");
+  await review.getByRole("button", { name: "Pause" }).click();
+  await expect(row).toHaveAttribute("data-status", "paused");
+  await select.click();
+  await row.getByRole("checkbox", { name: "Select Database backup" }).check();
+  await page.locator('[data-action="resume"]').click();
+  await review.getByRole("button", { name: "Resume" }).click();
+  await expect(row).toHaveAttribute("data-status", "active");
+});
