@@ -77,10 +77,12 @@
         <span data-selection role="status"></span>
         <button type="button" class="secondary-action" data-action="pause">Pause</button>
         <button type="button" class="secondary-action" data-action="resume">Resume</button>
+        <button type="button" class="secondary-action" data-action="assign">Assign receiver</button>
       </div>
       <dialog id="bulk-review"
               class="compact-dialog"
               aria-labelledby="bulk-title"
+              data-receivers="{{.Prefix}}/api/v1/groups/{{.GroupID}}/receivers"
               data-base="{{.Prefix}}{{.ScopePath}}/signals">
         <h2 id="bulk-title"></h2>
         <ul>
@@ -93,6 +95,10 @@
             <option value="ping">Until next ping</option>
             <option value="manual">Until resumed</option>
             </select>
+          </label>
+          <label>
+            Receiver<select name="receiver" required>
+            </select><small>Existing assignments and mute settings are preserved.</small>
           </label>
           <p role="status"></p>
           <div class="dialog-actions">
@@ -132,6 +138,7 @@
                   <div class="signal-title">
                     {{if and $.GroupID .CanEdit}}<input type="checkbox"
                                                         data-bulk-id="{{.ID}}"
+                                                        data-managed="{{.Managed}}"
                                                         aria-label="Select {{.Title}}"
                                                         hidden>{{end}}
                     <a class="resource-name"

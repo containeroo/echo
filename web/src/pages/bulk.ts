@@ -14,6 +14,34 @@ export function initBulk(table: HTMLTableElement) {
   const submit = required(form, "button[type=submit]", HTMLButtonElement);
   const progress = required(form, "[role=status]", HTMLElement);
   const pause = required(form, "[name=pause]", HTMLSelectElement);
+  const receiver = required(form, "[name=receiver]", HTMLSelectElement);
+  let request: AbortController | undefined;
+  async function loadReceivers() {
+    receiver.replaceChildren();
+    progress.textContent = "Loading receivers…";
+    request = new AbortController();
+    const signal = request.signal;
+    try {
+      const response = await fetch(dialog.dataset.receivers!, {
+        redirect: "error",
+        signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
+      });
+      if (!response.ok) throw new Error();
+      const rows: { id: string; name: string; global: boolean }[] =
+        await response.json();
+      if (signal.aborted) return;
+      receiver.add(new Option("Choose receiver", ""));
+      for (const row of rows)
+        receiver.add(
+          new Option(row.name + (row.global ? " · Global" : ""), row.id),
+        );
+      progress.textContent = rows.length ? "" : "No receivers available.";
+      submit.disabled = !rows.length;
+    } catch {
+      if (!signal.aborted)
+        progress.textContent = "Unable to load receivers. Close and try again.";
+    }
+  }
   const actions = bar.querySelectorAll<HTMLButtonElement>("[data-action]");
   let selection: HTMLInputElement[] = [];
   let action = "";
@@ -35,6 +63,8 @@ export function initBulk(table: HTMLTableElement) {
       button.disabled =
         !checked.length ||
         checked.some((input) => {
+          if (button.dataset.action === "assign")
+            return input.dataset.managed === "true";
           const paused = input.closest("tr")?.dataset.status === "paused";
           return button.dataset.action === "resume" ? !paused : paused;
         });
@@ -79,7 +109,10 @@ export function initBulk(table: HTMLTableElement) {
         }),
       );
       submit.textContent = button.textContent;
-      submit.disabled = false;
+      receiver.disabled = receiver.parentElement!.hidden = action !== "assign";
+      cancel.textContent = "Cancel";
+      submit.disabled = action === "assign";
+      if (action === "assign") void loadReceivers();
       dialog.showModal();
     });
   cancel.addEventListener("click", () => dialog.close());
@@ -87,6 +120,7 @@ export function initBulk(table: HTMLTableElement) {
     if (busy) event.preventDefault();
   });
   dialog.addEventListener("close", () => {
+    request?.abort();
     if (changed) location.reload();
   });
   form.addEventListener("submit", async (event) => {
@@ -99,7 +133,11 @@ export function initBulk(table: HTMLTableElement) {
     for (const input of selection) {
       const link = signalLink(input);
       const body = new URLSearchParams({ pause: pause.value });
-      const url = link.pathname + "/" + action;
+      let url = link.pathname + "/" + action;
+      if (action === "assign") {
+        url = dialog.dataset.base + "/" + input.dataset.bulkId + "/assign";
+        body.set("receiver", receiver.value);
+      }
       try {
         const result = await fetch(url, {
           method: "POST",
