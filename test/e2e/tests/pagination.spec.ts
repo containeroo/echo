@@ -43,7 +43,8 @@ test("remember page size and paginate management tables", async ({
   await expect(
     groups.getByText("No matching groups.", { exact: true }),
   ).toBeVisible();
-  await search.clear();
+  await groups.getByRole("button", { name: "Clear search" }).click();
+  await expect(search).toBeFocused();
   await expect(groups.locator("[data-pagination-page]")).toHaveText("1 / 3");
 
   // A different resource uses the same preference, even after navigation.

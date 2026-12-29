@@ -34,7 +34,9 @@ function initManagementTable(root: HTMLElement): void {
     search.dispatchEvent(new Event("input"));
     search.focus();
   });
-  empty.cells[0]?.append(clear);
+  const message = document.createElement("p");
+  message.textContent = empty.cells[0]?.textContent ?? "";
+  empty.cells[0]?.replaceChildren(message, clear);
   const rows = [
     ...table.querySelectorAll<HTMLTableRowElement>(
       "tbody tr[data-table-search-value]",
