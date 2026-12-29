@@ -96,7 +96,7 @@ WHERE group_id IS NOT DISTINCT FROM nullif($1, '') AND name = $2
 		if err != nil {
 			return err
 		}
-		if err := authorizeSecretWrite(ctx, tx, scope, source); err != nil {
+		if err := authorizeSecretSource(ctx, tx, scope, source); err != nil {
 			return err
 		}
 
@@ -122,7 +122,10 @@ func (s *Store) CreateSecret(ctx context.Context, input secret.Input) error {
 	}
 	scope := group.FromContext(ctx)
 	return s.organizationWrite(ctx, scope.Actor, func(tx pgx.Tx) error {
-		if err := authorizeSecretWrite(ctx, tx, scope, input.Source); err != nil {
+		if err := authorizeReceiverWrite(ctx, tx, scope); err != nil {
+			return err
+		}
+		if err := authorizeSecretSource(ctx, tx, scope, input.Source); err != nil {
 			return err
 		}
 		_, err := s.persistSecret(ctx, tx, scope.GroupID, "", input)
@@ -170,34 +173,43 @@ RETURNING id
 	return id, err
 }
 
-// authorizeSecretWrite protects deployment bindings and confines ordinary edits to their own scope.
-func authorizeSecretWrite(ctx context.Context, tx pgx.Tx, scope group.Scope, source secret.Source) error {
-	if err := authorizeReceiverWrite(ctx, tx, scope); err != nil {
-		return err
-	}
+// authorizeSecretSource requires administrator access for deployment bindings after scope authorization.
+func authorizeSecretSource(ctx context.Context, tx pgx.Tx, scope group.Scope, source secret.Source) error {
 	if source != secret.Encrypted {
 		return requireAdministrator(ctx, tx, scope.Actor)
 	}
 	return nil
 }
 
+// writableSecret checks scope before lookup and rejects configuration-managed secrets.
+func writableSecret(ctx context.Context, tx pgx.Tx, scope group.Scope, name string) (string, secret.Source, error) {
+	if err := authorizeReceiverWrite(ctx, tx, scope); err != nil {
+		return "", "", err
+	}
+
+	id, source, err := scopedSecretIdentity(ctx, tx, scope.GroupID, name)
+	if err != nil {
+		return "", "", err
+	}
+	if err := authorizeSecretSource(ctx, tx, scope, source); err != nil {
+		return "", "", err
+	}
+	if err := unmanagedSecret(ctx, tx, id); err != nil {
+		return "", "", err
+	}
+
+	return id, source, nil
+}
+
 // RotateSecret replaces a credential without changing its name or source.
 func (s *Store) RotateSecret(ctx context.Context, name, value string) error {
 	scope := group.FromContext(ctx)
 	return s.organizationWrite(ctx, scope.Actor, func(tx pgx.Tx) error {
-		if err := authorizeReceiverWrite(ctx, tx, scope); err != nil {
-			return err
-		}
-		id, source, err := scopedSecretIdentity(ctx, tx, scope.GroupID, name)
+		id, source, err := writableSecret(ctx, tx, scope, name)
 		if err != nil {
 			return err
 		}
-		if err := authorizeSecretWrite(ctx, tx, scope, source); err != nil {
-			return err
-		}
-		if err := unmanagedSecret(ctx, tx, id); err != nil {
-			return err
-		}
+
 		input := secret.Input{
 			Name:   name,
 			Source: source,
@@ -215,19 +227,11 @@ func (s *Store) RotateSecret(ctx context.Context, name, value string) error {
 func (s *Store) DeleteSecret(ctx context.Context, name string) error {
 	scope := group.FromContext(ctx)
 	return s.organizationWrite(ctx, scope.Actor, func(tx pgx.Tx) error {
-		if err := authorizeReceiverWrite(ctx, tx, scope); err != nil {
-			return err
-		}
-		id, source, err := scopedSecretIdentity(ctx, tx, scope.GroupID, name)
+		id, _, err := writableSecret(ctx, tx, scope, name)
 		if err != nil {
 			return err
 		}
-		if err := authorizeSecretWrite(ctx, tx, scope, source); err != nil {
-			return err
-		}
-		if err := unmanagedSecret(ctx, tx, id); err != nil {
-			return err
-		}
+
 		var used bool
 		if err := tx.QueryRow(ctx, `
 SELECT EXISTS (
