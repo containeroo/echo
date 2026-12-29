@@ -25,6 +25,16 @@ function initManagementTable(root: HTMLElement): void {
   const count = required(toolbar, "[data-table-count]", HTMLElement);
   const footer = required(root, "[data-pagination]", HTMLElement);
   const empty = required(table, "[data-table-no-results]", HTMLTableRowElement);
+  const clear = document.createElement("button");
+  clear.type = "button";
+  clear.className = "secondary-action";
+  clear.textContent = "Clear search";
+  clear.addEventListener("click", () => {
+    search.value = "";
+    search.dispatchEvent(new Event("input"));
+    search.focus();
+  });
+  empty.cells[0]?.append(clear);
   const rows = [
     ...table.querySelectorAll<HTMLTableRowElement>(
       "tbody tr[data-table-search-value]",
