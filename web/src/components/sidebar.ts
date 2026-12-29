@@ -22,6 +22,33 @@ export function initSidebar(): void {
     item.title = label;
   }
 
+  const groupSearch = sidebar.querySelector<HTMLInputElement>(
+    "[data-group-search]",
+  );
+  if (groupSearch) {
+    const groups = sidebar.querySelectorAll<HTMLAnchorElement>(".group-menu a");
+    const empty = required(sidebar, "[data-group-empty]", HTMLElement);
+    const filter = () => {
+      const query = groupSearch.value.trim().toLowerCase();
+      for (const group of groups)
+        group.hidden = !group.textContent.toLowerCase().includes(query);
+      empty.hidden = [...groups].some((group) => !group.hidden);
+    };
+    groupSearch.hidden = false;
+    groupSearch.addEventListener("input", filter);
+    groupSearch.closest("details")?.addEventListener("toggle", (event) => {
+      if (event.target instanceof HTMLDetailsElement && event.target.open) {
+        groupSearch.value = "";
+        filter();
+        groupSearch.focus();
+      }
+    });
+    groupSearch.addEventListener("keydown", (event) => {
+      if (event.key === "Enter")
+        [...groups].find((group) => !group.hidden)?.click();
+    });
+  }
+
   const setCollapsed = (collapsed: boolean) => {
     for (const menu of sidebar.querySelectorAll("details[open]")) {
       menu.removeAttribute("open");
@@ -40,6 +67,11 @@ export function initSidebar(): void {
   };
   restore();
   toggle.hidden = false;
+  window.addEventListener("storage", (event) => {
+    if (event.key !== SIDEBAR_KEY) return;
+    preference = event.newValue;
+    if (!mobile.matches) restore();
+  });
   mobile.addEventListener("change", restore);
   compact.addEventListener("change", restore);
 

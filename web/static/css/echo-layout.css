@@ -343,3 +343,12 @@ small {
 .page-heading p.muted {
   margin-top: var(--space-0-35);
 }
+.group-menu [data-group-search] {
+  position: sticky;
+  top: 0;
+  width: 100%;
+  margin-bottom: var(--space-0-25);
+}
+.group-menu [data-group-empty] {
+  padding: var(--space-0-5);
+}

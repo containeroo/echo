@@ -31,6 +31,15 @@
             {{template "ui-chevron"}}
           </summary>
           <div class="menu-popover">
+            {{if gt (len .Groups) 5}}
+              <input type="search"
+                     data-group-search
+                     aria-label="Find a group"
+                     placeholder="Find a group…"
+                     autocomplete="off"
+                     hidden>
+              <small data-group-empty hidden>No matching groups.</small>
+            {{end}}
             <a href="{{.Prefix}}/"
                {{if not .GroupID}}aria-current="page"{{end}}>{{template "ui-users"}}<span>All groups</span>
             </a>
