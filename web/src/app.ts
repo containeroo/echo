@@ -1,3 +1,4 @@
+import { initListShortcuts } from "./components/shortcuts";
 import { initQuickSearch } from "./components/quick-search";
 import { initSavedViews } from "./components/saved-views";
 import { initTableView } from "./components/table-view";
@@ -51,3 +52,4 @@ initSignalDetail();
 
 initThemePreview();
 initUnsavedChanges();
+initListShortcuts();
