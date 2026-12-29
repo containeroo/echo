@@ -6,7 +6,9 @@ export function initTableTooltips(
   describe: (cell: HTMLElement) => string,
 ): () => void {
   const tooltip = document.createElement("div");
-  tooltip.id = "signal-table-tooltip";
+  tooltip.id =
+    "signal-table-tooltip-" +
+    document.querySelectorAll("[id^=signal-table-tooltip-]").length;
   tooltip.setAttribute("role", "tooltip");
   tooltip.hidden = true;
   document.body.append(tooltip);
