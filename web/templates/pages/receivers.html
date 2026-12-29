@@ -89,10 +89,8 @@
                 <td colspan="4" class="empty">
                   <strong>No receivers yet</strong>
                   <p>Add a webhook or email destination to receive signal alerts.</p>
-                  {{if $.CanWrite}}<button type="button"
-                                           class="secondary-action"
-                                           aria-haspopup="dialog"
-                                           data-open-receiver="{{$.Prefix}}{{$.ScopePath}}/receivers/new">Create first receiver</button>{{end}}
+                  {{if $.CanWrite}}<a class="secondary-action"
+                                      href="{{$.Prefix}}{{$.ScopePath}}/receivers/new">Create first receiver</a>{{end}}
                 </td>
               </tr>
             {{end}}
