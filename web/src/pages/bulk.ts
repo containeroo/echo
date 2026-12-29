@@ -42,6 +42,44 @@ export function initBulk(table: HTMLTableElement) {
         progress.textContent = "Unable to load receivers. Close and try again.";
     }
   }
+  const destination = required(form, "[name=destination]", HTMLSelectElement);
+  const transfer = required(form, "[data-transfer]", HTMLElement);
+  const choices = required(form, "[data-choices]", HTMLElement);
+  destination.addEventListener("change", async () => {
+    request?.abort();
+    choices.replaceChildren();
+    submit.disabled = true;
+    progress.textContent = "";
+    if (!destination.value) return;
+    request = new AbortController();
+    const signal = request.signal;
+    const url = new URL(
+      dialog.dataset.base + "/move/receivers",
+      location.origin,
+    );
+    url.searchParams.set("destination", destination.value);
+    progress.textContent = "Loading destination receivers…";
+    try {
+      const response = await fetch(url, {
+        redirect: "error",
+        signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
+      });
+      if (
+        !response.ok ||
+        response.headers.get("X-Echo-Fragment") !== "move-receiver-choices"
+      )
+        throw new Error();
+      const fragment = await response.text();
+      if (signal.aborted) return;
+      choices.innerHTML = fragment;
+      progress.textContent = "";
+      submit.disabled = false;
+    } catch {
+      if (!signal.aborted)
+        progress.textContent =
+          "Unable to load destination receivers. Choose the group again.";
+    }
+  });
   const actions = bar.querySelectorAll<HTMLButtonElement>("[data-action]");
   let selection: HTMLInputElement[] = [];
   let action = "";
@@ -63,7 +101,10 @@ export function initBulk(table: HTMLTableElement) {
       button.disabled =
         !checked.length ||
         checked.some((input) => {
-          if (button.dataset.action === "assign")
+          if (
+            button.dataset.action === "assign" ||
+            button.dataset.action === "move"
+          )
             return input.dataset.managed === "true";
           const paused = input.closest("tr")?.dataset.status === "paused";
           return button.dataset.action === "resume" ? !paused : paused;
@@ -111,7 +152,9 @@ export function initBulk(table: HTMLTableElement) {
       submit.textContent = button.textContent;
       receiver.disabled = receiver.parentElement!.hidden = action !== "assign";
       cancel.textContent = "Cancel";
-      submit.disabled = action === "assign";
+      destination.disabled = transfer.hidden = action !== "move";
+      choices.replaceChildren();
+      submit.disabled = action === "assign" || action === "move";
       if (action === "assign") void loadReceivers();
       dialog.showModal();
     });
@@ -137,6 +180,15 @@ export function initBulk(table: HTMLTableElement) {
       if (action === "assign") {
         url = dialog.dataset.base + "/" + input.dataset.bulkId + "/assign";
         body.set("receiver", receiver.value);
+      }
+      if (action === "move") {
+        url = dialog.dataset.base + "/move";
+        body.set("id", input.dataset.bulkId!);
+        body.set("destination", destination.value);
+        for (const box of choices.querySelectorAll<HTMLInputElement>(
+          "input[name=receiver]:checked",
+        ))
+          body.append("receiver", box.value);
       }
       try {
         const result = await fetch(url, {

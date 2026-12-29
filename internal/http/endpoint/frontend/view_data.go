@@ -126,6 +126,15 @@ type dashboardData struct {
 	SignalEditor *signalFormData
 }
 
+// MoveGroups returns eligible destinations for the current dashboard.
+func (d dashboardData) MoveGroups() []group.Group {
+	if !d.CanManage {
+		return nil
+	}
+
+	return moveDestinations(d.Groups, d.GroupID)
+}
+
 // receiversData contains data for the receiver list and editor.
 type receiversData struct {
 	// Detail identifies the receiver shown outside the editor.

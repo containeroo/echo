@@ -78,6 +78,7 @@
         <button type="button" class="secondary-action" data-action="pause">Pause</button>
         <button type="button" class="secondary-action" data-action="resume">Resume</button>
         <button type="button" class="secondary-action" data-action="assign">Assign receiver</button>
+        {{if .MoveGroups}}<button type="button" class="secondary-action" data-action="move">Move</button>{{end}}
       </div>
       <dialog id="bulk-review"
               class="compact-dialog"
@@ -100,6 +101,18 @@
             Receiver<select name="receiver" required>
             </select><small>Existing assignments and mute settings are preserved.</small>
           </label>
+          <div data-transfer>
+            <label>
+              Destination group<select name="destination" required>
+              <option value="">Choose group</option>
+              {{range .MoveGroups}}
+                <option value="{{.ID}}">{{.Name}}</option>
+              {{end}}
+              </select>
+            </label>
+            <p>Moving removes old group receivers and their queued deliveries. Global assignments are preserved.</p>
+            <div data-choices></div>
+          </div>
           <p role="status"></p>
           <div class="dialog-actions">
             <button type="button"
