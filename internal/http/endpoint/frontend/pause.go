@@ -47,6 +47,12 @@ func changeSignalPause(w http.ResponseWriter, r *http.Request, repo signal.Signa
 		finishGroupMutation(p, w, r, err, "")
 		return
 	}
+	// A selected row can outlive a move or a slug reassignment.
+	if expected := r.Header.Get("X-Echo-Signal-ID"); expected != "" && expected != record.ID {
+		finishGroupMutation(p, w, r, signal.ErrUnknown, "")
+		return
+	}
+
 	err = change(record.ID)
 	finishGroupMutation(p, w, r, err, scopePath(r)+"/signals/"+record.PathIdentifier())
 }

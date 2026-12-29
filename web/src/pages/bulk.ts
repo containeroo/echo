@@ -138,6 +138,7 @@ export function initBulk(table: HTMLTableElement) {
       selection = visible().filter((input) => input.checked);
       action = button.dataset.action!;
       form.reset();
+      pause.disabled = false;
       pause.parentElement!.hidden = action !== "pause";
       progress.textContent = "";
       required(dialog, "h2", HTMLElement).textContent =
@@ -170,7 +171,9 @@ export function initBulk(table: HTMLTableElement) {
     event.preventDefault();
     if (busy || submit.disabled) return;
     busy = submit.disabled = cancel.disabled = true;
-    form.inert = true;
+    for (const field of form.querySelectorAll("input,select"))
+      field.disabled = true;
+
     const failures: string[] = [];
     let done = 0;
     for (const input of selection) {
@@ -193,7 +196,11 @@ export function initBulk(table: HTMLTableElement) {
       try {
         const result = await fetch(url, {
           method: "POST",
-          headers: { Accept: "application/json", "X-Echo-Form": "1" },
+          headers: {
+            Accept: "application/json",
+            "X-Echo-Form": "1",
+            "X-Echo-Signal-ID": input.dataset.bulkId!,
+          },
           redirect: "error",
           body,
           signal: AbortSignal.timeout(15000),
@@ -206,7 +213,8 @@ export function initBulk(table: HTMLTableElement) {
       }
       progress.textContent = ++done + " of " + selection.length;
     }
-    busy = cancel.disabled = form.inert = false;
+    busy = cancel.disabled = false;
+    pause.disabled = false;
     if (!failures.length) {
       dialog.close();
       return;
