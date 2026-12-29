@@ -8,6 +8,18 @@
 main > section + section {
   margin-top: var(--space-1);
 }
+.resource-heading {
+  padding-bottom: var(--space-1);
+}
+.resource-section + .resource-section:has(> .resource-heading) {
+  margin-top: var(--space-1-5);
+}
+.resource-section:not(:has(.pagination-footer[hidden]))
+  + .resource-section
+  > .resource-heading {
+  border-top: var(--border-default);
+  padding-top: var(--space-1-5);
+}
 .panel-heading {
   display: flex;
   align-items: center;

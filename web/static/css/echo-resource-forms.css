@@ -33,11 +33,9 @@
   min-width: 0;
 }
 .authentication-facts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
-  max-width: 54rem;
-  gap: var(--space-1);
-  padding-top: var(--space-1);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-1-5);
 }
 .authentication-facts dt {
   font-size: var(--font-size-0-8rem);
@@ -325,7 +323,7 @@
 .panel-heading:has(> p) {
   display: block;
 }
-.panel-heading .section-description {
+.resource-heading .section-description {
   margin-bottom: 0;
 }
 .section-toolbar {

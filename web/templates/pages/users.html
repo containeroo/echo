@@ -107,7 +107,7 @@
     {{end}}
   </section>
   <section class="resource-section" aria-labelledby="auth-heading">
-    <header class="panel-heading">
+    <header class="resource-heading">
       <h2 id="auth-heading">Authentication</h2>
     </header>
     <dl class="authentication-facts">
@@ -135,7 +135,7 @@
   </section>
   {{if ne .Mode "local"}}
     <section class="resource-section" aria-labelledby="identities-heading">
-      <header class="panel-heading">
+      <header class="resource-heading">
         <h2 id="identities-heading">
           {{if eq .Mode "oidc"}}
             OIDC identities
@@ -189,7 +189,7 @@
       {{end}}
     </section>
     <section class="resource-section" aria-labelledby="pending-heading">
-      <header class="panel-heading">
+      <header class="resource-heading">
         <h2 id="pending-heading">Pending sign-ins</h2>
         <p class="muted section-description">
           Create a passwordless user or link the verified identity to an existing

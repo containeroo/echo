@@ -75,6 +75,7 @@
   --space-0-9: 0.9rem;
   --space-1: 1rem;
   --space-1-25: 1.25rem;
+  --space-1-5: 1.5rem;
   --border-default: 1px solid var(--echo-border);
   --focus-outline: 2px solid var(--echo-accent);
   --transition-fast: 0.15s;
