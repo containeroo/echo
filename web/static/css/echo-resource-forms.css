@@ -37,6 +37,9 @@
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-1-5);
 }
+.authentication-facts dd {
+  overflow-wrap: anywhere;
+}
 .authentication-facts dt {
   font-size: var(--font-size-0-8rem);
   color: var(--echo-muted);

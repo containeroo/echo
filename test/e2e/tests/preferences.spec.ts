@@ -14,6 +14,9 @@ test("preferences and functional icons", async ({ page, stack }) => {
   await expect(
     page.getByRole("heading", { name: "Preferences" }),
   ).toBeVisible();
+  await expect(
+    page.locator("main > .resource-section > .resource-heading"),
+  ).toHaveCount(3);
   await expect(page.locator(".identity-symbol")).toHaveCount(0);
   const current = page.getByLabel("Current password", { exact: true });
   const next = page.getByLabel("New password", { exact: true });

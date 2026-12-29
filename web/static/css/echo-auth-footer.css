@@ -34,9 +34,6 @@ main.anonymous-page {
 .auth-card > .notice {
   margin-bottom: 0;
 }
-.page-password > section {
-  max-width: 47rem;
-}
 footer {
   color: var(--echo-muted);
   font-size: var(--font-size-0-75rem);

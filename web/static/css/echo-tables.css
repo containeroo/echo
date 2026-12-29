@@ -285,7 +285,7 @@ th[aria-sort="ascending"] .sort-column::after {
   padding: 0;
 }
 .density-setting {
-  margin-block: var(--space-1);
+  margin-bottom: var(--space-1);
   max-width: 34rem;
 }
 @media (min-width: 701px) {

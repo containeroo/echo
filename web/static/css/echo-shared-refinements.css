@@ -223,13 +223,6 @@ dialog {
   gap: var(--space-0-6);
   padding-top: var(--space-0-6);
 }
-.page-password section header {
-  padding: var(--space-1) var(--space-1-25);
-}
-.page-password section {
-  border-color: var(--echo-border);
-  background: var(--echo-panel);
-}
 @media (max-width: 780px) {
   main {
     padding-top: 1.3rem;
