@@ -49,6 +49,7 @@ export function createPagination(footer: HTMLElement) {
     for (const [index, row] of matches.entries()) {
       row.hidden = index < start || index >= end;
     }
+    footer.dispatchEvent(new Event("echo:page", { bubbles: true }));
     footer.hidden = matches.length <= MIN_PAGE_SIZE;
     previous.disabled = currentPage === 1;
     next.disabled = currentPage === pages;

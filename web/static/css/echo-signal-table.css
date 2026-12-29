@@ -228,3 +228,23 @@
   background: var(--echo-accent-soft);
   color: var(--echo-accent);
 }
+.bulk-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex-wrap: wrap;
+  padding-block: var(--space-0-75);
+  border-block: var(--border-default);
+}
+#bulk-review ul {
+  max-height: 24vh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding-inline-start: var(--space-1-25);
+}
+.bulk-toolbar input,
+[data-bulk-id] {
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+}

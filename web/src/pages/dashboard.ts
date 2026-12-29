@@ -1,3 +1,4 @@
+import { initBulk } from "./bulk";
 import { updateRelativeTimes } from "../components/relative-time";
 import { signalColumns } from "../components/table-view";
 import { listState } from "../components/list-state";
@@ -15,6 +16,7 @@ const DASHBOARD_REFRESH_INTERVAL_MS = 10_000;
 export function initDashboard(): void {
   const signalTable = optional(document, "#signal-status", HTMLTableElement);
   if (!signalTable) return;
+  const selecting = initBulk(signalTable);
   const updateColumns = signalColumns(signalTable);
   const hideTableTooltip = initTableTooltips(signalTable, scheduleTooltip);
   let assignmentRevision = 0;
@@ -218,6 +220,7 @@ export function initDashboard(): void {
   // Preserve active controls and pending receiver edits across both sides of the fetch.
   function refreshBlocked(table: HTMLTableElement): boolean {
     return (
+      selecting() ||
       document.hidden ||
       document.activeElement === clearLabel ||
       table.contains(document.activeElement) ||
