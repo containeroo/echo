@@ -71,6 +71,9 @@ test("copy secret references and inspect scoped receiver usage", async ({
     const row = page.getByRole("row").filter({
       has: page.getByText("token", { exact: true }),
     });
+    const secretFont = await row
+      .getByText("token", { exact: true })
+      .evaluate((name) => getComputedStyle(name).font);
     const copy = row.getByRole("button", { name: "Copy reference for token" });
     await row.hover();
     await expect(copy).toHaveCSS("opacity", "1");
@@ -96,6 +99,12 @@ test("copy secret references and inspect scoped receiver usage", async ({
       page.getByRole("button", { name: "View receivers using unused" }),
     ).toHaveCount(0);
     expect(await page.content()).not.toContain("private-fixture-value");
+
+    await page.goto(`${browserPath}/receivers`);
+    const receiverName = page.getByRole("link", { name: receiver, exact: true });
+    await expect(receiverName).toBeVisible();
+    expect(await receiverName.evaluate((name) => getComputedStyle(name).font))
+      .toBe(secretFont);
   }
 });
 

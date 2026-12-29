@@ -35,7 +35,7 @@
                 <td>
                   <div class="receiver-name">
                     <span class="receiver-display-icon" aria-hidden="true">{{template "receiver-image" (receiverImageURL .Icon .ID $.Prefix (receiverFallback .Kind))}}</span>
-                    <a class="receiver-label signal-name"
+                    <a class="resource-name"
                        data-row-link
                        href="{{$.Prefix}}{{$.ScopePath}}/receivers/{{.ID}}">{{.Name}}</a>
                     {{if .Managed}}{{template "managed-indicator"}}{{end}}

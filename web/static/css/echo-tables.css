@@ -46,6 +46,11 @@ tbody tr:hover {
   align-items: center;
   gap: var(--space-0-35);
 }
+.resource-name {
+  min-width: 0;
+  font-size: var(--font-size-0-875rem);
+}
+.resource-name,
 .signal-name {
   font-weight: var(--weight-550);
   color: var(--echo-text);
