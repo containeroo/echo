@@ -12,39 +12,19 @@ import (
 // maxMetricBody allows ten observations and an escaped diagnostic.
 const maxMetricBody = 16 * 1024
 
+// metricPayload preserves null samples until validation can distinguish them from zero.
+type metricPayload struct {
+	// Metrics contains the submitted observations.
+	Metrics map[string]*float64 `json:"metrics"`
+	// Message carries a failure diagnostic or success summary.
+	Message string `json:"message"`
+}
+
 // readMetricReport rejects null samples rather than interpreting them as zero.
 func readMetricReport(r *http.Request, report protocol.RunReport) (protocol.RunReport, error) {
-	if r.Body == nil || r.Body == http.NoBody {
-		return report, protocol.ErrInvalidMetrics
-	}
-
-	if r.ContentLength > maxMetricBody {
-		return report, protocol.ErrMessageTooLarge
-	}
-
-	body, err := io.ReadAll(io.LimitReader(r.Body, maxMetricBody+1))
+	data, err := decodeMetricPayload(r)
 	if err != nil {
-		return report, protocol.ErrInvalidMetrics
-	}
-
-	if len(body) > maxMetricBody {
-		return report, protocol.ErrMessageTooLarge
-	}
-
-	var data struct {
-		Metrics map[string]*float64 `json:"metrics"`
-		Message string              `json:"message"`
-	}
-
-	dec := json.NewDecoder(bytes.NewReader(body))
-	dec.DisallowUnknownFields()
-
-	if err := dec.Decode(&data); err != nil {
-		return report, protocol.ErrInvalidMetrics
-	}
-
-	if err := dec.Decode(new(any)); err != io.EOF {
-		return report, protocol.ErrInvalidMetrics
+		return report, err
 	}
 
 	report.Metrics = make(protocol.Metrics, len(data.Metrics))
@@ -64,4 +44,38 @@ func readMetricReport(r *http.Request, report protocol.RunReport) (protocol.RunR
 	}
 
 	return report, report.Validate()
+}
+
+// decodeMetricPayload accepts one bounded JSON object, including for chunked requests.
+func decodeMetricPayload(r *http.Request) (metricPayload, error) {
+	if r.Body == nil || r.Body == http.NoBody {
+		return metricPayload{}, protocol.ErrInvalidMetrics
+	}
+
+	if r.ContentLength > maxMetricBody {
+		return metricPayload{}, protocol.ErrMessageTooLarge
+	}
+
+	body, err := io.ReadAll(io.LimitReader(r.Body, maxMetricBody+1))
+	if err != nil {
+		return metricPayload{}, protocol.ErrInvalidMetrics
+	}
+
+	if len(body) > maxMetricBody {
+		return metricPayload{}, protocol.ErrMessageTooLarge
+	}
+
+	var data metricPayload
+	dec := json.NewDecoder(bytes.NewReader(body))
+	dec.DisallowUnknownFields()
+
+	if err := dec.Decode(&data); err != nil {
+		return metricPayload{}, protocol.ErrInvalidMetrics
+	}
+
+	if err := dec.Decode(new(any)); err != io.EOF {
+		return metricPayload{}, protocol.ErrInvalidMetrics
+	}
+
+	return data, nil
 }
