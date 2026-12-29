@@ -71,7 +71,13 @@ func TestSignalAPIInput(t *testing.T) {
 		record, err := input.saveRequest("")
 		require.NoError(t, err)
 		assert.Equal(t, 2*time.Hour, record.Limits.MaxRuntime)
-		assert.Equal(t, "2h0m0s", signalView(signal.Record{Settings: record.Settings}).MaxRuntime)
+		encoded, err := json.Marshal(signalView(signal.Record{Settings: record.Settings}))
+		require.NoError(t, err)
+
+		var fields map[string]json.RawMessage
+		require.NoError(t, json.Unmarshal(encoded, &fields))
+		assert.JSONEq(t, `"2h0m0s"`, string(fields["max_runtime"]))
+		assert.NotContains(t, fields, "runtime_warning")
 	})
 
 	t.Run("failure messages setting round trip", func(t *testing.T) {

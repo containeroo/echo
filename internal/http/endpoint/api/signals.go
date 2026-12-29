@@ -10,6 +10,26 @@ import (
 	"github.com/containeroo/echo/internal/signal"
 )
 
+// executionFields keeps the same top-level execution settings in requests and responses.
+type executionFields struct {
+	// MaxRuntime is the optional maximum execution duration.
+	MaxRuntime string `json:"max_runtime"`
+	// RuntimeWarning is the optional runtime warning threshold.
+	RuntimeWarning string `json:"runtime_warning,omitempty"`
+	// Metrics defines the allowed report keys and their conditions.
+	Metrics []signal.Metric `json:"metrics,omitempty"`
+	// DegradationPercent enables detection when positive.
+	DegradationPercent int `json:"degradation_percent,omitempty"`
+	// DegradationMinimum is the absolute runtime increase as a Go duration.
+	DegradationMinimum string `json:"degradation_minimum,omitempty"`
+	// DegradationConsecutive controls the required anomaly streak.
+	DegradationConsecutive int `json:"degradation_consecutive,omitempty"`
+	// HeartbeatTimeout is the optional liveness timeout.
+	HeartbeatTimeout string `json:"heartbeat_timeout,omitempty"`
+	// ProgressTimeout is the optional explicit progress timeout.
+	ProgressTimeout string `json:"progress_timeout,omitempty"`
+}
+
 // signalInput defines a full signal replacement with human-readable durations.
 type signalInput struct {
 	// Title is the display name.
@@ -28,22 +48,7 @@ type signalInput struct {
 	Timezone string `json:"timezone"`
 	// GracePeriod is the allowed delay as a Go duration.
 	GracePeriod string `json:"grace_period"`
-	// MaxRuntime is the optional maximum execution duration.
-	MaxRuntime string `json:"max_runtime"`
-	// RuntimeWarning is the optional runtime warning threshold.
-	RuntimeWarning string `json:"runtime_warning,omitempty"`
-	// Metrics defines the allowed report keys and their conditions.
-	Metrics []signal.Metric `json:"metrics,omitempty"`
-	// DegradationPercent enables detection when positive.
-	DegradationPercent int `json:"degradation_percent,omitempty"`
-	// DegradationMinimum is the absolute runtime increase as a Go duration.
-	DegradationMinimum string `json:"degradation_minimum,omitempty"`
-	// DegradationConsecutive controls the required anomaly streak.
-	DegradationConsecutive int `json:"degradation_consecutive,omitempty"`
-	// HeartbeatTimeout is the optional liveness timeout.
-	HeartbeatTimeout string `json:"heartbeat_timeout,omitempty"`
-	// ProgressTimeout is the optional explicit progress timeout.
-	ProgressTimeout string `json:"progress_timeout,omitempty"`
+	executionFields
 	// FailureMessages enables retention of diagnostics submitted with failed reports.
 	FailureMessages bool `json:"failure_messages"`
 	// SuccessSummaries controls retention of successful execution summaries.
@@ -180,22 +185,7 @@ type signalResponse struct {
 	Timezone string `json:"timezone"`
 	// GracePeriod is the allowed delay as a Go duration.
 	GracePeriod string `json:"grace_period"`
-	// MaxRuntime is the configured maximum execution duration.
-	MaxRuntime string `json:"max_runtime"`
-	// RuntimeWarning is the optional runtime warning threshold.
-	RuntimeWarning string `json:"runtime_warning,omitempty"`
-	// Metrics defines the allowed report keys and their conditions.
-	Metrics []signal.Metric `json:"metrics,omitempty"`
-	// DegradationPercent enables detection when positive.
-	DegradationPercent int `json:"degradation_percent,omitempty"`
-	// DegradationMinimum is the absolute runtime increase as a Go duration.
-	DegradationMinimum string `json:"degradation_minimum,omitempty"`
-	// DegradationConsecutive controls the required anomaly streak.
-	DegradationConsecutive int `json:"degradation_consecutive,omitempty"`
-	// HeartbeatTimeout is the optional liveness timeout.
-	HeartbeatTimeout string `json:"heartbeat_timeout,omitempty"`
-	// ProgressTimeout is the optional explicit progress timeout.
-	ProgressTimeout string `json:"progress_timeout,omitempty"`
+	executionFields
 	// RuntimeDegraded indicates an active completed-runtime warning.
 	RuntimeDegraded bool `json:"runtime_degraded,omitempty"`
 	// SlowCount counts running executions past their warning threshold.
@@ -252,9 +242,9 @@ func signalView(r signal.Record) signalResponse {
 		DegradationPercent:     r.Degradation.Percent,
 		DegradationMinimum:     contract.OptionalDuration(r.Degradation.Minimum),
 		DegradationConsecutive: r.Degradation.Consecutive,
-		RuntimeDegraded:        r.RuntimeDegraded,
 		HeartbeatTimeout:       contract.OptionalDuration(r.Limits.HeartbeatTimeout),
 		ProgressTimeout:        contract.OptionalDuration(r.Limits.ProgressTimeout),
+		RuntimeDegraded:        r.RuntimeDegraded,
 		SlowCount:              r.SlowCount,
 		FailureMessages:        r.FailureMessages,
 		SuccessSummaries:       r.SuccessSummaries,
