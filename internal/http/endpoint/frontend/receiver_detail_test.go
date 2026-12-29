@@ -76,6 +76,7 @@ func TestReceiverDetail(t *testing.T) {
 		assert.NotContains(t, html, "data-test-receiver=")
 		assert.NotContains(t, html, ">Save changes</button>")
 		assert.NotContains(t, html, "HTTP method")
+		assert.NotContains(t, html, "Message templates")
 		assert.Zero(t, f.reads)
 	})
 
@@ -109,6 +110,8 @@ func TestReceiverDetail(t *testing.T) {
 		assert.Equal(t, 1, f.reads)
 		assert.Contains(t, html, "Authorization")
 		assert.Contains(t, html, "PATCH")
+		assert.Contains(t, html, "<h2>Webhook connection</h2>")
+		assert.Contains(t, html, "<h2>Message templates</h2>")
 		assert.NotContains(t, html, "private-header")
 		assert.NotContains(t, html, "private-webhook")
 		assert.NotContains(t, html, "private-signing-key")

@@ -70,8 +70,7 @@
           <strong class="delivery-{{.Status}}">{{.Label}}</strong>
           <small>{{fmtTime .At}}</small>
         {{else}}
-          <strong>—</strong>
-          <small>No recorded deliveries</small>
+          <strong>No recorded deliveries</strong>
         {{end}}
       </section>
     </div>
@@ -94,63 +93,76 @@
 {{end}}
 
 {{define "receiver-overview"}}
-  <section class="overview-card signal-configuration">
-    <h2>Notification configuration</h2>
-    {{if .ShowSettings}}
-      {{$webhook := eq .Detail.Kind "webhook"}}
-      {{with .ReceiverEdit.Settings}}
-        <dl class="signal-configuration-list">
-          {{if $webhook}}
+  {{if .ShowSettings}}
+    {{$webhook := eq .Detail.Kind "webhook"}}
+    {{with .ReceiverEdit.Settings}}
+      <div class="signal-metadata receiver-settings">
+        <section>
+          <h2>{{if $webhook}}Webhook{{else}}SMTP{{end}} connection</h2>
+          <dl class="signal-configuration-list">
+            {{if $webhook}}
+              <div>
+                <dt>HTTP method</dt>
+                <dd>
+                  {{or .Method "POST"}}
+                </dd>
+              </div>
+              <div>
+                <dt>Headers</dt>
+                <dd>
+                  {{len .Headers}}
+                </dd>
+              </div>
+              <div>
+                <dt>Response validation</dt>
+                <dd>
+                  HTTP {{or .Response.Codes "2xx"}}{{if .Response.Text}} · Text{{else if .Response.JSON}} · JSON{{end}}
+                </dd>
+              </div>
+              <div>
+                <dt>Webhook signing</dt>
+                <dd>
+                  {{if .SigningKey}}HMAC-SHA256{{else}}Disabled{{end}}
+                </dd>
+              </div>
+            {{else}}
+              <div>
+                <dt>SMTP port</dt>
+                <dd>
+                  {{.Port}}
+                </dd>
+              </div>
+              <div>
+                <dt>Transport security</dt>
+                <dd>
+                  {{if eq .TLS "implicit"}}Implicit TLS{{else if eq .TLS "plaintext"}}Plaintext{{else}}STARTTLS{{end}}
+                </dd>
+              </div>
+            {{end}}
+          </dl>
+        </section>
+        <section>
+          <h2>Message templates</h2>
+          <dl class="signal-configuration-list">
             <div>
-              <dt>Connection</dt>
+              <dt>{{if $webhook}}Title{{else}}Subject{{end}} template</dt>
               <dd>
-                {{or .Method "POST"}} · {{len .Headers}} {{if eq (len .Headers) 1}}header{{else}}headers{{end}}
+                {{if .Title}}Custom{{else}}Default{{end}}
               </dd>
             </div>
             <div>
-              <dt>Response validation</dt>
+              <dt>Body template</dt>
               <dd>
-                HTTP {{or .Response.Codes "2xx"}}{{if .Response.Text}} · Text{{else if .Response.JSON}} · JSON{{end}}
+                {{if .Body}}Custom{{else}}Default{{end}}
               </dd>
             </div>
-            <div>
-              <dt>Webhook signing</dt>
-              <dd>
-                {{if .SigningKey}}HMAC-SHA256{{else}}Disabled{{end}}
-              </dd>
-            </div>
-          {{else}}
-            <div>
-              <dt>SMTP port</dt>
-              <dd>
-                {{.Port}}
-              </dd>
-            </div>
-            <div>
-              <dt>Transport security</dt>
-              <dd>
-                {{if eq .TLS "implicit"}}Implicit TLS{{else if eq .TLS "plaintext"}}Plaintext{{else}}STARTTLS{{end}}
-              </dd>
-            </div>
-          {{end}}
-          <div>
-            <dt>{{if $webhook}}Title{{else}}Subject{{end}} template</dt>
-            <dd>
-              {{if .Title}}Custom{{else}}Default{{end}}
-            </dd>
-          </div>
-          <div>
-            <dt>Body template</dt>
-            <dd>
-              {{if .Body}}Custom{{else}}Default{{end}}
-            </dd>
-          </div>
-        </dl>
-      {{end}}
-    {{else}}
-      <p class="muted">You need edit access to view delivery settings.</p>
+          </dl>
+        </section>
+      </div>
     {{end}}
-  </section>
+  {{else}}
+    <p class="muted">You need edit access to view delivery settings.</p>
+  {{end}}
 {{end}}
 
 {{define "receiver-signals"}}
