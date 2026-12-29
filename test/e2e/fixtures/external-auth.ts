@@ -83,3 +83,18 @@ export async function createPrivateGroup(
   );
   expect(response.status()).toBe(201);
 }
+
+// Complete the real authorization-code flow using Keycloak's browser login form.
+export async function loginOIDC(
+  page: Page,
+  stack: EchoStack,
+  username: string,
+): Promise<void> {
+  await page.goto(`${stack.origin}/login`);
+  await expect(page).toHaveURL((url) =>
+    url.href.startsWith(`${stack.issuer}/protocol/openid-connect/auth`),
+  );
+  await page.locator("#username").fill(username);
+  await page.locator("#password").fill("e2e-password-123");
+  await page.locator("#kc-login").click();
+}

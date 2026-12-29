@@ -2,7 +2,11 @@
 
 Receivers deliver notifications when a signal becomes Missing or is restored. A receiver is either a Webhook or Email receiver. Services such as Slack and Discord are webhook destinations, not separate receiver types.
 
+![Group receivers with notification types and actions](/assets/screenshots/receivers.png)
+
 Select a receiver name to open its detail page. **Overview** shows the receiver type, notification preferences and latest delivery update. **Signals** lists current assignments, including muted ones. **Activity** shows delivery outcomes, errors and retry attempts. Open a signal from a delivery to investigate its activity.
+
+![Slack receiver overview and notification configuration](/assets/screenshots/receiver-overview.png)
 
 Group pages show only that group’s signals and deliveries, including those sent through global receivers. Administrators can open a global receiver under **Administration** to see activity across groups.
 
@@ -10,13 +14,15 @@ Group pages show only that group’s signals and deliveries, including those sen
 
 Create group receivers inside a group. Instance administrators can create global receivers under Administration. Groups can assign global receivers but cannot view or modify their delivery settings or credentials. See [Groups and permissions](groups.md).
 
+![Global receivers managed by an instance administrator](/assets/screenshots/global-receivers.png)
+
 ## Webhook
 
 Choose Webhook and configure a name, destination URL, HTTP method, optional headers, title and body templates. POST is the default; GET, PUT, PATCH and DELETE are also supported. Configure the final URL because redirects are not followed. All outgoing webhook requests, including receiver tests and retries, send `User-Agent: echo/<version>` (for example `echo/v0.1.0` or `echo/dev`). Echo manages `User-Agent`, `Idempotency-Key`, `X-Echo-Test`, `X-Echo-Timestamp` and `X-Echo-Signature`; these names cannot be configured as custom headers, regardless of casing. Email notifications carry the same build identity in `X-Mailer`.
 
 For example, set `Content-Type` to `application/json` and use `Authorization: Bearer ${slack-token}` when the target requires a bearer credential. Create the named [secret](secrets.md) in the same scope first. Literal header values remain supported. Create a missing secret directly from the field’s secret picker; Echo inserts the reference and keeps the receiver editor open. Closing a changed receiver editor (including a click outside the dialog or Escape) asks whether to keep editing, discard changes, or save and leave. Browser refresh and tab closure use the browser’s native unsaved-changes warning.
 
-![Webhook receiver configuration with the saved Slack receiver](/assets/receiver-configuration.png)
+![Webhook receiver configuration with the saved Slack receiver](/assets/screenshots/receiver-configuration.png)
 
 ## Email
 

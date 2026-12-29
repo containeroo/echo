@@ -659,7 +659,7 @@ OIDC uses Keycloak 26.8.2 with an imported disposable realm, an exact redirect U
 
 ## Documentation
 
-The documentation is built by the Kumbuka CLI from `docs/site.yaml`, with Markdown in `docs/content` and site assets in `docs/assets`. Run these commands from the repository root:
+The documentation is built by the Kumbuka CLI from `docs/site.yaml`, with Markdown in `docs/content` and branding in `docs/assets/`. Browser captures go in `docs/assets/screenshots/` and performance diagrams in `docs/assets/benchmarks/`. Run these commands from the repository root:
 
 ```sh
 make build-docs
@@ -699,11 +699,11 @@ Shared Go test infrastructure lives under `test/internal/docker`, `test/internal
 
 ## Screenshots
 
-Run `make screenshots` from the repository root to regenerate documentation screenshots in `docs/assets/`. The dashboard image is used by the root README. It requires Go, Node.js, npm, and Docker Compose. Playwright installs its own Chromium browser; the screenshot target does not require a separately running Echo instance.
+Run `make screenshots` from the repository root to regenerate documentation screenshots in `docs/assets/screenshots/`. The dashboard image is used by the root README. It requires Go, Node.js, npm, and Docker Compose. Playwright installs its own Chromium browser; the screenshot target does not require a separately running Echo instance.
 
 The Playwright screenshot test requests the shared Go `screenshots` profile after browser setup. It reuses the YAML resource definitions and the same timestamp-aware report lifecycle as the development seeder, including measured executions, anomalies, failure diagnostics and notification admission. The browser tests use the smaller `minimal` profile. Both use independent disposable databases. TypeScript handles browser interactions, not historical data generation.
 
-Example receiver destinations point to the isolated application's own health endpoint; no external notification services are contacted. Rendering a notification preview does not send it. The fixture removes its containers and database volume when finished, leaving the development database untouched. All screenshots use the same application instance.
+Example receiver destinations point to the isolated application's own health endpoint; no external notification services are contacted. Rendering a notification preview does not send it. The fixture removes its containers and database volume when finished, leaving the development database untouched. The OIDC screenshots use a separate Echo instance with Keycloak and automatic registration disabled. They show a pending sign-in and the linked identity after approval. The other screenshots share one instance with local authentication.
 
 The generated files are:
 
@@ -715,12 +715,29 @@ The generated files are:
 | `signal-executions.png`      | Runtime chart, statistics and execution diagnostics (7-day window) |
 | `signal-activity.png`        | Operational events and a stored failure diagnostic                 |
 | `signal-paused.png`          | Paused signal and resume controls                                  |
+| `signal-badges.png`        | Sharing settings and badge previews                                |
+| `status-group.png`         | Public group status                                                |
+| `status-page.png`          | Public signal status                                               |
+| `receivers.png`            | Group receivers                                                    |
+| `receiver-overview.png`    | Receiver details and latest delivery                               |
 | `receiver-configuration.png` | Saved receiver editor                                              |
-| `notification-preview.png`   | Rendered Slack Bot template preview                                |
-| `history.png`                | Expanded notification delivery attempts                            |
-| `maintenance.png`            | Housekeeping and retention settings                                |
+| `notification-preview.png` | Slack Bot template preview without sending a notification          |
+| `history.png`              | Expanded notification delivery attempts                            |
+| `groups.png`               | Group administration                                               |
+| `group-settings.png`       | Group settings and member roles                                    |
+| `global-receivers.png`     | Instance-managed receivers                                         |
+| `global-secrets.png`       | Global credential references and receiver usage                    |
+| `group-secrets.png`        | Group credential references and receiver usage                     |
+| `api-tokens.png`           | Instance token list without the issued credential                  |
+| `preferences.png`          | Appearance, profile and password settings                          |
+| `users.png`                | Local accounts and authentication settings                         |
+| `new-user.png`             | New local user dialog                                              |
+| `pending-sign-ins.png`     | Verified OIDC sign-in awaiting approval                            |
+| `oidc-identities.png`      | OIDC identity linked to a local account                            |
+| `maintenance.png`          | Housekeeping and retention settings                                |
+| `system.png`               | Instance and database metrics after a refresh                      |
 
-Review the images before committing them. Each existing image is replaced only after its capture succeeds. Run `make screenshots` before building the documentation if the generated images are missing, and commit the new and updated files in `docs/assets/` together with their documentation references.
+Review the images before committing them. Each existing image is replaced only after its capture succeeds. Run `make screenshots` before building the documentation if the generated images are missing, and commit the new and updated files in `docs/assets/screenshots/` together with their documentation references.
 
 ## Inspect a retained benchmark database
 

@@ -51,15 +51,7 @@ Keep management on the internal network. The anonymous listener has a separate l
 
 ### Publish a signal
 
-Open a signal as a group manager and select **Sharing**. Enter an explicit public label and save the visibility. Echo never uses the internal signal name as a fallback.
-
-| Visibility        | Signal page and SVG badges | Public group page |
-| ----------------- | -------------------------- | ----------------- |
-| Private (default) | Disabled                   | Hidden            |
-| Unlisted          | Anyone with the link       | Hidden            |
-| Public            | Anyone with the link       | Listed            |
-
-Use the preview to copy a badge URL, Markdown or HTML. The signal page and both badges share a random, revocable key. The group page has its own key and returns 404 when no public signals remain.
+Follow [Sharing and public status pages](../guides/sharing.md) to publish a signal, embed badges or revoke links. Verify that the status hostname serves these routes.
 
 | Route                            | Content                                                                                                           |
 | -------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
@@ -67,8 +59,6 @@ Use the preview to copy a badge URL, Markdown or HTML. The signal page and both 
 | `/badges/{key}/status.svg`       | Active, missing, waiting or paused                                                                                |
 | `/badges/{key}/availability.svg` | Percentage of recorded monitoring time available over the last 30 days, excluding pauses, or N/A without coverage |
 | `/groups/{group-key}`            | Public labels, states and links to listed signals                                                                 |
-
-Treat unlisted links as secrets. Anyone who receives one can share it. **Replace signal links** rotates the signal key. Switching from public to unlisted rotates it automatically. Making a signal private, moving it to another group or deleting it revokes the publication. Successful responses allow 15 seconds of caching. Third-party image proxies may keep copies longer.
 
 ## Ingestion tuning
 

@@ -3,25 +3,8 @@ import {
   createPrivateGroup,
   expectOrdinaryUser,
   setupRecovery,
+  loginOIDC,
 } from "../fixtures/external-auth";
-import type { Page } from "@playwright/test";
-import type { EchoStack } from "../fixtures/stack";
-
-// Complete the real authorization-code flow using Keycloak's browser login form.
-async function login(
-  page: Page,
-  stack: EchoStack,
-  username: string,
-): Promise<void> {
-  await page.goto(`${stack.origin}/login`);
-  await expect(page).toHaveURL((url) =>
-    url.href.startsWith(`${stack.issuer}/protocol/openid-connect/auth`),
-  );
-  await page.locator("#username").fill(username);
-  await page.locator("#password").fill("e2e-password-123");
-  await page.locator("#kc-login").click();
-}
-
 test.use({ authMode: "oidc" });
 
 test("Keycloak OIDC enforces state, group claims, account permissions and session revocation", async ({
@@ -68,7 +51,7 @@ test("Keycloak OIDC enforces state, group claims, account permissions and sessio
       const callback = externalPage.waitForResponse((response) =>
         response.url().startsWith(`${stack.origin}/auth/callback?`),
       );
-      await login(externalPage, stack, name);
+      await loginOIDC(externalPage, stack, name);
       expect((await callback).status()).toBe(403);
       await expect(
         externalPage.getByText(
@@ -86,7 +69,7 @@ test("Keycloak OIDC enforces state, group claims, account permissions and sessio
   const member = await browser.newContext();
   try {
     const externalPage = await member.newPage();
-    await login(externalPage, stack, "oidc-member");
+    await loginOIDC(externalPage, stack, "oidc-member");
     await expect(externalPage).toHaveURL(`${stack.origin}/`);
     await expectOrdinaryUser(externalPage, stack);
     const directory = await page.request.get(
@@ -157,7 +140,7 @@ test.describe("manual approval", () => {
       const callback = externalPage.waitForResponse((response) =>
         response.url().startsWith(`${stack.origin}/auth/callback?`),
       );
-      await login(externalPage, stack, "oidc-member");
+      await loginOIDC(externalPage, stack, "oidc-member");
       expect((await callback).status()).toBe(403);
       await expect(
         externalPage.getByText(

@@ -2,7 +2,7 @@
 
 Echo monitors scheduled jobs, backups and scripts on your own server. It alerts you when a job misses its deadline, reports a failure or stops sending heartbeats.
 
-![Signals dashboard with active, running, missing, waiting and paused signals](/assets/dashboard.png)
+![Signals dashboard with active, running, missing, waiting and paused signals](/assets/screenshots/dashboard.png)
 
 ## How it works
 
@@ -19,9 +19,11 @@ See [Features](features.md) for monitoring and configuration options, and [Perfo
 
 - [Getting started](getting-started.md): run Echo and create your first signal.
 - [Signals](guides/signal.md): scheduling, successful pings and failure reporting.
+- [Sharing and public status pages](guides/sharing.md) covers visibility, badges and revoking links.
 - [Deployment](administration/deployment.md): Docker Compose, Kubernetes and multiple replicas.
 - [History and availability](guides/history.md): investigate missed signals and notification attempts.
 - [Authentication](administration/authentication.md): configure local accounts, OIDC or a trusted proxy.
+- [User management](administration/users.md) covers local accounts, identity approval and administrator access.
 - [echoctl](echoctl/overview.md): monitor commands and manage resources from the command line.
 - [REST API](reference/api.md): manage Echo programmatically.
 

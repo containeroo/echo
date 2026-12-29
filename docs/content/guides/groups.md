@@ -2,9 +2,13 @@
 
 Every signal belongs to one group. Instance administrators create groups and assign users the Viewer, Member or Manager role. Roles are cumulative within a group; administrators have instance-wide access. New users are not administrators and have no group memberships unless explicitly assigned.
 
+![Group administration with Infrastructure and Applications](/assets/screenshots/groups.png)
+
 ## Group icons
 
 Choose the icon beside **Name** when creating a group or editing it in **Settings**. Managers and instance administrators can choose one of 12 group symbols, change its color or upload an SVG (up to 256 KiB), PNG, JPEG or WebP (up to 1 MiB). Choose **Folder** to restore the default symbol. **Use theme color** resets the symbol color. Receiver logos are available only in the receiver picker. Save to apply the change for everyone in the group.
+
+![Infrastructure settings with manager and viewer memberships](/assets/screenshots/group-settings.png)
 
 ## Permission matrix
 

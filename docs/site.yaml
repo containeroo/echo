@@ -19,6 +19,7 @@ nav:
   - Getting started: getting-started.md
   - User guide:
       - Signals: guides/signal.md
+      - Sharing and public status pages: guides/sharing.md
       - Receivers: guides/receiver.md
       - Notification templates: guides/notification-templates.md
       - History and availability: guides/history.md
@@ -33,6 +34,7 @@ nav:
       - Configuration: administration/configuration.md
       - Resource configuration: administration/resource-configuration.md
       - Authentication: administration/authentication.md
+      - User management: administration/users.md
       - Deployment: administration/deployment.md
       - Operations: administration/operations.md
       - Monitoring and metrics: administration/monitoring.md

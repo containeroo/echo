@@ -160,6 +160,8 @@ Categories are `deliveries`, `events` (age-based), `runs`, `pauses`, `sessions` 
 
 Enable `ECHO__SYSTEM_DASHBOARD=true` on server-role instances with `ECHO__METRICS=true`. Administrators can open Administration → System and explicitly request a snapshot. Opening the page does not collect metrics. There is no automatic polling, persistent history, or instance registration.
 
+![System snapshot with instance and shared database metrics](/assets/screenshots/system.png)
+
 Set `ECHO__SYSTEM_TARGETS=echo-management.echo.svc.cluster.local:8081` for Kubernetes, or a comma-separated list of trusted management host:port addresses for other deployments. Without targets the local registry is inspected directly. The supplied Kubernetes examples use a headless Service; allow server pods to reach management port 8081 and DNS, and do not expose management endpoints publicly. Metrics must be enabled on each target. DNS discovery is repeated on refresh, with a limit of 64 addresses and four concurrent requests. Unreachable instances are shown separately; discovery failures can make the list incomplete.
 
 `/metrics?scope=instance` gathers only process-local collectors. `/metrics?scope=database` gathers only shared database collectors. Unqualified `/metrics` retains its original behavior. The dashboard queries shared database statistics once per refresh, with a three-second database timeout and five-second collection deadline. Each server caches completed snapshots for ten seconds and admits one refresh at a time. Caches are not shared across replicas. Values are cumulative counters or point-in-time gauges, not instantaneous rates.

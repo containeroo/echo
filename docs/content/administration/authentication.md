@@ -21,6 +21,12 @@ Machine clients use [API tokens](../guides/api-tokens.md); signal reports use th
 
 The setup endpoint is disabled after the first administrator is created. The initial session uses the same lifetime, cookie protection and revocation rules as regular local sessions. Disabling local recovery in external mode also prevents the initial session from authenticating. Keep recovery credentials secure. With local recovery enabled, OIDC discovery is deferred until external login is requested, so a provider outage does not prevent local administration.
 
+## Account preferences
+
+Open **Preferences** from the account menu to change the theme, table density or display name. Users with a local password can also change it here.
+
+![Account preferences for a local user](/assets/screenshots/preferences.png)
+
 ## OIDC
 
 Register a confidential OpenID Connect client with your provider. Echo uses the authorization-code flow with PKCE and signed authorization state. Configure an exact callback URL, for example `https://echo.example.com/auth/callback`.
@@ -81,9 +87,9 @@ The gateway may need separate routing rules for `/ping/...` and bearer-authentic
 
 `--allowed-groups` is an optional external sign-in gate. Any exact matching group permits the identity to proceed to account resolution. A configured allowlist rejects missing or nonmatching groups; an empty allowlist disables this gate. It does not grant Echo group membership or administrator privileges.
 
-When automatic registration is disabled (the default), a verified, permitted but unlinked identity requires administrator approval. Review pending sign-ins in **Administration → Users** and approve a new account or link the identity to an existing account. With automatic registration enabled, eligible identities receive ordinary accounts without group memberships or instance administrator access. OIDC identities are scoped by issuer and subject; proxy identities are scoped to the trusted proxy identity namespace. Do not link accounts solely because their display names match.
+Automatic registration is disabled by default. Administrators must [approve or link a verified identity](users.md#approve-an-external-sign-in) before an eligible new user can sign in. With automatic registration enabled, eligible identities receive ordinary accounts without group memberships or instance administrator access. Echo scopes OIDC identities by issuer and subject and proxy identities by the trusted proxy identity namespace.
 
-Assign Echo roles explicitly. Disable accounts that should no longer have access. See [Groups and permissions](../guides/groups.md) for the permission matrix and [Configuration](configuration.md#authentication) for flags.
+See [User management](users.md) for account access, [Groups and permissions](../guides/groups.md) for group roles and [Configuration](configuration.md#authentication) for flags.
 
 ### Stable trusted-proxy subjects
 

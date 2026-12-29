@@ -60,7 +60,7 @@ The single-process result used 10,000 signals, 128 host-native clients, one mill
 
 The default `make benchmark-throughput` preset runs six Echo containers, one PostgreSQL container and one load-generator container on an isolated Docker network. Only the four ingestion containers receive measured HTTP traffic. The server and background worker remain running as separate processes against the same database.
 
-![High-throughput benchmark topology: a Docker load generator sends pings directly to four ingestion containers; the ingestion, server and background worker containers all use one PostgreSQL database.](/assets/performance-benchmark-topology.svg)
+![High-throughput benchmark topology: a Docker load generator sends pings directly to four ingestion containers; the ingestion, server and background worker containers all use one PostgreSQL database.](/assets/benchmarks/performance-benchmark-topology.svg)
 
 | Container suffix   | Runtime roles                      | Responsibility                                                                                                                                                                                                      |
 | ------------------ | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -159,7 +159,7 @@ These are provisional general-purpose defaults: low-traffic latency, simultaneou
 
 Three sweeps tested six profiles in the order shown below. Each of the 18 runs used a fresh database and the same [benchmark environment](#benchmark-environment). All runs completed without failed requests. Each table reports the median of three per-run measurements unless a range is shown. For latency, each percentile is calculated within each run before taking its median across runs.
 
-![Median committed pings per second for six ingestion profiles](/assets/performance-ingestion-throughput.svg)
+![Median committed pings per second for six ingestion profiles](/assets/benchmarks/performance-ingestion-throughput.svg)
 
 The teal bar marks the highest median throughput. Profile labels give the maximum batch size, collection delay and worker count per ingestion process. Utilization is the mean batch size divided by the configured maximum.
 
@@ -176,7 +176,7 @@ With 128 requests per batch and two workers, increasing the delay from 2ms to 5m
 
 ### Database and CPU efficiency
 
-![Median committed pings per second per measured Echo and PostgreSQL CPU core](/assets/performance-ingestion-efficiency.svg)
+![Median committed pings per second per measured Echo and PostgreSQL CPU core](/assets/benchmarks/performance-ingestion-efficiency.svg)
 
 For each run, divide committed pings/sec by the sum of Echo and PostgreSQL CPU cores consumed. Echo cores come from process CPU seconds divided by elapsed seconds. PostgreSQL cores come from container CPU usage divided by its sampling interval. This excludes the load generator and host overhead. The teal bar marks the highest median efficiency.
 
@@ -235,7 +235,7 @@ These overrides are optional and do not change durability. Use environment overr
 
 The scheduler comparison used the earlier revision `19dc9cd` with the same split topology, CPU and memory allocations, history, WAL and database settings. Unlike the ping-only tests, each 180-second run had 100,000 healthy signals receiving pings from 512 concurrent clients and a separate population of 100,000 immediately overdue signals. Ingestion used 64-ping batches, a 2ms delay and two workers. Only one scheduler was active.
 
-![Horizontal bar chart of observed scheduler processing times after admission](/assets/performance-scheduler-batches.svg)
+![Horizontal bar chart of observed scheduler processing times after admission](/assets/benchmarks/performance-scheduler-batches.svg)
 
 The teal bar highlights the chosen default, 256. Shorter is better. The timing excludes the fixture admission call duration, but may include observation delay and omit any scheduler work that overlaps admission.
 

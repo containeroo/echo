@@ -10,7 +10,7 @@ Echo succeeds [Heartbeats](https://github.com/containeroo/heartbeats) with durab
 
 [Documentation](https://containeroo.github.io/echo/) · [echoctl](https://containeroo.github.io/echo/echoctl/overview/) · [REST API](docs/openapi.yaml)
 
-![Echo signals dashboard with example signals](docs/assets/dashboard.png)
+![Echo signals dashboard with example signals](docs/assets/screenshots/dashboard.png)
 
 ## Features
 
@@ -18,9 +18,9 @@ Echo succeeds [Heartbeats](https://github.com/containeroo/heartbeats) with durab
 - Track starts, completions, exit codes and progress. Get warnings when jobs run longer than usual.
 - Send email or webhook notifications with custom templates and automatic retries.
 - Review outages, recovery times, job summaries, failure messages and delivery attempts.
-- Control access by group. Sign in with local accounts, OIDC or a trusted proxy.
+- [Manage users](docs/content/administration/users.md) and control access by group. Sign in with local accounts, OIDC or a trusted proxy.
 - Automate configuration with YAML or the REST API and scoped tokens.
-- Publish selected signals on a dedicated listener with [status pages and badges](docs/content/administration/deployment.md#public-status-and-badges).
+- Publish selected signals on a dedicated listener with [status pages and badges](docs/content/guides/sharing.md).
 - Run multiple replicas against PostgreSQL, deploy roles separately and monitor them with Prometheus.
 
 See the [complete feature list](https://containeroo.github.io/echo/features/) for details.

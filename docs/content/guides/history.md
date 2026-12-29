@@ -12,7 +12,7 @@ Failed deliveries retry with capped exponential backoff. Exhausted deliveries le
 
 Availability coverage begins when monitoring starts and is limited by retained history. If the beginning of an ongoing outage is no longer retained, its displayed duration is a lower bound. See [Maintenance](../administration/maintenance.md) for retention settings.
 
-![Notification history with delivery-attempt details expanded](/assets/history.png)
+![Notification history with delivery-attempt details expanded](/assets/screenshots/history.png)
 
 ## Availability
 

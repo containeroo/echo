@@ -2,6 +2,8 @@
 
 A signal belongs to one group and monitors a periodic activity. Its generated UUID is permanent.
 
+To show signal health outside Echo, see [Sharing and public status pages](sharing.md).
+
 ## Schedules
 
 Interval schedules measure time from the latest ping (or start when tracking executions), or from arming until the first report. Cron schedules follow five-field expressions in the selected timezone. The grace period begins at the scheduled time. Use Go durations such as `15m`, `24h` or `168h`.
@@ -123,7 +125,7 @@ flowchart TB
 
 Valid diagnostic bodies are discarded when storage is disabled. Retained diagnostics open in a **Failure message** dialog in Executions, with the completion time, exit code (when recorded) and a copy action. In Activity they remain expandable and searchable. They follow existing execution and event retention, including event retention for pending deliveries. Turning the setting off does not erase earlier diagnostics. Duplicate correlated reports never replace retained messages. While manually or temporarily paused, failure diagnostics are retained if enabled but health alerts are suppressed. The original missing event snapshots its own diagnostic for delivery and retries; a later failure does not rewrite or resend the first notification. A missing event caused only by a schedule or runtime deadline has no script-supplied message.
 
-![Signal activity with an expanded failure diagnostic](/assets/signal-activity.png)
+![Signal activity with an expanded failure diagnostic](/assets/screenshots/signal-activity.png)
 
 The optional notification-template variable `.FailureMessage` is separate from `.Reason`. Existing receiver templates are unchanged. Include it explicitly where appropriate, and use `json` when constructing JSON payloads. See [Notification templates](notification-templates.md). Never submit credentials, personally sensitive data or full process logs. Messages are escaped in the browser, but may be forwarded to receivers if their templates include the field. Use secured signals for untrusted networks. The REST setting is `failure_messages` (boolean, default false); full replacement requests must include it to keep it enabled.
 
@@ -272,7 +274,7 @@ For start-based monitoring, a start satisfies the scheduled check-in and advance
 
 Running and Late (within grace) are activity indicators, independent of the Waiting, Active and Missing health states. A start never restores an outage. A successful correlated run restores a Missing signal only if it started after the latest failure and the next expected check-in has not already expired. An older concurrent success cannot conceal a newer failure. An uncorrelated success-only report retains its existing recovery semantics.
 
-![Signal editor with maximum runtime and failure-message storage enabled](/assets/signal-configuration.png)
+![Signal editor with maximum runtime and failure-message storage enabled](/assets/screenshots/signal-configuration.png)
 
 ### Schedule deadlines and runtime deadlines
 
@@ -316,7 +318,7 @@ Open **Failure message**, **Execution summary** or **Latest progress** in the ex
 
 The **Execution duration** chart spaces completions evenly **By run**. Switch to **By time** to see gaps between jobs. The dashed period median and dotted P95 lines cover all measured completions in the selected window. The thicker solid runtime baseline shows the historical comparison used for degradation detection where available. A compact legend below the chart explains the line styles and marker shapes. Hover or tap a point to inspect its completion time, duration and result. With the chart focused, use the arrow keys to step between runs, Home for the oldest shown or End for the latest.
 
-![Execution statistics, runtime chart and execution history for a database backup](/assets/signal-executions.png)
+![Execution statistics, runtime chart and execution history for a database backup](/assets/screenshots/signal-executions.png)
 
 Completed executions follow the existing history retention policy. Active executions are never deleted by retention; set a maximum runtime to avoid indefinitely open runs. Only opt-in failure diagnostics are retained from request bodies, as described above; process output is not collected automatically.
 
@@ -389,7 +391,7 @@ flowchart TB
 
 Resumption does not fabricate a successful ping or send a restoration notification. A previously armed signal gets a new interval from resumption or the next cron occurrence. A never-armed signal without reports returns to Waiting. Running executions keep their remaining runtime budget: their deadlines move forward by the time they spent paused. Measured execution duration still reflects actual wall-clock time. Timed pauses resume from their stored deadline even after a worker restart. A previous outage closes when pausing, without declaring a successful job. Availability excludes paused intervals, including partially paused days. Completed pause intervals are retained according to the history policy. Pause and resume operations are recorded in Activity and do not change ping aliases, credentials or receiver assignments. Signal edits preserve the pause. API reads expose `status: paused` and `pause_mode` (with `pause_until` for timed pauses); controls are browser-only.
 
-![Paused certificate renewal signal with a resume action](/assets/signal-paused.png)
+![Paused certificate renewal signal with a resume action](/assets/screenshots/signal-paused.png)
 
 ## Temporarily mute notifications
 
@@ -413,4 +415,4 @@ Each daily bar covers a rolling 24-hour interval. Green means no recorded downti
 
 The timeline includes monitoring starts, successful reports, explicit failures, missing transitions with reasons, recovery duration and notification delivery details. Repeated failure reports do not create duplicate missing transitions or notifications. See [History and availability](history.md) for timeline filters, pagination and retries, and [Maintenance](../administration/maintenance.md) for retention.
 
-![Signal overview showing health, schedule, receivers, ping URLs and availability](/assets/signal-overview.png)
+![Signal overview showing health, schedule, receivers, ping URLs and availability](/assets/screenshots/signal-overview.png)

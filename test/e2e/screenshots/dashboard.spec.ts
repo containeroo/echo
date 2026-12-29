@@ -3,7 +3,13 @@ import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Browser, Page } from "@playwright/test";
 import { test, expect } from "../fixtures/echo";
-import { openSignal, publishSignal, seedScreenshots } from "./seed";
+import { loginOIDC, setupRecovery } from "../fixtures/external-auth";
+import {
+  openSignal,
+  publishSignal,
+  seedScreenshots,
+  seedAdministration,
+} from "./seed";
 
 // Wait for rendered assets, including images below the viewport in a full-page capture.
 async function waitForCaptureAssets(page: Page): Promise<void> {
@@ -62,7 +68,7 @@ async function waitForCaptureAssets(page: Page): Promise<void> {
 // Capture the current view, replacing an existing image only after success.
 async function capture(page: Page, name: string): Promise<void> {
   const output = fileURLToPath(
-    new URL(`../../../docs/assets/${name}.png`, import.meta.url),
+    new URL(`../../../docs/assets/screenshots/${name}.png`, import.meta.url),
   );
   const temporary = `${output}.tmp.png`;
   console.log(`Capturing ${name}.png`);
@@ -248,6 +254,12 @@ test("documentation screenshots", async ({ page, stack, browser }) => {
 
   await page.goto(`/groups/${group.slug}/receivers`);
   await capture(page, "receivers");
+  await page.getByRole("link", { name: "Slack", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Slack", exact: true }),
+  ).toBeVisible();
+  await capture(page, "receiver-overview");
+  await page.goto(`/groups/${group.slug}/receivers`);
   await page.getByRole("link", { name: "Edit receiver Slack" }).click();
   const editor = page.locator("#receiver-editor form[data-kind=webhook]");
   await expect(editor).toBeVisible();
@@ -291,6 +303,47 @@ test("documentation screenshots", async ({ page, stack, browser }) => {
   await expect(details).toHaveAttribute("open", "");
   await capture(page, "history");
 
+  await seedAdministration(page, stack, group);
+  await page.goto("/admin/groups");
+  await expect(
+    page
+      .locator("main table")
+      .getByRole("link", { name: "Infrastructure", exact: true }),
+  ).toBeVisible();
+  await capture(page, "groups");
+  await page.goto(`/groups/${group.slug}/settings`);
+  await expect(
+    page.getByRole("combobox", { name: "Role for alex" }),
+  ).toBeVisible();
+  await capture(page, "group-settings");
+
+  await page.goto("/admin/receivers");
+  await expect(
+    page
+      .locator("main table")
+      .getByRole("link", { name: "Operations webhook", exact: true }),
+  ).toBeVisible();
+  await capture(page, "global-receivers");
+  await page.goto("/admin/secrets");
+  await expect(
+    page.locator("main table").getByText("operations-token", { exact: true }),
+  ).toBeVisible();
+  await capture(page, "global-secrets");
+  await page.goto(`/groups/${group.slug}/secrets`);
+  await expect(
+    page.locator("main table").getByText("backup-token", { exact: true }),
+  ).toBeVisible();
+  await capture(page, "group-secrets");
+
+  await page.goto("/admin/api-tokens");
+  await expect(
+    page.locator("main table").getByText("Inventory sync", { exact: true }),
+  ).toBeVisible();
+  await capture(page, "api-tokens");
+  await page.goto("/preferences");
+  await expect(page.getByRole("heading", { name: "Appearance" })).toBeVisible();
+  await capture(page, "preferences");
+
   await page.goto("/admin/users");
   await expect(
     page.getByRole("heading", { name: "Authentication", exact: true }),
@@ -319,4 +372,41 @@ test("documentation screenshots", async ({ page, stack, browser }) => {
   await capture(page, "system");
 
   await captureSharing(page, browser);
+});
+
+test.describe("OIDC administration", () => {
+  test.use({ authMode: "oidc", registration: false });
+
+  test("pending sign-in and linked identity", async ({
+    page,
+    stack,
+    browser,
+  }) => {
+    await setupRecovery(page, stack);
+    const visitor = await browser.newPage();
+    try {
+      const callback = visitor.waitForResponse((response) =>
+        response.url().startsWith(`${stack.origin}/auth/callback?`),
+      );
+      await loginOIDC(visitor, stack, "oidc-member");
+      expect((await callback).status()).toBe(403);
+    } finally {
+      await visitor.close();
+    }
+
+    await page.goto("/admin/users");
+    const pending = page.locator('[data-management-table="pending"]');
+    await expect(pending).toBeVisible();
+    await capture(page, "pending-sign-ins");
+    await pending
+      .getByRole("textbox", { name: /^New account for / })
+      .fill("alex");
+    await pending.getByRole("button", { name: "Approve sign-in" }).click();
+    await expect(
+      page
+        .locator('[data-management-table="identities"]')
+        .getByText("alex", { exact: true }),
+    ).toBeVisible();
+    await capture(page, "oidc-identities");
+  });
 });

@@ -12,7 +12,7 @@ For Slack Bot, set `channel` to the destination channel ID, and add `Authorizati
 
 Open **Preview** to render the selected event without sending a notification. Changing the event or **Show test formatting** updates the preview immediately. Editing a template or variable refreshes it after you pause typing for half a second. Test formatting sets `.Test` to true and adds the `[TEST]` title prefix. The Slack presets also change the accent color.
 
-![Slack Bot notification preview rendered without sending a notification](/assets/notification-preview.png)
+![Slack Bot notification preview rendered without sending a notification](/assets/screenshots/notification-preview.png)
 
 ## Variables and rendering
 

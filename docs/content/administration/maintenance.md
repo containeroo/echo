@@ -55,7 +55,7 @@ The maintenance role runs general housekeeping every minute by default. A Postgr
 - The worker retries unfinished work after one second and failed passes after one minute. It skips locked rows where possible and revisits them later. The connection uses a 100 ms lock timeout and a two-second statement timeout.
 - The availability window advances before age cleanup begins. Deletion counters include each committed batch even if a later batch fails.
 
-![Maintenance page showing housekeeping schedule and retention settings](/assets/maintenance.png)
+![Maintenance page showing housekeeping schedule and retention settings](/assets/screenshots/maintenance.png)
 
 | Flag                           | Default | Purpose                                                                 |
 | ------------------------------ | ------- | ----------------------------------------------------------------------- |
