@@ -145,7 +145,7 @@
                 {{range .Links}}
                   <tr data-table-search-value="{{.Username}} {{.Subject}}">
                     <th scope="row" class="wrap-cell">{{.Username}}</th>
-                    <td data-label="{{if eq .Mode "oidc"}}OIDC subject{{else}}Proxy username{{end}}"
+                    <td data-label="{{if eq $.Mode "oidc"}}OIDC subject{{else}}Proxy username{{end}}"
                         class="wrap-cell">{{.Subject}}</td>
                     <td class="action-column">
                       <form method="post" action="{{$.Prefix}}/admin/users" class="row-form">

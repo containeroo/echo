@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/containeroo/appkit/auth"
+	"github.com/containeroo/echo/internal/accounts"
 	"github.com/containeroo/echo/internal/group"
 	"github.com/containeroo/echo/internal/maintenance"
 	"github.com/containeroo/echo/internal/signal"
@@ -616,4 +617,23 @@ func TestResourceIndicators(t *testing.T) {
 	root = parseRenderedHTML(t, body.String())
 	requireElement(t, root, "span", map[string]string{"data-tooltip": "Managed by configuration", "role": "img"})
 	requireElement(t, root, "span", map[string]string{"data-tooltip": "Global config", "tabindex": "0"})
+}
+
+func TestUsersLinkedIdentities(t *testing.T) {
+	t.Parallel()
+	p, err := NewPages(testPagesConfig(t, "/echo", slog.Default(), ""))
+	require.NoError(t, err)
+
+	render := func(t *testing.T, mode auth.Mode, label string) {
+		t.Helper()
+		data := usersData{
+			layoutData: layoutData{Page: "users", Theme: p.catalog[0], Mode: mode},
+			Links:      []accounts.IdentityLink{{Username: "operator", Subject: "external-operator"}},
+		}
+		var body bytes.Buffer
+		require.NoError(t, p.templates["users"].ExecuteTemplate(&body, "base", &data))
+		requireElement(t, parseRenderedHTML(t, body.String()), "td", map[string]string{"data-label": label})
+	}
+	t.Run("OIDC", func(t *testing.T) { render(t, auth.ModeOIDC, "OIDC subject") })
+	t.Run("proxy", func(t *testing.T) { render(t, auth.ModeProxy, "Proxy username") })
 }
