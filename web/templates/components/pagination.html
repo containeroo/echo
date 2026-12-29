@@ -77,6 +77,21 @@
         Receivers
       </label>
     </fieldset>
+    <form data-saved-views="{{.User}}">
+      <label for="view-name">Saved views</label>
+      <div>
+        <input id="view-name"
+               autocomplete="off"
+               maxlength="64"
+               required
+               placeholder="View name">
+        <button type="submit" class="secondary-action">Save view</button>
+      </div>
+      <small role="status">Save the current filters and sorting in this browser.</small>
+      <ul hidden>
+      </ul>
+      <template>{{template "ui-trash"}}</template>
+    </form>
     <div class="dialog-actions">
       <button type="button"
               class="secondary-action"

@@ -1,3 +1,4 @@
+import { initSavedViews } from "./components/saved-views";
 import { initTableView } from "./components/table-view";
 import { initListReturn } from "./components/list-state";
 import { initIconPickers } from "./components/icon-picker";
@@ -24,6 +25,7 @@ import { initAPITokens } from "./pages/api-tokens";
 
 initUI();
 initTableView();
+initSavedViews();
 initSidebar();
 initListReturn();
 initIntegrationTabs();
