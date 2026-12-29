@@ -357,6 +357,14 @@ Add an optional description (up to 2048 characters) and up to 32 key/value label
 
 Select the tag icon beside a signal name to see its labels. The number shows how many labels the signal has. On the dashboard, select a label to filter by that exact key and value. You can also choose a label from **All labels**. Select **Clear label filter** (×) to keep your search and status selection while removing the label. Search includes descriptions and labels, and combines with the status and label filters across all accessible signals.
 
+Press **/** to focus search. Press **Escape** in the search field to clear the filters. Select a column heading to sort matching rows before pagination. Select it again to reverse the order. On small screens, use **Sort by**. Press **Ctrl+K** or **⌘K** to search navigation links, groups and resources from the current workspace.
+
+Open **Table view** to change density, hide optional columns, save a named view or copy a filtered link. Named views store filters and sort order in this browser for the current account and dashboard. Shared links include search terms, status, label and sort order. Check those values before sharing. Recipients see only signals they can access.
+
+Open a group’s **Signals** page and choose **Select** to change several signals. Selection applies to the current page and suspends live refresh. Changing the page, filters or sort order clears the selection. Select paused signals to resume them or unpaused signals to pause them. Review the names before confirming. Each signal is updated independently. If some changes fail, check the listed signals before retrying.
+
+**Assign receiver** preserves existing assignments and mute settings. **Move** requires manager access to both groups. Choose destination receivers carefully. Moving removes source group assignments and their queued deliveries while preserving global assignments. Configuration-managed signals cannot be moved or reassigned here.
+
 The dashboard displays 25 matching signals per page by default; search, labels and status counts cover all accessible signals. Choose 10, 25, 50 or 100 rows in the compact pagination footer. The browser remembers the page-size preference across resource tables. The All groups view includes a linked Group column. Receiver assignments appear as compact icons; hover or focus an icon to see the receiver name. Receiver names remain searchable. The signal editor shows selectable receiver rows with names and global ownership labels. Use the copy action to copy a signal’s ping URL, or select its name to view the full URL and activity.
 
 Descriptions and labels are also available as `.Description` and `.Labels` in notification title and body templates. Changes apply to subsequent delivery attempts, including queued notifications, and survive moves between groups.
