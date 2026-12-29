@@ -25,7 +25,12 @@ test("navigate signal rows without intercepting controls or text selection", asy
   await expect(production).toBeHidden();
   await labels.click();
   await production.click();
-  await expect(page).toHaveURL(dashboardURL);
+  const filtered = new URL(dashboardURL);
+  filtered.searchParams.set(
+    "label",
+    JSON.stringify(["environment", "production"]),
+  );
+  await expect(page).toHaveURL(filtered.href);
   await labels.click();
   await expect(production).toHaveAttribute("aria-pressed", "true");
   await production.click();

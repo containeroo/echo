@@ -84,7 +84,20 @@ export function initDashboard(): void {
       const previous = labelFilter.selectedOptions[0];
       if (previous?.value === selectedLabel)
         labels.set(selectedLabel, previous.textContent ?? "Selected label");
-      else selectedLabel = "";
+      else {
+        try {
+          const pair: unknown = JSON.parse(selectedLabel);
+          if (
+            Array.isArray(pair) &&
+            pair.length === 2 &&
+            pair.every((value) => typeof value === "string")
+          )
+            labels.set(selectedLabel, pair.join("="));
+          else selectedLabel = "";
+        } catch {
+          selectedLabel = "";
+        }
+      }
     }
     const options = [...labels].sort((a, b) => a[1].localeCompare(b[1]));
     labelFilter.replaceChildren(
