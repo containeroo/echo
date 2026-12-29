@@ -92,7 +92,11 @@
                     </td>
                   {{end}}
                   <td data-label="Permission">{{if .ReadOnly}}Read only{{else}}Read / Write{{end}}</td>
-                  <td data-label="Last used">{{if .LastUsedAt}}{{fmtTime .LastUsedAt}}{{else}}Never{{end}}</td>
+                  <td data-label="Last used">{{if .LastUsedAt}}<time data-relative
+                                                                     tabindex="0"
+                                                                     datetime="{{.LastUsedAt.UTC.Format "2006-01-02T15:04:05Z07:00"}}"
+                                                                     title="{{fmtTime .LastUsedAt}}"
+                                                                     aria-label="{{fmtTime .LastUsedAt}}">{{fmtTime .LastUsedAt}}</time>{{else}}Never{{end}}</td>
                   <td data-label="Expires">
                     {{if .ExpiresAt}}
                       {{fmtTime .ExpiresAt}}

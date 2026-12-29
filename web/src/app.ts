@@ -1,3 +1,4 @@
+import { initRelativeTimes } from "./components/relative-time";
 import { initListShortcuts } from "./components/shortcuts";
 import { initQuickSearch } from "./components/quick-search";
 import { initSavedViews } from "./components/saved-views";
@@ -53,3 +54,4 @@ initSignalDetail();
 initThemePreview();
 initUnsavedChanges();
 initListShortcuts();
+initRelativeTimes();

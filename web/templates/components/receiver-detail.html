@@ -68,7 +68,11 @@
         <h2>Last delivery</h2>
         {{with $.LastDelivery}}
           <strong class="delivery-{{.Status}}">{{.Label}}</strong>
-          <small>{{fmtTime .At}}</small>
+          <small><time data-relative
+                       tabindex="0"
+                       datetime="{{.At.UTC.Format "2006-01-02T15:04:05Z07:00"}}"
+                       title="{{fmtTime .At}}"
+                       aria-label="{{fmtTime .At}}">{{fmtTime .At}}</time></small>
         {{else}}
           <strong>No recorded deliveries</strong>
         {{end}}
