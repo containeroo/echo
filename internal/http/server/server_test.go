@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -328,6 +329,9 @@ func routeFixtureWithLogging(t *testing.T, logger *slog.Logger, accessLog bool) 
 	pages, err := frontendendpoint.NewPages(testPagesConfig(t, "/hb", logger, ""))
 	require.NoError(t, err)
 
+	static, err := fs.Sub(web.Assets, "static")
+	require.NoError(t, err)
+
 	repo := &recorder{}
 	handlers := New(Config{
 		Roles:       role.Set{role.Server, role.Ingestion},
@@ -336,7 +340,7 @@ func routeFixtureWithLogging(t *testing.T, logger *slog.Logger, accessLog bool) 
 		Pages:       pages,
 		RoutePrefix: "/hb",
 		PublicURL:   "http://example.org",
-		Static:      web.Assets,
+		Static:      static,
 		Identity:    identity,
 		Signals:     repo,
 	})

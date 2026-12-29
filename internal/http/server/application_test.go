@@ -3,6 +3,7 @@ package server
 import (
 	"bytes"
 	"encoding/json"
+	"image/png"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -430,4 +431,20 @@ func TestExecutionUpdateRoutes(t *testing.T) {
 		assert.Equal(t, http.StatusBadRequest, w.Code)
 		assert.Empty(t, repo.received)
 	})
+}
+
+func TestAppleTouchIcon(t *testing.T) {
+	t.Parallel()
+
+	handlers, _ := routeFixture(t)
+	request := httptest.NewRequest(http.MethodGet, "/hb/static/assets/apple-touch-icon.png", nil)
+	response := httptest.NewRecorder()
+	handlers.Application.ServeHTTP(response, request)
+
+	require.Equal(t, http.StatusOK, response.Code)
+	assert.Equal(t, "image/png", response.Header().Get("Content-Type"))
+	icon, err := png.DecodeConfig(response.Body)
+	require.NoError(t, err)
+	assert.Equal(t, 180, icon.Width)
+	assert.Equal(t, 180, icon.Height)
 }

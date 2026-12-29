@@ -8,7 +8,8 @@ import (
 
 // embedded contains the bundled administrator templates and static files.
 //
-//go:embed templates/layouts/*.html templates/components/*.html templates/pages/*.html static/css/*.css static/assets/*.svg static/js/app.js static/js/scalar.js static/js/api-reference.js
+//go:embed templates/layouts/*.html templates/components/*.html templates/pages/*.html static/css/*.css static/assets/*.svg static/assets/*.png
+//go:embed static/js/app.js static/js/scalar.js static/js/api-reference.js
 var embedded embed.FS
 
 // Assets provides the admin templates and static files.
