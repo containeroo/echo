@@ -50,6 +50,11 @@
             {{end}}
           </div>
         </details>
+        <button type="button"
+                class="quick-open"
+                aria-label="Quick search"
+                title="Quick search (Ctrl or ⌘ K)"
+                hidden>{{template "ui-search"}}<span>Quick search</span></button>
         <div class="nav-inner">
           <nav aria-label="Workspace navigation">
             <a href="{{.Prefix}}{{if .GroupID}}{{.ScopePath}}/signals{{else}}/{{end}}"
@@ -128,4 +133,18 @@
       </div>
     {{end}}
   </header>
+  {{if .User}}
+    <dialog id="quick-search" aria-label="Quick search" class="compact-dialog">
+      <div class="dialog-heading">
+        <input type="search"
+               autofocus
+               autocomplete="off"
+               placeholder="Find a page, group, signal or receiver…"
+               aria-label="Search Echo">
+        <button type="button" data-close-dialog aria-label="Close">{{template "ui-close"}}</button>
+      </div>
+      <small role="status"></small>
+      <div data-results-list></div>
+    </dialog>
+  {{end}}
 {{end}}

@@ -352,3 +352,51 @@ small {
 .group-menu [data-group-empty] {
   padding: var(--space-0-5);
 }
+.quick-open {
+  display: flex;
+  align-items: center;
+  gap: var(--space-0-5);
+  background: transparent;
+  color: var(--echo-muted);
+  padding: var(--space-0-5) var(--space-0-65);
+  border: 0;
+}
+.quick-open:hover {
+  color: var(--echo-accent);
+}
+@media (min-width: 781px) {
+  .collapsed .quick-open span {
+    display: none;
+  }
+  .collapsed .quick-open {
+    justify-content: center;
+  }
+}
+#quick-search {
+  width: min(36rem, calc(100% - 2rem));
+}
+#quick-search .dialog-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-0-5);
+  padding: 0 0 var(--space-0-5);
+}
+#quick-search input {
+  flex: 1;
+}
+#quick-search [data-results-list] {
+  max-height: 55svh;
+  overflow: auto;
+}
+#quick-search a {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-1);
+  padding: var(--space-0-65);
+  color: var(--echo-text);
+  overflow-wrap: anywhere;
+}
+#quick-search a:is(:focus, :hover) {
+  background: var(--echo-hover);
+  outline-offset: -2px;
+}

@@ -1,3 +1,4 @@
+import { initQuickSearch } from "./components/quick-search";
 import { initSavedViews } from "./components/saved-views";
 import { initTableView } from "./components/table-view";
 import { initListReturn } from "./components/list-state";
@@ -27,6 +28,7 @@ initUI();
 initTableView();
 initSavedViews();
 initSidebar();
+initQuickSearch();
 initListReturn();
 initIntegrationTabs();
 initPasswordVisibility();
