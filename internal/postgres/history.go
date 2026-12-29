@@ -37,29 +37,9 @@ func (s *Store) History(ctx context.Context, q signal.HistoryQuery) (signal.Hist
 		return signal.HistoryPage{}, err
 	}
 
-	var before *time.Time // nil disables the exclusive cursor predicate on the first page
-	if !q.Before.At.IsZero() {
-		before = &q.Before.At
-	}
-
-	var start, end *time.Time
-	if q.Window != nil {
-		start, end = &q.Window.From, &q.Window.Until
-	}
-
 	// Use (timestamp, source, ID) as a total ordering: IDs from the two event tables can overlap.
 	query := historyTimelineSQLPrefix + where + historyTimelineSQLSuffix
-	rows, err := s.db.Query(ctx, query, append(args,
-		q.SignalID == "",
-		signalIDParameter(q.SignalID),
-		q.Search,
-		before,
-		q.Before.Source,
-		q.Before.ID,
-		q.Kind,
-		signal.HistoryPageSize+1,
-		historyAttemptPreviewLimit, start, end, q.ReceiverID,
-	)...)
+	rows, err := s.db.Query(ctx, query, historyArgs(args, q)...)
 	if err != nil {
 		return signal.HistoryPage{}, err
 	}
@@ -77,6 +57,30 @@ func (s *Store) History(ctx context.Context, q signal.HistoryQuery) (signal.Hist
 	}
 
 	return result, nil
+}
+
+// historyArgs appends the timeline parameters after the two scope parameters.
+func historyArgs(scope []any, q signal.HistoryQuery) []any {
+	var before *time.Time // nil disables the exclusive cursor predicate on the first page
+	if !q.Before.At.IsZero() {
+		before = &q.Before.At
+	}
+
+	var start, end *time.Time
+	if q.Window != nil {
+		start, end = &q.Window.From, &q.Window.Until
+	}
+
+	return append(scope,
+		// $3–$5: signal and text filters.
+		q.SignalID == "", signalIDParameter(q.SignalID), q.Search,
+		// $6–$8: exclusive cursor across both event sources.
+		before, q.Before.Source, q.Before.ID,
+		// $9–$11: event selection, page lookahead and delivery previews.
+		q.Kind, signal.HistoryPageSize+1, historyAttemptPreviewLimit,
+		// $12–$14: optional time window and receiver filter.
+		start, end, q.ReceiverID,
+	)
 }
 
 // authorizeHistoryRead permits browser history across accessible groups or within one authorized group.
