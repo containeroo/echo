@@ -1,3 +1,4 @@
+import { initListReturn } from "./components/list-state";
 import { initIconPickers } from "./components/icon-picker";
 import { initSidebar } from "./components/sidebar";
 import { initThemePreview } from "./pages/preferences";
@@ -22,6 +23,7 @@ import { initAPITokens } from "./pages/api-tokens";
 
 initUI();
 initSidebar();
+initListReturn();
 initIntegrationTabs();
 initPasswordVisibility();
 initReceivers();

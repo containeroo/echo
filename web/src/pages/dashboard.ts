@@ -1,3 +1,4 @@
+import { listState } from "../components/list-state";
 import { tableSort } from "../components/table-sort";
 import { initLabelPopovers } from "../components/label-popovers";
 import { scheduleTooltip } from "./schedule-tooltip";
@@ -36,8 +37,13 @@ export function initDashboard(): void {
     "#clear-label-filter",
     HTMLButtonElement,
   );
-  let signalFilter = "all";
-  let selectedLabel = "";
+  const state = listState("signals");
+  if (signalSearch) signalSearch.value = state.read("q");
+  const status = state.read("status");
+  let signalFilter = ["active", "waiting", "paused", "missing"].includes(status)
+    ? status
+    : "all";
+  let selectedLabel = state.read("label");
   const sort = tableSort(signalTable, resetFilters);
   const pagination = createPagination(
     required(document, '[data-pagination="signals"]', HTMLElement),
@@ -45,6 +51,11 @@ export function initDashboard(): void {
 
   // Reset pagination when a user changes the result set.
   function resetFilters(): void {
+    state.save({
+      q: signalSearch?.value ?? "",
+      label: selectedLabel,
+      status: signalFilter === "all" ? "" : signalFilter,
+    });
     filterSignals(true);
   }
 
@@ -70,8 +81,9 @@ export function initDashboard(): void {
     }
     if (selectedLabel && !labels.has(selectedLabel)) {
       const previous = labelFilter.selectedOptions[0];
-      if (previous)
+      if (previous?.value === selectedLabel)
         labels.set(selectedLabel, previous.textContent ?? "Selected label");
+      else selectedLabel = "";
     }
     const options = [...labels].sort((a, b) => a[1].localeCompare(b[1]));
     labelFilter.replaceChildren(

@@ -1,3 +1,4 @@
+import { listState } from "./list-state";
 import { tableSort } from "./table-sort";
 import { required } from "../lib/dom";
 import { initTableTooltips } from "./table-tooltip";
@@ -19,6 +20,8 @@ function initManagementTable(root: HTMLElement): void {
     initTableTooltips(table, (item) => item.dataset.tooltip ?? "");
   const toolbar = required(root, "[data-table-search-toolbar]", HTMLElement);
   const search = required(toolbar, "[data-table-search]", HTMLInputElement);
+  const state = listState(root.dataset.managementTable!);
+  search.value = state.read("q");
   const count = required(toolbar, "[data-table-count]", HTMLElement);
   const footer = required(root, "[data-pagination]", HTMLElement);
   const empty = required(table, "[data-table-no-results]", HTMLTableRowElement);
@@ -46,6 +49,9 @@ function initManagementTable(root: HTMLElement): void {
   }
 
   toolbar.hidden = rows.length === 0;
-  search.addEventListener("input", () => filter(true));
+  search.addEventListener("input", () => {
+    state.save({ q: search.value });
+    filter(true);
+  });
   filter();
 }

@@ -1,3 +1,5 @@
+import { listState } from "./list-state";
+
 // Compare the rendered name or an exact value supplied by the template.
 function key(row: HTMLTableRowElement, index: number): string {
   const cell = row.cells[index];
@@ -16,8 +18,12 @@ export function tableSort(table: HTMLTableElement, changed: () => void) {
     sensitivity: "base",
   });
   const columns = new Map<string, HTMLTableCellElement>();
-  let selected = "";
-  let descending = false;
+  const state = listState(
+    table.closest<HTMLElement>("[data-management-table]")?.dataset
+      .managementTable ?? "signals",
+  );
+  let selected = state.read("sort");
+  let descending = state.read("desc") === "1";
   const headers = table.tHead?.rows[0]?.cells ?? [];
   for (const cell of headers) {
     const name = cell.textContent.trim();
@@ -34,6 +40,7 @@ export function tableSort(table: HTMLTableElement, changed: () => void) {
     button.addEventListener("click", () => {
       descending = selected === name && !descending;
       selected = name;
+      state.save({ sort: name, desc: descending ? "1" : "" });
       changed();
     });
     cell.replaceChildren(button);
