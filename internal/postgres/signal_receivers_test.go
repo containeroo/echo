@@ -93,3 +93,23 @@ WHERE e.signal_id = $1
 		assert.Equal(t, []string{receiver.ID}, moved[0].DisabledReceivers)
 	})
 }
+
+func TestAssignSignalReceiver(t *testing.T) {
+	t.Parallel()
+	s := testStore(t)
+	ctx := scoped(t, "admin", createGroup(t, s, "Source"))
+	other := scoped(t, "admin", createGroup(t, s, "Other"))
+	dest := createReceiver(t, s, ctx, signal.Receiver{Name: "Alerts", Kind: signal.ReceiverWebhook})
+	foreign := createReceiver(t, s, other, signal.Receiver{Name: "Other alerts", Kind: signal.ReceiverWebhook})
+	job := createSignal(t, s, ctx, signal.SaveRequest{Title: "Backup", ExpectedEvery: time.Hour})
+	require.Error(t, s.AssignSignalReceiver(ctx, job.ID, foreign.ID))
+	require.Error(t, s.AssignSignalReceiver(other, job.ID, foreign.ID))
+	require.NoError(t, s.AssignSignalReceiver(ctx, job.ID, dest.ID))
+	require.NoError(t, s.SetSignalReceiverEnabled(ctx, job.ID, dest.ID, false))
+	require.NoError(t, s.AssignSignalReceiver(ctx, job.ID, dest.ID))
+	rows, err := s.Signals(ctx)
+	require.NoError(t, err)
+	require.Len(t, rows, 1)
+	assert.Equal(t, []string{dest.ID}, rows[0].Receivers)
+	assert.Equal(t, []string{dest.ID}, rows[0].DisabledReceivers)
+}

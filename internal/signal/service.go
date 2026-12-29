@@ -61,6 +61,8 @@ type Reporter interface {
 
 // Operations combines the application capabilities required by HTTP routing.
 type Operations interface {
+	// AssignSignalReceiver adds a destination without changing existing mute choices.
+	AssignSignalReceiver(context.Context, string, string) error
 	SignalQueries
 	ReceiverQueries
 	SignalMutations

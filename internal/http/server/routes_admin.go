@@ -114,6 +114,7 @@ func registerGroupRoutes(mux routeRegistrar, config Config, access browserAccess
 	mux.Handle("GET /groups/{group}/signals/{id}/edit", signalEditor)
 	mux.Handle("GET /groups/{group}/signals/preview", access.scoped(group.Member, http.HandlerFunc(frontendendpoint.CronPreview)))
 	mux.Handle("POST /groups/{group}/signals", access.scoped(group.Member, frontendendpoint.SaveSignal(config.Signals, config.Pages)))
+	mux.Handle("POST /groups/{group}/signals/{id}/assign", access.scoped(group.Member, frontendendpoint.AssignSignalReceiver(config.Signals, config.Pages)))
 	mux.Handle("POST /groups/{group}/signals/{id}/pause", access.scoped(group.Member, frontendendpoint.PauseSignal(config.Signals, config.Pages)))
 	mux.Handle("POST /groups/{group}/signals/{id}/resume", access.scoped(group.Member, frontendendpoint.ResumeSignal(config.Signals, config.Pages)))
 	mux.Handle("POST /groups/{group}/signals/{id}/reset-runtime-baseline", access.scoped(group.Member, frontendendpoint.ResetRuntimeBaseline(config.Signals, config.Pages)))

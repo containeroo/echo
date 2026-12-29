@@ -76,3 +76,32 @@ WHERE d.event_id = e.id AND e.signal_id = $1
 `, id)
 	return err
 }
+
+// AssignSignalReceiver adds a scoped assignment without overwriting concurrent edits or existing mutes.
+func (s *Store) AssignSignalReceiver(ctx context.Context, id, receiver string) error {
+	scope := group.FromContext(ctx)
+	return s.organizationWrite(ctx, scope.Actor, func(tx pgx.Tx) error {
+		if err := requireGroup(ctx, tx, scope.Actor, scope.GroupID, group.Member); err != nil {
+			return err
+		}
+
+		if err := lockSignal(ctx, tx, scope.GroupID, id); err != nil {
+			return err
+		}
+
+		if err := unmanagedSignal(ctx, tx, scope.GroupID, id); err != nil {
+			return err
+		}
+
+		if err := validateReceiverScope(ctx, tx, scope.GroupID, []string{receiver}); err != nil {
+			return err
+		}
+
+		_, err := tx.Exec(ctx, `
+INSERT INTO signal_receivers (signal_id, receiver_id, enabled)
+VALUES ($1::text::uuid, $2, true)
+ON CONFLICT (signal_id, receiver_id) DO NOTHING
+`, id, receiver)
+		return err
+	})
+}

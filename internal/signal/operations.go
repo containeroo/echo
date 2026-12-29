@@ -47,3 +47,16 @@ func (s *Service) ReportExecution(ctx context.Context, address, token string, re
 
 	return nil
 }
+
+// AssignSignalReceiver validates both identifiers before attaching a destination.
+func (s *Service) AssignSignalReceiver(ctx context.Context, id, receiver string) error {
+	if err := validateID(id); err != nil {
+		return err
+	}
+
+	if err := validateID(receiver); err != nil {
+		return err
+	}
+
+	return s.serviceOperations.AssignSignalReceiver(ctx, id, receiver)
+}
