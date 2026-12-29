@@ -1,3 +1,4 @@
+import { tableSort } from "./table-sort";
 import { required } from "../lib/dom";
 import { initTableTooltips } from "./table-tooltip";
 import { createPagination } from "./pagination";
@@ -26,6 +27,7 @@ function initManagementTable(root: HTMLElement): void {
       "tbody tr[data-table-search-value]",
     ),
   ];
+  const sort = tableSort(table, () => filter(true));
   const pagination = createPagination(footer);
 
   // Apply the search to all records before selecting the visible page.
@@ -39,6 +41,7 @@ function initManagementTable(root: HTMLElement): void {
     });
     count.textContent = `${matches.length} of ${rows.length}`;
     empty.hidden = rows.length === 0 || matches.length !== 0;
+    sort.order(matches);
     pagination.update(matches, reset);
   }
 

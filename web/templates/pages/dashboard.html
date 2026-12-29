@@ -161,6 +161,7 @@
                   {{end}}
                 </td>
                 <td data-label="Schedule"
+                    data-sort-value="{{if .Cron}}cron {{.Cron}}{{else}}interval {{.ExpectedEvery.Nanoseconds}}{{end}}"
                     class="schedule-cell"
                     tabindex="0"
                     data-schedule="{{.Cron}}"
@@ -178,7 +179,9 @@
                     <span>Every <span data-compact-duration>{{.ExpectedEvery}}</span></span>
                   {{end}}
                 </td>
-                <td data-label="Grace" class="numeric">
+                <td data-label="Grace"
+                    data-sort-value="{{.GracePeriod.Nanoseconds}}"
+                    class="numeric">
                   <span data-compact-duration>{{.GracePeriod}}</span>
                 </td>
                 <td data-label="Receivers">

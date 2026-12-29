@@ -1,3 +1,4 @@
+import { tableSort } from "../components/table-sort";
 import { initLabelPopovers } from "../components/label-popovers";
 import { scheduleTooltip } from "./schedule-tooltip";
 import { required, optional, target } from "../lib/dom";
@@ -37,6 +38,7 @@ export function initDashboard(): void {
   );
   let signalFilter = "all";
   let selectedLabel = "";
+  const sort = tableSort(signalTable, resetFilters);
   const pagination = createPagination(
     required(document, '[data-pagination="signals"]', HTMLElement),
   );
@@ -125,6 +127,7 @@ export function initDashboard(): void {
       required(document, `[data-count="${name}"]`, HTMLElement).textContent =
         String(count);
     }
+    sort.order(matches);
     pagination.update(matches, reset);
     required(signalTable, "[data-no-results]", HTMLElement).hidden =
       !rows.length || matches.length > 0;
