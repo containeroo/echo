@@ -1,5 +1,5 @@
 {{define "content"}}
-  <div class="page-heading">
+  <div class="page-heading management-page-heading">
     <h1>Settings</h1>
     <a class="secondary-action"
        href="{{.Prefix}}{{.ScopePath}}/settings/api-tokens">{{template "ui-key"}} API tokens</a>
@@ -20,14 +20,13 @@
       </form>
     {{end}}
   </section>
-  <section class="resource-section editor">
-    <div class="section-toolbar">
+  <section class="resource-section">
+    <header class="resource-heading section-toolbar">
       <h2>Members</h2>
       <button class="secondary-action"
               type="button"
               data-open-dialog="add-member">{{template "ui-plus"}} Add member</button>
-    </div>
-    <p class="muted">Instance administrators always have access. Viewers can read, members can manage signals and group receivers, and managers can also delegate access and transfer signals.</p>
+    </header>
     <div data-management-table="members">
       {{template "table-search" "members"}}
       <div class="table-scroll">
@@ -36,7 +35,7 @@
             <tr>
               <th data-sort="user">User</th>
               <th data-sort="role">Role</th>
-              <th>Actions</th>
+              <th class="action-column">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -66,8 +65,10 @@
                             aria-label="Save">{{template "ui-check-circle"}}</button>
                   </form>
                 </td>
-                <td>
-                  <form method="post" action="{{$.Prefix}}{{$.ScopePath}}/settings">
+                <td class="action-column">
+                  <form method="post"
+                        action="{{$.Prefix}}{{$.ScopePath}}/settings"
+                        class="row-form">
                     <input type="hidden" name="operation" value="membership">
                     <input type="hidden" name="username" value="{{.Username}}">
                     <input type="hidden" name="role" value="">
@@ -91,6 +92,7 @@
       </div>
       {{template "pagination" (.List "members")}}
     </div>
+    <p class="muted resource-help">Instance administrators always have access. Viewers can read, members can manage signals and group receivers, and managers can also delegate access and transfer signals.</p>
   </section>
   <dialog class="compact-dialog"
           id="add-member"
