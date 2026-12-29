@@ -354,3 +354,17 @@ table
 .resource-section:has(table[aria-busy="true"]) .live-label i {
   opacity: 0.5;
 }
+@media (min-width: 701px) {
+  .list-toolbar .mobile-sort {
+    display: none;
+  }
+}
+@media (max-width: 700px) {
+  .list-toolbar .mobile-sort {
+    max-width: 100%;
+    min-width: 0;
+  }
+  thead .sort-column {
+    visibility: hidden;
+  }
+}

@@ -25,6 +25,9 @@ export function tableSort(table: HTMLTableElement, changed: () => void) {
   );
   let selected = state.read("sort");
   let descending = state.read("desc") === "1";
+  const mobile = document.createElement("select");
+  mobile.className = "mobile-sort";
+  mobile.setAttribute("aria-label", "Sort by");
   const headers = table.tHead?.rows[0]?.cells ?? [];
   for (const cell of headers) {
     const name = cell.textContent.trim();
@@ -34,6 +37,8 @@ export function tableSort(table: HTMLTableElement, changed: () => void) {
     )
       continue;
     columns.set(name, cell);
+    mobile.add(new Option(name + " ↑", name));
+    mobile.add(new Option(name + " ↓", "-" + name));
     const button = document.createElement("button");
     button.type = "button";
     button.className = "sort-column";
@@ -46,8 +51,24 @@ export function tableSort(table: HTMLTableElement, changed: () => void) {
     });
     cell.replaceChildren(button);
   }
+  if (columns.size) {
+    if (!columns.has(selected)) selected = "";
+    mobile.add(new Option("Sort by…", ""), 0);
+    mobile.addEventListener("change", () => {
+      descending = mobile.value.startsWith("-");
+      selected = descending ? mobile.value.slice(1) : mobile.value;
+      state.save({ sort: selected, desc: descending ? "1" : "" });
+      changed();
+    });
+    table
+      .closest("[data-management-table],#signal-overview")
+      ?.querySelector(".list-toolbar")
+      ?.append(mobile);
+  }
   return {
     order(rows: HTMLTableRowElement[]) {
+      mobile.value = (descending ? "-" : "") + selected;
+      mobile.options[0]!.disabled = !!selected;
       const header = columns.get(selected);
       for (const cell of columns.values()) {
         if (cell === header)
