@@ -3,34 +3,33 @@ import { listState } from "./list-state";
 // Expose the server sort order on both header buttons and the mobile selector.
 export function tableSort(table: HTMLTableElement, changed: () => void) {
   const columns = new Map<string, HTMLTableCellElement>();
-  const state = listState(
-    table.closest<HTMLElement>("[data-management-table]")?.dataset
-      .managementTable ?? "signals",
+  const root = table.closest<HTMLElement>(
+    "[data-management-table],#signal-overview",
   );
-  let selected = state.read("sort");
+  const state = listState(root?.dataset.managementTable ?? "signals");
+  let selected =
+    root?.querySelector<HTMLElement>("[data-pagination]")?.dataset.sortColumn ??
+    "";
   let descending = state.read("desc") === "1";
   const mobile = document.createElement("select");
   mobile.className = "mobile-sort";
   mobile.setAttribute("aria-label", "Sort by");
   const headers = table.tHead?.rows[0]?.cells ?? [];
   for (const cell of headers) {
+    const key = cell.dataset.sort;
+    if (!key) continue;
     const name = cell.textContent.trim();
-    if (
-      !name ||
-      ["Actions", "Receivers", "New account", "Existing account"].includes(name)
-    )
-      continue;
-    columns.set(name, cell);
-    mobile.add(new Option(name + " ↑", name));
-    mobile.add(new Option(name + " ↓", "-" + name));
+    columns.set(key, cell);
+    mobile.add(new Option(name + " ↑", key));
+    mobile.add(new Option(name + " ↓", "-" + key));
     const button = document.createElement("button");
     button.type = "button";
     button.className = "sort-column";
     button.textContent = name;
     button.addEventListener("click", () => {
-      descending = selected === name && !descending;
-      selected = name;
-      state.save({ sort: name, desc: descending ? "1" : "" });
+      descending = selected === key && !descending;
+      selected = key;
+      state.save({ sort: key, desc: descending ? "1" : "" });
       reflect();
       changed();
     });
@@ -46,10 +45,7 @@ export function tableSort(table: HTMLTableElement, changed: () => void) {
       reflect();
       changed();
     });
-    table
-      .closest("[data-management-table],#signal-overview")
-      ?.querySelector(".list-toolbar")
-      ?.append(mobile);
+    root?.querySelector(".list-toolbar")?.append(mobile);
   }
   reflect();
   function reflect() {

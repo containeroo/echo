@@ -51,13 +51,13 @@
           <table>
             <thead>
               <tr>
-                <th>Name</th>
+                <th data-sort="name">Name</th>
                 {{if eq .TokenKind "all"}}
-                  <th>Owner</th>
+                  <th data-sort="owner">Owner</th>
                 {{end}}
-                <th>Permission</th>
-                <th>Last used</th>
-                <th>Expires</th>
+                <th data-sort="permission">Permission</th>
+                <th data-sort="last_used">Last used</th>
+                <th data-sort="expires">Expires</th>
                 <th>Actions</th>
               </tr>
             </thead>

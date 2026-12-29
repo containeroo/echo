@@ -324,6 +324,7 @@ test("restore sorted filters, column choices and a saved view", async ({
     .locator("#signal-status thead th")
     .filter({ hasText: "Last ping" });
   await column.getByRole("button").click();
+  await expect(page).toHaveURL(/sort=last_ping/);
   await expect(column).toHaveAttribute("aria-sort", "ascending");
   const view = page.getByRole("button", { name: "Table view" });
   await view.click();
@@ -344,8 +345,8 @@ test("restore sorted filters, column choices and a saved view", async ({
     page.locator("#signal-status tr[data-status]:visible td[data-label=Grace]"),
   ).toBeHidden();
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole("combobox", { name: "Sort by" }).selectOption("-Signal");
-  await expect(page).toHaveURL(/sort=Signal.*desc=1/);
+  await page.getByRole("combobox", { name: "Sort by" }).selectOption("-signal");
+  await expect(page).toHaveURL(/sort=signal.*desc=1/);
 });
 
 test("quick search finds a signal by name", async ({
@@ -385,4 +386,15 @@ test("review a group selection, pause and resume it", async ({
   await page.locator('[data-action="resume"]').click();
   await review.getByRole("button", { name: "Resume" }).click();
   await expect(row).toHaveAttribute("data-status", "active");
+});
+
+test("restore a saved sort using the previous heading", async ({
+  page,
+  dashboard: _dashboard,
+}) => {
+  await page.goto("/?sort=Last+ping&desc=1");
+  const header = page.locator('#signal-status th[data-sort="last_ping"]');
+  await expect(header).toHaveAttribute("aria-sort", "descending");
+  await header.getByRole("button").click();
+  await expect(page).toHaveURL("/?sort=last_ping");
 });

@@ -40,6 +40,7 @@ func TestPaginate(t *testing.T) {
 		assert.Equal(t, 25, strings.Count(html, "data-resource-row"))
 		assert.NotContains(t, html, "operator-55")
 		assert.Contains(t, html, "26–50 of 57")
+		assert.Contains(t, html, `data-sort-column="username"`)
 		assert.Contains(t, html, `data-open-dialog="create-user"`)
 		assert.Less(t, strings.Index(html, `data-pagination="users"`), strings.Index(html, `id="auth-heading"`))
 	})

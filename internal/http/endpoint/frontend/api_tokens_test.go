@@ -67,7 +67,7 @@ func assertTokenDocumentation(t *testing.T, kind apitoken.Kind, token string) {
 	assert.Contains(t, body.String(), "https://echo.example.org/hb/api/v1/groups")
 	assert.Contains(t, body.String(), "$ECHO_API_TOKEN")
 	if kind == apitoken.AllKinds {
-		assert.Contains(t, body.String(), "<th>Owner</th>")
+		assert.Contains(t, body.String(), `<th data-sort="owner">Owner</th>`)
 		assert.Contains(t, body.String(), "New instance API token")
 	}
 }

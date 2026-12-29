@@ -16,10 +16,10 @@
           <table aria-labelledby="administrators-heading">
             <thead>
               <tr>
-                <th scope="col">Username</th>
-                <th scope="col">Status</th>
-                <th scope="col">Account</th>
-                <th scope="col">Authentication</th>
+                <th scope="col" data-sort="username">Username</th>
+                <th scope="col" data-sort="status">Status</th>
+                <th scope="col" data-sort="account">Account</th>
+                <th scope="col" data-sort="authentication">Authentication</th>
                 <th scope="col" class="action-column">Actions</th>
               </tr>
             </thead>
@@ -151,8 +151,9 @@
             <table aria-labelledby="identities-heading">
               <thead>
                 <tr>
-                  <th scope="col">Local account</th>
-                  <th scope="col">{{if eq .Mode "oidc"}}OIDC subject{{else}}Proxy username{{end}}</th>
+                  <th scope="col" data-sort="local_account">Local account</th>
+                  <th scope="col"
+                      data-sort="subject">{{if eq .Mode "oidc"}}OIDC subject{{else}}Proxy username{{end}}</th>
                   <th scope="col" class="action-column">Actions</th>
                 </tr>
               </thead>
@@ -202,7 +203,8 @@
             <table aria-labelledby="pending-heading">
               <thead>
                 <tr>
-                  <th scope="col">{{if eq .Mode "oidc"}}OIDC subject{{else}}Proxy username{{end}}</th>
+                  <th scope="col"
+                      data-sort="subject">{{if eq .Mode "oidc"}}OIDC subject{{else}}Proxy username{{end}}</th>
                   <th scope="col">New account</th>
                   <th scope="col">Existing account</th>
                 </tr>

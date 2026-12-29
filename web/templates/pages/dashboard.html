@@ -130,14 +130,14 @@
         <table id="signal-status" class="signal-table">
           <thead>
             <tr>
-              <th scope="col">Signal</th>
+              <th scope="col" data-sort="signal">Signal</th>
               {{if not .GroupID}}
-                <th scope="col">Group</th>
+                <th scope="col" data-sort="group">Group</th>
               {{end}}
-              <th scope="col">Status</th>
-              <th scope="col">Last ping</th>
-              <th scope="col">Schedule</th>
-              <th scope="col">Grace</th>
+              <th scope="col" data-sort="status">Status</th>
+              <th scope="col" data-sort="last_ping">Last ping</th>
+              <th scope="col" data-sort="schedule">Schedule</th>
+              <th scope="col" data-sort="grace">Grace</th>
               <th scope="col">Receivers</th>
               <th scope="col" class="action-column">Actions</th>
             </tr>

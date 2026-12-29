@@ -55,7 +55,7 @@ func TestSecretForms(t *testing.T) {
 		root := parseRenderedHTML(t, body.String())
 
 		assert.Contains(t, body.String(), `${token}`)
-		assert.Contains(t, body.String(), "<th>Reference</th>")
+		assert.Contains(t, body.String(), `<th data-sort="reference">Reference</th>`)
 		requireElement(t, root, "button", map[string]string{"data-copy": `${token}`, "aria-label": "Copy reference for token"})
 		requireElement(t, root, "button", map[string]string{"data-open-dialog": "secret-usage-token"})
 		usage := requireElement(t, root, "dialog", map[string]string{"id": "secret-usage-token"})

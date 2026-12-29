@@ -1,12 +1,14 @@
 package frontend
 
 import (
+	"cmp"
 	"maps"
 	"net/http"
 	"net/url"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
 const (
@@ -20,6 +22,8 @@ const (
 type listPage struct {
 	// Name scopes controls and URL parameters.
 	Name string
+	// SortColumn is the stable identifier for both current and saved queries.
+	SortColumn string
 	// Total and Matches count authorized rows before and after filtering.
 	Total, Matches int
 	// Number and Pages use one-based numbering even for an empty result.
@@ -66,13 +70,13 @@ func paginate(r *http.Request, view pageView) {
 	case *receiversData:
 		req.receivers(v)
 	case *groupsData:
-		v.ManagedGroups = resourcePage(req, "groups", v.ManagedGroups, groupFields)
+		v.ManagedGroups = resourcePage(req, "groups", v.ManagedGroups, groupSearchText, groupOrder)
 	case *groupSettingsData:
-		v.Members = resourcePage(req, "members", v.Members, memberFields)
+		v.Members = resourcePage(req, "members", v.Members, memberSearchText, memberOrder)
 	case *secretsData:
-		v.Secrets = resourcePage(req, "secrets", v.Secrets, secretFields)
+		v.Secrets = resourcePage(req, "secrets", v.Secrets, secretSearchText, secretOrder)
 	case *tokenData:
-		v.APITokens = resourcePage(req, "api-tokens", v.APITokens, tokenFields)
+		v.APITokens = resourcePage(req, "api-tokens", v.APITokens, tokenSearchText, tokenOrder)
 	case *historyData:
 		v.Executions.Runs = pageSlice(req, "executions", v.Executions.Runs, len(v.Executions.Runs))
 		for i := range v.MetricCharts {
@@ -101,13 +105,14 @@ func pageSlice[T any](req listRequest, name string, rows []T, total int) []T {
 	end := min(start+req.size, len(rows))
 
 	meta := listPage{
-		Name:    name,
-		Size:    req.size,
-		Number:  n,
-		Pages:   pages,
-		Total:   total,
-		Matches: len(rows),
-		Last:    end,
+		Name:       name,
+		SortColumn: sortColumn(req.query.Get(listPrefix(name) + "sort")),
+		Size:       req.size,
+		Number:     n,
+		Pages:      pages,
+		Total:      total,
+		Matches:    len(rows),
+		Last:       end,
 	}
 
 	if end > start {
@@ -127,50 +132,121 @@ func pageSlice[T any](req listRequest, name string, rows []T, total int) []T {
 	return rows[start:end]
 }
 
-// listFields exposes searchable public text and the selected sort key.
-type listFields[T any] func(T, string) (string, string)
+// listOrder selects a text key or a native comparison for a single column.
+type listOrder[T any] struct {
+	// text is normalized once per matching row.
+	text func(*T) string
+	// compare handles durations, counts and timestamps without string conversion.
+	compare func(*T, *T) int
+}
 
-// resourcePage filters before ordering and keeps the repository order for ties.
-func resourcePage[T any](req listRequest, name string, rows []T, fields listFields[T]) []T {
+// textOrder sorts public text without regard to case.
+func textOrder[T any](key func(*T) string) listOrder[T] {
+	return listOrder[T]{text: key}
+}
+
+// nativeOrder compares values in their original types.
+func nativeOrder[T any](compare func(*T, *T) int) listOrder[T] {
+	return listOrder[T]{compare: compare}
+}
+
+// compareOptionalTime places missing dates last in ascending order.
+func compareOptionalTime(a, b *time.Time) int {
+	switch {
+	case a == nil && b == nil:
+		return 0
+	case a == nil:
+		return 1
+	case b == nil:
+		return -1
+	default:
+		return a.Compare(*b)
+	}
+}
+
+// sortColumn also accepts the heading text stored by older saved views.
+func sortColumn(value string) string {
+	switch value {
+	case "OIDC subject", "Proxy username":
+		return "subject"
+	}
+	return strings.ReplaceAll(strings.ToLower(value), " ", "_")
+}
+
+// resourcePage applies text search across the entire authorized list.
+func resourcePage[T any](
+	req listRequest,
+	name string,
+	rows []T,
+	search func(*T) string,
+	order func(string) listOrder[T],
+) []T {
+	return filteredPage(req, name, rows, nil, search, order)
+}
+
+// filteredPage keeps row indices until the requested page is known.
+func filteredPage[T any](
+	req listRequest,
+	name string,
+	rows []T,
+	include func(*T) bool,
+	search func(*T) string,
+	order func(string) listOrder[T],
+) []T {
 	prefix := listPrefix(name)
 	text := strings.ToLower(strings.TrimSpace(req.query.Get(prefix + "q")))
-	column := req.query.Get(prefix + "sort")
-	if text == "" && column == "" {
+	column := sortColumn(req.query.Get(prefix + "sort"))
+	if include == nil && text == "" && column == "" {
 		return pageSlice(req, name, rows, len(rows))
 	}
 
-	type match struct {
-		index int
-		key   string
-	}
-
-	matches := make([]match, 0, len(rows))
-	for i, row := range rows {
-		search, key := fields(row, column)
-		if text != "" && !strings.Contains(strings.ToLower(search), text) {
+	indices := make([]int, 0, len(rows))
+	for i := range rows {
+		if include != nil && !include(&rows[i]) {
 			continue
 		}
-
-		matches = append(matches, match{i, strings.ToLower(key)})
+		if text != "" && !strings.Contains(strings.ToLower(search(&rows[i])), text) {
+			continue
+		}
+		indices = append(indices, i)
 	}
 
 	if column != "" {
-		desc := req.query.Get(prefix+"desc") == "1"
-		slices.SortStableFunc(matches, func(a, b match) int {
-			if desc {
-				return strings.Compare(b.key, a.key)
-			}
-			return strings.Compare(a.key, b.key)
-		})
+		order(column).sort(rows, indices, req.query.Get(prefix+"desc") == "1")
 	}
 
-	page := pageSlice(req, name, matches, len(rows))
+	page := pageSlice(req, name, indices, len(rows))
 	result := make([]T, len(page))
-	for i, m := range page {
-		result[i] = rows[m.index]
+	for i, index := range page {
+		result[i] = rows[index]
+	}
+	return result
+}
+
+// sort preserves repository order for equal keys in either direction.
+func (o listOrder[T]) sort(rows []T, indices []int, descending bool) {
+	if len(indices) < 2 || o.text == nil && o.compare == nil {
+		return
 	}
 
-	return result
+	var keys []string
+	if o.text != nil {
+		keys = make([]string, len(rows))
+		for _, i := range indices {
+			keys[i] = strings.ToLower(o.text(&rows[i]))
+		}
+	}
+
+	slices.SortFunc(indices, func(i, j int) int {
+		left, right := i, j
+		if descending {
+			left, right = j, i
+		}
+		if keys != nil {
+			return cmp.Or(strings.Compare(keys[left], keys[right]), cmp.Compare(i, j))
+		}
+		return cmp.Or(o.compare(&rows[left], &rows[right]), cmp.Compare(i, j))
+	})
 }
 
 // pageLink keeps filters and sibling page numbers intact when JavaScript is unavailable.

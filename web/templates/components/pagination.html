@@ -1,6 +1,7 @@
 {{define "pagination"}}
   <div class="list-pagination pagination-footer"
        data-pagination="{{.Name}}"
+       data-sort-column="{{.SortColumn}}"
        data-total="{{.Total}}"
        data-matches="{{.Matches}}"
        data-page="{{.Number}}"
