@@ -41,3 +41,23 @@
     <span class="results-count muted" data-table-count aria-live="polite"></span>
   </div>
 {{end}}
+{{define "table-view"}}
+  <dialog id="table-view"
+          class="compact-dialog"
+          aria-labelledby="table-view-title">
+    <div class="dialog-heading">
+      <h2 id="table-view-title">Table view</h2>
+      <button class="row-link" type="button" data-close-dialog aria-label="Close">{{template "ui-close"}}</button>
+    </div>
+    <label>
+      Table density
+      <select data-density>
+        <option value="comfortable">Comfortable</option>
+        <option value="compact">Compact</option>
+      </select>
+    </label>
+    <div class="dialog-actions">
+      <button type="button" data-close-dialog class="secondary-action">Done</button>
+    </div>
+  </dialog>
+{{end}}

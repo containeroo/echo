@@ -267,3 +267,33 @@ th[aria-sort] .sort-column::after {
 th[aria-sort="ascending"] .sort-column::after {
   transform: rotate(225deg);
 }
+#table-view[open],
+.density-setting,
+#table-view > label {
+  display: grid;
+  gap: var(--space-0-5);
+}
+#table-view[open] {
+  gap: var(--space-1);
+}
+#table-view .dialog-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0;
+}
+.density-setting {
+  margin-block: var(--space-1);
+  max-width: 34rem;
+}
+@media (min-width: 701px) {
+  .compact-tables table :is(td, th) {
+    padding-block: var(--space-0-35);
+  }
+}
+@media (max-width: 700px) {
+  .compact-tables :is(tr[data-status], tr[data-table-search-value]) {
+    gap: var(--space-0-25);
+    padding-block: var(--space-0-5);
+  }
+}

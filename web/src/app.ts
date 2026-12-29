@@ -1,3 +1,4 @@
+import { initTableView } from "./components/table-view";
 import { initListReturn } from "./components/list-state";
 import { initIconPickers } from "./components/icon-picker";
 import { initSidebar } from "./components/sidebar";
@@ -22,6 +23,7 @@ import { initHistory, initRunElapsed } from "./pages/history";
 import { initAPITokens } from "./pages/api-tokens";
 
 initUI();
+initTableView();
 initSidebar();
 initListReturn();
 initIntegrationTabs();

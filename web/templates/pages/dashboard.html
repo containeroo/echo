@@ -57,7 +57,14 @@
         </div>
         <span class="results-count muted" data-results></span>
         <span class="live-label" data-live><i></i> Live · 10s</span>
+        <button type="button"
+                class="row-link"
+                data-open-dialog="table-view"
+                aria-label="Table view"
+                title="Table view"
+                hidden>{{template "ui-settings"}}</button>
       </div>
+      {{template "table-view"}}
       <div class="table-scroll">
         <table id="signal-status" class="signal-table">
           <thead>
