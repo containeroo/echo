@@ -169,24 +169,24 @@ button.danger-link:disabled {
 }
 .compact-dialog {
   width: min(28rem, calc(100% - 2rem));
-  padding: 1.4rem;
+  padding: var(--space-1-25);
 }
 .compact-dialog h2 {
-  font-size: 1.2rem;
+  font-size: var(--font-size-1-15rem);
   overflow-wrap: anywhere;
 }
 .compact-dialog > p {
-  margin: var(--space-0-55) 0 1.15rem;
+  margin: var(--space-0-5) 0 var(--space-1);
 }
 main .compact-dialog form {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   padding: 0;
-  gap: var(--space-0-85);
+  gap: var(--space-1);
 }
 .compact-dialog form label {
   display: grid;
-  gap: var(--space-0-35);
+  gap: var(--space-0-5);
 }
 .compact-dialog .dialog-actions,
 .history-custom .dialog-actions {

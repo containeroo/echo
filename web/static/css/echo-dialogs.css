@@ -114,3 +114,21 @@ main form [role="alert"]:empty {
   border-radius: var(--radius-0-4rem);
   margin-bottom: var(--space-1);
 }
+
+dialog {
+  scroll-padding-block: 4rem;
+}
+.dialog-heading {
+  gap: var(--space-1);
+  overflow-wrap: anywhere;
+}
+dialog .dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-0-5);
+}
+dialog :is([aria-invalid="true"], [role="alert"]) {
+  scroll-margin-block: var(--space-1);
+}
