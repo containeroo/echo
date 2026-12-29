@@ -655,3 +655,37 @@ func TestManagedSecretIndicator(t *testing.T) {
 	})
 	assert.NotContains(t, body.String(), "data-open-dialog=\"edit-secret-slack-token\"")
 }
+
+func TestDashboardSelection(t *testing.T) {
+	t.Parallel()
+
+	pages, err := NewPages(testPagesConfig(t, "/echo", slog.Default(), ""))
+	require.NoError(t, err)
+	data := dashboardData{
+		Page: "dashboard", Prefix: "/echo", ScopePath: "/groups/infra", GroupID: "infra", Theme: pages.catalog[0],
+		Groups: []group.Group{
+			{ID: "infra", Name: "Infrastructure", Role: group.Manager},
+			{ID: "managed", Name: "Target", Role: group.Manager},
+			{ID: "member", Name: "Restricted", Role: group.Member},
+		},
+		Signals: []signal.Record{{ID: "backup", GroupID: "infra", Title: "Backup", CanEdit: true, Status: signal.Active}},
+	}
+	render := func() string {
+		var body bytes.Buffer
+		require.NoError(t, pages.templates["dashboard"].ExecuteTemplate(&body, "base", &data))
+		return body.String()
+	}
+	assert.NotContains(t, render(), "data-select-mode")
+	data.CanWrite = true
+	member := render()
+	assert.Contains(t, member, `data-bulk-id="backup"`)
+	assert.Contains(t, member, `data-base="/echo/groups/infra/signals"`)
+	assert.NotContains(t, member, `data-action="move"`)
+
+	data.CanManage = true
+	manager := render()
+	assert.Contains(t, manager, `data-action="move"`)
+	assert.Contains(t, manager, `<option value="managed">Target</option>`)
+	assert.NotContains(t, manager, `<option value="member">`)
+	assert.NotContains(t, manager, `<option value="infra">`)
+}

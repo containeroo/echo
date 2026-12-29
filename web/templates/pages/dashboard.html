@@ -149,11 +149,11 @@
                   data-search="{{.Title}} {{.GroupName}} {{range .ReceiverBadges}}{{.Name}} {{end}} {{.Description}} {{range $key, $value := .Labels}}{{$key}}={{$value}} {{end}}">
                 <td data-label="Signal">
                   <div class="signal-title">
-                    {{if and $.GroupID .CanEdit}}<input type="checkbox"
-                                                        data-bulk-id="{{.ID}}"
-                                                        data-managed="{{.Managed}}"
-                                                        aria-label="Select {{.Title}}"
-                                                        hidden>{{end}}
+                    {{if and $.GroupID $.CanWrite .CanEdit}}<input type="checkbox"
+                                                                   data-bulk-id="{{.ID}}"
+                                                                   data-managed="{{.Managed}}"
+                                                                   aria-label="Select {{.Title}}"
+                                                                   hidden>{{end}}
                     <a class="resource-name"
                        data-row-link
                        href="{{$.Prefix}}{{$.GroupPath .GroupID}}/signals/{{.PathIdentifier}}"
