@@ -2,6 +2,11 @@ import { readPreference, writePreference } from "../lib/preferences";
 
 // Apply density across lists, including rows replaced by live updates.
 export function initTableView() {
+  const share = document.querySelector<HTMLButtonElement>("[data-share-view]");
+  share?.addEventListener("click", () => {
+    share.dataset.copy = dashboardLink(new URL(location.href)).href;
+    share.dataset.copyLabel = "";
+  });
   const key = "echo:density";
   const setDensity = (value: string) =>
     document.body.classList.toggle("compact-tables", value === "compact");
@@ -51,4 +56,14 @@ export function signalColumns(table: HTMLTableElement) {
   }
   apply();
   return apply;
+}
+
+// Only share list state. Never copy unrelated query parameters or fragments.
+export function dashboardLink(source: URL) {
+  const url = new URL(location.pathname, location.origin);
+  for (const name of ["q", "status", "label", "sort", "desc"]) {
+    const value = source.searchParams.get(name);
+    if (value) url.searchParams.set(name, value);
+  }
+  return url;
 }
