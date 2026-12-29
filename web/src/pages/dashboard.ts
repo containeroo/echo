@@ -228,6 +228,7 @@ export function initDashboard(): void {
     );
   }
 
+  let lastUpdate = new Date();
   // Refresh only table bodies, preserving search, filters, and the focused control.
   async function refreshDashboard() {
     const live = document.querySelector("[data-live]");
@@ -235,8 +236,10 @@ export function initDashboard(): void {
     try {
       const table = signalTable;
       if (!table || refreshBlocked(table)) return;
+      signalTable?.setAttribute("aria-busy", "true");
       const revision = assignmentRevision;
       const response = await fetch(location.href, {
+        signal: AbortSignal.timeout(2 * DASHBOARD_REFRESH_INTERVAL_MS),
         redirect: "error",
         cache: "no-store",
       });
@@ -257,11 +260,15 @@ export function initDashboard(): void {
       updateRelativeTimes();
       compactDurations();
       live.innerHTML = "<i></i> Live · 10s";
+      lastUpdate = new Date();
+      live.removeAttribute("title");
       live.classList.remove("stale");
     } catch {
       live.textContent = "Refresh unavailable";
+      live.setAttribute("title", "Last updated " + lastUpdate.toLocaleString());
       live.classList.add("stale");
     } finally {
+      signalTable?.removeAttribute("aria-busy");
       // Schedule only after completion so dashboard requests cannot overlap.
       setTimeout(refreshDashboard, DASHBOARD_REFRESH_INTERVAL_MS);
     }

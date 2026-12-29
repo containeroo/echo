@@ -351,3 +351,6 @@ table
 .results-count {
   font-variant-numeric: tabular-nums slashed-zero;
 }
+.resource-section:has(table[aria-busy="true"]) .live-label i {
+  opacity: 0.5;
+}
