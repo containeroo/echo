@@ -338,3 +338,16 @@ th[aria-sort="ascending"] .sort-column::after {
   border-inline-start: var(--border-default);
   padding-inline-start: var(--space-0-75);
 }
+
+table
+  :is(
+    time,
+    [data-label="Last ping"],
+    [data-label="Grace"],
+    [data-label="Schedule"],
+    [data-label="Last used"],
+    [data-label="Used by"]
+  ),
+.results-count {
+  font-variant-numeric: tabular-nums slashed-zero;
+}

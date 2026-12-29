@@ -5,7 +5,8 @@ function key(row: HTMLTableRowElement, index: number): string {
   const cell = row.cells[index];
   if (!cell) return "";
   if (cell.dataset.sortValue !== undefined) return cell.dataset.sortValue;
-  if (cell.dataset.label === "Status") return row.dataset.status ?? "";
+  if (cell.dataset.label === "Status" && row.dataset.status)
+    return row.dataset.status;
   const time = cell.querySelector("time");
   if (time?.dateTime) return time.dateTime;
   return (cell.querySelector(".resource-name") ?? cell).textContent.trim();
