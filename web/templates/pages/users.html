@@ -83,7 +83,10 @@
                         <input type="hidden"
                                name="operation"
                                value="{{if .Enabled}}disable{{else}}enable{{end}}" />
-                        <button type="submit" class="row-link">{{if .Enabled}}Disable{{else}}Enable{{end}}</button>
+                        <button type="submit"
+                                class="row-link"
+                                aria-label="{{if .Enabled}}Disable{{else}}Enable{{end}}"
+                                data-tooltip="{{if .Enabled}}Disable{{else}}Enable{{end}}">{{if .Enabled}}{{template "ui-x-circle"}}{{else}}{{template "ui-check-circle"}}{{end}}</button>
                       </form>
                       {{if .Enabled}}
                         <form method="post" action="{{$.Prefix}}/admin/users" class="row-form">
@@ -91,13 +94,10 @@
                           <input type="hidden"
                                  name="operation"
                                  value="{{if .Admin}}demote{{else}}promote{{end}}" />
-                          <button type="submit" class="row-link">
-                            {{if .Admin}}
-                              Revoke administrator
-                            {{else}}
-                              Make administrator
-                            {{end}}
-                          </button>
+                          <button type="submit"
+                                  class="row-link"
+                                  aria-label="{{if .Admin}}Revoke administrator{{else}}Make administrator{{end}}"
+                                  data-tooltip="{{if .Admin}}Revoke administrator{{else}}Make administrator{{end}}">{{if .Admin}}{{template "ui-user"}}{{else}}{{template "ui-users"}}{{end}}</button>
                         </form>
                       {{end}}
                     {{else}}

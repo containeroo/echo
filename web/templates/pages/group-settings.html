@@ -60,7 +60,10 @@
                       <option value="member" {{if eq .Role "member"}}selected{{end}}>Member</option>
                       <option value="manager" {{if eq .Role "manager"}}selected{{end}}>Manager</option>
                     </select>
-                    <button class="row-link" type="submit">Save</button>
+                    <button class="row-link"
+                            type="submit"
+                            data-tooltip="Save"
+                            aria-label="Save">{{template "ui-check-circle"}}</button>
                   </form>
                 </td>
                 <td>
@@ -68,7 +71,10 @@
                     <input type="hidden" name="operation" value="membership">
                     <input type="hidden" name="username" value="{{.Username}}">
                     <input type="hidden" name="role" value="">
-                    <button class="row-link danger-link" type="submit">{{template "ui-trash"}} Remove</button>
+                    <button class="row-link danger-link"
+                            type="submit"
+                            data-tooltip="Remove"
+                            aria-label="Remove">{{template "ui-trash"}}</button>
                   </form>
                 </td>
               </tr>

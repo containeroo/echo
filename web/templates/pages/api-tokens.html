@@ -110,7 +110,9 @@
                   <td>
                     <button class="row-link danger-link"
                             type="button"
-                            data-open-dialog="revoke-{{.ID}}">{{template "ui-trash"}} Revoke</button>
+                            data-open-dialog="revoke-{{.ID}}"
+                            data-tooltip="Revoke"
+                            aria-label="Revoke">{{template "ui-trash"}}</button>
                   </td>
                 </tr>
               {{else}}

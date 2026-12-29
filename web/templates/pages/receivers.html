@@ -71,7 +71,8 @@
                   {{if .CanEdit}}
                     {{if not .Managed}}<a class="row-link"
                                           href="{{$.Prefix}}{{$.ScopePath}}/receivers/{{.PathIdentifier}}/edit"
-                                          aria-label="Edit receiver {{.Name}}">{{template "ui-edit"}} Edit</a>{{end}}
+                                          aria-label="Edit receiver {{.Name}}"
+                                          data-tooltip="Edit">{{template "ui-edit"}}</a>{{end}}
                     <button type="button"
                             class="row-link"
                             data-test-receiver="{{$.Prefix}}{{$.ScopePath}}/receivers/{{.ID}}/test"
