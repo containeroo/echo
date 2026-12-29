@@ -77,7 +77,7 @@
                             data-test-receiver="{{$.Prefix}}{{$.ScopePath}}/receivers/{{.ID}}/test"
                             data-test-receiver-name="{{.Name}}"
                             aria-label="Send test to {{.Name}}"
-                            title="Send a test using saved settings">{{template "ui-send"}} Test</button>
+                            data-tooltip="Test">{{template "ui-send"}}</button>
                   {{else}}
                     {{if not .GroupID}}<span class="sr-only">Managed by administrator</span>{{else}}<span class="receiver-managed muted">Read only</span>{{end}}
                   {{end}}

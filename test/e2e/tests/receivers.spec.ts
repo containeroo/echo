@@ -18,7 +18,12 @@ test("send a receiver test", async ({ page, dashboard: _dashboard }) => {
   const history: unknown = await before.json();
   await page.goto(`/groups/${group.slug}/receivers`);
   const row = page.getByRole("row").filter({ hasText: "Slack" });
-  await row.getByRole("button", { name: "Send test to Slack" }).click();
+  const send = row.getByRole("button", { name: "Send test to Slack" });
+  await expect(send).toHaveText("");
+  await send.focus();
+  const tooltip = page.locator(".receiver-tooltip:visible");
+  await expect(tooltip).toHaveText("Test");
+  await send.click();
   await page
     .getByRole("dialog", { name: "Test receiver" })
     .getByRole("combobox", { name: "Event" })
