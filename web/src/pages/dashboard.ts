@@ -1,3 +1,4 @@
+import { signalColumns } from "../components/table-view";
 import { listState } from "../components/list-state";
 import { tableSort } from "../components/table-sort";
 import { initLabelPopovers } from "../components/label-popovers";
@@ -17,6 +18,7 @@ const DASHBOARD_REFRESH_INTERVAL_MS = 10_000;
 export function initDashboard(): void {
   const signalTable = optional(document, "#signal-status", HTMLTableElement);
   if (!signalTable) return;
+  const updateColumns = signalColumns(signalTable);
   const hideTableTooltip = initTableTooltips(signalTable, scheduleTooltip);
   let assignmentRevision = 0;
   const receiverControlsBusy = initReceiverControls(
@@ -282,6 +284,7 @@ export function initDashboard(): void {
       if (revision !== assignmentRevision || refreshBlocked(table)) return;
       hideTableTooltip();
       table.tBodies.item(0)?.replaceWith(body);
+      updateColumns();
       updateLabelOptions();
       filterSignals();
       updateRelativeTimes();

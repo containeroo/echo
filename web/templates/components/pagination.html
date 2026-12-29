@@ -56,6 +56,27 @@
         <option value="compact">Compact</option>
       </select>
     </label>
+    <fieldset class="column-options">
+      <legend>Visible columns</legend>
+      {{if not .GroupID}}<label><input type="checkbox" value="Group" checked>
+        Group</label>{{end}}
+      <label>
+        <input type="checkbox" value="Last ping" checked>
+        Last ping
+      </label>
+      <label>
+        <input type="checkbox" value="Schedule" checked>
+        Schedule
+      </label>
+      <label>
+        <input type="checkbox" value="Grace" checked>
+        Grace
+      </label>
+      <label>
+        <input type="checkbox" value="Receivers" checked>
+        Receivers
+      </label>
+    </fieldset>
     <div class="dialog-actions">
       <button type="button" data-close-dialog class="secondary-action">Done</button>
     </div>
