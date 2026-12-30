@@ -45,7 +45,9 @@ initSecrets();
 initSecretInputs();
 initDashboard();
 initManagementTables();
-for (const area of document.querySelectorAll<HTMLElement>("[data-tooltip-area]"))
+for (const area of document.querySelectorAll<HTMLElement>(
+  "[data-tooltip-area]",
+))
   initTableTooltips(area, (item) => item.dataset.tooltip ?? "");
 initPagination();
 initClickableRows();

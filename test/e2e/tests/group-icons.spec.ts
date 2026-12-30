@@ -5,6 +5,8 @@ test("group artwork follows the selected group across reloads", async ({
   dashboard: _dashboard,
 }) => {
   await page.goto("/groups/infrastructure/settings");
+  const edit = page.getByRole("button", { name: "Edit group", exact: true });
+  await edit.click();
   const form = page.locator('form[data-kind="group"]');
   const picker = form.getByRole("button", { name: /Choose group icon/ });
   const save = async () => {
@@ -25,6 +27,7 @@ test("group artwork follows the selected group across reloads", async ({
     "#657abc",
   );
 
+  await edit.click();
   const reset = form.getByRole("button", { name: "Use theme color" });
   await expect(reset).toBeEnabled();
   await reset.focus();
@@ -51,6 +54,7 @@ test("group artwork follows the selected group across reloads", async ({
     /\/group-icons\//,
   );
 
+  await edit.click();
   await picker.click();
   await form.getByRole("button", { name: /folder/i }).click();
   await form.getByLabel("Icon color").fill("#123456");

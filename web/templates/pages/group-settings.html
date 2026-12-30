@@ -2,23 +2,19 @@
   <div class="page-heading management-page-heading">
     <h1>Settings</h1>
   </div>
-  <section class="resource-section editor">
-    <h2>Group name and icon</h2>
-    {{if .GroupManaged}}
-      <div class="signal-title" data-tooltip-area>
-        <span class="group-link">{{template "group-icon" (groupIcon .CurrentGroup .Prefix)}}{{.GroupName}}</span>
+  <section class="resource-section">
+    <div class="signal-title" data-tooltip-area>
+      <h2 class="group-link">{{template "group-icon" (groupIcon .CurrentGroup .Prefix)}}{{.GroupName}}</h2>
+      {{if .GroupManaged}}
         {{template "managed-indicator"}}
-      </div>
-    {{else}}
-      <form method="post"
-            action="{{.Prefix}}{{.ScopePath}}/settings"
-            class="group-form"
-            data-kind="group"
-            data-unsaved-form>
-        <input type="hidden" name="operation" value="rename">
-        {{template "group-identity" .}}
-      </form>
-    {{end}}
+      {{else}}
+        <button class="row-link"
+                type="button"
+                data-open-dialog="edit-group"
+                data-tooltip="Edit group"
+                aria-label="Edit group">{{template "ui-edit"}}</button>
+      {{end}}
+    </div>
   </section>
   <section class="resource-section">
     <header class="resource-heading section-toolbar">
@@ -94,6 +90,24 @@
     </div>
     <p class="muted resource-help">Instance administrators always have access. Viewers can read, members can manage signals and group receivers, and managers can also delegate access and transfer signals.</p>
   </section>
+  {{if not .GroupManaged}}
+    <dialog class="compact-dialog"
+            id="edit-group"
+            aria-labelledby="edit-group-heading">
+      <h2 id="edit-group-heading">Edit group</h2>
+      <form method="post"
+            action="{{.Prefix}}{{.ScopePath}}/settings"
+            data-kind="group"
+            data-unsaved-form>
+        <input type="hidden" name="operation" value="rename">
+        {{template "group-identity" .}}
+        <div class="dialog-actions">
+          {{template "cancel-dialog" .}}
+          <button class="primary-action" type="submit">Save</button>
+        </div>
+      </form>
+    </dialog>
+  {{end}}
   <dialog class="compact-dialog"
           id="add-member"
           aria-labelledby="add-member-heading">

@@ -34,6 +34,7 @@ test("group and signal slugs use canonical browser URLs and preserve ping URLs",
     page.getByRole("link", { name: "Edit signal Renamed backup" }),
   ).toHaveAttribute("href", href);
   await page.goto("/groups/infrastructure/settings");
+  await page.getByRole("button", { name: "Edit group", exact: true }).click();
   await page.getByLabel("Name", { exact: true }).fill("Renamed infrastructure");
   // Saving reloads the same URL, so a URL assertion alone cannot detect completion.
   await Promise.all([
@@ -41,9 +42,9 @@ test("group and signal slugs use canonical browser URLs and preserve ping URLs",
     page.getByRole("button", { name: "Save", exact: true }).first().click(),
   ]);
   await expect(page).toHaveURL("/groups/infrastructure/settings");
-  await expect(page.getByLabel("Name", { exact: true })).toHaveValue(
-    "Renamed infrastructure",
-  );
+  await expect(
+    page.getByRole("heading", { name: "Renamed infrastructure", exact: true }),
+  ).toBeVisible();
   await expect(page.getByLabel("URL slug")).toHaveCount(0);
   const obsolete = await page.request.get(`/groups/${group.id}/signals`, {
     maxRedirects: 0,
