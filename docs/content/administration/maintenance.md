@@ -55,6 +55,8 @@ The maintenance role runs general housekeeping every minute by default. A Postgr
 - The worker retries unfinished work after one second and failed passes after one minute. It skips locked rows where possible and revisits them later. The connection uses a 100 ms lock timeout and a two-second statement timeout.
 - The availability window advances before age cleanup begins. Deletion counters include each committed batch even if a later batch fails.
 
+Under **Last maintenance pass**, expand **Cleanup counts** to see what Echo removed. The ping count is cumulative since the upgrade.
+
 ![Maintenance page showing housekeeping schedule and retention settings](/assets/screenshots/maintenance.png)
 
 | Flag                           | Default | Purpose                                                                 |
@@ -75,7 +77,7 @@ See [Operations](operations.md) for worker concurrency and delivery retries. Bac
 
 ## Storage dashboard
 
-Open **Maintenance → Storage** to see the size of the entire PostgreSQL database, including unrelated tables. Table sizes include indexes. PostgreSQL estimates live rows, so recent writes can take time to appear. A ping row holds up to 16 timestamps and their timeline IDs.
+Open **Maintenance → Storage** to see the size of the entire PostgreSQL database, including unrelated tables. Expand **Storage by history type** to see estimated row counts and table sizes including indexes. PostgreSQL estimates live rows, so recent writes can take time to appear. A ping row holds up to 16 timestamps and their timeline IDs.
 
 Echo records at most one size sample per hour and keeps seven days of samples. The daily growth estimate uses the most recent sample at least 24 hours old. **Scan history** looks for the oldest event across ping chunks and signal events. It stops after two seconds.
 

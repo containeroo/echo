@@ -1,112 +1,52 @@
 {{define "content"}}
-  <div class="page-heading management-page-heading">
-    <h1>{{.Title}}</h1>
-    <form method="post" action="{{.Prefix}}/maintenance">
-      <button type="submit" class="primary-action">{{template "ui-wrench"}} Request maintenance</button>
-    </form>
-  </div>
-  {{with .Maintenance}}
-    <section class="resource-section">
-      <header class="resource-heading section-toolbar">
-        <h2>Housekeeping schedule</h2>
-        <span class="maintenance-state">{{.State}}{{if or .PendingGeneral .PendingPings}} · Cleanup pending{{end}}</span>
-      </header>
-      <dl class="maintenance-metrics">
-        <div>
-          <dt>Next housekeeping run</dt>
-          <dd>
-            {{fmtTime .Next}}
-          </dd>
-        </div>
-        <div>
-          <dt>Next ping retention run</dt>
-          <dd>
-            {{if .NextPing}}{{fmtTime .NextPing}}{{else}}Disabled{{end}}
-          </dd>
-        </div>
-        <div>
-          <dt>Last full cleanup</dt>
-          <dd>
-            {{if .LastCleanup}}{{fmtTime .LastCleanup}}{{else}}No completed sweep{{end}}
-          </dd>
-        </div>
-        <div>
-          <dt>Unfinished cleanup sweeps</dt>
-          <dd>
-            {{.PendingGeneral}} general · {{if .PendingPings}}1{{else}}0{{end}} ping
-          </dd>
-        </div>
-      </dl>
-    </section>
-  {{end}}
-  <div class="maintenance-columns">
-    <section class="resource-section" id="storage">
-      <header class="resource-heading">
-        <h2>Storage</h2>
-      </header>
-      {{with .Storage}}
-        <dl class="maintenance-metrics">
-          <div>
-            <dt>Database size</dt>
-            <dd>
-              {{.Size}}
-            </dd>
-          </div>
-          <div>
-            <dt>Estimated daily change</dt>
-            <dd>
-              {{if .DailyChange}}
-                {{.DailyChange}}
-              {{else}}
-                Awaiting 24h of samples
-              {{end}}
-            </dd>
-          </div>
-          <div>
-            <dt>Oldest signal event</dt>
-            <dd>
-              {{if .ScanFailed}}
-                Scan unavailable
-              {{else if .Oldest}}
-                {{fmtTime .Oldest}}
-              {{else if .Scanned}}
-                No events
-              {{else}}
-                <a href="{{$.Prefix}}/maintenance?oldest=1#storage">Scan history</a>
-              {{end}}
-            </dd>
-          </div>
-        </dl>
-        <div class="table-scroll">
-          <table class="storage-table">
-            <thead>
-              <tr>
-                <th scope="col">History</th>
-                <th scope="col">Estimated rows</th>
-                <th scope="col">Size with indexes</th>
-              </tr>
-            </thead>
-            <tbody>
-              {{range .Tables}}
-                <tr>
-                  <th scope="row" class="resource-name">{{.Name}}</th>
-                  <td>{{.Rows}}</td>
-                  <td>{{.Size}}</td>
-                </tr>
-              {{end}}
-            </tbody>
-          </table>
-        </div>
-      {{else}}
-        <p class="maintenance-empty muted">Storage statistics unavailable.</p>
-      {{end}}
-    </section>
+  <div class="maintenance">
+    <div class="page-heading management-page-heading">
+      <h1>{{.Title}}</h1>
+      <form method="post" action="{{.Prefix}}/maintenance">
+        <button type="submit" class="primary-action">{{template "ui-wrench"}} Request maintenance</button>
+      </form>
+    </div>
     {{with .Maintenance}}
-      <div>
-        <section class="resource-section">
-          <header class="resource-heading">
-            <h2>Last maintenance pass</h2>
-          </header>
+      <section class="maintenance-section">
+        <header>
+          <h2>Housekeeping schedule</h2>
+        </header>
+        <div>
+          <dl class="maintenance-values">
+            <div>
+              <dt>Next housekeeping run</dt>
+              <dd>
+                {{fmtTime .Next}}
+              </dd>
+            </div>
+            <div>
+              <dt>Next ping retention run</dt>
+              <dd>
+                {{if .NextPing}}{{fmtTime .NextPing}}{{else}}Disabled{{end}}
+              </dd>
+            </div>
+            <div>
+              <dt>Last full cleanup</dt>
+              <dd>
+                {{if .LastCleanup}}{{fmtTime .LastCleanup}}{{else}}No completed sweep{{end}}
+              </dd>
+            </div>
+            <div>
+              <dt>Unfinished cleanup sweeps</dt>
+              <dd>
+                {{.PendingGeneral}} general · {{if .PendingPings}}1{{else}}0{{end}} ping
+              </dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+      <section class="maintenance-section">
+        <header>
+          <h2>Last maintenance pass</h2>
+          <span class="maintenance-state"
+                data-state="{{.State}}">{{.State}}{{if or .PendingGeneral .PendingPings}} · Cleanup pending{{end}}</span>
+        </header>
+        <div>
           {{if .Started}}
             <dl class="maintenance-values">
               <div>
@@ -121,40 +61,116 @@
                   {{fmtTime .Finished}}
                 </dd>
               </div>
-              <div>
-                <dt>Events removed</dt>
-                <dd>
-                  {{.Events}}
-                </dd>
-              </div>
-              <div>
-                <dt>Pings pruned since upgrade</dt>
-                <dd>
-                  {{.PrunedPings}}
-                </dd>
-              </div>
-              <div>
-                <dt>Notifications and attempts removed</dt>
-                <dd>
-                  {{.Deliveries}}
-                </dd>
-              </div>
-              <div>
-                <dt>Sessions removed</dt>
-                <dd>
-                  {{.Sessions}}
-                </dd>
-              </div>
             </dl>
+            <details>
+              <summary>Cleanup counts</summary>
+              <dl class="maintenance-values">
+                <div>
+                  <dt>Events removed</dt>
+                  <dd>
+                    {{.Events}}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Pings pruned since upgrade</dt>
+                  <dd>
+                    {{.PrunedPings}}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Notifications and attempts removed</dt>
+                  <dd>
+                    {{.Deliveries}}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Sessions removed</dt>
+                  <dd>
+                    {{.Sessions}}
+                  </dd>
+                </div>
+              </dl>
+
+            </details>
           {{else}}
             <p class="maintenance-empty muted">Maintenance has not run yet.</p>
           {{end}}
-        </section>
+        </div>
+      </section>
+    {{end}}
+    <section class="maintenance-section" id="storage">
+      <header>
+        <h2>Storage</h2>
+      </header>
+      <div>
+        {{with .Storage}}
+          <dl class="maintenance-values">
+            <div>
+              <dt>Database size</dt>
+              <dd>
+                {{.Size}}
+              </dd>
+            </div>
+            <div>
+              <dt>Estimated daily change</dt>
+              <dd>
+                {{if .DailyChange}}
+                  {{.DailyChange}}
+                {{else}}
+                  Awaiting 24h of samples
+                {{end}}
+              </dd>
+            </div>
+            <div>
+              <dt>Oldest signal event</dt>
+              <dd>
+                {{if .ScanFailed}}
+                  Scan unavailable
+                {{else if .Oldest}}
+                  {{fmtTime .Oldest}}
+                {{else if .Scanned}}
+                  No events
+                {{else}}
+                  <a href="{{$.Prefix}}/maintenance?oldest=1#storage">Scan history</a>
+                {{end}}
+              </dd>
+            </div>
+          </dl>
+          <details>
+            <summary>Storage by history type</summary>
+            <div class="table-scroll">
+              <table class="storage-table">
+                <thead>
+                  <tr>
+                    <th scope="col">History</th>
+                    <th scope="col">Estimated rows</th>
+                    <th scope="col">Size with indexes</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {{range .Tables}}
+                    <tr>
+                      <th scope="row" class="resource-name">{{.Name}}</th>
+                      <td>{{.Rows}}</td>
+                      <td>{{.Size}}</td>
+                    </tr>
+                  {{end}}
+                </tbody>
+              </table>
+            </div>
 
-        <section class="resource-section">
-          <header class="resource-heading">
-            <h2>Retention</h2>
-          </header>
+          </details>
+        {{else}}
+          <p class="maintenance-empty muted">Storage statistics unavailable.</p>
+        {{end}}
+      </div>
+    </section>
+    {{with .Maintenance}}
+      <section class="maintenance-section">
+        <header>
+          <h2>Retention</h2>
+        </header>
+        <div>
           <dl class="maintenance-values">
             <div>
               <dt>Housekeeping interval</dt>
@@ -217,8 +233,8 @@
               <p class="muted">Echo keeps the newest {{.Policy.PingHistoryLimit}} pings per signal. The interval between checks varies from 1 to 60 seconds.</p>
             {{end}}
           </details>
-        </section>
-      </div>
+        </div>
+      </section>
     {{end}}
   </div>
 {{end}}

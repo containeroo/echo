@@ -577,6 +577,22 @@ func TestStorageDashboard(t *testing.T) {
 	assert.Contains(t, body.String(), "4200")
 	assert.Contains(t, body.String(), "Cleanup pending")
 	assert.Contains(t, body.String(), "/echo/maintenance?oldest=1#storage")
+	assert.Contains(t, body.String(), "Storage by history type")
+	assert.Contains(t, body.String(), "Maintenance has not run yet.")
+	assert.NotContains(t, body.String(), "Cleanup counts")
+
+	started := time.Now().UTC()
+	finished := started.Add(time.Second)
+	data.Maintenance = maintenance.Status{
+		State: maintenance.Completed, Started: &started, Finished: &finished,
+		Policy: maintenance.DefaultPolicy(),
+	}
+
+	body.Reset()
+	require.NoError(t, p.templates["maintenance"].ExecuteTemplate(&body, "base", &data))
+	assert.Contains(t, body.String(), `data-state="completed"`)
+	assert.Contains(t, body.String(), "Cleanup counts")
+	assert.NotContains(t, body.String(), "Maintenance has not run yet.")
 }
 
 func TestElapsedRuntime(t *testing.T) {

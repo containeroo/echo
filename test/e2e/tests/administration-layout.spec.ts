@@ -128,26 +128,39 @@ test("open the local user form from the users list", async ({
   expect(Math.abs(left.height - right.height)).toBeLessThanOrEqual(1);
 });
 
-test("keep maintenance results beside storage on wide screens", async ({
+test("stack maintenance sections and expand storage details", async ({
   page,
   dashboard: _dashboard,
 }) => {
   await page.goto("/maintenance");
-  await expect(page.locator("main .resource-heading")).toHaveCount(4);
-  const storage = page.getByRole("heading", { name: "Storage", exact: true });
-  const pass = page.getByRole("heading", { name: "Last maintenance pass" });
-  await expect(storage).toBeVisible();
-  await expect(pass).toBeVisible();
+  const headings = page.locator("main section h2");
+  await expect(headings).toHaveText([
+    "Housekeeping schedule",
+    "Last maintenance pass",
+    "Storage",
+    "Retention",
+  ]);
+  await expect(
+    page
+      .locator("header")
+      .filter({ hasText: "Last maintenance pass" })
+      .locator(".maintenance-state"),
+  ).toBeVisible();
+  const storage = page.locator("#storage");
+  const table = storage.getByRole("table");
+  await expect(table).toBeHidden();
+  await storage.locator("summary").press("Enter");
+  await expect(table.getByText("Signal events", { exact: true })).toBeVisible();
+
   for (const width of [1440, 768, 390]) {
     await page.setViewportSize({ width, height: 900 });
-    const left = await storage.boundingBox();
-    const right = await pass.boundingBox();
-    if (!left || !right) throw new Error("Missing maintenance sections");
-    if (width === 1440) {
-      expect(Math.abs(left.y - right.y)).toBeLessThanOrEqual(1);
-      expect(right.x).toBeGreaterThan(left.x + left.width);
-    } else {
-      expect(right.y).toBeGreaterThan(left.y + left.height);
+    const positions = await headings.evaluateAll((nodes) =>
+      nodes.map((node) => node.getBoundingClientRect().toJSON()),
+    );
+    for (const [index, position] of positions.entries()) {
+      expect(position.left).toEqual(positions[0].left);
+      if (index > 0)
+        expect(position.top).toBeGreaterThan(positions[index - 1].bottom);
     }
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),

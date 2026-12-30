@@ -359,6 +359,10 @@ test("documentation screenshots", async ({ page, stack, browser }) => {
   await expect(
     page.getByRole("heading", { name: "Housekeeping schedule" }),
   ).toBeVisible();
+  await expect(page.locator("#storage summary")).toHaveText(
+    "Storage by history type",
+  );
+  await expect(page.locator("#storage table")).toBeHidden();
   await capture(page, "maintenance");
 
   await page.goto("/admin/system");
