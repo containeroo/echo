@@ -113,8 +113,6 @@
 }
 .icon-actions .row-link[aria-disabled="true"] {
   cursor: not-allowed;
-  color: var(--echo-muted);
-  background: transparent;
   opacity: 0.55;
 }
 .table-actions button {
@@ -124,8 +122,11 @@
 .danger-link {
   color: var(--echo-danger-action);
 }
-.danger-link:not(:disabled):is(:hover, :focus-visible),
-.row-link.danger-link:not(:disabled):is(:hover, :focus-visible) {
+.danger-link:not(:disabled, [aria-disabled="true"]):is(:hover, :focus-visible),
+.row-link.danger-link:not(:disabled, [aria-disabled="true"]):is(
+    :hover,
+    :focus-visible
+  ) {
   color: var(--echo-danger-action);
   background: var(--echo-hover);
 }

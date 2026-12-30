@@ -83,7 +83,16 @@ func TestGroupActions(t *testing.T) {
 	requireElement(t, root, "span", map[string]string{"data-tooltip": "Managed by configuration", "tabindex": "0"})
 	requireElement(t, root, "a", map[string]string{"aria-label": "Open Infrastructure", "href": "/echo/groups/infrastructure/signals"})
 	requireElement(t, root, "a", map[string]string{"aria-label": "Settings for Infrastructure", "href": "/echo/groups/infrastructure/settings"})
-	requireElement(t, root, "button", map[string]string{"aria-label": "Delete Infrastructure", "aria-disabled": "true"})
+	requireElement(t, root, "button", map[string]string{
+		"class":         "row-link danger-link",
+		"aria-label":    "Delete Infrastructure",
+		"aria-disabled": "true",
+		"data-tooltip":  "Managed by configuration",
+	})
 	assert.NotContains(t, body.String(), "delete-group-infra")
-	requireElement(t, root, "button", map[string]string{"aria-label": "Delete Operations", "data-open-dialog": "delete-group-ops"})
+	requireElement(t, root, "button", map[string]string{
+		"class":            "row-link danger-link",
+		"aria-label":       "Delete Operations",
+		"data-open-dialog": "delete-group-ops",
+	})
 }

@@ -334,7 +334,7 @@ th[aria-sort="ascending"] .sort-column::after {
   overflow: auto;
 }
 
-:is(.table-actions, .action-column) > * + .danger-link,
+:is(.table-actions, .action-column):not(.icon-actions) > * + .danger-link,
 .action-column > .row-form + .row-form:has(.danger-link) {
   margin-inline-start: var(--space-0-5);
   border-inline-start: var(--border-default);

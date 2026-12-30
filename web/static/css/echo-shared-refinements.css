@@ -54,7 +54,7 @@ main {
   line-height: 1.4;
   white-space: nowrap;
 }
-.row-link:not(:disabled):is(:hover, :focus-visible) {
+.row-link:not(:disabled, [aria-disabled="true"]):is(:hover, :focus-visible) {
   color: var(--echo-accent);
   background: var(--echo-accent-soft);
   text-decoration: none;
