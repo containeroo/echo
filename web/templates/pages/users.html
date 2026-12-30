@@ -107,31 +107,31 @@
     {{end}}
   </section>
   <section class="resource-section" aria-labelledby="auth-heading">
-    <header class="resource-heading">
+    <div class="resource-heading authentication-summary">
       <h2 id="auth-heading">Authentication</h2>
-    </header>
-    <dl class="authentication-facts">
-      <div>
-        <dt>Sign-in method</dt>
-        <dd>
-          {{if eq .Mode "oidc"}}OIDC{{else if eq .Mode "proxy"}}Trusted proxy{{else}}Local password{{end}}
-        </dd>
-      </div>
-      <div>
-        <dt>Local login</dt>
-        <dd>
-          {{if .LocalLoginEnabled}}<span class="status status-active"><i class="dot active"></i>Enabled</span>{{else}}Disabled{{end}}
-        </dd>
-      </div>
-      {{if ne .Mode "local"}}
+      <dl class="authentication-facts">
         <div>
-          <dt>Automatic registration</dt>
+          <dt>Sign-in method</dt>
           <dd>
-            {{if .RegistrationEnabled}}Enabled{{else}}Disabled{{end}}
+            {{if eq .Mode "oidc"}}OIDC{{else if eq .Mode "proxy"}}Trusted proxy{{else}}Local password{{end}}
           </dd>
         </div>
-      {{end}}
-    </dl>
+        <div>
+          <dt>Local login</dt>
+          <dd>
+            {{if .LocalLoginEnabled}}<span class="status status-active"><i class="dot active"></i>Enabled</span>{{else}}Disabled{{end}}
+          </dd>
+        </div>
+        {{if ne .Mode "local"}}
+          <div>
+            <dt>Automatic registration</dt>
+            <dd>
+              {{if .RegistrationEnabled}}Enabled{{else}}Disabled{{end}}
+            </dd>
+          </div>
+        {{end}}
+      </dl>
+    </div>
   </section>
   {{if ne .Mode "local"}}
     <section class="resource-section" aria-labelledby="identities-heading">

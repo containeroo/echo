@@ -103,6 +103,37 @@ test("administration links stay separate from the account popup", async ({
   await expect(account).toBeFocused();
 });
 
+test("authentication settings align on desktop and stack on mobile", async ({
+  page,
+  dashboard: _dashboard,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/admin/users");
+  const section = page.getByRole("region", { name: "Authentication" });
+  const positions = () =>
+    section.locator("h2, dt, dd").evaluateAll((items) =>
+      items.map((item) => {
+        const { x, y, right, bottom } = item.getBoundingClientRect();
+        return { x, y, right, bottom };
+      }),
+    );
+  const [heading, method, value, login, state] = await positions();
+  if (!heading || !method || !value || !login || !state)
+    throw new Error("Missing authentication settings");
+  expect(method.x).toBeGreaterThan(heading.right);
+  expect(login.x).toBe(method.x);
+  expect(login.y).toBeGreaterThan(method.y);
+  expect(state.x).toBe(value.x);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  let bottom = -Infinity;
+  for (const item of await positions()) {
+    expect(item.y).toBeGreaterThanOrEqual(bottom);
+    expect(item.right).toBeLessThanOrEqual(390);
+    bottom = item.bottom;
+  }
+});
+
 test("open the local user form from the users list", async ({
   page,
   dashboard: _dashboard,

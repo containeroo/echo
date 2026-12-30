@@ -32,18 +32,35 @@
 .form-intro {
   min-width: 0;
 }
-.authentication-facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-1-5);
+.authentication-summary {
+  display: grid;
+  grid-template-columns: 37% minmax(0, 1fr);
+  gap: var(--space-1);
+  align-items: baseline;
 }
-.authentication-facts dd {
-  overflow-wrap: anywhere;
+.authentication-facts {
+  display: grid;
+  gap: var(--space-0-75);
+}
+.authentication-facts > div {
+  display: grid;
+  grid-template-columns: 44% minmax(0, 1fr);
+  gap: var(--space-1);
+  align-items: baseline;
 }
 .authentication-facts dt {
-  font-size: var(--font-size-0-8rem);
   color: var(--echo-muted);
-  margin-bottom: var(--space-0-25);
+}
+@media (max-width: 760px) {
+  .authentication-summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 480px) {
+  .authentication-facts > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-0-25);
+  }
 }
 .inline-form {
   display: flex;
