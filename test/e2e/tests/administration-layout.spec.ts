@@ -254,3 +254,38 @@ test("token page titles match their scope and actions show tooltips", async ({
   await page.getByRole("button", { name: "Integration examples" }).focus();
   await expect(tooltip).toHaveText("Integration examples");
 });
+
+test("group API tokens have their own navigation link", async ({
+  page,
+  dashboard: _dashboard,
+}) => {
+  await page.goto("/groups/infrastructure/settings");
+  const navigation = page.getByRole("navigation", {
+    name: "Workspace navigation",
+  });
+  const tokens = navigation.getByRole("link", {
+    name: "API tokens",
+    exact: true,
+  });
+  const settings = navigation.getByRole("link", {
+    name: "Settings",
+    exact: true,
+  });
+  await expect(settings).toHaveAttribute("aria-current", "page");
+  await expect(
+    page.locator("main").getByRole("link", { name: "Group API tokens" }),
+  ).toHaveCount(0);
+
+  await tokens.click();
+  await expect(page).toHaveURL(
+    /\/groups\/infrastructure\/settings\/api-tokens$/,
+  );
+  await expect(
+    page.getByRole("heading", { name: "Group API tokens", exact: true }),
+  ).toBeVisible();
+  await expect(tokens).toHaveAttribute("aria-current", "page");
+  await expect(settings).not.toHaveAttribute("aria-current", "page");
+
+  await page.goto("/");
+  await expect(tokens).toHaveCount(0);
+});

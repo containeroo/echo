@@ -74,6 +74,9 @@
                {{if eq .ActiveNav "history"}}aria-current="page"{{end}}>{{template "ui-history"}}<span>History</span>
             </a>
             {{if and .GroupID .CanManage}}
+              <a href="{{.Prefix}}{{.ScopePath}}/settings/api-tokens"
+                 {{if eq .ActiveNav "group-tokens"}}aria-current="page"{{end}}>{{template "ui-key"}}<span>API tokens</span>
+              </a>
               <a href="{{.Prefix}}{{.ScopePath}}/settings"
                  {{if eq .ActiveNav "settings"}}aria-current="page"{{end}}>{{template "ui-settings"}}<span>Settings</span>
               </a>

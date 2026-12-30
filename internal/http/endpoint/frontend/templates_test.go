@@ -218,7 +218,7 @@ func TestPageNavigation(t *testing.T) {
 			GroupID:   "group",
 			TokenKind: apitoken.Group,
 		})
-		assert.Equal(t, "settings", nav)
+		assert.Equal(t, "group-tokens", nav)
 	})
 
 	t.Run("instance tokens", func(t *testing.T) {

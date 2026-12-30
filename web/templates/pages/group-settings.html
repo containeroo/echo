@@ -1,14 +1,14 @@
 {{define "content"}}
   <div class="page-heading management-page-heading">
     <h1>Settings</h1>
-    <a class="secondary-action"
-       href="{{.Prefix}}{{.ScopePath}}/settings/api-tokens">{{template "ui-key"}} Group API tokens</a>
   </div>
   <section class="resource-section editor">
     <h2>Group name and icon</h2>
     {{if .GroupManaged}}
-      <p class="group-link">{{template "group-icon" (groupIcon .CurrentGroup .Prefix)}}{{.GroupName}}</p>
-      <p class="muted">{{template "ui-lock"}} Managed by configuration</p>
+      <div class="signal-title" data-tooltip-area>
+        <span class="group-link">{{template "group-icon" (groupIcon .CurrentGroup .Prefix)}}{{.GroupName}}</span>
+        {{template "managed-indicator"}}
+      </div>
     {{else}}
       <form method="post"
             action="{{.Prefix}}{{.ScopePath}}/settings"

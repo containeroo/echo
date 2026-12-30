@@ -11,6 +11,7 @@ import { initThemePreview } from "./pages/preferences";
 import { initIntegrationTabs } from "./components/integration-tabs";
 import { initUnsavedChanges } from "./components/unsaved";
 import { initPasswordVisibility } from "./components/password";
+import { initTableTooltips } from "./components/table-tooltip";
 import { initManagementTables } from "./components/table-filter";
 import { initClickableRows } from "./components/clickable-rows";
 import { initUI } from "./components/ui";
@@ -44,6 +45,8 @@ initSecrets();
 initSecretInputs();
 initDashboard();
 initManagementTables();
+for (const area of document.querySelectorAll<HTMLElement>("[data-tooltip-area]"))
+  initTableTooltips(area, (item) => item.dataset.tooltip ?? "");
 initPagination();
 initClickableRows();
 initSchedules();

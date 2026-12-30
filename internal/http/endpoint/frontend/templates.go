@@ -68,7 +68,7 @@ func pageNavigation(view pageView) string {
 		return "settings"
 	case "api-tokens":
 		if data.GroupID != "" {
-			return "settings"
+			return "group-tokens"
 		}
 		if tokens, ok := view.(*tokenData); ok && tokens.TokenKind == apitoken.AllKinds {
 			return "instance-tokens"
