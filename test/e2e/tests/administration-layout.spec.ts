@@ -135,15 +135,15 @@ test("stack maintenance sections and expand storage details", async ({
   await page.goto("/maintenance");
   const headings = page.locator("main section h2");
   await expect(headings).toHaveText([
-    "Housekeeping schedule",
-    "Last maintenance pass",
+    "History cleanup",
     "Storage",
-    "Retention",
+    "History limits",
+    "System maintenance",
   ]);
   await expect(
     page
       .locator("header")
-      .filter({ hasText: "Last maintenance pass" })
+      .filter({ hasText: "History cleanup" })
       .locator(".maintenance-state"),
   ).toBeVisible();
   const storage = page.locator("#storage");
@@ -166,7 +166,8 @@ test("stack maintenance sections and expand storage details", async ({
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
   }
-  await page.getByText("History limits per signal", { exact: true }).click();
+  await page.getByText("Cleanup behavior", { exact: true }).click();
+  await expect(page.getByText(/Echo checks changed signals/)).toBeVisible();
   await expect(page.getByText("Closed pauses", { exact: true })).toBeVisible();
 });
 

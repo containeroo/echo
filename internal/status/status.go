@@ -84,6 +84,8 @@ type Summary struct {
 	State string
 	// Availability is the percentage of covered time online, absent without coverage.
 	Availability *float64
+	// WindowSeconds is the reporting period for a published percentage.
+	WindowSeconds int64 `json:"-"`
 }
 
 // Reader exposes no internal signal records or mutation methods.

@@ -9,62 +9,49 @@
     {{with .Maintenance}}
       <section class="maintenance-section">
         <header>
-          <h2>Housekeeping schedule</h2>
+          <h2>History cleanup</h2>
+          <span class="maintenance-state"
+                data-state="{{.State}}">{{.State}}{{if or .PendingGeneral .PendingPings .PendingSignals}} · Cleanup pending{{end}}</span>
         </header>
         <div>
           <dl class="maintenance-values">
             <div>
-              <dt>Next housekeeping run</dt>
+              <dt>Pending signals</dt>
               <dd>
-                {{fmtTime .Next}}
+                {{.PendingSignals}}
               </dd>
             </div>
             <div>
-              <dt>Next ping retention run</dt>
-              <dd>
-                {{if .NextPing}}{{fmtTime .NextPing}}{{else}}Disabled{{end}}
-              </dd>
-            </div>
-            <div>
-              <dt>Last full cleanup</dt>
+              <dt>Last cleanup</dt>
               <dd>
                 {{if .LastCleanup}}{{fmtTime .LastCleanup}}{{else}}No completed sweep{{end}}
               </dd>
             </div>
-            <div>
-              <dt>Unfinished cleanup sweeps</dt>
-              <dd>
-                {{.PendingGeneral}} general · {{if .PendingPings}}1{{else}}0{{end}} ping
-              </dd>
-            </div>
+            {{if .Started}}
+              <div>
+                <dt>Last pass duration</dt>
+                <dd>
+                  {{.Duration}}
+                </dd>
+              </div>
+            {{end}}
           </dl>
-        </div>
-      </section>
-      <section class="maintenance-section">
-        <header>
-          <h2>Last maintenance pass</h2>
-          <span class="maintenance-state"
-                data-state="{{.State}}">{{.State}}{{if or .PendingGeneral .PendingPings}} · Cleanup pending{{end}}</span>
-        </header>
-        <div>
           {{if .Started}}
-            <dl class="maintenance-values">
-              <div>
-                <dt>Started</dt>
-                <dd>
-                  {{fmtTime .Started}}
-                </dd>
-              </div>
-              <div>
-                <dt>Finished</dt>
-                <dd>
-                  {{fmtTime .Finished}}
-                </dd>
-              </div>
-            </dl>
             <details>
               <summary>Cleanup counts</summary>
               <dl class="maintenance-values">
+                <div>
+                  <dt>Started</dt>
+                  <dd>
+                    {{fmtTime .Started}}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Finished</dt>
+                  <dd>
+                    {{fmtTime .Finished}}
+                  </dd>
+                </div>
                 <div>
                   <dt>Events removed</dt>
                   <dd>
@@ -93,7 +80,7 @@
 
             </details>
           {{else}}
-            <p class="maintenance-empty muted">Maintenance has not run yet.</p>
+            <p class="muted">Maintenance has not run yet.</p>
           {{end}}
         </div>
       </section>
@@ -168,70 +155,93 @@
     {{with .Maintenance}}
       <section class="maintenance-section">
         <header>
-          <h2>Retention</h2>
+          <h2>History limits</h2>
+
         </header>
         <div>
           <dl class="maintenance-values">
             <div>
-              <dt>Housekeeping interval</dt>
+              <dt>Successful pings</dt>
               <dd>
-                {{maintenanceDuration .Policy.Interval}}
+                {{or .Policy.PingHistoryLimit "Unlimited"}}
               </dd>
             </div>
             <div>
               <dt>Signal events</dt>
               <dd>
-                {{maintenanceDuration .Policy.HistoryRetention}}
+                {{or .Policy.EventHistoryLimit "Unlimited"}}
+              </dd>
+            </div>
+            <div>
+              <dt>Samples per metric</dt>
+              <dd>
+                {{or .Policy.MetricHistoryLimit "Unlimited"}}
+              </dd>
+            </div>
+            <div>
+              <dt>Completed executions</dt>
+              <dd>
+                {{or .Policy.RunHistoryLimit "Unlimited"}}
               </dd>
             </div>
             <div>
               <dt>Completed notifications</dt>
               <dd>
-                {{maintenanceDuration .Policy.NotificationRetention}}
+                {{or .Policy.NotificationHistoryLimit "Unlimited"}}
+              </dd>
+            </div>
+            <div>
+              <dt>Closed pauses</dt>
+              <dd>
+                {{or .Policy.PauseHistoryLimit "Unlimited"}}
+              </dd>
+            </div>
+            <div>
+              <dt>Availability</dt>
+              <dd>
+                {{maintenanceDuration .Policy.AvailabilityRetention}}
+              </dd>
+            </div>
+          </dl>
+
+        </div>
+      </section>
+      <section class="maintenance-section">
+        <header>
+          <h2>System maintenance</h2>
+
+        </header>
+        <div>
+          <dl class="maintenance-values">
+            <div>
+              <dt>Session cleanup</dt>
+              <dd>
+                Every 15 minutes
+              </dd>
+            </div>
+            <div>
+              <dt>Storage sampling</dt>
+              <dd>
+                Hourly
+              </dd>
+            </div>
+            <div>
+              <dt>Availability cleanup</dt>
+              <dd>
+                Daily
+              </dd>
+            </div>
+            <div>
+              <dt>Last reconciliation</dt>
+              <dd>
+                {{if .Reconciled}}{{fmtTime .Reconciled}}{{else}}Pending{{end}}
               </dd>
             </div>
           </dl>
           <details>
-            <summary>History limits per signal</summary>
-            <dl class="maintenance-values">
-              <div>
-                <dt>Pings</dt>
-                <dd>
-                  {{or .Policy.PingHistoryLimit "Disabled"}}
-                </dd>
-              </div>
-              <div>
-                <dt>Other events</dt>
-                <dd>
-                  {{or .Policy.EventHistoryLimit "Disabled"}}
-                </dd>
-              </div>
-              <div>
-                <dt>Completed runs</dt>
-                <dd>
-                  {{or .Policy.RunHistoryLimit "Disabled"}}
-                </dd>
-              </div>
-              <div>
-                <dt>Terminal notifications</dt>
-                <dd>
-                  {{or .Policy.NotificationHistoryLimit "Disabled"}}
-                </dd>
-              </div>
-              <div>
-                <dt>Closed pauses</dt>
-                <dd>
-                  {{or .Policy.PauseHistoryLimit "Disabled"}}
-                </dd>
-              </div>
-            </dl>
-          </details>
-          <details>
             <summary>Cleanup behavior</summary>
-            <p class="muted">Housekeeping preserves pending deliveries and their source events. It removes expired sessions in small batches. PostgreSQL handles vacuuming.</p>
-            {{if .NextPing}}
-              <p class="muted">Echo keeps the newest {{.Policy.PingHistoryLimit}} pings per signal. The interval between checks varies from 1 to 60 seconds.</p>
-            {{end}}
+            <p class="muted">Echo checks changed signals in batches and reconciles all signals daily. Active executions, open pauses, pending deliveries and their source events are preserved.</p>
+            <p class="muted">Ordinary pings and detailed ping events each have their own quota of {{or .Policy.PingHistoryLimit "unlimited"}} records per signal. PostgreSQL handles vacuuming.</p>
           </details>
         </div>
       </section>

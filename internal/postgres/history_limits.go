@@ -8,39 +8,31 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// countPageSQL resumes the category after the last committed signal page.
+// countPageSQL scopes each limit query to the requests locked by this batch.
 const countPageSQL = `
 WITH page AS MATERIALIZED (
-    SELECT id FROM signals
-    WHERE id >= coalesce((SELECT last_signal FROM history_cursors WHERE category = $1),
-                        '00000000-0000-0000-0000-000000000000'::uuid)
-    AND id IS DISTINCT FROM (SELECT last_signal FROM history_cursors WHERE category = $1)
-    ORDER BY id LIMIT $2
+    SELECT unnest($1::text[])::uuid AS id
 ), candidates AS (
     SELECT excess.id FROM page p
     CROSS JOIN LATERAL (
 `
 
-// countProgressSQL commits the cursor together with the deletions. A full batch
-// repeats the page to drain large backlogs before advancing to the next page.
+// countProgressSQL leaves full batches queued for another pass.
 const countProgressSQL = `
-, progress AS (
-    SELECT count(*) AS deleted, (SELECT id FROM page ORDER BY id DESC LIMIT 1) AS last_signal
-    FROM removed
-), saved AS (
-    INSERT INTO history_cursors (category, last_signal)
-    SELECT $1, last_signal FROM progress WHERE deleted < $4
-    ON CONFLICT (category) DO UPDATE SET last_signal = excluded.last_signal
-)
-SELECT deleted, last_signal IS NOT NULL FROM progress
+SELECT count(*) FROM removed
 `
 
-// countCoverageSQL prevents availability from assuming deleted intervals were healthy.
-const countCoverageSQL = `
-, coverage AS (
-    UPDATE signal_state s SET history_since = boundary.since
-    FROM (SELECT signal_id, max(at) AS since FROM removed GROUP BY signal_id) boundary
-    WHERE s.id = boundary.signal_id AND s.history_since < boundary.since
+// archiveEventsSQL keeps exact incident times without retaining event payloads.
+const archiveEventsSQL = `
+, archived AS (
+    INSERT INTO availability_archive(signal_id, kind, started_at, ended_at)
+    SELECT signal_id, kind, outage_start, occurred_at FROM removed
+    WHERE (kind = 'missing' OR (kind IN ('restored', 'paused') AND outage_start IS NOT NULL))
+      AND occurred_at >= (SELECT now() - availability_window FROM maintenance_status WHERE singleton)
+), boundaries AS (
+    INSERT INTO activity_boundaries(signal_id, since)
+    SELECT signal_id, max(occurred_at) FROM removed GROUP BY signal_id
+    ON CONFLICT (signal_id) DO UPDATE SET since = greatest(activity_boundaries.since, excluded.since)
 )
 `
 
@@ -48,43 +40,67 @@ const countCoverageSQL = `
 const limitEventsSQL = countPageSQL + `
         SELECT id FROM signal_events
         WHERE signal_id = p.id AND kind <> 'ping'
-        ORDER BY occurred_at DESC, id DESC OFFSET $3
+        ORDER BY occurred_at DESC, id DESC OFFSET $2
     ) excess
     JOIN signal_events e ON e.id = excess.id
     WHERE NOT EXISTS (SELECT 1 FROM notification_deliveries n WHERE n.event_id = e.id)
       AND NOT EXISTS (SELECT 1 FROM deliveries d WHERE d.event_id = e.id)
-    LIMIT $4 FOR UPDATE OF e SKIP LOCKED
+    LIMIT $3 FOR UPDATE OF e
 ), removed AS (
     DELETE FROM signal_events e USING candidates c WHERE e.id = c.id
-    RETURNING e.signal_id, e.occurred_at AS at
+    RETURNING e.signal_id, e.kind, e.outage_start, e.occurred_at
 ), counted AS (
     UPDATE maintenance_status SET deleted_events = deleted_events + (SELECT count(*) FROM removed)
     WHERE singleton AND EXISTS (SELECT FROM removed)
 )
-` + countCoverageSQL + countProgressSQL
+` + archiveEventsSQL + countProgressSQL
 
-// limitPausesSQL retains open pauses and trims coverage at the newest discarded end.
+// limitPingsSQL prunes detailed pings independently of the ordinary ring.
+const limitPingsSQL = countPageSQL + `
+        SELECT id FROM signal_events
+        WHERE signal_id = p.id AND kind = 'ping'
+        ORDER BY occurred_at DESC, id DESC OFFSET $2
+    ) excess
+    JOIN signal_events e ON e.id = excess.id
+    WHERE NOT EXISTS (SELECT 1 FROM notification_deliveries n WHERE n.event_id = e.id)
+      AND NOT EXISTS (SELECT 1 FROM deliveries d WHERE d.event_id = e.id)
+    LIMIT $3 FOR UPDATE OF e
+), removed AS (
+    DELETE FROM signal_events e USING candidates c WHERE e.id = c.id
+    RETURNING e.signal_id, e.kind, e.outage_start, e.occurred_at
+), counted AS (
+    UPDATE maintenance_status SET deleted_events = deleted_events + (SELECT count(*) FROM removed),
+        pruned_ping_events = pruned_ping_events + (SELECT count(*) FROM removed)
+    WHERE singleton AND EXISTS (SELECT FROM removed)
+)
+` + countProgressSQL
+
+// limitPausesSQL preserves closed intervals needed for uptime calculations.
 const limitPausesSQL = countPageSQL + `
         SELECT id FROM signal_pauses
         WHERE signal_id = p.id AND ended_at IS NOT NULL
-        ORDER BY ended_at DESC, id DESC OFFSET $3
+        ORDER BY ended_at DESC, id DESC OFFSET $2
     ) excess
     JOIN signal_pauses a ON a.id = excess.id
-    LIMIT $4 FOR UPDATE OF a SKIP LOCKED
+    LIMIT $3 FOR UPDATE OF a
 ), removed AS (
     DELETE FROM signal_pauses a USING candidates c WHERE a.id = c.id
-    RETURNING a.signal_id, a.ended_at AS at
+    RETURNING a.signal_id, a.started_at, a.ended_at
+), archived AS (
+    INSERT INTO availability_archive(signal_id, kind, started_at, ended_at)
+    SELECT signal_id, 'pause', started_at, ended_at FROM removed
+    WHERE ended_at >= (SELECT now() - availability_window FROM maintenance_status WHERE singleton)
 )
-` + countCoverageSQL + countProgressSQL
+` + countProgressSQL
 
 // limitRunsSQL leaves all running executions outside the completed history quota.
 const limitRunsSQL = countPageSQL + `
         SELECT id FROM signal_runs
         WHERE signal_id = p.id AND finished_at IS NOT NULL
-        ORDER BY finished_at DESC, id DESC OFFSET $3
+        ORDER BY finished_at DESC, id DESC OFFSET $2
     ) excess
     JOIN signal_runs r ON r.id = excess.id
-    LIMIT $4 FOR UPDATE OF r SKIP LOCKED
+    LIMIT $3 FOR UPDATE OF r
 ), removed AS (
     DELETE FROM signal_runs r USING candidates c WHERE r.id = c.id RETURNING r.id
 )
@@ -94,12 +110,16 @@ const limitRunsSQL = countPageSQL + `
 const limitNotificationsSQL = countPageSQL + `
         SELECT id FROM notification_deliveries
         WHERE signal_id = p.id AND finished_at IS NOT NULL
-        ORDER BY finished_at DESC, id DESC OFFSET $3
+        ORDER BY finished_at DESC, id DESC OFFSET $2
     ) excess
     JOIN notification_deliveries n ON n.id = excess.id
-    LIMIT $4 FOR UPDATE OF n SKIP LOCKED
+    LIMIT $3 FOR UPDATE OF n
 ), removed AS (
-    DELETE FROM notification_deliveries n USING candidates c WHERE n.id = c.id RETURNING n.id
+    DELETE FROM notification_deliveries n USING candidates c WHERE n.id = c.id RETURNING n.signal_id
+), released AS (
+    INSERT INTO history_queue(category, signal_id)
+    SELECT DISTINCT category, signal_id FROM removed CROSS JOIN (VALUES ('events'), ('pings')) AS categories(category)
+    ON CONFLICT DO NOTHING
 ), counted AS (
     UPDATE maintenance_status SET deleted_deliveries = deleted_deliveries + (SELECT count(*) FROM removed)
     WHERE singleton AND EXISTS (SELECT FROM removed)
@@ -111,19 +131,17 @@ func (s *Store) countHistorySteps(ctx context.Context, conn *pgx.Conn) []retenti
 	policy := s.maintenancePolicy
 	var steps []retentionStep
 	add := func(category maintenance.Category, limit int, query string) {
-		if limit == 0 {
-			return
-		}
 		steps = append(steps, func() (bool, error) {
 			started := time.Now()
-			var count int64
-			var more bool
-			err := conn.QueryRow(ctx, query, string(category), retentionSignalsPerBatch, limit, retentionBatchSize).Scan(&count, &more)
+			count, more, err := pruneQueued(ctx, conn, category, limit, retentionBatchSize, query)
 			s.observeRetentionBatch(category, started, count, err)
 			return more, err
 		})
 	}
 
+	if policy.PingHistoryLimit == 0 {
+		add(maintenance.Pings, 0, limitPingsSQL)
+	}
 	add(maintenance.Deliveries, policy.NotificationHistoryLimit, limitNotificationsSQL)
 	add(maintenance.Events, policy.EventHistoryLimit, limitEventsSQL)
 	add(maintenance.Runs, policy.RunHistoryLimit, limitRunsSQL)

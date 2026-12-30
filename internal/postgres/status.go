@@ -55,20 +55,20 @@ func (r *StatusReader) Close() { r.db.Close() }
 // Lookup calculates availability only when the client needs the historical aggregate.
 func (r *StatusReader) Lookup(ctx context.Context, key string, availability bool) (status.Summary, error) {
 	query := `
-SELECT public_key::text, label, state, NULL::float8
+SELECT public_key::text, label, state, NULL::float8, 0::bigint
 FROM published_status
 WHERE public_key = $1::text::uuid
 `
 	if availability {
 		query = `
-SELECT s.public_key::text, s.label, s.state, a.percentage::float8
+SELECT s.public_key::text, s.label, s.state, a.percentage::float8, coalesce(a.window_seconds, 0)
 FROM published_status s
 LEFT JOIN published_availability a USING (public_key)
 WHERE s.public_key = $1::text::uuid
 `
 	}
 	var item status.Summary
-	err := r.db.QueryRow(ctx, query, key).Scan(&item.Key, &item.Label, &item.State, &item.Availability)
+	err := r.db.QueryRow(ctx, query, key).Scan(&item.Key, &item.Label, &item.State, &item.Availability, &item.WindowSeconds)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return status.Summary{}, status.ErrNotFound
 	}

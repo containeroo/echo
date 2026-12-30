@@ -357,7 +357,7 @@ test("documentation screenshots", async ({ page, stack, browser }) => {
   await page.keyboard.press("Escape");
   await page.goto("/maintenance");
   await expect(
-    page.getByRole("heading", { name: "Housekeeping schedule" }),
+    page.getByRole("heading", { name: "History cleanup" }),
   ).toBeVisible();
   await expect(page.locator("#storage summary")).toHaveText(
     "Storage by history type",

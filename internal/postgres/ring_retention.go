@@ -6,7 +6,6 @@ import (
 	"math"
 	"time"
 
-	"github.com/containeroo/echo/internal/maintenance"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -36,6 +35,9 @@ func (s *Store) InitializeMaintenance(ctx context.Context) error {
 			return err
 		}
 
+		if err := configureMetrics(ctx, tx, s.maintenancePolicy.MetricHistoryLimit); err != nil {
+			return err
+		}
 		return s.initializeSchedule(ctx, tx)
 	})
 
@@ -127,62 +129,3 @@ SELECT signal_id, mod(n - 1, coalesce(nullif($1, 0), %d)) / %d,
        max(n), array_agg(at ORDER BY n), array_agg(id ORDER BY n)
 FROM retained GROUP BY 1, 2
 `, math.MaxInt64, pingChunkSize)
-
-// expireRingStep trims expired prefixes and removes empty slots in bounded transactions.
-func (s *Store) expireRingStep(ctx context.Context, conn *pgx.Conn, cutoff time.Time) retentionStep {
-	return func() (bool, error) {
-		started := time.Now()
-		var deleted int64
-		var more bool
-
-		err := conn.QueryRow(ctx, expireRingSQL, cutoff, retentionBatchSize).Scan(&deleted, &more)
-
-		s.observeRetentionBatch(maintenance.Pings, started, deleted, err)
-
-		return more, err
-	}
-}
-
-// expireRingSQL saves the scan position in the same transaction as the deletions.
-const expireRingSQL = `
-WITH cursor_key AS MATERIALIZED (
-    SELECT coalesce(ping_age_signal, '00000000-0000-0000-0000-000000000000') AS id,
-           coalesce(ping_age_slot, -1) AS slot
-    FROM maintenance_status WHERE singleton FOR UPDATE
-), page AS MATERIALIZED (
-    SELECT signal_id, slot FROM signal_pings
-    WHERE (signal_id, slot) > (SELECT id, slot FROM cursor_key)
-    ORDER BY signal_id, slot LIMIT 16000
-), boundary AS (
-    SELECT signal_id, slot FROM page ORDER BY signal_id DESC, slot DESC LIMIT 1
-), expired AS MATERIALIZED (
-    SELECT signal_id, slot, cardinality(timestamps) AS size,
-           (SELECT count(*)::integer FROM unnest(timestamps) stamp WHERE stamp < $1) AS n
-    FROM signal_pings
-    WHERE (signal_id, slot) > (SELECT id, slot FROM cursor_key)
-      AND (signal_id, slot) <= (SELECT signal_id, slot FROM boundary)
-      AND timestamps[1] < $1
-    ORDER BY signal_id, slot LIMIT $2 FOR UPDATE SKIP LOCKED
-), removed AS (
-    DELETE FROM signal_pings p USING expired e
-    WHERE (p.signal_id,p.slot) = (e.signal_id,e.slot) AND e.n = e.size
-), trimmed AS (
-    UPDATE signal_pings p
-    SET timestamps = p.timestamps[e.n+1:], event_ids = p.event_ids[e.n+1:]
-    FROM expired e WHERE (p.signal_id,p.slot) = (e.signal_id,e.slot) AND e.n < e.size
-), progress AS (
-    SELECT coalesce(sum(n), 0) AS deleted, count(*) = $2 AS full_batch FROM expired
-), next_key AS (
-    -- A full delete batch may stop partway through the page. Resume at the last expired slot.
-    SELECT signal_id, slot FROM expired WHERE (SELECT full_batch FROM progress)
-    UNION ALL
-    SELECT signal_id, slot FROM boundary WHERE NOT (SELECT full_batch FROM progress)
-    ORDER BY signal_id DESC, slot DESC LIMIT 1
-)
-UPDATE maintenance_status m
-SET deleted_events = m.deleted_events + p.deleted,
-    ping_age_signal = k.signal_id, ping_age_slot = k.slot
-FROM progress p LEFT JOIN next_key k ON true
-WHERE m.singleton
-RETURNING p.deleted, k.signal_id IS NOT NULL
-`

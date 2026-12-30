@@ -76,6 +76,8 @@ type Pages struct {
 
 // PagesConfig contains startup-loaded presentation assets and their dependencies.
 type PagesConfig struct {
+	// PingHistoryLimit supplies the schedule editor with the configured capacity.
+	PingHistoryLimit int
 	// SystemDashboard enables the system navigation entry.
 	SystemDashboard bool
 	// Assets contains the embedded HTML templates.
@@ -119,6 +121,7 @@ func NewPages(cfg PagesConfig) (*Pages, error) {
 	}
 
 	templates, err := parseTemplates(cfg.Assets, template.FuncMap{
+		"pingHistoryLimit":     func() int { return cfg.PingHistoryLimit },
 		"copyURL":              newCopyURL,
 		"pingSnippets":         pingSnippets,
 		"apiSnippets":          apiSnippets,

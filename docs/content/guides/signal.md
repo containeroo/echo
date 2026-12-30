@@ -6,6 +6,8 @@ To show signal health outside Echo, see [Sharing and public status pages](sharin
 
 ## Schedules
 
+The signal editor estimates ping history from the interval or the average gap between upcoming cron runs. Irregular schedules, missed pings and extra reports can change actual coverage. Availability uses its own reporting window.
+
 Interval schedules measure time from the latest ping (or start when tracking executions), or from arming until the first report. Cron schedules follow five-field expressions in the selected timezone. The grace period begins at the scheduled time. Use Go durations such as `15m`, `24h` or `168h`.
 
 | Cron           | Meaning            |
@@ -150,7 +152,7 @@ A POST to `/report` or `/report/{action}` must contain a JSON body with a nonemp
 
 Configure up to 10 metrics per signal and five conditions per metric. Names and optional unit labels use up to 64 ASCII letters, digits and underscores and cannot start with a digit. Names are case-sensitive. Echo stores double-precision values as reported. Units are labels only.
 
-Each metric retains the last 1,000 observations within the configured history retention period. The maintenance worker removes expired samples. Removing or renaming a metric deletes its history. Signal ping retention and metric retention have independent count limits.
+Each metric retains its newest 2,000 observations by default. Removing or renaming a metric deletes its history. Signal ping retention and metric retention have independent count limits.
 
 ## Execution monitoring
 
@@ -409,7 +411,7 @@ The signal history records pings and lifecycle transitions independently of rece
 
 Select a signal name to open its detail page. Every tab shows the current status, last ping and next expected ping. Hover over a relative time or focus it with the keyboard to see the exact UTC timestamp.
 
-The overview shows the schedule, grace period, receivers and up to 30 days of availability. Before the first ping, the ping URL appears first. Click the full ping URL to copy it. If a custom alias is configured, expand **Permanent ping URL** to copy the immutable address. Select a receiver to inspect its configuration. Each receiver shows which notifications it receives or whether it is muted for this signal.
+The overview shows the schedule, grace period, receivers and availability for the configured window (30 days by default). Before the first ping, the ping URL appears first. Click the full ping URL to copy it. If a custom alias is configured, expand **Permanent ping URL** to copy the immutable address. Select a receiver to inspect its configuration. Each receiver shows which notifications it receives or whether it is muted for this signal.
 
 Each daily bar covers a rolling 24-hour interval. Green means no recorded downtime in the measured portion, red means downtime, and gray means no coverage. Time before monitoring starts or outside retained history is excluded rather than counted as uptime.
 

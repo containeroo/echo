@@ -46,6 +46,31 @@ function initSchedule(form: HTMLFormElement): void {
     HTMLTemplateElement,
   );
   const refresh = required(section, "[data-preview]", HTMLButtonElement);
+  const estimate = optional(form, "[data-history-estimate]", HTMLElement);
+
+  function showEstimate(seconds: number): void {
+    if (!estimate) return;
+    const limit = Number(estimate.dataset.historyEstimate);
+    const span = seconds * limit;
+    estimate.hidden = !Number.isFinite(span) || span <= 0;
+    if (estimate.hidden) return;
+    const days = span / 86400;
+    const duration =
+      days >= 365
+        ? (days / 365).toFixed(1) + " years"
+        : days >= 2
+          ? days.toFixed(1) + " days"
+          : span >= 3600
+            ? (span / 3600).toFixed(1) + " hours"
+            : Math.ceil(span / 60) + " min";
+    estimate.textContent =
+      "Estimated ping history at this schedule: " +
+      duration +
+      " (" +
+      limit.toLocaleString() +
+      " pings).";
+  }
+
   let timer: number | undefined;
   let request: AbortController | undefined;
 
@@ -129,6 +154,14 @@ function initSchedule(form: HTMLFormElement): void {
         showError(undefined);
         return;
       }
+      const first = result.at(0);
+      const last = result.at(-1);
+      if (first && last && result.length > 1) {
+        showEstimate(
+          (Date.parse(last.expected) - Date.parse(first.expected)) /
+            (1000 * (result.length - 1)),
+        );
+      }
       runs.replaceChildren(
         ...result.map((run, index) => renderRun(template, run, index)),
       );
@@ -152,6 +185,7 @@ function initSchedule(form: HTMLFormElement): void {
     cron.hidden = cron.disabled = !usesCron;
     section.hidden = !usesCron;
     clearPreview();
+    showEstimate(usesCron ? 0 : intervalSeconds(field(form, "every").value));
     if (!usesCron) return;
     if (!field(form, "cron").value.trim()) {
       status.textContent = "Enter a cron expression to preview upcoming runs.";
@@ -169,6 +203,7 @@ function initSchedule(form: HTMLFormElement): void {
     if (
       event.target instanceof HTMLInputElement &&
       (event.target.name === "schedule" ||
+        event.target.name === "every" ||
         scheduleFields.includes(event.target.name))
     ) {
       updateSchedule();
@@ -274,4 +309,18 @@ function isNumericField(value: string, maximum: number): boolean {
     [...value].every((char) => char >= "0" && char <= "9") &&
     Number(value) <= maximum
   );
+}
+
+// Parse common Go duration units for the estimate. Echo validates the submitted interval.
+function intervalSeconds(value: string): number {
+  const units: Record<string, number> = { h: 3600, m: 60, s: 1, ms: 0.001 };
+  let rest = value.trim();
+  let seconds = 0;
+  while (rest) {
+    const match = /^(\d+(?:\.\d+)?)(ms|h|m|s)/.exec(rest);
+    if (!match) return 0;
+    seconds += Number(match[1]) * Number(units[match[2] ?? ""]);
+    rest = rest.slice(match[0].length);
+  }
+  return seconds;
 }

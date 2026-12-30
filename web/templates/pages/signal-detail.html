@@ -188,7 +188,7 @@
         <section class="overview-card availability-chart"
                  data-signal-live="availability">
           <div class="signal-section-heading">
-            <h2>Availability · Last 30 days</h2>
+            <h2>Availability · Last {{maintenanceDuration .Availability.Window}}</h2>
             {{if .Availability.Measured}}
               <strong>{{printf "%.2f" .Availability.Percent}}%</strong>
             {{end}}
@@ -231,7 +231,7 @@
               {{end}}
             </div>
             <div class="availability-legend muted">
-              <span>30 days ago</span>
+              <span>{{maintenanceDuration .Availability.Window}} ago</span>
               <span>Today</span>
             </div>
             <div class="availability-footer">
@@ -242,7 +242,7 @@
               </div>
               <small>{{.Availability.Incidents}} missing transition{{if ne .Availability.Incidents 1}}s{{end}}</small>
             </div>
-            <small>Measured since {{fmtTime .Availability.From}} · Each bar covers up to 24 hours.</small>
+            <small>Measured since {{fmtTime .Availability.From}}.</small>
           {{else}}<small>{{if and (eq .HistorySignal.Status "waiting") (not .HistorySignal.LastPing)}}Coverage starts with the first ping.{{else}}No measured coverage yet.{{end}}</small>{{end}}
         </section>
       {{end}}
@@ -392,6 +392,9 @@
   {{else if eq $tab "sharing"}}
     {{template "signal-sharing" .}}
   {{else if eq $tab "activity"}}
+    {{if .HistoryQuery.Window}}
+      <p class="muted">Availability can include outages whose activity records have already been removed.</p>
+    {{end}}
     {{template "operational-history" .}}
   {{end}}
   {{with .SignalEditor}}{{template "signal-editor" .}}{{end}}

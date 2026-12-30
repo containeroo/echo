@@ -143,17 +143,6 @@ test-benchmark-runner: ## Test benchmark fixture orchestration without Docker.
 		sh test/benchmark/testdata/runner.sh "$$tmp/harness"
 
 .PHONY: benchmark-retention
-benchmark-retention: ## Compare B-tree and BRIN cleanup for scattered history and a large backlog.
-	@set -eu; for scenario in scattered backlog; do \
-		case "$$scenario" in \
-			scattered) scatter=true; expired=10; duration=60s ;; \
-			backlog) scatter=false; expired=50; duration=180s ;; \
-		esac; \
-		for index in btree brin; do \
-			$(MAKE) benchmark-throughput BENCH_SIGNALS=100000 BENCH_PING_HISTORY_LIMIT=0 \
-				BENCH_EVENT_AGE_INDEX=$$index BENCH_SCATTER_HISTORY=$$scatter \
-				BENCH_HISTORY_PER_SIGNAL=$$((100 - expired)) BENCH_EXPIRED_HISTORY_PER_SIGNAL=$$expired \
-				BENCH_DURATION=$$duration BENCH_OUTPUT=retention-$$scenario-$$index.json; \
-		done; \
-		$(MAKE) benchmark-compare BASELINE=retention-$$scenario-btree.json CANDIDATE=retention-$$scenario-brin.json; \
-	done
+benchmark-retention: ## Measure idle polling and queued cleanup on disposable PostgreSQL.
+	@test -n "$$ECHO_TEST_DATABASE_URL" || { echo "Set ECHO_TEST_DATABASE_URL to a disposable PostgreSQL database"; exit 1; }
+	go test ./internal/postgres -run '^$$' -bench '^BenchmarkHistoryQueue$$' -benchtime=5x -count=3

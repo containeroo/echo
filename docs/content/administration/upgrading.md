@@ -48,6 +48,12 @@ These notes apply when an intermediate release runs the original migrations. A f
 
 Migration 004 adds opt-in runtime monitoring. Existing signals keep detection disabled. Allow time for PostgreSQL to index measured runs and validate the event constraint. Migration 005 preserves execution history and detector state while adding a reset cutoff and a reset event that sends no notifications.
 
+### Count-based history migration
+
+Back up PostgreSQL and stop older maintenance workers before applying migration 019. It adds a queue, history triggers and availability storage. Creating triggers takes table locks. Older workers still delete records by age. Remove `--history-retention`, `--notification-retention`, `--maintenance-interval` and their environment equivalents. Replace any zero limits with positive values unless you deliberately enable `--allow-unlimited-history`.
+
+Existing databases using the previous default can keep `--ping-history-limit=1000` and their current revision. To adopt 2,000 pings, increase `--ping-history-revision` above the stored value. The metric ring also defaults to 2,000. Set `--metric-history-limit=1000` to avoid resizing existing 1,000-sample rings. Resizing blocks metric writes and can require extra disk space. Schedule it during low traffic. If initialization fails, correct the settings and restart. A committed reduction is irreversible without a backup.
+
 ### Ping history migration
 
 Migration 014 moves plain successful pings into per-signal chunks and preserves their timeline IDs. Execution summaries and events referenced by deliveries remain in the event table. Stop old writers, back up the database and budget for the data rewrite, temporary sort space and WAL. Start the maintenance role with the desired ping limit before resuming ingestion. The migration preserves all timestamps until maintenance initializes the shared limit. Reducing the limit permanently discards older timestamps. Changing it rewrites the ring under a write lock, so schedule changes during quiet periods.

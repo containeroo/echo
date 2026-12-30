@@ -59,15 +59,9 @@ func (args *dockerArguments) configureDatabase(s config.Harness) {
 	args.envInt("ECHO__DATABASE_MAX_CONNS", s.Connections/s.Replicas)
 }
 
-// configureMaintenance keeps cleanup outside the measurement unless count pruning is requested.
+// configureMaintenance isolates ping retention from other history limits.
 func (args *dockerArguments) configureMaintenance(s config.Harness) {
-	interval := "8760h"
-	if s.PingLimit > 0 {
-		interval = "1m"
-	}
-
-	args.env("ECHO__MAINTENANCE_INTERVAL", interval)
-	// Isolate the requested ping and age policies from unrelated count sweeps.
+	args.env("ECHO__ALLOW_UNLIMITED_HISTORY", "true")
 	args.envInt("ECHO__EVENT_HISTORY_LIMIT", 0)
 	args.envInt("ECHO__NOTIFICATION_HISTORY_LIMIT", 0)
 	args.envInt("ECHO__RUN_HISTORY_LIMIT", 0)

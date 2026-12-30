@@ -18,7 +18,7 @@ type maintenanceStore struct {
 	run    func(context.Context) error
 }
 
-func (s maintenanceStore) MaintenanceStatus(ctx context.Context) (Status, error) {
+func (s maintenanceStore) PollMaintenance(ctx context.Context) (Status, error) {
 	return s.status(ctx)
 }
 

@@ -86,7 +86,7 @@ flowchart TB
     Wait --> Schedule
 ```
 
-Maintenance processes coordinate through a database lock. By default, Echo targets the newest 1,000 ordinary ping events per signal through eventual cleanup; time-based retention also applies. The count limit is configurable and can be disabled; important transitions and active work follow their own retention rules.
+A PostgreSQL advisory lock coordinates maintenance workers. Successful pings and metric samples use bounded rings. History writes enqueue the affected signal and category for pruning. Availability calculations include archived outage and pause boundaries after the detailed records are gone.
 
 See [Maintenance](../administration/maintenance.md) for retention settings and cleanup behavior.
 

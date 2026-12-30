@@ -3,16 +3,16 @@ package maintenance
 import "time"
 
 const (
-	// DefaultInterval schedules database housekeeping once per minute.
-	DefaultInterval = time.Minute
-	// MinInterval bounds the frequency of scheduled pruning passes.
-	MinInterval = time.Minute
+	// SessionInterval bounds the time between expired session sweeps.
+	SessionInterval = 15 * time.Minute
+	// DefaultMetricHistoryLimit bounds samples per metric.
+	DefaultMetricHistoryLimit = 2000
 	// MaxRetention bounds operator-configured retention and maintenance durations.
 	MaxRetention = 365 * 24 * time.Hour
 	// MinRetention prevents accidental immediate removal of operational history.
 	MinRetention = time.Hour
 	// DefaultPingHistoryLimit caps ordinary successful ping events per signal.
-	DefaultPingHistoryLimit = 1000
+	DefaultPingHistoryLimit = 2000
 	// DefaultEventHistoryLimit caps non-ping events per signal.
 	DefaultEventHistoryLimit = 1000
 	// DefaultRunHistoryLimit caps completed executions per signal.
@@ -27,8 +27,8 @@ const (
 
 // Policy configures persisted history retention and maintenance scheduling.
 type Policy struct {
-	// HistoryRetention bounds retained signal events.
-	HistoryRetention time.Duration
+	// AvailabilityRetention bounds measured uptime independently of detailed history.
+	AvailabilityRetention time.Duration
 	// PingHistoryLimit bounds retained ping events per signal; zero disables the count limit.
 	PingHistoryLimit int
 	// PingHistoryRevision orders limit changes across rolling deployments.
@@ -41,22 +41,19 @@ type Policy struct {
 	NotificationHistoryLimit int
 	// PauseHistoryLimit bounds closed pauses per signal.
 	PauseHistoryLimit int
-	// NotificationRetention bounds terminal delivery records and attempts.
-	NotificationRetention time.Duration
-	// Interval schedules successful housekeeping runs.
-	Interval time.Duration
+	// MetricHistoryLimit bounds samples per metric.
+	MetricHistoryLimit int
 }
 
 // DefaultPolicy returns the standard maintenance configuration.
 func DefaultPolicy() Policy {
 	return Policy{
-		HistoryRetention:         Retention,
+		MetricHistoryLimit:       DefaultMetricHistoryLimit,
+		AvailabilityRetention:    Retention,
 		PingHistoryLimit:         DefaultPingHistoryLimit,
 		EventHistoryLimit:        DefaultEventHistoryLimit,
 		RunHistoryLimit:          DefaultRunHistoryLimit,
 		NotificationHistoryLimit: DefaultNotificationHistoryLimit,
 		PauseHistoryLimit:        DefaultPauseHistoryLimit,
-		NotificationRetention:    Retention,
-		Interval:                 DefaultInterval,
 	}
 }

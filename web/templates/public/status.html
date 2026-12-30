@@ -134,7 +134,7 @@
               <div class="row">{{template "signal" .}}</div>
               <footer>
                 <div class="metric">
-                  <small>Availability · last 30 days</small>
+                  <small>Availability{{if .WindowSeconds}} · last {{window .WindowSeconds}}{{end}}</small>
                   <strong>{{percentage .Availability}}</strong>
                 </div>
                 {{if .Availability}}

@@ -52,6 +52,9 @@ FROM current_size c
 	rows, err := s.db.Query(ctx, `
 SELECT t.label, pg_stat_get_live_tuples(t.relation), pg_size_pretty(pg_total_relation_size(t.relation))
 FROM (VALUES
+    ('Availability intervals', 'availability_archive'::regclass),
+    ('Metric chunks', 'signal_metric_history'::regclass),
+    ('Cleanup queue', 'history_queue'::regclass),
     ('Ping chunks', 'signal_pings'::regclass),
     ('Signal events', 'signal_events'::regclass),
     ('Executions', 'signal_runs'::regclass),

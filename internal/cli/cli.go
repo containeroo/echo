@@ -319,7 +319,7 @@ func registerNotificationFlags(tf *tinyflags.FlagSet, flags *Flags) {
 func registerMaintenanceFlags(tf *tinyflags.FlagSet, policy *maintenance.Policy) {
 	defaults := maintenance.DefaultPolicy()
 
-	tf.DurationVar(&policy.HistoryRetention, "history-retention", defaults.HistoryRetention, "Retention of signal events").
+	tf.DurationVar(&policy.AvailabilityRetention, "availability-retention", defaults.AvailabilityRetention, "Availability reporting window").
 		Section(sectionMaintenance).
 		Placeholder("DUR").
 		Validate(tinyflags.Between(maintenance.MinRetention, maintenance.MaxRetention))
@@ -354,15 +354,18 @@ func registerMaintenanceFlags(tf *tinyflags.FlagSet, policy *maintenance.Policy)
 		Placeholder("N").
 		Validate(tinyflags.Between(0, maintenance.MaxHistoryLimit))
 
-	tf.DurationVar(&policy.NotificationRetention, "notification-retention", defaults.NotificationRetention, "Retention of terminal notification records and attempts").
-		Section(sectionMaintenance).
-		Placeholder("DUR").
-		Validate(tinyflags.Between(maintenance.MinRetention, maintenance.MaxRetention))
+	tf.IntVar(&policy.MetricHistoryLimit, "metric-history-limit", defaults.MetricHistoryLimit, "Maximum samples per metric").
+		Section(sectionMaintenance).Placeholder("N").
+		Validate(tinyflags.Between(1, maintenance.MaxHistoryLimit))
 
-	tf.DurationVar(&policy.Interval, "maintenance-interval", defaults.Interval, "Interval between housekeeping runs").
-		Section(sectionMaintenance).
-		Placeholder("N").
-		Validate(tinyflags.Between(maintenance.MinInterval, maintenance.MaxRetention))
+	var unlimited bool
+	tf.BoolVar(&unlimited, "allow-unlimited-history", false, "Allow zero history limits to retain records indefinitely").Section(sectionMaintenance)
+	tf.Validate(func() error {
+		if !unlimited && min(policy.PingHistoryLimit, policy.EventHistoryLimit, policy.RunHistoryLimit, policy.NotificationHistoryLimit, policy.PauseHistoryLimit) == 0 {
+			return errors.New("zero history limits require --allow-unlimited-history")
+		}
+		return nil
+	})
 }
 
 // validateRetryPolicy ensures the retry backoff range is consistent.

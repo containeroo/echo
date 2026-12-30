@@ -13,7 +13,7 @@ import (
 // maintenancePollRetryDelay sets the polling delay when housekeeping cannot be run.
 const maintenancePollRetryDelay = time.Minute
 
-// Retention is the maximum age of completed signal events retained by housekeeping.
+// Retention is the default availability window.
 const Retention = 30 * 24 * time.Hour
 
 // ErrBusy indicates another replica already owns the housekeeping lock.
@@ -45,8 +45,24 @@ type Status struct {
 	PendingGeneral int
 	// PendingPings reports an unfinished count-based ping sweep.
 	PendingPings bool
+	// PendingSignals counts distinct signals awaiting pruning.
+	PendingSignals int64
+	// Reconciled is the completion time of the last queue reconciliation.
+	Reconciled *time.Time
 	// Sessions counts expired sessions removed by the last housekeeping run.
 	Sessions int64
+}
+
+// Duration returns elapsed time for a finished pass, rounded for display.
+func (s Status) Duration() string {
+	if s.Started == nil || s.Finished == nil {
+		return "—"
+	}
+	elapsed := s.Finished.Sub(*s.Started)
+	if elapsed < time.Millisecond {
+		return "<1ms"
+	}
+	return elapsed.Round(time.Millisecond).String()
 }
 
 // requestPollInterval bounds the delay before a worker observes a manual request.
@@ -54,8 +70,8 @@ const requestPollInterval = 5 * time.Second
 
 // Store persists housekeeping state and executes due work in the maintenance role.
 type Store interface {
-	// MaintenanceStatus reads the last run and next deadline.
-	MaintenanceStatus(context.Context) (Status, error)
+	// PollMaintenance reads the last run and next deadline.
+	PollMaintenance(context.Context) (Status, error)
 	// RunMaintenance executes one due housekeeping pass.
 	RunMaintenance(context.Context) error
 }
@@ -95,7 +111,7 @@ func Run(ctx context.Context, store Store, logger *slog.Logger, onReady func(boo
 
 // maintenanceCycle returns the next polling delay and whether housekeeping is available.
 func maintenanceCycle(ctx context.Context, store Store, logger *slog.Logger) (time.Duration, bool) {
-	status, err := store.MaintenanceStatus(ctx)
+	status, err := store.PollMaintenance(ctx)
 	if err != nil {
 		return maintenanceRetryDelay(ctx, logger, "read maintenance deadline", err), false
 	}

@@ -154,7 +154,7 @@ Each completed application request emits `event=request_complete` with its HTTP 
 | `echo_maintenance_batch_duration_seconds` | Histogram | Batch selection, deletion and commit duration by `category`  |
 | `echo_maintenance_deleted_rows_total`     | Counter   | Committed primary deletions by `category`                    |
 
-Categories are `deliveries`, `events` (age-based), `runs`, `pauses`, `sessions` and `pings` (count-based). Only maintenance-role processes register these collectors. Batch durations exclude deliberate inter-batch yields; cycle durations exclude connection setup and election. Deferred passes include unfinished work; deferred batches indicate transient SQL contention or deadlines. Busy standbys and no-op schedule checks are not counted as passes. Metrics reset when a process restarts; the persisted `pruned_ping_events` counter is authoritative for benchmark accounting. The `events` category may include ordinary ping deletions due to age as well as other event kinds.
+Categories are `deliveries`, `events` (count-based), `runs`, `pauses`, `sessions` and `pings` (count-based). Only maintenance-role processes register these collectors. Batch durations exclude deliberate inter-batch yields; cycle durations exclude connection setup and election. Deferred passes include unfinished work; deferred batches indicate transient SQL contention or deadlines. Busy standbys and no-op schedule checks are not counted as passes. Metrics reset when a process restarts; the persisted `pruned_ping_events` counter is authoritative for benchmark accounting. The `events` category may include ordinary ping deletions due to age as well as other event kinds.
 
 ## System dashboard
 

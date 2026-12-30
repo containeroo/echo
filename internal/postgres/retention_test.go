@@ -22,7 +22,7 @@ func TestHistoryRetentionBatches(t *testing.T) {
 	// Equal timestamps force the cursor to use the identity column, not just the timestamp.
 	_, err := s.db.Exec(ctx, `
 INSERT INTO signal_events (signal_id, kind, occurred_at)
-SELECT $1, 'ping', now() - interval '31 days' FROM generate_series(1, $2::integer)
+SELECT $1, 'failure', now() - interval '31 days' FROM generate_series(1, $2::integer)
 `, m.ID, total)
 	require.NoError(t, err)
 
@@ -30,18 +30,17 @@ SELECT $1, 'ping', now() - interval '31 days' FROM generate_series(1, $2::intege
 	require.NoError(t, err)
 	defer conn.Release()
 	cutoff := time.Now().Add(-maintenance.Retention)
-	step := s.eventHistoryStep(ctx, conn.Conn(), cutoff)
 	for batch := 1; batch <= 3; batch++ {
-		more, err := step()
+		_, more, err := pruneQueued(ctx, conn.Conn(), maintenance.Events, 1, retentionBatchSize, limitEventsSQL)
 		require.NoError(t, err)
 		require.Equal(t, batch < 3, more)
 		status, err := s.MaintenanceStatus(ctx)
 		require.NoError(t, err)
-		assert.EqualValues(t, min(batch*retentionBatchSize, total), status.Events)
+		assert.EqualValues(t, min(batch*retentionBatchSize, total-1), status.Events)
 	}
 	var remaining int
 	require.NoError(t, s.db.QueryRow(ctx, `SELECT count(*) FROM signal_events WHERE signal_id = $1 AND occurred_at < $2`, m.ID, cutoff).Scan(&remaining))
-	assert.Zero(t, remaining)
+	assert.Equal(t, 1, remaining)
 }
 
 func TestRetentionPreservesActiveHistory(t *testing.T) {
@@ -49,6 +48,8 @@ func TestRetentionPreservesActiveHistory(t *testing.T) {
 
 	s := testStore(t)
 	ctx := scoped(t, "admin", createGroup(t, s, "Active history"))
+	s.maintenancePolicy.RunHistoryLimit = 1
+	s.maintenancePolicy.PauseHistoryLimit = 1
 	m := createSignal(t, s, ctx, signal.SaveRequest{Title: "Backup", ExpectedEvery: time.Hour})
 	_, err := s.db.Exec(ctx, `
 UPDATE signal_state SET history_since = now() - interval '40 days' WHERE id = $1
@@ -83,9 +84,6 @@ SELECT count(*), count(*) FILTER (WHERE ended_at IS NULL) FROM signal_pauses WHE
 	assert.Equal(t, 2, pauses)
 	assert.Equal(t, 1, open)
 
-	var since time.Time
-	require.NoError(t, s.db.QueryRow(ctx, `SELECT history_floor FROM maintenance_status WHERE singleton`).Scan(&since))
-	assert.WithinDuration(t, time.Now().Add(-maintenance.Retention), since, time.Minute)
 	status, err := s.MaintenanceStatus(ctx)
 	require.NoError(t, err)
 	assert.Equal(t, maintenance.Completed, status.State)
@@ -134,7 +132,7 @@ func TestMaintenancePingHistoryLimit(t *testing.T) {
 	m := createSignal(t, s, ctx, signal.SaveRequest{Title: "Backup", ExpectedEvery: time.Hour})
 	_, err := s.db.Exec(ctx, `
 INSERT INTO signal_events (signal_id, kind, occurred_at)
-SELECT $1, 'ping', now() FROM generate_series(1, 1005)
+SELECT $1, 'ping', now() FROM generate_series(1, 2005)
 `, m.ID)
 	require.NoError(t, err)
 	s.maintenancePolicy.PingHistoryLimit = 0
@@ -142,18 +140,19 @@ SELECT $1, 'ping', now() FROM generate_series(1, 1005)
 	require.NoError(t, s.RunMaintenance(ctx))
 	var count int
 	require.NoError(t, s.db.QueryRow(ctx, `SELECT count(*) FROM signal_events WHERE signal_id = $1 AND kind = 'ping'`, m.ID).Scan(&count))
-	assert.Equal(t, 1005, count)
+	assert.Equal(t, 2005, count)
 	s.maintenancePolicy.PingHistoryLimit = maintenance.DefaultPingHistoryLimit
 	require.NoError(t, s.RequestMaintenance(ctx))
 	require.NoError(t, s.RunMaintenance(ctx))
 	require.NoError(t, s.db.QueryRow(ctx, `SELECT count(*) FROM signal_events WHERE signal_id = $1 AND kind = 'ping'`, m.ID).Scan(&count))
-	assert.Equal(t, 1000, count)
+	assert.Equal(t, maintenance.DefaultPingHistoryLimit, count)
 }
 
-func TestRetentionSkipsLockedRowsDuringIngestion(t *testing.T) {
+func TestRetentionDefersLockedRowsDuringIngestion(t *testing.T) {
 	t.Parallel()
 	s := testStore(t)
 	ctx, cancel := context.WithTimeout(scoped(t, "admin", createGroup(t, s, "Cooperative retention")), 15*time.Second)
+	s.maintenancePolicy.PingHistoryLimit = 1
 	defer cancel()
 	m := createSignal(t, s, ctx, signal.SaveRequest{Title: "Backup", ExpectedEvery: time.Hour})
 	require.NoError(t, s.Ping(ctx, m.ID, ""))
@@ -185,16 +184,16 @@ ORDER BY occurred_at, id LIMIT 1 FOR UPDATE
 	assert.True(t, kept)
 	status, err := s.MaintenanceStatus(ctx)
 	require.NoError(t, err)
-	assert.EqualValues(t, 1, status.PrunedPings)
+	assert.EqualValues(t, 0, status.PrunedPings)
 	require.NoError(t, tx.Commit(ctx))
 	require.NoError(t, s.RequestMaintenance(ctx))
 	require.NoError(t, s.RunMaintenance(ctx))
 	status, err = s.MaintenanceStatus(ctx)
 	require.NoError(t, err)
-	assert.EqualValues(t, 2, status.PrunedPings)
+	assert.EqualValues(t, 1, status.PrunedPings)
 	var pings int
 	require.NoError(t, s.db.QueryRow(ctx, `SELECT count(*) FROM signal_activity WHERE signal_id = $1 AND kind = 'ping'`, m.ID).Scan(&pings))
-	assert.Equal(t, 2, pings)
+	assert.Equal(t, 3, pings)
 }
 
 func TestRetentionBudgetVisitsEveryCategory(t *testing.T) {

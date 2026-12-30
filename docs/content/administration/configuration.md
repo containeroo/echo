@@ -147,7 +147,7 @@ Enable access logs with `ECHO__ACCESS_LOG=true`. Local Makefile development comm
 
 ## History and delivery policy
 
-Set `ECHO__HISTORY_RETENTION`, `ECHO__NOTIFICATION_RETENTION`, `ECHO__MAINTENANCE_INTERVAL`, `ECHO__DELIVERY_WORKERS`, `ECHO__DELIVERY_MAX_ATTEMPTS`, `ECHO__RETRY_INITIAL_DELAY` and `ECHO__RETRY_MAX_DELAY` to configure operational history retention and retries. See [Operations](operations.md) for delivery defaults and bounds; see [Maintenance](maintenance.md) for retention. Use identical values on every replica.
+Set `ECHO__AVAILABILITY_RETENTION`, `ECHO__PING_HISTORY_LIMIT`, `ECHO__METRIC_HISTORY_LIMIT`, `ECHO__DELIVERY_WORKERS`, `ECHO__DELIVERY_MAX_ATTEMPTS`, `ECHO__RETRY_INITIAL_DELAY` and `ECHO__RETRY_MAX_DELAY` to configure operational history retention and retries. See [Operations](operations.md) for delivery defaults and bounds; see [Maintenance](maintenance.md) for retention. Use identical values on every replica.
 
 ### Durable ping microbatching
 

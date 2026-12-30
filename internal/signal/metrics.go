@@ -9,8 +9,6 @@ import (
 )
 
 const (
-	// MetricHistoryLimit bounds observations independently for each configured metric.
-	MetricHistoryLimit = 1000
 	// MaxMetricConditions bounds the alerts a single value can trigger.
 	MaxMetricConditions = 5
 	// MaxMetricStreak bounds the number of consecutive violations needed for an alert.

@@ -84,25 +84,6 @@ func TestRingResize(t *testing.T) {
 	require.True(t, oldest.Equal(first.Add(13*time.Second)))
 }
 
-func TestRingPartialExpiry(t *testing.T) {
-	t.Parallel()
-	s, ctx, id := newRingSignal(t, 7)
-	cutoff := time.Now().UTC().Truncate(time.Microsecond)
-	require.NoError(t, writeRing(ctx, s.db, singlePingSQL, 1, id, cutoff.Add(-time.Second), nil))
-	require.NoError(t, writeRing(ctx, s.db, singlePingSQL, 1, id, cutoff, nil))
-
-	conn, err := s.db.Acquire(ctx)
-	require.NoError(t, err)
-	defer conn.Release()
-	_, err = s.expireRingStep(ctx, conn.Conn(), cutoff)()
-	require.NoError(t, err)
-
-	var stamps []time.Time
-	require.NoError(t, conn.QueryRow(ctx, "SELECT timestamps FROM signal_pings WHERE signal_id=$1", id).Scan(&stamps))
-	require.Len(t, stamps, 1)
-	require.True(t, stamps[0].Equal(cutoff))
-}
-
 func TestRingInactiveSignal(t *testing.T) {
 	t.Parallel()
 	s := testStore(t)
@@ -111,20 +92,20 @@ func TestRingInactiveSignal(t *testing.T) {
 	s.maintenancePolicy.PingHistoryLimit = 0
 	require.NoError(t, s.InitializeMaintenance(ctx))
 	now := time.Now().UTC().Truncate(time.Microsecond)
-	old := now.Add(-s.maintenancePolicy.HistoryRetention - time.Hour)
+	old := now.Add(-s.maintenancePolicy.AvailabilityRetention - time.Hour)
 	require.NoError(t, writeRing(ctx, s.db, singlePingSQL, 1, m.ID, old, nil))
 	require.NoError(t, s.RequestMaintenance(ctx))
 	require.NoError(t, s.RunMaintenance(ctx))
 
 	var chunks int
 	require.NoError(t, s.db.QueryRow(ctx, "SELECT count(*) FROM signal_pings WHERE signal_id=$1", m.ID).Scan(&chunks))
-	require.Zero(t, chunks)
+	require.Equal(t, 1, chunks)
 
 	// The first success restores the overdue signal. Only the next is ordinary.
 	require.NoError(t, s.Ping(ctx, m.ID, ""))
-	require.Equal(t, []string{"missing", "restored"}, failureEventKinds(t, s, ctx, m.ID))
+	require.Equal(t, []string{"ping", "missing", "restored"}, failureEventKinds(t, s, ctx, m.ID))
 	require.NoError(t, s.Ping(ctx, m.ID, ""))
 	page, err := s.History(ctx, signal.HistoryQuery{Kind: "ping", SignalID: m.ID})
 	require.NoError(t, err)
-	require.Len(t, page.Entries, 1)
+	require.Len(t, page.Entries, 2)
 }

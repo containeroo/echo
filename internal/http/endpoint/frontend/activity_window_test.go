@@ -37,9 +37,9 @@ func TestActivityWindow(t *testing.T) {
 		require.ErrorIs(t, err, signal.ErrInvalid)
 	})
 
-	t.Run("multi-day history keeps daily summary limits", func(t *testing.T) {
+	t.Run("ranges larger than the maximum bar reject counts", func(t *testing.T) {
 		t.Parallel()
-		q, err := historyQuery(url.Values{"start": {start}, "end": {"2026-12-21T19:01:00Z"}}, "")
+		q, err := historyQuery(url.Values{"start": {start}, "end": {"2027-01-02T19:01:00Z"}}, "")
 		require.NoError(t, err)
 		require.False(t, q.Window.ValidBucket())
 	})

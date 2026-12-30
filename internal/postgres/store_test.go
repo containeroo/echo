@@ -19,13 +19,13 @@ import (
 )
 
 // testStore migrates an isolated PostgreSQL schema and seeds its administrator.
-func testStore(t *testing.T) *Store {
+func testStore(t testing.TB) *Store {
 	t.Helper()
 	return testStoreWithMigrations(t, migrationFiles)
 }
 
 // testStoreWithMigrations creates an isolated store at a specified schema version.
-func testStoreWithMigrations(t *testing.T, source fs.FS) *Store {
+func testStoreWithMigrations(t testing.TB, source fs.FS) *Store {
 	t.Helper()
 
 	url := os.Getenv("ECHO_TEST_DATABASE_URL")
@@ -140,9 +140,7 @@ func TestStorePolicies(t *testing.T) {
 	t.Parallel()
 
 	housekeeping := maintenance.Policy{
-		HistoryRetention:      48 * time.Hour,
-		NotificationRetention: 72 * time.Hour,
-		Interval:              2 * time.Hour,
+		AvailabilityRetention: 48 * time.Hour,
 	}
 	retry := signal.RetryPolicy{
 		MaxAttempts:  7,

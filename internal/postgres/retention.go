@@ -19,73 +19,6 @@ const detailedPingBatchSize = 4000
 // retentionSignalsPerBatch limits how many signals each count-based sweep checks per query.
 const retentionSignalsPerBatch = 100
 
-// pruneRunsSQL deletes completed executions in chronological batches, never active runs.
-const pruneRunsSQL = `
-WITH candidates AS (
-    SELECT id FROM signal_runs
-    WHERE finished_at < $1 AND finished_at >= coalesce($3::timestamptz, '-infinity')
-      AND (finished_at, id) > (coalesce($3::timestamptz, '-infinity'), $4::bigint)
-    ORDER BY finished_at, id LIMIT $2 FOR UPDATE SKIP LOCKED
-), removed AS (
-    DELETE FROM signal_runs r USING candidates c WHERE r.id = c.id
-    RETURNING r.finished_at AS at, r.id
-)
-`
-
-// prunePausesSQL deletes only closed pause intervals outside the retained window.
-const prunePausesSQL = `
-WITH candidates AS (
-    SELECT id FROM signal_pauses
-    WHERE ended_at < $1 AND ended_at >= coalesce($3::timestamptz, '-infinity')
-      AND (ended_at, id) > (coalesce($3::timestamptz, '-infinity'), $4::bigint)
-    ORDER BY ended_at, id LIMIT $2 FOR UPDATE SKIP LOCKED
-), removed AS (
-    DELETE FROM signal_pauses p USING candidates c WHERE p.id = c.id
-    RETURNING p.ended_at AS at, p.id
-)
-`
-
-// pruneDeliveriesSQL removes expired terminal delivery records and their dependent attempts.
-const pruneDeliveriesSQL = `
-WITH candidates AS (
-    SELECT id FROM notification_deliveries
-    WHERE finished_at < $1 AND status IN ('delivered', 'exhausted', 'cancelled')
-      AND finished_at >= coalesce($3::timestamptz, '-infinity')
-      AND (finished_at, id) > (coalesce($3::timestamptz, '-infinity'), $4::bigint)
-    ORDER BY finished_at, id LIMIT $2 FOR UPDATE SKIP LOCKED
-), removed AS (
-    DELETE FROM notification_deliveries d USING candidates c WHERE d.id = c.id
-    RETURNING d.finished_at AS at, d.id
-)
-`
-
-// pruneBatchResultSQL returns the count and last key from a bounded delete without transferring every row.
-const pruneBatchResultSQL = `
-SELECT count(*) OVER (), at, id FROM removed ORDER BY at DESC, id DESC LIMIT 1
-`
-
-// countPrunedEventsSQL records committed event deletion progress.
-const countPrunedEventsSQL = `
-UPDATE maintenance_status
-SET deleted_events = deleted_events + $1, pruned_ping_events = pruned_ping_events + $2
-WHERE singleton
-`
-
-// countPrunedDeliveriesSQL records committed terminal delivery deletion progress.
-const countPrunedDeliveriesSQL = `
-UPDATE maintenance_status
-SET deleted_deliveries = deleted_deliveries + $1
-WHERE singleton
-`
-
-// retentionCursor advances through the existing time indexes without rescanning older deleted rows.
-type retentionCursor struct {
-	// at is nil before the first batch.
-	at *time.Time
-	// id breaks timestamp ties between retained history rows.
-	id int64
-}
-
 // retentionWorkBudget limits cooperative work before yielding to the next scheduled pass.
 const retentionWorkBudget = 10 * time.Second
 
@@ -156,28 +89,22 @@ func (s *Store) pruneHistory(ctx context.Context, conn *pgx.Conn, now time.Time,
 	return result, err
 }
 
-// generalRetentionSteps advances availability coverage and prepares age-based cleanup.
+// generalRetentionSteps prepares independent system tasks and targeted history cleanup.
 func (s *Store) generalRetentionSteps(ctx context.Context, conn *pgx.Conn, now time.Time) ([]retentionStep, error) {
-	cutoff := now.Add(-s.maintenancePolicy.HistoryRetention)
-	// A global monotonic floor avoids updating and locking every signal on each pass.
-	if _, err := conn.Exec(ctx, `
-UPDATE maintenance_status
-SET history_floor = greatest(history_floor, $1)
-WHERE singleton
-`, cutoff); err != nil {
+	var sessions, daily bool
+	err := conn.QueryRow(ctx, `
+SELECT session_after <= now(), reconcile_after <= now() FROM maintenance_status WHERE singleton
+`).Scan(&sessions, &daily)
+	if err != nil {
 		return nil, err
 	}
-
-	steps := []retentionStep{
-		s.historyStep(ctx, conn, now.Add(-s.maintenancePolicy.NotificationRetention), pruneDeliveriesSQL, countPrunedDeliveriesSQL, maintenance.Deliveries),
-		s.eventHistoryStep(ctx, conn, cutoff),
-		expireMetricStep(ctx, conn, cutoff),
-		s.expireRingStep(ctx, conn, cutoff),
-		s.historyStep(ctx, conn, cutoff, pruneRunsSQL, "", maintenance.Runs),
-		s.historyStep(ctx, conn, cutoff, prunePausesSQL, "", maintenance.Pauses),
-		s.sessionHistoryStep(ctx, conn, now.UnixNano()),
+	var steps []retentionStep
+	if sessions {
+		steps = append(steps, s.sessionHistoryStep(ctx, conn, now.UnixNano()))
 	}
-
+	if daily {
+		steps = append(steps, reconcileStep(ctx, conn), expireAvailabilityStep(ctx, conn))
+	}
 	return append(steps, s.countHistorySteps(ctx, conn)...), nil
 }
 
@@ -243,142 +170,21 @@ func waitRetentionBatch(ctx context.Context, delay time.Duration) bool {
 	}
 }
 
-// historyStep keeps a chronological cursor for this pass and revisits skipped rows next pass.
-func (s *Store) historyStep(
-	ctx context.Context,
-	conn *pgx.Conn,
-	cutoff time.Time,
-	query, counter string,
-	category maintenance.Category,
-) retentionStep {
-	var cursor retentionCursor
-	return func() (bool, error) {
-		started := time.Now()
-		count, next, err := pruneHistoryBatch(ctx, conn, cutoff, query, counter, cursor)
-
-		s.observeRetentionBatch(category, started, count, err)
-
-		if err == nil && count > 0 {
-			cursor = next
-		}
-
-		return count > 0, err
-	}
-}
-
-// detailedPingStep trims ping events kept outside the ring.
+// detailedPingStep handles detailed reports outside the ordinary ping ring.
 func (s *Store) detailedPingStep(ctx context.Context, conn *pgx.Conn, limit int, removed *bool) retentionStep {
-	var deleted bool
 	return func() (bool, error) {
 		started := time.Now()
-
 		count, end, err := pruneDetailedPingBatch(ctx, conn, limit)
-
 		s.observeRetentionBatch(maintenance.Pings, started, count, err)
-
-		deleted = deleted || count > 0
 		*removed = *removed || count > 0
-
-		// A signal can exceed the batch quota. Sweep again until a full pass deletes nothing.
-		if end && deleted && err == nil {
-			deleted = false
-			return true, nil
-		}
-
 		return !end, err
 	}
 }
 
-// pruneDetailedPingBatch commits bounded deletions and advances the durable page cursor.
+// pruneDetailedPingBatch commits detailed ping pruning and the cumulative counter together.
 func pruneDetailedPingBatch(ctx context.Context, conn *pgx.Conn, limit int) (int64, bool, error) {
-	var count int64
-	var next *string
-
-	err := pgx.BeginFunc(ctx, conn, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `
-WITH page AS MATERIALIZED (
-    SELECT DISTINCT signal_id AS id
-    FROM signal_events
-    WHERE kind = 'ping'
-      AND signal_id >= coalesce((SELECT nullif(ping_cursor, '')::uuid FROM maintenance_status WHERE singleton),
-                         '00000000-0000-0000-0000-000000000000'::uuid)
-      AND signal_id IS DISTINCT FROM (SELECT nullif(ping_cursor, '')::uuid FROM maintenance_status WHERE singleton)
-    ORDER BY id
-    LIMIT $1
-), boundaries AS MATERIALIZED (
-    SELECT p.id, boundary.occurred_at, boundary.event_id
-    FROM page p
-    CROSS JOIN LATERAL (
-        SELECT occurred_at, id AS event_id FROM signal_events
-        WHERE signal_id = p.id AND kind = 'ping'
-        ORDER BY occurred_at DESC, id DESC OFFSET $2 LIMIT 1
-    ) boundary
-), candidates AS MATERIALIZED (
-    SELECT e.id
-    FROM boundaries b
-    CROSS JOIN LATERAL (
-        SELECT e.id FROM signal_events e
-        WHERE e.signal_id = b.id AND e.kind = 'ping'
-          AND (e.occurred_at, e.id) <= (b.occurred_at, b.event_id)
-          AND NOT EXISTS (SELECT 1 FROM notification_deliveries n WHERE n.event_id = e.id)
-          AND NOT EXISTS (SELECT 1 FROM deliveries d WHERE d.event_id = e.id)
-        ORDER BY e.occurred_at, e.id
-        LIMIT (SELECT greatest(1, $3::bigint / greatest(1, count(*))) FROM boundaries)
-        FOR UPDATE OF e SKIP LOCKED
-    ) e
-    LIMIT $3
-), removed AS (
-    DELETE FROM signal_events e USING candidates c WHERE e.id = c.id RETURNING e.id
-), progress AS (
-    SELECT (SELECT count(*) FROM removed) AS deleted, (SELECT id::text FROM page ORDER BY id DESC LIMIT 1) AS next
-)
-UPDATE maintenance_status m
-SET deleted_events = m.deleted_events + p.deleted,
-    pruned_ping_events = m.pruned_ping_events + p.deleted,
-    ping_cursor = coalesce(p.next, '')
-FROM progress p
-WHERE m.singleton
-RETURNING p.deleted, p.next
-`, retentionSignalsPerBatch, limit, detailedPingBatchSize).Scan(&count, &next)
-	})
-	if err != nil {
-		return 0, false, err
-	}
-	return count, next == nil, nil
-}
-
-// pruneHistoryBatch commits deletions and their maintenance counter together before advancing the cursor.
-func pruneHistoryBatch(
-	ctx context.Context,
-	conn *pgx.Conn,
-	cutoff time.Time,
-	query, counter string,
-	cursor retentionCursor,
-) (int64, retentionCursor, error) {
-	var count int64
-	var next retentionCursor
-	err := pgx.BeginFunc(ctx, conn, func(tx pgx.Tx) error {
-		err := tx.QueryRow(ctx, query+pruneBatchResultSQL, cutoff, retentionBatchSize, cursor.at, cursor.id).Scan(&count, &next.at, &next.id)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-
-		if counter == "" {
-			return nil
-		}
-
-		_, err = tx.Exec(ctx, counter, count)
-
-		return err
-	})
-	if err != nil {
-		return 0, cursor, err
-	}
-
-	return count, next, nil
+	count, more, err := pruneQueued(ctx, conn, maintenance.Pings, limit, detailedPingBatchSize, limitPingsSQL)
+	return count, !more, err
 }
 
 // pruneSessionsBatch removes expired sessions and records progress in one transaction.

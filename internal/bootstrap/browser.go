@@ -36,6 +36,7 @@ func newBrowserHTTPConfig(
 	pages, err := frontendendpoint.NewPages(frontendendpoint.PagesConfig{
 		Assets:             assets,
 		Prefix:             cfg.Server.RoutePrefix,
+		PingHistoryLimit:   cfg.Housekeeping.PingHistoryLimit,
 		PublicURL:          cfg.Server.PublicURL,
 		IngestionPublicURL: cfg.IngestionPublicURL,
 		StatusPublicURL:    cfg.StatusPublicURL,

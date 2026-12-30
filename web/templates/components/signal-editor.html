@@ -218,6 +218,9 @@
           </div>
         </div>
       </div>
+      {{if and (not .Inspect) pingHistoryLimit}}
+        <small class="muted" data-history-estimate="{{pingHistoryLimit}}" hidden></small>
+      {{end}}
       <details class="advanced-settings">
         <summary>Execution monitoring</summary>
         <div class="advanced-content">

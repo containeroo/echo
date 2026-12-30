@@ -65,6 +65,8 @@ SELECT $1, 'ping', now() FROM generate_series(1, 10)
 
 	// A worker restart keeps the adaptive deadline and backoff.
 	savedPingDeadline := *status.NextPing
+	_, err = s.db.Exec(ctx, "UPDATE maintenance_status SET history_limits = ARRAY[5,1000,1000,500,100]")
+	require.NoError(t, err)
 	require.NoError(t, s.InitializeMaintenance(ctx))
 	status, err = s.MaintenanceStatus(ctx)
 	require.NoError(t, err)
@@ -101,7 +103,7 @@ RETURNING next_ping_run
 	require.NotNil(t, status.NextPing)
 	assert.Equal(t, pingDeadline, *status.NextPing)
 	require.NoError(t, s.db.QueryRow(ctx, `SELECT history_floor FROM maintenance_status WHERE singleton`).Scan(&floor))
-	assert.NotNil(t, floor)
+	assert.Nil(t, floor)
 }
 
 func TestAdaptiveRetentionRequestDuringPass(t *testing.T) {
@@ -145,13 +147,15 @@ func TestAdaptiveRetentionContinuation(t *testing.T) {
 	assert.True(t, due.general)
 	assert.True(t, due.pings)
 
+	_, err = conn.Exec(ctx, "UPDATE maintenance_status SET reconcile_after = now() + interval '1 day'")
+	require.NoError(t, err)
 	// Only the unfinished count sweep should be retried on the short deadline.
 	require.NoError(t, s.finishMaintenance(ctx, conn.Conn(), due, retentionResult{pingMore: true}, nil))
 	status, err := s.MaintenanceStatus(ctx)
 	require.NoError(t, err)
 	require.NotNil(t, status.Finished)
 	require.NotNil(t, status.NextPing)
-	assert.Equal(t, s.maintenancePolicy.Interval, status.Next.Sub(*status.Finished))
+	assert.Equal(t, 15*time.Minute, status.Next.Sub(*status.Finished))
 	assert.Equal(t, time.Second, status.NextPing.Sub(*status.Finished))
 
 	// Force the next count deadline due without waiting and simulate a worker restart.

@@ -57,7 +57,7 @@ Follow [Sharing and public status pages](../guides/sharing.md) to publish a sign
 | -------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `/signals/{key}`                 | Public label, current state and availability                                                                      |
 | `/badges/{key}/status.svg`       | Active, missing, waiting or paused                                                                                |
-| `/badges/{key}/availability.svg` | Percentage of recorded monitoring time available over the last 30 days, excluding pauses, or N/A without coverage |
+| `/badges/{key}/availability.svg` | Percentage of recorded monitoring time available over the configured window (30 days by default), excluding pauses, or N/A without coverage |
 | `/groups/{group-key}`            | Public labels, states and links to listed signals                                                                 |
 
 ## Ingestion tuning

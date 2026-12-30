@@ -179,7 +179,7 @@ test("validate environment bindings using the shared policy", async ({
 
     const requestsBefore = policyRequests;
     await page.goto(`${scope}/secrets`);
-    await page.locator('[data-open-dialog="create-secret"]').click();
+    await page.getByRole("button", { name: "New secret", exact: true }).click();
     const create = page.locator("#create-secret");
     const source = create.locator('[name="source"]');
     const value = create.locator('[name="value"]');
@@ -266,7 +266,7 @@ test("dismiss secret creation from the backdrop", async ({
   dashboard: _dashboard,
 }) => {
   await page.goto("/groups/infrastructure/secrets");
-  const opener = page.locator('[data-open-dialog="create-secret"]');
+  const opener = page.getByRole("button", { name: "New secret", exact: true });
   const editor = page.locator("#create-secret");
   const warning = page.getByRole("dialog", { name: "Unsaved changes" });
   const name = editor.getByLabel("Name", { exact: true });

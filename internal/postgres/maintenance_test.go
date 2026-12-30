@@ -71,7 +71,7 @@ VALUES ('expired', 'admin', true, 1)
 		status, err := s.MaintenanceStatus(ctx)
 		require.NoError(t, err)
 		assert.Equal(t, maintenance.Completed, status.State)
-		assert.EqualValues(t, 1, status.Events)
+		assert.EqualValues(t, 0, status.Events)
 		assert.EqualValues(t, 1, status.Sessions)
 
 		var kept int
@@ -88,7 +88,7 @@ WHERE receiver_id = $1
 		assert.Equal(t, 1, kept)
 	})
 
-	t.Run("prunes terminal delivery attempts but keeps pending work", func(t *testing.T) {
+	t.Run("keeps terminal delivery attempts and pending work below the limit", func(t *testing.T) {
 		t.Parallel()
 
 		s := testStore(t)
@@ -131,16 +131,16 @@ SET occurred_at = now() - interval '31 days'
 
 		status, err := s.MaintenanceStatus(ctx)
 		require.NoError(t, err)
-		assert.EqualValues(t, 1, status.Deliveries)
+		assert.EqualValues(t, 0, status.Deliveries)
 
 		var count int
 		scanErr := s.db.QueryRow(ctx, `SELECT count(*) FROM delivery_attempts`).Scan(&count)
 		require.NoError(t, scanErr)
-		assert.Zero(t, count)
+		assert.Equal(t, 1, count)
 
 		page, err := s.History(ctx, signal.HistoryQuery{Kind: "notification", SignalID: m.ID})
 		require.NoError(t, err)
-		require.Len(t, page.Entries, 1)
+		require.Len(t, page.Entries, 2)
 		assert.Equal(t, signal.DeliveryPending, page.Entries[0].Status)
 	})
 }
@@ -154,16 +154,12 @@ func TestRescheduleMaintenance(t *testing.T) {
 		s.db,
 		"0123456789abcdef0123456789abcdef",
 		testIconCatalog(t),
-		maintenance.Policy{
-			HistoryRetention:      maintenance.Retention,
-			NotificationRetention: maintenance.Retention,
-			Interval:              time.Hour,
-		},
+		maintenance.DefaultPolicy(),
 		signal.DefaultRetryPolicy(),
 	)
 	require.NoError(t, err)
 
-	t.Run("shortens the next scheduled interval", func(t *testing.T) {
+	t.Run("schedules reconciliation on the first policy change", func(t *testing.T) {
 		_, err := s.db.Exec(ctx, `
 UPDATE maintenance_status
 SET state = 'scheduled', next_run = now() + interval '2 days'
@@ -174,7 +170,7 @@ WHERE singleton
 
 		var shortened bool
 		require.NoError(t, s.db.QueryRow(ctx, `
-SELECT next_run > now() AND next_run <= now() + interval '1 hour'
+SELECT next_run <= now()
 FROM maintenance_status
 WHERE singleton
 `).Scan(&shortened))

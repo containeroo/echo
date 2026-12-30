@@ -3,6 +3,7 @@ package status
 import (
 	"context"
 	"errors"
+	"fmt"
 	"html/template"
 	"net/http"
 	"time"
@@ -28,9 +29,21 @@ var statusIcon = badge.SVGDataURL(assets.Icon)
 // statusPage renders only the public read model.
 var statusPage = newStatusTemplate()
 
+// publicWindow labels the duration measured by the public availability query.
+func publicWindow(seconds int64) string {
+	const day = 86400
+	if seconds == day {
+		return "1 day"
+	}
+	if seconds%day == 0 {
+		return fmt.Sprintf("%d days", seconds/day)
+	}
+	return (time.Duration(seconds) * time.Second).String()
+}
+
 // newStatusTemplate inlines the bundled logo without exposing a static file server.
 func newStatusTemplate() *template.Template {
-	page := template.New("status").Funcs(template.FuncMap{"percentage": badge.Percentage})
+	page := template.New("status").Funcs(template.FuncMap{"percentage": badge.Percentage, "window": publicWindow})
 	template.Must(page.New("logo").Parse(assets.Logo))
 	return template.Must(page.Parse(web.StatusPage))
 }

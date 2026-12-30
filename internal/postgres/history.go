@@ -15,8 +15,6 @@ import (
 const (
 	// historyAttemptPreviewLimit bounds the attempt list embedded in one history entry.
 	historyAttemptPreviewLimit = 20
-	// availabilityWindow limits the signal overview to thirty days of covered monitoring.
-	availabilityWindow = 30 * 24 * time.Hour
 	// availabilityBucketCount is the number of rolling daily history buckets.
 	availabilityBucketCount = 30
 )
@@ -113,10 +111,10 @@ func (s *Store) Availability(ctx context.Context, id string) (signal.Availabilit
 
 	// Clip outages and daily buckets to the measured window; unobserved time must not count as uptime.
 	query := availabilitySQLPrefix + where + availabilitySQLSuffix
-	var result signal.Availability
+	result := signal.Availability{Window: s.maintenancePolicy.AvailabilityRetention}
 	err = s.db.QueryRow(ctx, query, append(args,
 		signalIDParameter(id),
-		min(availabilityWindow, s.maintenancePolicy.HistoryRetention).Microseconds(),
+		s.maintenancePolicy.AvailabilityRetention.Microseconds(),
 		availabilityBucketCount,
 	)...).Scan(
 		&result.From,
@@ -459,7 +457,7 @@ const availabilitySQLSuffix = `
         greatest(e.outage_start, c.since) AS outage_from,
         least(e.occurred_at, c.measured_until) AS outage_until
     FROM coverage c
-    JOIN signal_events e ON e.signal_id = c.id
+    JOIN availability_events e ON e.signal_id = c.id
     WHERE e.kind IN ('restored', 'paused')
         AND e.outage_start IS NOT NULL
         AND e.occurred_at > c.since
@@ -479,7 +477,7 @@ const availabilitySQLSuffix = `
     SELECT unnest(
         tstzmultirange(tstzrange(c.since, c.measured_until, '[)')) - coalesce((
             SELECT range_agg(tstzrange(p.started_at, coalesce(p.ended_at, c.measured_until), '[)'))
-            FROM signal_pauses p WHERE p.signal_id = c.id AND p.started_at < c.measured_until
+            FROM availability_pauses p WHERE p.signal_id = c.id AND p.started_at < c.measured_until
         ), '{}'::tstzmultirange)
     ) AS span
     FROM coverage c WHERE c.since < c.measured_until
@@ -493,14 +491,14 @@ const availabilitySQLSuffix = `
         c.measured_until,
         coalesce((SELECT sum(extract(epoch FROM upper(span) - lower(span))) FROM segments), 0) AS covered,
         coalesce((SELECT sum(extract(epoch FROM upper(span) - lower(span))) FROM outage_segments), 0) AS downtime,
-        (SELECT count(*) FROM signal_events e
+        (SELECT count(*) FROM availability_events e
          WHERE e.signal_id = c.id AND e.kind = 'missing'
            AND e.occurred_at >= c.since AND e.occurred_at <= c.measured_until) AS incidents
     FROM coverage c
 ), buckets AS (
     SELECT
-        c.measured_until - n * interval '24 hours' AS bucket_until,
-        c.measured_until - (n + 1) * interval '24 hours' AS bucket_from
+        c.measured_until - n * ($4::bigint * interval '1 microsecond' / $5::integer) AS bucket_until,
+        c.measured_until - (n + 1) * ($4::bigint * interval '1 microsecond' / $5::integer) AS bucket_from
     FROM coverage c CROSS JOIN generate_series(0, $5::integer - 1) AS n
 ), bucket_ranges AS (
     SELECT b.*, tstzrange(bucket_from, bucket_until, '[)') AS span FROM buckets b
@@ -509,7 +507,7 @@ const availabilitySQLSuffix = `
         coalesce((SELECT max(extract(epoch FROM upper(o.span * b.span) - lower(o.span * b.span)))
                   FROM outage_segments o WHERE o.span && b.span), 0) AS longest,
         coalesce((SELECT sum(extract(epoch FROM least(p.ended_at, b.bucket_until) - greatest(p.started_at, b.bucket_from)))
-                  FROM signal_pauses p JOIN coverage c ON c.id = p.signal_id
+                  FROM availability_pauses p JOIN coverage c ON c.id = p.signal_id
                   WHERE p.started_at < b.bucket_until AND (p.ended_at IS NULL OR p.ended_at > b.bucket_from)), 0) AS paused,
         (SELECT min(lower(s.span * b.span)) FROM segments s WHERE s.span && b.span) AS measured_from,
         coalesce((SELECT sum(extract(epoch FROM upper(s.span * b.span) - lower(s.span * b.span)))

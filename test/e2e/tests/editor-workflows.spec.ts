@@ -37,6 +37,9 @@ test("show cron timezone on demand and suggest grace without setting it", async 
   await expect(timezone).toHaveValue("UTC");
   await expect(timezone).toBeDisabled();
   await page.goto("/groups/infrastructure/signals/new");
+  const estimate = page.locator("[data-history-estimate]");
+  await page.locator('[name="every"]').fill("1m");
+  await expect(estimate).toContainText("33.3 hours");
   const grace = page.locator('[name="grace-period"]');
   await expect(grace).toHaveAttribute("placeholder", "1m0s");
   await expect(grace).toHaveValue("");
@@ -49,6 +52,7 @@ test("show cron timezone on demand and suggest grace without setting it", async 
   await expect(page.locator("[data-run-deadline]").first()).toHaveText(
     "02:00 UTC",
   );
+  await expect(estimate).toContainText("5.5 years");
   await grace.fill("1m0s");
   await expect(page.locator("[data-run-deadline]").first()).toHaveText(
     "02:01 UTC",

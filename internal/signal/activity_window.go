@@ -15,9 +15,9 @@ func (w ActivityWindow) Valid() bool {
 	return !w.From.IsZero() && w.From.Before(w.Until)
 }
 
-// ValidBucket limits on-demand availability counts to a single day.
+// ValidBucket allows one of thirty bars in a reporting window of up to a year.
 func (w ActivityWindow) ValidBucket() bool {
-	return w.Valid() && w.Until.Sub(w.From) <= 24*time.Hour
+	return w.Valid() && w.Until.Sub(w.From) <= 365*24*time.Hour/30+time.Microsecond
 }
 
 // StartText preserves the original database timestamp across navigation.

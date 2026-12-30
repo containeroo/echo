@@ -221,6 +221,8 @@ type DeliveryAttempt struct {
 
 // Availability describes observed coverage rather than claiming unknown historical uptime.
 type Availability struct {
+	// Window is the reporting duration across all bars.
+	Window time.Duration `json:"-"`
 	// From is the start of the measured period, clipped to retained monitoring coverage.
 	From *time.Time
 	// Until is the snapshot time.
@@ -229,14 +231,14 @@ type Availability struct {
 	Percent float64
 	// Incidents counts missing transitions during the measured period.
 	Incidents int64
-	// Days contains thirty rolling 24-hour intervals, including unknown coverage.
+	// Days contains thirty equal rolling intervals, including unknown coverage.
 	Days []AvailabilityDay
 }
 
 // Measured reports whether any positive monitoring coverage exists.
 func (a Availability) Measured() bool { return a.From != nil && a.From.Before(a.Until) }
 
-// AvailabilityDay describes coverage and availability for one rolling 24-hour interval.
+// AvailabilityDay describes coverage and availability for one availability interval.
 type AvailabilityDay struct {
 	// LongestSeconds measures the longest continuous outage inside this interval.
 	LongestSeconds float64 `json:"longest_seconds"`

@@ -77,5 +77,5 @@ FROM signal_state WHERE id = $1
 	assert.Equal(t, 1, active)
 	assert.Equal(t, 1, pauses)
 	assert.Equal(t, 1, open)
-	assert.WithinDuration(t, time.Now().Add(-3*time.Hour), since, time.Minute)
+	assert.WithinDuration(t, time.Now().Add(-7*24*time.Hour), since, time.Minute)
 }

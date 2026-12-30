@@ -37,7 +37,7 @@ WITH visible AS (
     AND m.id = $3::text::uuid
 ), retained AS (
     SELECT v.id,
-           $4::timestamptz >= greatest(ms.history_floor, now() - $7::bigint * interval '1 microsecond') AS complete,
+           $4::timestamptz >= greatest(ms.history_floor, (SELECT since FROM activity_boundaries WHERE signal_id = v.id), now() - $7::bigint * interval '1 microsecond') AS complete,
            (st.ping_sequence = 0 OR EXISTS (
                SELECT 1 FROM signal_pings p WHERE p.signal_id = v.id AND p.timestamps[1] < $4
            ) OR st.ping_sequence = (
@@ -58,7 +58,7 @@ LEFT JOIN signal_activity e ON e.signal_id = r.id
 GROUP BY r.id, r.complete, r.pings_complete
 `
 	args = append(args, signalIDParameter(id), window.From, window.Until,
-		scheduleBreachReason, s.maintenancePolicy.HistoryRetention.Microseconds())
+		scheduleBreachReason, s.maintenancePolicy.AvailabilityRetention.Microseconds())
 	err = s.db.QueryRow(ctx, query, args...).Scan(&counts.Pings, &counts.Failures, &counts.Deadlines)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return counts, signal.ErrUnknown

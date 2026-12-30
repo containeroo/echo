@@ -826,26 +826,9 @@ make benchmark-throughput \
 
 With a positive limit, the runner checks each signal’s retained count and slot positions before and after measurement. The [prototype results](performance.md#ping-history-benchmarks) explain why Echo uses 16 timestamps per row.
 
-The event index tests below seed `signal_events` directly to measure age-based cleanup. They exercise a different table from the ping ring.
-
 ### Event history index experiment
 
-Migration 009 replaces the global timestamp B-tree with `signal_events_retention_brin` using 32-page ranges and autosummarization. Allow time for an index build that blocks writes during migration. The per-signal B-tree and identity primary key remain. The benchmark defaults to `BENCH_EVENT_AGE_INDEX=brin`. Select `btree` to restore the previous index in the disposable database. Both layouts now use the same ID-based deletion algorithm.
-
-Each pass finds the minimum and maximum expired event IDs once, then walks primary key ranges of up to 32,000 IDs and deletes at most 1,000 events per transaction. Every deletion still checks the timestamp and delivery references. A later pass revisits locked rows and backdated inserts. The initial bounds scan is subject to the statement timeout, and widely scattered expired IDs can require many windows within the maintenance budget. Compare both ingestion and cleanup before considering a migration.
-
-Set `BENCH_EXPIRED_HISTORY_PER_SIGNAL=100` to seed an additional 100 ordinary ping events per healthy signal 31 days in the past, before recent history. The total seed population remains bounded to ten million rows. This experiment requires `BENCH_PING_HISTORY_LIMIT=0` and uses the normal 30-day age policy. The benchmark verifies the expired population at the initial measurement snapshot and requests a real maintenance pass just before starting measured ingestion. Subsequent incomplete passes follow the normal cooperative retry policy. Both boundary snapshots record exact `ping_history.before.expired` and `ping_history.after.expired` counts alongside retained and cumulative pruned counts. An incomplete age drain is a valid benchmark result; deletion of recent pings or disagreement with committed pruning counters is not. Compare equal expired populations, durations and fixture settings. For large workloads also inspect deferred event batches and sampled plans (`BENCH_EXPLAIN=true`) in separate diagnostic runs.
-
-Run `make benchmark-retention` to compare B-tree and BRIN under ingestion with 100,000 signals and count retention disabled. Each scenario runs both layouts and prints a comparison. Reports are saved as `retention-<scenario>-<index>.json` in the benchmark results directory.
-
-| Scenario    | Recent pings per signal | Expired pings per signal | Insertion order                  | Measurement |
-| ----------- | ----------------------: | -----------------------: | -------------------------------- | ----------: |
-| `scattered` |                      90 |                       10 | One expired ping every ten rows  |         60s |
-| `backlog`   |                      50 |                       50 | Five million expired pings first |        180s |
-
-For individual runs, set `BENCH_SCATTER_HISTORY=true` with positive recent and expired counts to interleave both populations. The default is chronological seeding. Check expired pings remaining and deferred maintenance batches before comparing WAL per ping, since incomplete cleanup reduces deletion work.
-
-Before migration 009, the scattered benchmark cleared one million expired events with both implementations. In the three-minute backlog run, BRIN with ID windows cleared five million events while chronological B-tree pruning left 569,000. Those runs changed both the index and the pruning algorithm.
+The historical BRIN and B-tree comparison measured age-based deletion. Current releases retain old events within their count limits. Use `make benchmark-retention` with `ECHO_TEST_DATABASE_URL` pointing to a disposable PostgreSQL database to measure idle polling and queued cleanup. Each case creates an isolated schema.
 
 ### Native signal UUID storage
 

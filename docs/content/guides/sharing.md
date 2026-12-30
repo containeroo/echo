@@ -28,7 +28,7 @@ Choose **Group page** on a public signal to see all public signals in that group
 
 ## Embed a badge
 
-Under **Badges**, choose the status badge for the current state or the availability badge for the last 30 days. Availability excludes pauses and shows **N/A** when there is no measured coverage.
+Under **Badges**, choose the status badge for the current state or the availability badge for the configured window (30 days by default). Availability excludes pauses and shows **N/A** when there is no measured coverage.
 
 Use **Copy Markdown** for a README, **Copy HTML** for a website or copy the SVG URL directly.
 

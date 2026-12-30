@@ -121,7 +121,7 @@ func TestPolicyFlags(t *testing.T) {
 		t.Parallel()
 		flags, err := Parse([]string{
 			"--receiver-encryption-key", testReceiverEncryptionKey, "--database-url", "postgres://localhost/echo",
-			"--ping-history-revision", "3", "--event-history-limit", "0", "--run-history-limit", "7",
+			"--ping-history-revision", "3", "--allow-unlimited-history", "--event-history-limit", "0", "--run-history-limit", "7",
 			"--notification-history-limit", "23", "--pause-history-limit", "4",
 		}, "test")
 		require.NoError(t, err)
@@ -131,6 +131,12 @@ func TestPolicyFlags(t *testing.T) {
 		require.Equal(t, 23, flags.Housekeeping.NotificationHistoryLimit)
 		require.Equal(t, 4, flags.Housekeeping.PauseHistoryLimit)
 		require.Equal(t, maintenance.DefaultPingHistoryLimit, flags.Housekeeping.PingHistoryLimit)
+	})
+
+	t.Run("zero limits require an explicit opt-in", func(t *testing.T) {
+		t.Parallel()
+		_, err := Parse([]string{"--receiver-encryption-key", testReceiverEncryptionKey, "--database-url", "postgres://localhost/echo", "--event-history-limit", "0"}, "test")
+		require.ErrorContains(t, err, "--allow-unlimited-history")
 	})
 
 	t.Run("ping history limit rejects negative values", func(t *testing.T) {
@@ -153,9 +159,7 @@ func TestPolicyFlags(t *testing.T) {
 
 		flags, err := Parse([]string{
 			"--receiver-encryption-key", testReceiverEncryptionKey, "--database-url", "postgres://localhost/echo",
-			"--history-retention", "1h",
-			"--notification-retention", "1h",
-			"--maintenance-interval", "1m",
+			"--availability-retention", "1h",
 			"--delivery-workers", "1",
 			"--delivery-max-attempts", "1",
 			"--retry-max-delay", "1s",
@@ -163,14 +167,13 @@ func TestPolicyFlags(t *testing.T) {
 		}, "test")
 		require.NoError(t, err)
 		require.Equal(t, maintenance.Policy{
-			HistoryRetention:         time.Hour,
+			MetricHistoryLimit:       maintenance.DefaultMetricHistoryLimit,
+			AvailabilityRetention:    time.Hour,
 			PingHistoryLimit:         maintenance.DefaultPingHistoryLimit,
 			EventHistoryLimit:        maintenance.DefaultEventHistoryLimit,
 			RunHistoryLimit:          maintenance.DefaultRunHistoryLimit,
 			NotificationHistoryLimit: maintenance.DefaultNotificationHistoryLimit,
 			PauseHistoryLimit:        maintenance.DefaultPauseHistoryLimit,
-			NotificationRetention:    time.Hour,
-			Interval:                 time.Minute,
 		}, flags.Housekeeping)
 		require.Equal(t, 1, flags.DeliveryWorkers)
 		require.Equal(t, signal.RetryPolicy{
@@ -185,9 +188,7 @@ func TestPolicyFlags(t *testing.T) {
 
 		flags, err := Parse([]string{
 			"--receiver-encryption-key", testReceiverEncryptionKey, "--database-url", "postgres://localhost/echo",
-			"--history-retention", "8760h",
-			"--notification-retention", "8760h",
-			"--maintenance-interval", "8760h",
+			"--availability-retention", "8760h",
 			"--delivery-workers", "32",
 			"--delivery-max-attempts", "100",
 			"--retry-initial-delay", "24h",
@@ -195,14 +196,13 @@ func TestPolicyFlags(t *testing.T) {
 		}, "test")
 		require.NoError(t, err)
 		require.Equal(t, maintenance.Policy{
-			HistoryRetention:         8760 * time.Hour,
+			MetricHistoryLimit:       maintenance.DefaultMetricHistoryLimit,
+			AvailabilityRetention:    8760 * time.Hour,
 			PingHistoryLimit:         maintenance.DefaultPingHistoryLimit,
 			EventHistoryLimit:        maintenance.DefaultEventHistoryLimit,
 			RunHistoryLimit:          maintenance.DefaultRunHistoryLimit,
 			NotificationHistoryLimit: maintenance.DefaultNotificationHistoryLimit,
 			PauseHistoryLimit:        maintenance.DefaultPauseHistoryLimit,
-			NotificationRetention:    8760 * time.Hour,
-			Interval:                 8760 * time.Hour,
 		}, flags.Housekeeping)
 		require.Equal(t, 32, flags.DeliveryWorkers)
 		require.Equal(t, signal.RetryPolicy{
@@ -212,46 +212,18 @@ func TestPolicyFlags(t *testing.T) {
 		}, flags.Retry)
 	})
 
-	t.Run("history-retention below minimum", func(t *testing.T) {
+	t.Run("availability-retention below minimum", func(t *testing.T) {
 		t.Parallel()
 
-		_, err := Parse([]string{"--receiver-encryption-key", testReceiverEncryptionKey, "--database-url", "postgres://localhost/echo", "--history-retention", "59m"}, "test")
-		require.ErrorContains(t, err, "history-retention")
+		_, err := Parse([]string{"--receiver-encryption-key", testReceiverEncryptionKey, "--database-url", "postgres://localhost/echo", "--availability-retention", "59m"}, "test")
+		require.ErrorContains(t, err, "availability-retention")
 	})
 
-	t.Run("history-retention above maximum", func(t *testing.T) {
+	t.Run("availability-retention above maximum", func(t *testing.T) {
 		t.Parallel()
 
-		_, err := Parse([]string{"--receiver-encryption-key", testReceiverEncryptionKey, "--database-url", "postgres://localhost/echo", "--history-retention", "8760h1ns"}, "test")
-		require.ErrorContains(t, err, "history-retention")
-	})
-
-	t.Run("notification-retention below minimum", func(t *testing.T) {
-		t.Parallel()
-
-		_, err := Parse([]string{"--receiver-encryption-key", testReceiverEncryptionKey, "--database-url", "postgres://localhost/echo", "--notification-retention", "59m"}, "test")
-		require.ErrorContains(t, err, "notification-retention")
-	})
-
-	t.Run("notification-retention above maximum", func(t *testing.T) {
-		t.Parallel()
-
-		_, err := Parse([]string{"--receiver-encryption-key", testReceiverEncryptionKey, "--database-url", "postgres://localhost/echo", "--notification-retention", "8760h1ns"}, "test")
-		require.ErrorContains(t, err, "notification-retention")
-	})
-
-	t.Run("maintenance-interval below minimum", func(t *testing.T) {
-		t.Parallel()
-
-		_, err := Parse([]string{"--receiver-encryption-key", testReceiverEncryptionKey, "--database-url", "postgres://localhost/echo", "--maintenance-interval", "59s"}, "test")
-		require.ErrorContains(t, err, "maintenance-interval")
-	})
-
-	t.Run("maintenance-interval above maximum", func(t *testing.T) {
-		t.Parallel()
-
-		_, err := Parse([]string{"--receiver-encryption-key", testReceiverEncryptionKey, "--database-url", "postgres://localhost/echo", "--maintenance-interval", "8760h1ns"}, "test")
-		require.ErrorContains(t, err, "maintenance-interval")
+		_, err := Parse([]string{"--receiver-encryption-key", testReceiverEncryptionKey, "--database-url", "postgres://localhost/echo", "--availability-retention", "8760h1ns"}, "test")
+		require.ErrorContains(t, err, "availability-retention")
 	})
 
 	t.Run("delivery-max-attempts below minimum", func(t *testing.T) {
@@ -318,10 +290,9 @@ func TestSecretEnvironment(t *testing.T) {
 
 func TestPolicyEnvironment(t *testing.T) {
 	t.Run("environment values bind directly", func(t *testing.T) {
-		t.Setenv("ECHO__HISTORY_RETENTION", "48h")
+		t.Setenv("ECHO__AVAILABILITY_RETENTION", "48h")
+		t.Setenv("ECHO__ALLOW_UNLIMITED_HISTORY", "true")
 		t.Setenv("ECHO__PING_HISTORY_LIMIT", "0")
-		t.Setenv("ECHO__NOTIFICATION_RETENTION", "72h")
-		t.Setenv("ECHO__MAINTENANCE_INTERVAL", "2h")
 		t.Setenv("ECHO__DELIVERY_WORKERS", "6")
 		t.Setenv("ECHO__DELIVERY_MAX_ATTEMPTS", "7")
 		t.Setenv("ECHO__RETRY_INITIAL_DELAY", "15s")
@@ -331,13 +302,12 @@ func TestPolicyEnvironment(t *testing.T) {
 		flags, err := Parse([]string{"--receiver-encryption-key", testReceiverEncryptionKey, "--database-url", "postgres://localhost/echo"}, "test")
 		require.NoError(t, err)
 		require.Equal(t, maintenance.Policy{
-			HistoryRetention:         48 * time.Hour,
+			MetricHistoryLimit:       maintenance.DefaultMetricHistoryLimit,
+			AvailabilityRetention:    48 * time.Hour,
 			EventHistoryLimit:        maintenance.DefaultEventHistoryLimit,
 			RunHistoryLimit:          maintenance.DefaultRunHistoryLimit,
 			NotificationHistoryLimit: maintenance.DefaultNotificationHistoryLimit,
 			PauseHistoryLimit:        maintenance.DefaultPauseHistoryLimit,
-			NotificationRetention:    72 * time.Hour,
-			Interval:                 2 * time.Hour,
 		}, flags.Housekeeping)
 		require.Equal(t, 6, flags.DeliveryWorkers)
 		require.Equal(t, signal.RetryPolicy{
@@ -349,7 +319,7 @@ func TestPolicyEnvironment(t *testing.T) {
 	})
 
 	t.Run("environment range validation", func(t *testing.T) {
-		t.Setenv("ECHO__MAINTENANCE_INTERVAL", "1s")
+		t.Setenv("ECHO__METRIC_HISTORY_LIMIT", "0")
 
 		_, err := Parse([]string{"--receiver-encryption-key", testReceiverEncryptionKey, "--database-url", "postgres://localhost/echo"}, "test")
 		require.Error(t, err)
