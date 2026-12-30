@@ -149,6 +149,14 @@ dialog form p {
   gap: var(--space-0-5);
   flex-wrap: wrap;
 }
+.icon-color .row-link {
+  width: 2rem;
+  padding: 0;
+}
+.icon-color .row-link[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
 .group-identity .icon-color input[type="color"] {
   width: 2rem;
   height: 2rem;

@@ -11,7 +11,7 @@ export function initTableTooltips(
     document.querySelectorAll("[id^=signal-table-tooltip-]").length;
   tooltip.setAttribute("role", "tooltip");
   tooltip.hidden = true;
-  document.body.append(tooltip);
+  (container.closest("dialog") ?? document.body).append(tooltip);
   let active: HTMLElement | null = null;
 
   let timer: number | undefined;

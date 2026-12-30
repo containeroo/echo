@@ -1,4 +1,5 @@
 import { required } from "../lib/dom";
+import { initTableTooltips } from "./table-tooltip";
 
 // Share icon selection and upload handling across group and receiver forms.
 export function initIconPickers(): void {
@@ -267,13 +268,15 @@ function initIconColor(field: HTMLElement, controls: HTMLElement): void {
   function apply(color: string): void {
     value.value = color;
     swatch.value = color || fallback;
-    reset.hidden = !color;
+    reset.setAttribute("aria-disabled", String(!color));
     for (const symbol of field.querySelectorAll("[data-group-symbol]"))
       symbol.setAttribute("stroke", color || "currentColor");
   }
 
+  initTableTooltips(controls, (button) => button.dataset.tooltip ?? "");
   swatch.addEventListener("input", () => apply(swatch.value));
   reset.addEventListener("click", () => {
+    if (!value.value) return;
     apply("");
     swatch.focus();
   });

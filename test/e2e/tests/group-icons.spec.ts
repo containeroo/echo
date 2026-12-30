@@ -25,6 +25,17 @@ test("group artwork follows the selected group across reloads", async ({
     "#657abc",
   );
 
+  const reset = form.getByRole("button", { name: "Use theme color" });
+  await expect(reset).toBeEnabled();
+  await reset.focus();
+  await expect(page.locator('[role="tooltip"]:visible')).toHaveText(
+    "Use theme color",
+  );
+  await reset.press("Enter");
+  await expect(reset).toBeDisabled();
+  await expect(form.locator("[name=icon_color]")).toHaveValue("");
+  await expect(form.getByLabel("Icon color")).toBeFocused();
+
   await picker.click();
   await form.getByLabel("Upload custom icon").setInputFiles({
     name: "group.svg",
@@ -43,6 +54,7 @@ test("group artwork follows the selected group across reloads", async ({
   await picker.click();
   await form.getByRole("button", { name: /folder/i }).click();
   await form.getByLabel("Icon color").fill("#123456");
+  await expect(reset).toBeEnabled();
   await save();
   await expect(current.locator('svg[stroke="#123456"]')).toHaveCount(1);
 });

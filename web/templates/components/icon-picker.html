@@ -102,11 +102,16 @@
          data-icon-color
          {{if eq .CurrentGroup.Icon "custom"}}hidden{{end}}>
       <label>
-        <input type="color" value="{{or .CurrentGroup.IconColor "#6366f1"}}" />
         Icon color
+        <input type="color" value="{{or .CurrentGroup.IconColor "#6366f1"}}" />
       </label>
       <input type="hidden" name="icon_color" value="{{.CurrentGroup.IconColor}}" />
-      <button type="button" class="row-link" data-reset-color>Use theme color</button>
+      <button type="button"
+              class="row-link"
+              data-reset-color
+              aria-disabled="{{if .CurrentGroup.IconColor}}false{{else}}true{{end}}"
+              aria-label="Use theme color"
+              data-tooltip="Use theme color">{{template "ui-reset"}}</button>
     </div>
     {{if eq .Page "group-settings"}}<button class="primary-action" type="submit">Save</button>{{end}}
   </div>
