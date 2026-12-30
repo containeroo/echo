@@ -13,7 +13,7 @@ const (
 	// DefaultDegradationConsecutive is the default alert streak length.
 	DefaultDegradationConsecutive = 3
 	// MaxDegradationPercent bounds the configured relative increase.
-	MaxDegradationPercent = 10000
+	MaxDegradationPercent = 10_000
 	// MaxDegradationConsecutive bounds the configured alert confirmation streak.
 	MaxDegradationConsecutive = 30
 )

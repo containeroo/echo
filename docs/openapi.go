@@ -27,5 +27,6 @@ func Specification(base string) ([]byte, error) {
 		return nil, fmt.Errorf("parse OpenAPI document: %w", err)
 	}
 	document["servers"] = []apiServer{{URL: strings.TrimRight(base, "/") + "/api/v1"}}
+
 	return yaml.Dump(document, yaml.WithV3Defaults(), yaml.WithLineWidth(-1))
 }

@@ -715,27 +715,27 @@ The generated files are:
 | `signal-executions.png`      | Runtime chart, statistics and execution diagnostics (7-day window) |
 | `signal-activity.png`        | Operational events and a stored failure diagnostic                 |
 | `signal-paused.png`          | Paused signal and resume controls                                  |
-| `signal-badges.png`        | Sharing settings and badge previews                                |
-| `status-group.png`         | Public group status                                                |
-| `status-page.png`          | Public signal status                                               |
-| `receivers.png`            | Group receivers                                                    |
-| `receiver-overview.png`    | Receiver details and latest delivery                               |
+| `signal-badges.png`          | Sharing settings and badge previews                                |
+| `status-group.png`           | Public group status                                                |
+| `status-page.png`            | Public signal status                                               |
+| `receivers.png`              | Group receivers                                                    |
+| `receiver-overview.png`      | Receiver details and latest delivery                               |
 | `receiver-configuration.png` | Saved receiver editor                                              |
-| `notification-preview.png` | Slack Bot template preview without sending a notification          |
-| `history.png`              | Expanded notification delivery attempts                            |
-| `groups.png`               | Group administration                                               |
-| `group-settings.png`       | Group settings and member roles                                    |
-| `global-receivers.png`     | Instance-managed receivers                                         |
-| `global-secrets.png`       | Global credential references and receiver usage                    |
-| `group-secrets.png`        | Group credential references and receiver usage                     |
-| `api-tokens.png`           | Instance token list without the issued credential                  |
-| `preferences.png`          | Appearance, profile and password settings                          |
-| `users.png`                | Local accounts and authentication settings                         |
-| `new-user.png`             | New local user dialog                                              |
-| `pending-sign-ins.png`     | Verified OIDC sign-in awaiting approval                            |
-| `oidc-identities.png`      | OIDC identity linked to a local account                            |
-| `maintenance.png`          | Housekeeping and retention settings                                |
-| `system.png`               | Instance and database metrics after a refresh                      |
+| `notification-preview.png`   | Slack Bot template preview without sending a notification          |
+| `history.png`                | Expanded notification delivery attempts                            |
+| `groups.png`                 | Group administration                                               |
+| `group-settings.png`         | Group settings and member roles                                    |
+| `global-receivers.png`       | Instance-managed receivers                                         |
+| `global-secrets.png`         | Global credential references and receiver usage                    |
+| `group-secrets.png`          | Group credential references and receiver usage                     |
+| `api-tokens.png`             | Instance token list without the issued credential                  |
+| `preferences.png`            | Appearance, profile and password settings                          |
+| `users.png`                  | Local accounts and authentication settings                         |
+| `new-user.png`               | New local user dialog                                              |
+| `pending-sign-ins.png`       | Verified OIDC sign-in awaiting approval                            |
+| `oidc-identities.png`        | OIDC identity linked to a local account                            |
+| `maintenance.png`            | Housekeeping and retention settings                                |
+| `system.png`                 | Instance and database metrics after a refresh                      |
 
 Review the images before committing them. Each existing image is replaced only after its capture succeeds. Run `make screenshots` before building the documentation if the generated images are missing, and commit the new and updated files in `docs/assets/screenshots/` together with their documentation references.
 

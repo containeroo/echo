@@ -18,12 +18,12 @@ Echo stores up to **16 pings per row**. In the prototype, 16 and 8 pings per row
 These measurements come from **one 15-minute prototype run per layout**. The production writer also stores an ID for each timestamp so the activity page can paginate pings that arrive together. The prototype measurements exclude that cost.
 
 | Pings per row | Pings/sec | Final 5 min (pings/sec) | p99 (ms) | WAL (B/ping) | History at end (GiB) |
-| ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 77,563 | 57,237 | 37 | 554.8 | 7.31 |
-| 8 | 107,046 | 100,266 | 21 | 555.1 | 1.60 |
-| 16 | 108,067 | 99,725 | 20 | 598.3 | 1.19 |
-| 32 | 101,832 | 90,168 | 22 | 690.4 | 0.90 |
-| 64 | 99,258 | 90,699 | 25 | 883.6 | 0.92 |
+| ------------: | --------: | ----------------------: | -------: | -----------: | -------------------: |
+|             1 |    77,563 |                  57,237 |       37 |        554.8 |                 7.31 |
+|             8 |   107,046 |                 100,266 |       21 |        555.1 |                 1.60 |
+|            16 |   108,067 |                  99,725 |       20 |        598.3 |                 1.19 |
+|            32 |   101,832 |                  90,168 |       22 |        690.4 |                 0.90 |
+|            64 |    99,258 |                  90,699 |       25 |        883.6 |                 0.92 |
 
 Four ingestion processes served 1,024 clients across 100,000 signals on PostgreSQL 19. Each signal started with 100 pings and had a limit of 500. Every run finished with exactly 50 million retained pings, zero signals over the limit and zero failed requests.
 
@@ -33,7 +33,7 @@ The final five minutes show throughput after the rings filled. WAL includes all 
 
 The 60-second distributed result was recorded at revision `ffe490e914d1e64348af5eb72d6e1d006008d335` on a local ARM64 Docker environment. The current `make benchmark-throughput` preset uses BRIN for event age. Set `BENCH_EVENT_AGE_INDEX=btree` to reproduce the historical index layout. Both modes now prune by ID windows.
 
-| Parameter                              | Distributed benchmark settings                                                      |
+| Parameter                              | Distributed benchmark settings                                                     |
 | -------------------------------------- | ---------------------------------------------------------------------------------- |
 | Load generator                         | Native Linux ARM64 Docker container on the fixture network                         |
 | Echo topology                          | Split: 4 ingestion processes, 1 server, 1 scheduler/dispatcher/maintenance process |
@@ -143,8 +143,8 @@ The application, Docker Compose and both Kubernetes examples use the same settin
 
 | Flag                      | Environment variable          | Default | Rationale                                                                                                                       |
 | ------------------------- | ----------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `--ingestion-batch-size`  | `ECHO__INGESTION_BATCH_SIZE`  | `64`    | Nearly full batches at high load and about 98% of the highest median throughput; smaller transactions than size 128.             |
-| `--ingestion-batch-delay` | `ECHO__INGESTION_BATCH_DELAY` | `2ms`   | At size 64, 5ms gained 1.4% throughput. The 2ms default limits collection time for sparse traffic.          |
+| `--ingestion-batch-size`  | `ECHO__INGESTION_BATCH_SIZE`  | `64`    | Nearly full batches at high load and about 98% of the highest median throughput; smaller transactions than size 128.            |
+| `--ingestion-batch-delay` | `ECHO__INGESTION_BATCH_DELAY` | `2ms`   | At size 64, 5ms gained 1.4% throughput. The 2ms default limits collection time for sparse traffic.                              |
 | `--ingestion-workers`     | `ECHO__INGESTION_WORKERS`     | `2`     | Allows concurrent database batches without requiring four workers per process; one worker is an alternative for CPU efficiency. |
 | `--ingestion-queue-size`  | `ECHO__INGESTION_QUEUE_SIZE`  | `4096`  | Bounded waiting requests per process, with room for bursts; rejects overload rather than allowing unlimited growth.             |
 | `--scheduler-batch-size`  | `ECHO__SCHEDULER_BATCH_SIZE`  | `256`   | Reduced observed outage processing time by 25% compared with 100, with little change in measured ingestion throughput.          |
@@ -213,12 +213,12 @@ Batch attempts count collected batches. Fallbacks can issue additional transacti
 
 ### Choosing a profile
 
-| Profile | Batch size | Delay | Workers | Tradeoff |
-| --- | ---: | ---: | ---: | --- |
-| Balanced (default) | 64 | 2ms | 2 | Smaller transactions and a short collection window delivered 98% of the highest median throughput. |
-| Maximum throughput | 128 | 5ms | 2 | The highest median was 95,653 committed pings/sec with a 27ms p99. |
-| Lower CPU at similar throughput | 128 | 10ms | 2 | At 94,663 pings/sec, this matched the 5ms profile’s p99 while consuming fewer CPU cores. Check latency under light traffic before increasing the delay. |
-| Maximum pings per core | 128 | 5ms | 1 | One worker delivered 15,764 pings/sec/core but reduced throughput to 84,554 pings/sec and increased mean queue wait to 5.41ms. |
+| Profile                         | Batch size | Delay | Workers | Tradeoff                                                                                                                                                |
+| ------------------------------- | ---------: | ----: | ------: | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Balanced (default)              |         64 |   2ms |       2 | Smaller transactions and a short collection window delivered 98% of the highest median throughput.                                                      |
+| Maximum throughput              |        128 |   5ms |       2 | The highest median was 95,653 committed pings/sec with a 27ms p99.                                                                                      |
+| Lower CPU at similar throughput |        128 |  10ms |       2 | At 94,663 pings/sec, this matched the 5ms profile’s p99 while consuming fewer CPU cores. Check latency under light traffic before increasing the delay. |
+| Maximum pings per core          |        128 |   5ms |       1 | One worker delivered 15,764 pings/sec/core but reduced throughput to 84,554 pings/sec and increased mean queue wait to 5.41ms.                          |
 
 For example, explicitly configure the high-throughput profile on ingestion-capable processes:
 

@@ -22,8 +22,7 @@ const (
 )
 
 // initializeSchedule preserves deadlines already due or claimed by a worker.
-func (s *Store) initializeSchedule(ctx context.Context, tx pgx.Tx) error {
-	p := s.maintenancePolicy
+func initializeSchedule(ctx context.Context, tx pgx.Tx, p maintenance.Policy) error {
 	limits := []int32{int32(p.PingHistoryLimit), int32(p.EventHistoryLimit), int32(p.RunHistoryLimit), int32(p.NotificationHistoryLimit), int32(p.PauseHistoryLimit)}
 	_, err := tx.Exec(ctx, `
 UPDATE maintenance_status

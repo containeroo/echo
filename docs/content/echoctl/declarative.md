@@ -75,11 +75,11 @@ Set `BACKUP_WEBHOOK_URL` and `BACKUP_PING_TOKEN` in the environment from your se
 
 Reference another resource in the same manifest by its `key`. In the example above, `group: infrastructure` selects the group with `key: infrastructure`, and `receiver_ids: [backup-notifications]` assigns the receiver with that key. Echoctl resolves these keys to UUIDs during reconciliation. It never looks up a group or receiver by display name or slug.
 
-| Group field | Meaning |
-| --- | --- |
-| `group: infrastructure` | Use the group declared with `key: infrastructure` in this manifest. |
+| Group field                                     | Meaning                                                                        |
+| ----------------------------------------------- | ------------------------------------------------------------------------------ |
+| `group: infrastructure`                         | Use the group declared with `key: infrastructure` in this manifest.            |
 | `group: "018f1234-5678-4000-8000-000000000001"` | Use an existing group by its lowercase UUID without managing the group itself. |
-| `group: global` | Create or manage a global receiver or secret. Signals must belong to a group. |
+| `group: global`                                 | Create or manage a global receiver or secret. Signals must belong to a group.  |
 
 Omit `group` on a `Group` resource. Resource keys must be unique across the manifest. Use 1–64 lowercase ASCII letters, digits, underscores or hyphens. The word `global` and UUIDs are reserved.
 

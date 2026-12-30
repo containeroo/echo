@@ -8,7 +8,7 @@ import (
 )
 
 // registerRoleFlags binds the runtime role list and validates the complete selection.
-func registerRoleFlags(tf *tinyflags.FlagSet) *[]role.Name {
+func registerRoleFlags(tf *tinyflags.FlagSet, roles *role.Set) {
 	defaults := []role.Name{
 		role.Server,
 		role.Ingestion,
@@ -18,8 +18,8 @@ func registerRoleFlags(tf *tinyflags.FlagSet) *[]role.Name {
 	}
 	allowed := append(defaults, role.Status)
 
-	return tinyflags.EnumSlice(
-		tf, "roles", defaults,
+	tinyflags.EnumSliceVar(
+		tf, (*[]role.Name)(roles), "roles", defaults,
 		"Runtime roles (comma-separated or repeated)", allowed...,
 	).
 		Section(appkitconfig.SectionServer).
@@ -28,6 +28,5 @@ func registerRoleFlags(tf *tinyflags.FlagSet) *[]role.Name {
 		ValidateAll(tinyflags.AllOf(
 			tinyflags.MinItems[role.Name](1),
 			tinyflags.Unique[role.Name](),
-		)).
-		Value()
+		))
 }

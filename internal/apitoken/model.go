@@ -145,6 +145,7 @@ func Generate() (token string, digest []byte, err error) {
 		return "", nil, err
 	}
 	token = prefix + value
+
 	return token, security.Digest(token), nil
 }
 
@@ -154,6 +155,7 @@ func DigestBearer(headers []string) ([]byte, error) {
 	if !strings.HasPrefix(value, prefix) || len(value) != len(prefix)+encodedTokenLength {
 		return nil, ErrCredentials
 	}
+
 	return security.Digest(value), nil
 }
 

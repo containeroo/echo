@@ -4,9 +4,61 @@ import (
 	"testing"
 	"time"
 
+	"github.com/containeroo/echo/internal/maintenance"
 	"github.com/containeroo/echo/internal/signal"
 	"github.com/stretchr/testify/require"
 )
+
+func TestResolvePingPolicy(t *testing.T) {
+	t.Parallel()
+	defaults := maintenance.DefaultPolicy()
+	fresh, err := resolvePingPolicy(defaults, 0, nil)
+	require.NoError(t, err)
+	require.Equal(t, defaults, fresh)
+
+	t.Run("newer revision changes the limit", func(t *testing.T) {
+		t.Parallel()
+		requested := defaults
+		requested.PingHistoryLimit = 500
+		requested.PingHistoryRevision = 2
+		storedRevision := 1
+
+		got, err := resolvePingPolicy(requested, 2000, &storedRevision)
+		require.NoError(t, err)
+		require.Equal(t, requested, got)
+	})
+
+	for _, tc := range []struct {
+		name                    string
+		capacity, revision      int
+		explicit                bool
+		wantLimit, wantRevision int
+		conflict                bool
+	}{
+		{"stored limit", 1000, 0, false, 1000, 0, false},
+		{"restart", 2000, 1, false, 2000, 1, false},
+		{"custom limit", 500, 0, false, 500, 0, false},
+		{"custom revision", 1000, 4, false, 1000, 4, false},
+		{"explicit match", 2000, 0, true, 2000, 0, false},
+		{"explicit default", 1000, 0, true, 0, 0, true},
+		{"stale revision", 2000, 1, true, 0, 0, true},
+		{"unlimited requires opt-in", 0, 0, false, 0, 0, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			policy := defaults
+			policy.PingHistoryExplicit = tc.explicit
+			got, err := resolvePingPolicy(policy, tc.capacity, &tc.revision)
+			if tc.conflict {
+				require.ErrorContains(t, err, "increase --ping-history-revision")
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, tc.wantLimit, got.PingHistoryLimit)
+			require.Equal(t, tc.wantRevision, got.PingHistoryRevision)
+		})
+	}
+}
 
 func TestPingCapacityRollout(t *testing.T) {
 	t.Parallel()

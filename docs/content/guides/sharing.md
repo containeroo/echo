@@ -6,11 +6,11 @@ Use the **Sharing** tab on a signal to publish its health without giving visitor
 
 Select a visibility level, enter a **Public label** for a shared signal and select **Save visibility**. Choose a label that visitors can understand without revealing internal names. Echo never substitutes the internal signal name.
 
-| Visibility | Signal page and badges | Group page |
-| --- | --- | --- |
-| Private (default) | Unavailable | Hidden |
-| Unlisted | Anyone with the link | Hidden |
-| Public | Anyone with the link | Listed |
+| Visibility        | Signal page and badges | Group page |
+| ----------------- | ---------------------- | ---------- |
+| Private (default) | Unavailable            | Hidden     |
+| Unlisted          | Anyone with the link   | Hidden     |
+| Public            | Anyone with the link   | Listed     |
 
 Treat unlisted links as secrets. Anyone who receives one can share it.
 

@@ -52,7 +52,9 @@ Migration 004 adds opt-in runtime monitoring. Existing signals keep detection di
 
 Back up PostgreSQL and stop older maintenance workers before applying migration 019. It adds a queue, history triggers and availability storage. Creating triggers takes table locks. Older workers still delete records by age. Remove `--history-retention`, `--notification-retention`, `--maintenance-interval` and their environment equivalents. Replace any zero limits with positive values unless you deliberately enable `--allow-unlimited-history`.
 
-Existing databases using the previous default can keep `--ping-history-limit=1000` and their current revision. To adopt 2,000 pings, increase `--ping-history-revision` above the stored value. The metric ring also defaults to 2,000. Set `--metric-history-limit=1000` to avoid resizing existing 1,000-sample rings. Resizing blocks metric writes and can require extra disk space. Schedule it during low traffic. If initialization fails, correct the settings and restart. A committed reduction is irreversible without a backup.
+Migration 0020 expands every 1,000-ping ring at revision 0 to 2,000 at revision 1, including explicitly configured limits. Remove the old limit and revision settings before startup. To return to 1,000, set `--ping-history-limit=1000` and `--ping-history-revision=2` after upgrading. The migration preserves existing pings and blocks ping writes until it commits. Schedule it during low traffic. If it fails, PostgreSQL rolls back the resize. Correct the cause and restart Echo. Echo keeps other positive limits and their revisions when both settings are omitted. Unlimited history still requires explicit configuration.
+
+The metric ring also defaults to 2,000. Set `--metric-history-limit=1000` to avoid resizing existing 1,000-sample rings. Resizing blocks metric writes and can require extra disk space. Schedule it during low traffic. If initialization fails, correct the settings and restart. A committed reduction is irreversible without a backup.
 
 ### Ping history migration
 

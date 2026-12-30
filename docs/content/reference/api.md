@@ -62,7 +62,7 @@ See the [API reference](api-reference.md) for the complete list of routes and su
 Use `metrics` on signal create and replacement requests. Include every definition you want to keep. Omitting a previously configured metric deletes its history. The following array defines a condition that allows zero failed files.
 
 ```json copy=false
-[{"name":"files_failed","conditions":[{"operator":"eq","value":0}]}]
+[{ "name": "files_failed", "conditions": [{ "operator": "eq", "value": 0 }] }]
 ```
 
 Send [observations](../guides/signal.md#custom-metrics) to the signal's ping URL with its ping credential.

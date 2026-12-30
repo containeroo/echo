@@ -53,12 +53,12 @@ Keep management on the internal network. The anonymous listener has a separate l
 
 Follow [Sharing and public status pages](../guides/sharing.md) to publish a signal, embed badges or revoke links. Verify that the status hostname serves these routes.
 
-| Route                            | Content                                                                                                           |
-| -------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `/signals/{key}`                 | Public label, current state and availability                                                                      |
-| `/badges/{key}/status.svg`       | Active, missing, waiting or paused                                                                                |
+| Route                            | Content                                                                                                                                     |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/signals/{key}`                 | Public label, current state and availability                                                                                                |
+| `/badges/{key}/status.svg`       | Active, missing, waiting or paused                                                                                                          |
 | `/badges/{key}/availability.svg` | Percentage of recorded monitoring time available over the configured window (30 days by default), excluding pauses, or N/A without coverage |
-| `/groups/{group-key}`            | Public labels, states and links to listed signals                                                                 |
+| `/groups/{group-key}`            | Public labels, states and links to listed signals                                                                                           |
 
 ## Ingestion tuning
 

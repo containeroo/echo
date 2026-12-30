@@ -80,7 +80,7 @@ func NewInfrastructure(ctx context.Context, cfg cli.Flags, logger *slog.Logger, 
 
 	store.SetGroupQuotas(cfg.GroupQuotas)
 	store.SetReportLimits(cfg.ReportLimits)
-	if err := configureRoleStore(ctx, store, cfg.SchedulerBatchSize, maintenanceRole); err != nil {
+	if err := configureRoleStore(ctx, store, cfg.SchedulerBatchSize, maintenanceRole, serverRole); err != nil {
 		store.Close()
 		return nil, err
 	}
@@ -116,11 +116,14 @@ func NewInfrastructure(ctx context.Context, cfg cli.Flags, logger *slog.Logger, 
 }
 
 // configureRoleStore applies worker settings and initializes housekeeping only for its owning role.
-func configureRoleStore(ctx context.Context, store *postgres.Store, schedulerBatchSize int, maintenanceRole bool) error {
+func configureRoleStore(ctx context.Context, store *postgres.Store, schedulerBatchSize int, maintenanceRole, serverRole bool) error {
 	if err := store.SetSchedulerBatchSize(schedulerBatchSize); err != nil {
 		return fmt.Errorf("initialize scheduler: %w", err)
 	}
 
+	if serverRole && !maintenanceRole {
+		return store.LoadPingHistoryPolicy(ctx)
+	}
 	if !maintenanceRole {
 		return nil
 	}

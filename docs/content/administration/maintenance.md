@@ -8,9 +8,11 @@ Set `--ping-history-limit` or `ECHO__PING_HISTORY_LIMIT` on all replicas. **Chan
 
 ### Changing the ping limit
 
+New databases start at revision 0. Migration 0020 upgrades a limit of 1,000 at revision 0 to 2,000 at revision 1. Other positive limits keep their stored revision. After the automatic upgrade, use revision 2 for your next change.
+
 Echo reads flags and environment variables at startup. Increase `--ping-history-revision` (`ECHO__PING_HISTORY_REVISION`) when you change the limit. Restart the maintenance processes, or all replicas in a combined deployment. Keep the revision unchanged for routine restarts.
 
-For example, to lower the default limit from 2,000 to 500 for the first time, set both values in the Deployment.
+For example, to lower the limit from 2,000 to 500 on a database at revision 0, set both values in the Deployment.
 
 ```yaml
 env:
@@ -56,17 +58,17 @@ The maintenance worker checks for queued signals every five seconds when idle. P
 
 ![Maintenance page showing cleanup, storage and history limits](/assets/screenshots/maintenance.png)
 
-| Flag | Default | Scope |
-| --- | ---: | --- |
-| `--ping-history-limit` | 2000 | Ordinary pings and detailed pings, separately |
-| `--ping-history-revision` | 0 | Increase when resizing the ping ring |
-| `--metric-history-limit` | 2000 | Samples per metric |
-| `--event-history-limit` | 1000 | Other events per signal |
-| `--run-history-limit` | 1000 | Completed executions per signal |
-| `--notification-history-limit` | 500 | Terminal notifications per signal |
-| `--pause-history-limit` | 100 | Closed pauses per signal |
-| `--availability-retention` | 720h | Reporting window from 1h to 8760h |
-| `--allow-unlimited-history` | false | Permit zero limits for unlimited history except metrics |
+| Flag                           | Default | Scope                                                   |
+| ------------------------------ | ------: | ------------------------------------------------------- |
+| `--ping-history-limit`         |    2000 | Ordinary pings and detailed pings, separately           |
+| `--ping-history-revision`      |       0 | Increase when resizing the ping ring                    |
+| `--metric-history-limit`       |    2000 | Samples per metric                                      |
+| `--event-history-limit`        |    1000 | Other events per signal                                 |
+| `--run-history-limit`          |    1000 | Completed executions per signal                         |
+| `--notification-history-limit` |     500 | Terminal notifications per signal                       |
+| `--pause-history-limit`        |     100 | Closed pauses per signal                                |
+| `--availability-retention`     |    720h | Reporting window from 1h to 8760h                       |
+| `--allow-unlimited-history`    |   false | Permit zero limits for unlimited history except metrics |
 
 Count limits accept 1 through 1,000,000. With unlimited history enabled, setting an eligible count limit to zero allows indefinite growth. Use identical settings on all replicas.
 

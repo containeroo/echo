@@ -114,6 +114,18 @@ func TestDeliveryWorkers(t *testing.T) {
 	})
 }
 
+func TestSystemDashboardMetrics(t *testing.T) {
+	t.Parallel()
+	args := []string{"--database-url=postgres://localhost/echo", "--receiver-encryption-key", testReceiverEncryptionKey, "--system-dashboard"}
+
+	_, err := Parse(append(args, "--metrics=false"), "test")
+	require.ErrorContains(t, err, "system dashboard requires metrics")
+
+	flags, err := Parse(append(args, "--metrics"), "test")
+	require.NoError(t, err)
+	require.True(t, flags.SystemDashboard)
+}
+
 func TestPolicyFlags(t *testing.T) {
 	t.Parallel()
 
@@ -289,6 +301,19 @@ func TestSecretEnvironment(t *testing.T) {
 }
 
 func TestPolicyEnvironment(t *testing.T) {
+	args := []string{"--receiver-encryption-key", testReceiverEncryptionKey, "--database-url", "postgres://localhost/echo"}
+	t.Run("explicit default limit", func(t *testing.T) {
+		flags, err := Parse(append(args, "--ping-history-limit=2000"), "test")
+		require.NoError(t, err)
+		require.True(t, flags.Housekeeping.PingHistoryExplicit)
+	})
+	t.Run("explicit zero revision", func(t *testing.T) {
+		t.Setenv("ECHO__PING_HISTORY_REVISION", "0")
+		flags, err := Parse(args, "test")
+		require.NoError(t, err)
+		require.True(t, flags.Housekeeping.PingHistoryExplicit)
+	})
+
 	t.Run("environment values bind directly", func(t *testing.T) {
 		t.Setenv("ECHO__AVAILABILITY_RETENTION", "48h")
 		t.Setenv("ECHO__ALLOW_UNLIMITED_HISTORY", "true")
@@ -303,6 +328,7 @@ func TestPolicyEnvironment(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, maintenance.Policy{
 			MetricHistoryLimit:       maintenance.DefaultMetricHistoryLimit,
+			PingHistoryExplicit:      true,
 			AvailabilityRetention:    48 * time.Hour,
 			EventHistoryLimit:        maintenance.DefaultEventHistoryLimit,
 			RunHistoryLimit:          maintenance.DefaultRunHistoryLimit,

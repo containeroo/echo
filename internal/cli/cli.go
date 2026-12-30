@@ -143,7 +143,7 @@ func Parse(args []string, version string) (flags Flags, err error) {
 	tf.NoPositional()
 
 	finalizeServer := registerServerFlags(tf, &flags)
-	roles := registerRoleFlags(tf)
+	registerRoleFlags(tf, &flags.Roles)
 	registerIngestionFlags(tf, &flags.Ingestion)
 	registerSchedulerFlags(tf, &flags.SchedulerBatchSize)
 	appkitconfig.RegisterPostgres(tf, &flags.Database, appkitconfig.PostgresOptions{})
@@ -153,28 +153,36 @@ func Parse(args []string, version string) (flags Flags, err error) {
 	registerAppearanceFlags(tf, &flags)
 	registerNotificationFlags(tf, &flags)
 	registerQuotaFlags(tf, &flags.GroupQuotas)
-	registerMaintenanceFlags(tf, &flags.Housekeeping)
+	finalizeMaintenance := registerMaintenanceFlags(tf, &flags.Housekeeping)
 	finalizeLogging := appkitconfig.RegisterLogging(tf, &flags.Logging)
+
+	tf.Validate(flags.validateDeployment)
 
 	if err := tf.Parse(args); err != nil {
 		return Flags{}, err
 	}
 
-	flags.Roles = *roles
-	if !flags.Roles.Only(role.Status) && flags.ReceiverEncryptionKey == "" {
-		return Flags{}, errors.New("--receiver-encryption-key is required")
-	}
-
-	if flags.SystemDashboard && !flags.Metrics {
-		return Flags{}, fmt.Errorf("system dashboard requires metrics")
-	}
 	finalizeServer()
 	finalizeAuthentication()
+	finalizeMaintenance()
 	finalizeLogging()
 
 	flags.Overrides = tf.Overrides()
 
 	return flags, nil
+}
+
+// validateDeployment checks requirements shared across flag sections.
+func (f *Flags) validateDeployment() error {
+	if !f.Roles.Only(role.Status) && f.ReceiverEncryptionKey == "" {
+		return errors.New("--receiver-encryption-key is required")
+	}
+
+	if f.SystemDashboard && !f.Metrics {
+		return errors.New("system dashboard requires metrics")
+	}
+
+	return nil
 }
 
 // registerServerFlags binds listener settings and management instrumentation.
@@ -316,7 +324,7 @@ func registerNotificationFlags(tf *tinyflags.FlagSet, flags *Flags) {
 }
 
 // registerMaintenanceFlags binds retention and scheduling options to the housekeeping policy.
-func registerMaintenanceFlags(tf *tinyflags.FlagSet, policy *maintenance.Policy) {
+func registerMaintenanceFlags(tf *tinyflags.FlagSet, policy *maintenance.Policy) func() {
 	defaults := maintenance.DefaultPolicy()
 
 	tf.DurationVar(&policy.AvailabilityRetention, "availability-retention", defaults.AvailabilityRetention, "Availability reporting window").
@@ -366,6 +374,16 @@ func registerMaintenanceFlags(tf *tinyflags.FlagSet, policy *maintenance.Policy)
 		}
 		return nil
 	})
+
+	return func() {
+		policy.PingHistoryExplicit = pingHistoryExplicit(tf)
+	}
+}
+
+// pingHistoryExplicit detects supplied settings even when they match their defaults.
+func pingHistoryExplicit(tf *tinyflags.FlagSet) bool {
+	return tf.Origin("ping-history-limit").Source != tinyflags.ValueSourceDefault ||
+		tf.Origin("ping-history-revision").Source != tinyflags.ValueSourceDefault
 }
 
 // validateRetryPolicy ensures the retry backoff range is consistent.

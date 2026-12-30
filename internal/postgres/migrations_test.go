@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/containeroo/echo/internal/maintenance"
 	"github.com/containeroo/echo/internal/signal"
@@ -152,4 +153,61 @@ func TestUpgradeFromVersion15(t *testing.T) {
 	group, err := s.Group(ctx, "admin", id)
 	require.NoError(t, err)
 	assert.Equal(t, "Preserved", group.Name)
+}
+
+func TestMigratePingHistory(t *testing.T) {
+	t.Parallel()
+	previous := fstest.MapFS{}
+	migrations, err := loadMigrations(migrationFiles)
+	require.NoError(t, err)
+	for _, m := range migrations {
+		if m.version < 20 {
+			previous["migrations/"+m.name] = &fstest.MapFile{Data: []byte(m.sql)}
+		}
+	}
+
+	t.Run("expand a wrapped ring and restart", func(t *testing.T) {
+		t.Parallel()
+		s := testStoreWithMigrations(t, previous)
+		ctx := scoped(t, "admin", createGroup(t, s, "Ring"))
+		m := createSignal(t, s, ctx, signal.SaveRequest{Title: "Backup", ExpectedEvery: time.Hour})
+		_, err := s.db.Exec(ctx, "UPDATE maintenance_status SET ping_capacity=1000, ping_revision=0 WHERE singleton")
+		require.NoError(t, err)
+		at := time.Now().UTC()
+		writeTiedPings(t, s, ctx, m.ID, at, 1017)
+		ids := func() []int64 {
+			var result []int64
+			require.NoError(t, s.db.QueryRow(ctx, "SELECT array_agg(id ORDER BY id) FROM signal_activity WHERE kind='ping'").Scan(&result))
+			return result
+		}
+		before := ids()
+		require.Len(t, before, 1000)
+
+		require.NoError(t, s.Migrate(ctx, slog.Default()))
+		require.Equal(t, before, ids())
+		for range 2 {
+			s.maintenancePolicy = maintenance.DefaultPolicy()
+			require.NoError(t, s.InitializeMaintenance(ctx))
+			assert.Equal(t, 2000, s.PingHistoryLimit())
+			assert.Equal(t, 1, s.maintenancePolicy.PingHistoryRevision)
+		}
+		writeTiedPings(t, s, ctx, m.ID, at.Add(time.Second), 1000)
+		after := ids()
+		require.Len(t, after, 2000)
+		assert.Equal(t, before, after[:1000])
+	})
+
+	t.Run("preserve custom policies", func(t *testing.T) {
+		t.Parallel()
+		for _, pair := range [][2]int{{500, 0}, {1000, 3}} {
+			s := testStoreWithMigrations(t, previous)
+			ctx := t.Context()
+			_, err := s.db.Exec(ctx, "UPDATE maintenance_status SET ping_capacity=$1, ping_revision=$2 WHERE singleton", pair[0], pair[1])
+			require.NoError(t, err)
+			require.NoError(t, s.Migrate(ctx, slog.Default()))
+			require.NoError(t, s.LoadPingHistoryPolicy(ctx))
+			assert.Equal(t, pair[0], s.PingHistoryLimit())
+			assert.Equal(t, pair[1], s.maintenancePolicy.PingHistoryRevision)
+		}
+	})
 }
