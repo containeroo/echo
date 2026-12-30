@@ -9,6 +9,7 @@
   <div class="receiver-icon-field" data-icon-picker>
     <input type="hidden" name="icon" value="{{$selectedIcon}}" data-icon-value />
     <input type="hidden" name="icon_data" data-icon-data />
+    {{if $group}}<span>Icon</span>{{end}}
     <button type="button"
             class="secondary-action receiver-icon-trigger"
             data-icon-toggle
@@ -23,14 +24,18 @@
           {{template "receiver-image" (receiverImageURL "webhook" "" $.Prefix "")}}
         {{end}}
       </span>
-      <span class="sr-only" data-icon-label>
+      <span {{if not $group}}class="sr-only"{{end}} data-icon-label>
         {{if $group}}{{$selectedIcon}}{{else if $selectedIcon}}
           {{receiverIconLabel $selectedIcon}}
         {{else}}
           Default icon
         {{end}}
       </span>
-      <span class="logo-change">Change</span>
+      {{if $group}}
+        {{template "ui-chevron"}}
+      {{else}}
+        <span class="logo-change">Change</span>
+      {{end}}
     </button>
     <div class="receiver-icon-picker" data-icon-panel hidden>
       {{if $group}}
@@ -88,7 +93,6 @@
 
 {{define "group-identity"}}
   <div class="group-identity">
-    {{template "icon-picker" .}}
     <label>
       Name
       <input name="name"
@@ -98,6 +102,7 @@
              placeholder="Infrastructure"
              {{if not .GroupID}}autofocus{{end}} />
     </label>
+    {{template "icon-picker" .}}
     <div class="icon-color"
          data-icon-color
          {{if eq .CurrentGroup.Icon "custom"}}hidden{{end}}>
