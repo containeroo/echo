@@ -1,7 +1,3 @@
-.maintenance {
-  max-width: 65rem;
-  margin-inline: auto;
-}
 .maintenance-section {
   display: grid;
   grid-template-columns: 30% minmax(0, 1fr);

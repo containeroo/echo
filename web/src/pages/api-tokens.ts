@@ -1,5 +1,11 @@
-// Initialize personal API token scope selection.
+import { initTableTooltips } from "../components/table-tooltip";
+
+// Initialize token actions and personal token scope selection.
 export function initAPITokens(): void {
+  const actions = document.querySelector<HTMLElement>("[data-token-actions]");
+  if (actions)
+    initTableTooltips(actions, (button) => button.dataset.tooltip ?? "");
+
   const scope = document.querySelector<HTMLSelectElement>("[data-token-scope]");
   const groups = document.querySelector<HTMLFieldSetElement>(
     "[data-token-groups]",

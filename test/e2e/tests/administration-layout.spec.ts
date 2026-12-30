@@ -93,7 +93,7 @@ test("administration links stay separate from the account popup", async ({
   await expect(tokens).toHaveAttribute("title", "Instance API tokens");
   await account.press("Enter");
   const personal = page.locator(".account-menu").getByRole("link", {
-    name: "API tokens",
+    name: "Personal API tokens",
     exact: true,
   });
   await expect(personal).toHaveAttribute("href", "/account/api-tokens");
@@ -132,7 +132,16 @@ test("stack maintenance sections and expand storage details", async ({
   page,
   dashboard: _dashboard,
 }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const heading = page.locator("main .management-page-heading");
+  await page.goto("/admin/users");
+  const users = await heading.boundingBox();
   await page.goto("/maintenance");
+  const maintenance = await heading.boundingBox();
+  if (!users || !maintenance) throw new Error("Missing page heading");
+  expect(maintenance.x).toBe(users.x);
+  expect(maintenance.width).toBe(users.width);
+
   const headings = page.locator("main section h2");
   await expect(headings).toHaveText([
     "History cleanup",
@@ -192,4 +201,25 @@ test("use the same typography for resource names across tables", async ({
     await expect(name).toHaveCSS("font-weight", "550");
     await expect(name).toHaveCSS("line-height", "21px");
   }
+});
+
+test("token page titles match their scope and actions show tooltips", async ({
+  page,
+  dashboard: _dashboard,
+}) => {
+  for (const [path, title] of [
+    ["/account/api-tokens", "Personal API tokens"],
+    ["/groups/infrastructure/settings/api-tokens", "Group API tokens"],
+    ["/admin/api-tokens", "Instance API tokens"],
+  ] as const) {
+    await page.goto(path);
+    await expect(page).toHaveTitle(`${title} · Echo`);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+  }
+
+  const tooltip = page.locator('[role="tooltip"]:visible');
+  await page.getByRole("link", { name: "API documentation" }).hover();
+  await expect(tooltip).toHaveText("API documentation");
+  await page.getByRole("button", { name: "Integration examples" }).focus();
+  await expect(tooltip).toHaveText("Integration examples");
 });

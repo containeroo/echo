@@ -152,19 +152,25 @@ func TestTokenInput(t *testing.T) {
 	})
 }
 
-func TestTokenPagePath(t *testing.T) {
+func TestTokenPageDetails(t *testing.T) {
 	t.Parallel()
 	t.Run("group uses canonical scope", func(t *testing.T) {
 		t.Parallel()
-		assert.Equal(t, "/groups/hq/settings/api-tokens", tokenPagePath(apitoken.Group, "/groups/hq"))
+		title, path := tokenPageDetails(apitoken.Group, "/groups/hq")
+		assert.Equal(t, "Group API tokens", title)
+		assert.Equal(t, "/groups/hq/settings/api-tokens", path)
 	})
 	t.Run("personal", func(t *testing.T) {
 		t.Parallel()
-		assert.Equal(t, "/account/api-tokens", tokenPagePath(apitoken.Personal, ""))
+		title, path := tokenPageDetails(apitoken.Personal, "")
+		assert.Equal(t, "Personal API tokens", title)
+		assert.Equal(t, "/account/api-tokens", path)
 	})
 	t.Run("instance", func(t *testing.T) {
 		t.Parallel()
-		assert.Equal(t, "/admin/api-tokens", tokenPagePath(apitoken.Instance, "/admin"))
+		title, path := tokenPageDetails(apitoken.Instance, "/admin")
+		assert.Equal(t, "Instance API tokens", title)
+		assert.Equal(t, "/admin/api-tokens", path)
 	})
 }
 

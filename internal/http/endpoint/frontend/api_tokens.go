@@ -29,12 +29,13 @@ func APITokens(repo apitoken.Repository, p *Pages, kind apitoken.Kind) http.Hand
 	return func(w http.ResponseWriter, r *http.Request) {
 		actor := currentUser(r).Name
 		groupID := group.FromContext(r.Context()).GroupID
+		title, path := tokenPageDetails(kind, scopePath(r))
 		data := tokenData{
 			Page:      "api-tokens",
-			Title:     "API tokens",
+			Title:     title,
 			User:      actor,
 			TokenKind: kind,
-			TokenPath: tokenPagePath(kind, scopePath(r)),
+			TokenPath: path,
 		}
 
 		if r.Method == http.MethodPost {
@@ -114,15 +115,15 @@ func mutateAPITokens(w http.ResponseWriter, r *http.Request, repo apitoken.Repos
 	}
 }
 
-// tokenPagePath chooses a server-controlled browser token management route.
-func tokenPagePath(kind apitoken.Kind, scope string) string {
+// tokenPageDetails pairs each token scope with its heading and management route.
+func tokenPageDetails(kind apitoken.Kind, scope string) (title, path string) {
 	switch kind {
 	case apitoken.Personal:
-		return "/account/api-tokens"
+		return "Personal API tokens", "/account/api-tokens"
 	case apitoken.Group:
-		return scope + "/settings/api-tokens"
+		return "Group API tokens", scope + "/settings/api-tokens"
 	default:
-		return "/admin/api-tokens"
+		return "Instance API tokens", "/admin/api-tokens"
 	}
 }
 

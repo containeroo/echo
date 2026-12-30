@@ -120,7 +120,7 @@
                {{if eq .ActiveNav "password"}}aria-current="page"{{end}}>{{template "ui-palette"}}<span>Preferences</span>
             </a>
             <a href="{{.Prefix}}/account/api-tokens"
-               {{if eq .ActiveNav "personal-tokens"}}aria-current="page"{{end}}>{{template "ui-key"}}<span>API tokens</span>
+               {{if eq .ActiveNav "personal-tokens"}}aria-current="page"{{end}}>{{template "ui-key"}}<span>Personal API tokens</span>
             </a>
             <form action="{{.Prefix}}/logout" method="post">
               <button type="submit">

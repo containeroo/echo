@@ -1,8 +1,11 @@
 {{define "content"}}
   <div class="page-heading management-page-heading">
-    <h1>API tokens</h1>
-    <div class="page-heading-actions">
-      <a class="secondary-action" href="{{.Prefix}}/api/docs">{{template "icon-file"}}</a>
+    <h1>{{.Title}}</h1>
+    <div class="page-heading-actions" data-token-actions>
+      <a class="secondary-action"
+         href="{{.Prefix}}/api/docs"
+         data-tooltip="API documentation"
+         aria-label="API documentation">{{template "icon-file"}}</a>
       <button type="button"
               class="secondary-action"
               data-tooltip="Integration examples"
