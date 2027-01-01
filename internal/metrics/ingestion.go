@@ -7,6 +7,14 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 )
 
+// queueWaitBuckets groups queue wait times in seconds, from 100 µs to 5 s.
+var queueWaitBuckets = []float64{
+	0.0001, 0.0005, // 100 and 500 µs
+	0.001, 0.002, 0.005, // 1–5 ms around the default batch delay
+	0.01, 0.025, 0.05, 0.1, 0.5, // 10–500 ms
+	1, 5, // seconds
+}
+
 // ingestionMetrics records bounded queue and batch outcomes without per-signal labels.
 type ingestionMetrics struct {
 	// wait measures the time admitted pings spend collecting or queued.
@@ -36,12 +44,12 @@ func (r *Registry) IngestionObserver() ingestion.Observer {
 		wait: prometheus.NewHistogram(prometheus.HistogramOpts{
 			Name:    "echo_ingestion_queue_wait_seconds",
 			Help:    "Time admitted pings wait for batch processing.",
-			Buckets: []float64{.0001, .0005, .001, .002, .005, .01, .025, .05, .1, .5, 1, 5},
+			Buckets: queueWaitBuckets,
 		}),
 		size: prometheus.NewHistogram(prometheus.HistogramOpts{
 			Name:    "echo_ingestion_batch_size",
 			Help:    "Number of requests collected per batch.",
-			Buckets: []float64{1, 2, 4, 8, 16, 32, 64, 128},
+			Buckets: prometheus.ExponentialBuckets(1, 2, 11),
 		}),
 		duration: prometheus.NewHistogram(prometheus.HistogramOpts{
 			Name:    "echo_ingestion_batch_duration_seconds",

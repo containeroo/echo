@@ -17,6 +17,18 @@ func TestIngestionObserver(t *testing.T) {
 		t.Parallel()
 		assert.Nil(t, NewRegistry(false, "test", nil).IngestionObserver())
 	})
+	t.Run("batch buckets cover every power of two through the maximum", func(t *testing.T) {
+		t.Parallel()
+		r := NewRegistry(true, "test", nil)
+		observer := r.IngestionObserver()
+		observer.ObserveBatch(ingestion.MaxBatchSize, ingestion.Result{Committed: ingestion.MaxBatchSize}, time.Millisecond)
+
+		output := scrape(t, r)
+		for size := 1; size < ingestion.MaxBatchSize; size *= 2 {
+			assert.Contains(t, output, fmt.Sprintf(`echo_ingestion_batch_size_bucket{le="%d"} 0`, size))
+		}
+		assert.Contains(t, output, fmt.Sprintf(`echo_ingestion_batch_size_bucket{le="%d"} 1`, ingestion.MaxBatchSize))
+	})
 	t.Run("bounded reasons are initialized and counted", func(t *testing.T) {
 		t.Parallel()
 		r := NewRegistry(true, "test", nil)
