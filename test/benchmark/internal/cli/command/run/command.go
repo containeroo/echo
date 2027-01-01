@@ -37,7 +37,7 @@ func Register(root *tinyflags.Command, stdout io.Writer) {
 	command := root.Command("run", "Measure and verify committed Echo ping throughput")
 	config := registerFlags(command)
 
-	command.Run(func(ctx context.Context) error {
+	command.RunFunc(func(ctx context.Context) error {
 		return runner.Run(ctx, *config, stdout)
 	})
 }

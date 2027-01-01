@@ -30,7 +30,7 @@ func registerBuild(root *tinyflags.Command) {
 	command := root.Command("build", "Build the test images")
 	command.NoPositional()
 
-	command.Run(app.Build)
+	command.RunFunc(app.Build)
 }
 
 // registerRemoveImage removes a previously built test image and its proxy.

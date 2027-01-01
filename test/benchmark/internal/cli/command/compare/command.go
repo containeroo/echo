@@ -23,7 +23,7 @@ func Register(root *tinyflags.Command, stdout io.Writer) {
 	command := root.Command("compare", "Compare two verified benchmark reports")
 	config := registerFlags(command)
 
-	command.Run(func(context.Context) error {
+	command.RunFunc(func(context.Context) error {
 		return benchcompare.Files(stdout, config.Baseline, config.Candidate)
 	})
 }

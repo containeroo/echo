@@ -51,7 +51,7 @@ func registerRun(root *tinyflags.Command) {
 	var settings config.Harness
 	registerSettings(command.FlagSet, &settings, os.Getenv)
 
-	command.Run(func(ctx context.Context) error {
+	command.RunFunc(func(ctx context.Context) error {
 		return harness.Run(ctx, settings)
 	})
 }
@@ -67,7 +67,7 @@ func registerIngestion(root *tinyflags.Command, out io.Writer) {
 		Validate(tinyflags.Between(1, suite.MaxRepeats)).
 		Value()
 
-	command.Run(func(ctx context.Context) error {
+	command.RunFunc(func(ctx context.Context) error {
 		return suite.Run(ctx, out, settings, *repeats, harness.Run)
 	})
 }
@@ -83,7 +83,7 @@ func registerSummary(root *tinyflags.Command, out io.Writer) {
 	reports := command.String("reports", "", "Space-separated report filenames or patterns").
 		Value()
 
-	command.Run(func(context.Context) error {
+	command.RunFunc(func(context.Context) error {
 		return suite.Summary(out, *dir, *reports)
 	})
 }

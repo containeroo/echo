@@ -14,7 +14,7 @@ import (
 func Register(root *tinyflags.Command, stdin io.Reader, stdout io.Writer) {
 	command := root.Command("load", "Serve the private load protocol on stdin and stdout")
 	command.NoPositional()
-	command.Run(func(ctx context.Context) error {
+	command.RunFunc(func(ctx context.Context) error {
 		return benchload.ServeSession(ctx, stdin, stdout)
 	})
 }
